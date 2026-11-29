@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { DECISION_MARK } from '../factoryTrust.ts'
+import { DECISION_MARK, triageBrief } from '../factoryTrust.ts'
 import { checkPlan as checkPlanWith, TRIAGE_DISCLAIMER, type Write } from '../triagePlan.ts'
 import { DEFAULTS } from './workflowConfig.ts'
 
@@ -20,7 +20,7 @@ const issue = (number: number, more: Record<string, unknown> = {}) => ({
 })
 
 const said = (text: string) => `${TRIAGE_DISCLAIMER}\n\n${text}`
-const brief = (text: string) => `${TRIAGE_DISCLAIMER}\n\n${BRIEF_MARK}\n\n${text}`
+const brief = (text: string) => `${BRIEF_MARK}\n\n${TRIAGE_DISCLAIMER}\n\n${text}`
 
 const writesOf = (batch: readonly number[], plan: unknown): readonly Write[] => {
   const checked = checkPlan(batch, plan)
@@ -40,6 +40,17 @@ describe("the triage plan's check, accepting", () => {
         { kind: 'dispatch', issue: 5 },
       ],
     })
+  })
+
+  // The build's prompt (factory/factoryTicket.ts) takes as triage's brief only a github-actions comment that opens with
+  // the brief mark: the mark is hidden, so the comment still reads as opening with the disclaimer
+  test("posts a ready-for-agent issue's comment as the brief its build reads, under the disclaimer", () => {
+    const plan = { issues: [{ number: 5, category: 'bug', state: 'ready-for-agent', comment: '## Agent Brief\nFix it.' }] }
+    const [comment] = writesOf([5], plan)
+    if (comment?.kind !== 'comment') throw new Error('no comment first')
+    const posted = { body: comment.body, user: { login: 'github-actions[bot]', type: 'Bot' }, author_association: 'NONE' } as const
+
+    expect(triageBrief([posted], BRIEF_MARK)).toBe(`${TRIAGE_DISCLAIMER}\n\n## Agent Brief\nFix it.`)
   })
 
   test('marks a ready-for-human comment as a brief, dispatching nothing, and a needs-info one as neither', () => {
