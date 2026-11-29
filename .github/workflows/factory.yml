@@ -106,6 +106,7 @@ env:
   TRIAGE_MODEL: opus
   TRIAGE_BUDGET_USD: 15 # a batch reads code and may write a throwaway test, but builds nothing
   TRIAGE_MINUTES: 60 # triage's timeout-minutes
+  TRIAGE_AGENT_MINUTES: 45 # its agent step's: at most TRIAGE_MINUTES - 15, so the job has time to upload the logs
   # At most 75, JOB_MINUTES - 15, so the build job has time to bundle and upload the logs once the agent is stopped
   AGENT_MINUTES: ${{ vars.FACTORY_AGENT_MINUTES && fromJSON(vars.FACTORY_AGENT_MINUTES) > 75 && '75' || vars.FACTORY_AGENT_MINUTES || '70' }}
 
@@ -1230,7 +1231,7 @@ jobs:
           echo "TREE=$tree" >> "$GITHUB_ENV"
           git clone --quiet -c core.hooksPath=/dev/null "$GITHUB_SERVER_URL/$REPO.git" "$tree"
       - name: Triage the batch in the sandbox, and check the plan
-        timeout-minutes: 45 # at most TRIAGE_MINUTES - 15, so the job has time to upload the logs
+        timeout-minutes: ${{ fromJSON(env.TRIAGE_AGENT_MINUTES) }}
         env:
           # reaches the agent only through factoryAgent()'s env, which Sandcastle hands bwrap
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

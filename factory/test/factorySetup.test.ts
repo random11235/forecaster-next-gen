@@ -32,6 +32,17 @@ test('the values a job sets where it cannot read the config are the config’s',
   expect(mentions).toEqual(Array(2).fill(env.MENTION))
 })
 
+// A step's timeout-minutes can read env, but a job's can't, and GitHub's expressions do no arithmetic: so each step
+// that runs an agent reads its own config value, which leaves the job time to upload the logs once the agent stops
+test("triage's agent step reads its timeout from the config, leaving the job 15 minutes", () => {
+  const env = workflowEnv()
+  const factory = readFileSync(new URL('factory.yml', DIR), 'utf8')
+
+  expect(factory).toContain('        timeout-minutes: ${{ fromJSON(env.TRIAGE_AGENT_MINUTES) }}')
+  expect(Number(env.TRIAGE_AGENT_MINUTES)).toBeGreaterThan(0)
+  expect(Number(env.TRIAGE_AGENT_MINUTES)).toBeLessThanOrEqual(Number(env.TRIAGE_MINUTES) - 15)
+})
+
 // GitHub shares no env between workflows, so the smoke test repeats the factory's Node and install, which it sets up as
 // the build does
 test('the smoke test installs the Node and runs the install command the config sets', () => {
