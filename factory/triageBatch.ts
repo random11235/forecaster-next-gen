@@ -4,13 +4,14 @@
 //
 // The batch keeps every issue's own text, whoever opened it: a collaborator vouched for it by adding `needs-triage`.
 // Of the comments, only the owner's and collaborators' are kept (factory/factoryTrust.ts), and the factory's earlier
-// triage notes, marked as such, and none carrying the factory's mark. Issue text reaches the agent only as the file's content, never in the prompt itself, so a crafted
-// title can't pose as the factory's rules. The prompt sends the agent to `/triage`'s own skill files rather than copy
-// them, so local and factory triage follow one set of rules, and adds the factory's differences from them. The plan
-// format it gives is factory/triagePlan.ts's, which checks the plan before any write.
+// triage notes, marked as such, and none carrying the factory's mark. Issue text reaches the agent only as the file's
+// content, never in the prompt itself, so a crafted title can't pose as the factory's rules. The prompt sends the agent
+// to `/triage`'s own skill files rather than copy them, so local and factory triage follow one set of rules, and adds
+// the factory's differences from them. The plan format it gives is factory/triagePlan.ts's, which checks the plan
+// before any write.
 
 import type { FactoryConfig } from './factoryConfig.ts'
-import { byActionsBot, byFactory, isTrusted, type Association, type Authored } from './factoryTrust.ts'
+import { byFactory, isTriageNote, isTrusted, type Association, type Authored } from './factoryTrust.ts'
 import { CATEGORIES, STATES, type TriagePlan } from './triagePlan.ts'
 
 /** An open `needs-triage` issue as GitHub's REST API gives it (`gh api repos/<o>/<r>/issues/<n>`), the fields the batch keeps. */
@@ -43,13 +44,6 @@ export type TriageFiles = { batch: string; plan: string }
 export const TRIAGE_FILES: TriageFiles = { batch: '.factory-triage/batch.json', plan: '.factory-triage/plan.json' }
 
 const isIssue = (issue: OpenIssue): boolean => issue.pull_request === undefined
-
-/**
- * Whether the comment is one of the factory's earlier triage notes (factory/triagePlan.ts): github-actions wrote it, and
- * it opens with the AI disclaimer, after any hidden mark. Anyone else's comment opening so is no note.
- */
-const isTriageNote = (comment: Authored, disclaimer: string): boolean =>
-  byActionsBot(comment) && (comment.body ?? '').replace(/^(\s*<!--[\s\S]*?-->)*\s*/, '').startsWith(disclaimer)
 
 /**
  * An event of an issue as GitHub's REST API lists them (`gh api repos/<o>/<r>/issues/<n>/events`): null for a deleted
@@ -92,7 +86,7 @@ const vouchingEvent = (events: readonly IssueEvent[], config: LabelConfig): Issu
   return added.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).at(-1)
 }
 
-/** Who last added the triage label to an issue, from its events, or undefined if no one did. */
+/** Who last added the triage label to an issue, by its events' times, or undefined if no one did or a time doesn't parse. */
 export const labeller = (events: readonly IssueEvent[], config: LabelConfig): string | undefined => vouchingEvent(events, config)?.actor?.login
 
 /**

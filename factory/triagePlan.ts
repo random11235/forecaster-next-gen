@@ -1,6 +1,6 @@
 // The check between the triage agent's plan and any write (#363, part of #359; ADR 0006). The agent holds no token and
 // returns a plan for a batch of issues; this module, which does no I/O, refuses the plan whole, naming every reason, or
-// turns it into the writes the apply job performs, in order. Nothing runs it yet.
+// turns it into the writes the apply job performs, in order. The apply job runs it (factory/triageCheck.ts).
 //
 // A duplicate is closed onto the oldest issue it duplicates, which survives: its labels follow its survivor's, and it
 // gets no state of its own. Only an issue the plan makes `ready-for-agent` is dispatched to the factory's build, and it

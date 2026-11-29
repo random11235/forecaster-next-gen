@@ -237,11 +237,11 @@ describe('who edited an issue after the triage label was last added, from its ev
   })
 
   // REST's and GraphQL's times are whole seconds, so an edit in the vouch's second may have come after it
-  test('count a rename in the same second as the label as since', () => {
+  test('count a rename at the very time the label was added as since', () => {
     expect(editorsSince([labelEvent('labeled', 'triager', 'needs-triage', 2), renamed('stranger', 2)], UNEDITED, DEFAULTS)).toEqual(['stranger'])
   })
 
-  test('count a body edit in the same second as the label as since', () => {
+  test('count a body edit at the very time the label was added as since', () => {
     expect(editorsSince([labelEvent('labeled', 'triager', 'needs-triage', 2)], bodyEdit('stranger', 2), DEFAULTS)).toEqual(['stranger'])
   })
 

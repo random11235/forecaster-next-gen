@@ -57,6 +57,13 @@ export type Authored = { body: string | null; user: { login: string; type: 'Bot'
 export const byActionsBot = ({ user }: Authored): boolean => user.type === 'Bot' && user.login === 'github-actions[bot]'
 
 /**
+ * Whether the comment is one of the factory's earlier triage notes (factory/triagePlan.ts): github-actions wrote it, and
+ * it opens with the AI disclaimer, after any hidden mark. Anyone else's comment opening so is no note.
+ */
+export const isTriageNote = (comment: Authored, disclaimer: string): boolean =>
+  byActionsBot(comment) && (comment.body ?? '').replace(/^(\s*<!--[\s\S]*?-->)*\s*/, '').startsWith(disclaimer)
+
+/**
  * Triage's brief for a ticket, from its comments as GitHub's REST API lists them, oldest first: the words of the newest
  * that opens with the brief mark and that github-actions wrote, or undefined if there is none or it says nothing.
  */
