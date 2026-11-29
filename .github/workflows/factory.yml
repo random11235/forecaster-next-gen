@@ -1111,13 +1111,14 @@ jobs:
           fi
 
   # Triage (#365, ADR 0006): adding TRIAGE_LABEL to an issue, by someone with the triage role or above, triages every
-  # open issue carrying it that someone with that role added it to last, as one batch. `triage-list` reads them with a read-only token and writes the batch file and
-  # the prompt (factory/triageList.ts); `triage-start` takes the label off them and comments the run link, so adding it
-  # again queues the next run; `triage` runs the agent in the sandbox, with no write and no GitHub token in reach, and
-  # checks its plan outside the sandbox (factory/triageRun.ts); `triage-apply`, with no checkout and no agent, makes the
-  # accepted plan's writes, checked against the digest `triage` took, and starts each ready-for-agent issue's build
-  # (#366); `triage-park` parks every issue apply didn't finish. A refused plan fails `triage`, so nothing is written but the park. Issue text reaches the steps only as
-  # files; the outputs carry issue numbers alone.
+  # open issue carrying it that someone with that role added it to last, as one batch. `triage-list` reads them with a
+  # read-only token and writes the batch file and the prompt (factory/triageList.ts); `triage-start` takes the label
+  # off them and comments the run link, so adding it again queues the next run; `triage` runs the agent in the
+  # sandbox, with no write and no GitHub token in reach, and hands its plan on as it is (factory/triageRun.ts);
+  # `triage-apply`, with no agent and no checkout but of the factory's own code, checks the plan
+  # (factory/triageCheck.ts), makes an accepted plan's writes, and starts each ready-for-agent issue's build (#366);
+  # `triage-park` parks every issue apply didn't finish. A refused plan fails apply's check, so nothing is written but
+  # the park. Issue text reaches the steps only as files; the outputs carry issue numbers and a flag alone.
   triage-list:
     if: github.event.label.name == 'needs-triage' # TRIAGE_LABEL
     runs-on: ubuntu-24.04
@@ -1223,8 +1224,6 @@ jobs:
     timeout-minutes: 60 # TRIAGE_MINUTES
     permissions:
       contents: read
-    outputs:
-      steps: ${{ steps.steps.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1255,11 +1254,11 @@ jobs:
           # reaches the agent only through factoryAgent()'s env, which Sandcastle hands bwrap
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           BATCH_DIR: ${{ runner.temp }}/triage-batch
-          OUT_DIR: ${{ runner.temp }}/triage-out # steps.json, an accepted plan's writes
+          OUT_DIR: ${{ runner.temp }}/triage-out # plan.json, the agent's plan, for apply to check
           LOG_DIR: ${{ runner.temp }}/factory-logs # the transcript, Sandcastle's log and the plan
         run: node factory/triageRun.ts
       # The logs are public with the run, and the comments will be: the token the agent held may be in neither
-      - name: Scrub the Claude Code token from the logs and the steps
+      - name: Scrub the Claude Code token from the logs and the plan
         if: always()
         env:
           TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -1268,13 +1267,9 @@ jobs:
           for dir in "$RUNNER_TEMP/factory-logs" "$RUNNER_TEMP/triage-out"; do
             if [ -d "$dir" ]; then find "$dir" -type f -exec perl -pi -e 's/\Q$ENV{TOKEN}\E/[token]/g' {} +; fi
           done
-      # The digest goes out as an output, which no later job can change, so apply makes only these writes
-      - name: Take the steps' digest
-        id: steps
-        run: echo "digest=$(sha256sum "$RUNNER_TEMP/triage-out/steps.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
-          name: triage-steps
+          name: triage-plan
           path: ${{ runner.temp }}/triage-out
           retention-days: 7
       - if: always()
@@ -1285,9 +1280,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # Makes the accepted plan's writes in order (factory/triageApply.ts), each to an issue in the batch, and records each
-  # issue whose writes are all made, so `triage-park` parks only the rest. It runs nothing `triage` made: it reads the
-  # steps as data, checked against the digest. A ready-for-agent issue's last write starts its build (#366), a
+  # Checks the agent's plan, and makes an accepted plan's writes in order (factory/triageApply.ts), each to an issue in
+  # the batch, and records each issue whose writes are all made, so `triage-park` parks only the rest. It runs nothing
+  # `triage` made, and takes nothing from it on trust: it reads the plan as data, and checks it with the factory's own
+  # code, a sparse checkout of factory/ alone at the workflow's commit, with no credentials kept and nothing installed
+  # (factory/triageCheck.ts). A refused plan fails the check, before any write. A ready-for-agent issue's last write starts its build (#366), a
   # workflow_dispatch, the one event GITHUB_TOKEN may start a workflow with, which the gate takes as the factory's. A
   # dispatch that fails stops nothing: the other issues' writes go on, that issue alone isn't done, and the job fails
   # at the end, so `triage-park` parks it, saying its build didn't start.
@@ -1296,33 +1293,41 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       actions: write # the builds' dispatches
+      contents: read # the factory's code, to check the plan
       issues: write
     outputs:
+      accepted: ${{ steps.check.outputs.accepted }}
       done: ${{ steps.done.outputs.issues }}
       undispatched: ${{ steps.done.outputs.undispatched }}
     steps:
+      # The workflow's own commit, never the agent's tree: the plan check is the factory's code, run with nothing installed
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: factory
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_MAJOR }}
       - uses: actions/download-artifact@v8
         with:
-          name: triage-steps
-          path: ${{ runner.temp }}/triage-steps
+          name: triage-plan
+          path: ${{ runner.temp }}/triage-plan
+      - name: Check the plan
+        id: check
+        env:
+          PLAN: ${{ runner.temp }}/triage-plan/plan.json
+          ISSUES: ${{ needs.triage-list.outputs.issues }}
+          OUT_DIR: ${{ runner.temp }}/triage-steps
+        run: |
+          node factory/triageCheck.ts
+          echo "accepted=true" >> "$GITHUB_OUTPUT"
       - name: Make the plan's writes
         shell: bash # with pipefail, so a failed write fails the step
         env:
           GH_TOKEN: ${{ github.token }}
-          DIGEST: ${{ needs.triage.outputs.steps }}
-          ISSUES: ${{ needs.triage-list.outputs.issues }}
         run: |
           steps="$RUNNER_TEMP/triage-steps/steps.json"
-          if [ -z "$DIGEST" ] || ! echo "$DIGEST  $steps" | sha256sum -c --quiet; then
-            echo "::error::the steps aren't the ones triage checked"
-            exit 1
-          fi
-          for n in $(jq -r '.[].issue' "$steps"); do
-            if ! [[ "$n" =~ ^[0-9]+$ ]] || [[ " $ISSUES " != *" $n "* ]]; then
-              echo "::error::a step names #$n, which isn't in the batch, so nothing is written"
-              exit 1
-            fi
-          done
           : > "$RUNNER_TEMP/done"
           : > "$RUNNER_TEMP/undispatched"
           count=$(jq length "$steps")
@@ -1378,11 +1383,13 @@ jobs:
           ISSUES: ${{ needs.triage-list.outputs.issues }}
           DONE: ${{ needs.triage-apply.outputs.done }}
           UNDISPATCHED: ${{ needs.triage-apply.outputs.undispatched }}
+          ACCEPTED: ${{ needs.triage-apply.outputs.accepted }}
           TRIAGE: ${{ needs.triage.result }}
           APPLY: ${{ needs.triage-apply.result }}
         run: |
-          if [ "$APPLY" = failure ]; then why="applying the plan stopped before this issue's writes were all made, so some may be missing."
-          elif [ "$TRIAGE" = failure ]; then why="the agent failed, or its plan was refused, so the factory wrote nothing to it. The run's log says why."
+          if [ "$APPLY" = failure ] && [ "$ACCEPTED" = true ]; then why="applying the plan stopped before this issue's writes were all made, so some may be missing."
+          elif [ "$APPLY" = failure ]; then why="the agent's plan was refused, so the factory wrote nothing to it. The run's log says why."
+          elif [ "$TRIAGE" = failure ]; then why="the agent failed, or wrote no plan, so the factory wrote nothing to it. The run's log says why."
           else why="the run stopped before triaging it."
           fi
           failed=0
