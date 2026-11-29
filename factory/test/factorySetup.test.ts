@@ -6,6 +6,14 @@ import { DEFAULTS, workflowEnv } from './workflowConfig.ts'
 
 const DIR = new URL('../../.github/workflows/', import.meta.url)
 
+/** One job of a workflow's text, from its key to the next job's. */
+const job = (workflow: string, name: string): string => {
+  const lines = workflow.split('\n')
+  const start = lines.indexOf(`  ${name}:`)
+  const end = lines.findIndex((line, at) => at > start && /^ {2}[a-z-]+:/.test(line))
+  return lines.slice(start, end === -1 ? undefined : end).join('\n')
+}
+
 // The factory installs Node and runs npm ci itself, so a change to CI's shared setup can't change what the factory runs
 test("no factory workflow uses CI's setup action", () => {
   const factory = readdirSync(DIR).filter((name) => name.startsWith('factory'))
@@ -41,6 +49,23 @@ test("triage's agent step reads its timeout from the config, leaving the job 15 
   expect(factory).toContain('        timeout-minutes: ${{ fromJSON(env.TRIAGE_AGENT_MINUTES) }}')
   expect(Number(env.TRIAGE_AGENT_MINUTES)).toBeGreaterThan(0)
   expect(Number(env.TRIAGE_AGENT_MINUTES)).toBeLessThanOrEqual(Number(env.TRIAGE_MINUTES) - 15)
+})
+
+// Every comment triage makes opens with /triage's AI disclaimer, the config's, after the factory's hidden mark: the plan
+// check's (factory/triagePlan.ts) and the run link's and the park's, which the jobs write themselves
+test("triage's own comments open with the factory's mark and /triage's AI disclaimer, the config's", () => {
+  const env = workflowEnv()
+  const factory = readFileSync(new URL('factory.yml', DIR), 'utf8')
+  const skill = readFileSync(new URL('../../.claude/skills/triage/SKILL.md', import.meta.url), 'utf8')
+
+  expect(skill).toContain(`\n${env.TRIAGE_DISCLAIMER}\n`)
+  for (const name of ['triage-start', 'triage-park']) {
+    const text = job(factory, name)
+    const bodies = text.match(/--body /g) ?? []
+    const disclaimed = text.match(/--body "\$MARK\n[ \t]*\n[ \t]*\$TRIAGE_DISCLAIMER\n[ \t]*\n/g) ?? []
+    expect([name, bodies.length]).toEqual([name, 1])
+    expect([name, disclaimed.length]).toEqual([name, bodies.length])
+  }
 })
 
 // GitHub shares no env between workflows, so the smoke test repeats the factory's Node and install, which it sets up as
@@ -85,15 +110,9 @@ test("triage's apply job makes each kind of step triage writes, and the park job
   ]
   const kinds = [...new Set(applySteps(writes, DEFAULTS).map(({ kind }) => kind))].sort()
   const factory = readFileSync(new URL('factory.yml', DIR), 'utf8')
-  const job = (name: string) => {
-    const lines = factory.split('\n')
-    const start = lines.indexOf(`  ${name}:`)
-    const end = lines.findIndex((line, at) => at > start && /^ {2}[a-z-]+:/.test(line))
-    return lines.slice(start, end === -1 ? undefined : end).join('\n')
-  }
-  const cases = [...job('triage-apply').matchAll(/^ {14}([a-z]+)\)/gm)].map(([, kind]) => kind).sort()
+  const cases = [...job(factory, 'triage-apply').matchAll(/^ {14}([a-z]+)\)/gm)].map(([, kind]) => kind).sort()
 
   expect(cases).toEqual(kinds)
-  expect(job('triage-apply')).toContain('undispatched: ${{ steps.done.outputs.undispatched }}')
-  expect(job('triage-park')).toContain('UNDISPATCHED: ${{ needs.triage-apply.outputs.undispatched }}')
+  expect(job(factory, 'triage-apply')).toContain('undispatched: ${{ steps.done.outputs.undispatched }}')
+  expect(job(factory, 'triage-park')).toContain('UNDISPATCHED: ${{ needs.triage-apply.outputs.undispatched }}')
 })

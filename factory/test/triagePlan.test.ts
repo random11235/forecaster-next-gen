@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { DECISION_MARK, triageBrief } from '../factoryTrust.ts'
-import { checkPlan as checkPlanWith, stateLabel, TRIAGE_DISCLAIMER, type State, type Write } from '../triagePlan.ts'
+import { checkPlan as checkPlanWith, stateLabel, type State, type Write } from '../triagePlan.ts'
 import { DEFAULTS } from './workflowConfig.ts'
 
-const { mark: FACTORY_MARK, briefMark: BRIEF_MARK } = DEFAULTS
+const { mark: FACTORY_MARK, briefMark: BRIEF_MARK, triageDisclaimer: TRIAGE_DISCLAIMER } = DEFAULTS
 
 /** With the workflow's default marks and trigger label. */
 const checkPlan = (batch: readonly number[], plan: unknown) => checkPlanWith(batch, plan, DEFAULTS)

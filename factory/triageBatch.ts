@@ -11,7 +11,7 @@
 
 import type { FactoryConfig } from './factoryConfig.ts'
 import { byFactory, isTrusted, type Association, type Authored } from './factoryTrust.ts'
-import { CATEGORIES, STATES, TRIAGE_DISCLAIMER, type TriagePlan } from './triagePlan.ts'
+import { CATEGORIES, STATES, type TriagePlan } from './triagePlan.ts'
 
 /** An open `needs-triage` issue as GitHub's REST API gives it (`gh api repos/<o>/<r>/issues/<n>`), the fields the batch keeps. */
 export type BatchIssue = Authored & { number: number; title: string; labels: readonly { name: string }[] }
@@ -58,7 +58,7 @@ export const batchNumbers = (open: readonly OpenIssue[], config: Pick<FactoryCon
  */
 export function triageBatch(
   issues: readonly { issue: BatchIssue; comments: readonly Authored[] }[],
-  config: Pick<FactoryConfig, 'mark'>,
+  config: Pick<FactoryConfig, 'mark' | 'triageDisclaimer'>,
   files: TriageFiles,
   open: readonly OpenIssue[],
 ): { batch: string; prompt: string } {
@@ -83,7 +83,7 @@ export function triageBatch(
       .map(({ number, title, labels }) => ({ number, title, labels: labels.map(({ name }) => name) })),
   }
   const numbers = batch.issues.map(({ number }) => `#${number}`).join(', ')
-  return { batch: JSON.stringify(batch, null, 2), prompt: triagePrompt(numbers, files) }
+  return { batch: JSON.stringify(batch, null, 2), prompt: triagePrompt(numbers, files, config.triageDisclaimer) }
 }
 
 const union = (values: readonly string[]): string => values.map((value) => `'${value}'`).join(' | ')
@@ -97,7 +97,7 @@ const PLAN_FIELDS: Record<keyof TriagePlan['issues'][number], string> = {
   comment: 'comment: string // Markdown, posted as-is under the AI disclaimer',
 }
 
-const triagePrompt = (numbers: string, files: TriageFiles): string =>
+const triagePrompt = (numbers: string, files: TriageFiles, disclaimer: string): string =>
   [
     `Triage the open issues in \`${files.batch}\`: ${numbers}. Write your plan as JSON to \`${files.plan}\`, with one entry for each of them.`,
     '',
@@ -124,7 +124,7 @@ const triagePrompt = (numbers: string, files: TriageFiles): string =>
     '</factory-rules>',
     '',
     '<comment>',
-    `The factory opens every comment with \`/triage\`'s AI disclaimer, \`${TRIAGE_DISCLAIMER}\`, and adds its own hidden marks, so leave both out, and write no HTML comment. Open each comment with a top section that reads in thirty seconds: the decision and one line on why; whether the claims held up, with file and line evidence; the blast radius, the 2-3 places that matter, any migration first; whether it is a one-way or two-way door; the duplicates closed onto it; and the open questions. Under it, a \`ready-for-agent\` or \`ready-for-human\` issue gets a brief in AGENT-BRIEF.md's form, a \`ready-for-human\` one saying why it stopped, and a \`needs-info\` one gets the Needs-info template.`,
+    `The factory opens every comment with \`/triage\`'s AI disclaimer, \`${disclaimer}\`, and adds its own hidden marks, so leave both out, and write no HTML comment. Open each comment with a top section that reads in thirty seconds: the decision and one line on why; whether the claims held up, with file and line evidence; the blast radius, the 2-3 places that matter, any migration first; whether it is a one-way or two-way door; the duplicates closed onto it; and the open questions. Under it, a \`ready-for-agent\` or \`ready-for-human\` issue gets a brief in AGENT-BRIEF.md's form, a \`ready-for-human\` one saying why it stopped, and a \`needs-info\` one gets the Needs-info template.`,
     '</comment>',
     '',
     '<plan-format>',

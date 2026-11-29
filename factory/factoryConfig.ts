@@ -38,6 +38,8 @@ export type FactoryConfig = {
   /** Triage's model, and the spend after which Claude Code stops. */
   triageModel: string
   triageBudgetUsd: number
+  /** `/triage`'s AI disclaimer, which every comment triage makes opens with (`.claude/skills/triage/SKILL.md`). */
+  triageDisclaimer: string
 }
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -73,5 +75,6 @@ export function factoryConfig(env: Env = process.env): FactoryConfig {
     askCommits: number('ASK_COMMITS'),
     triageModel: text('TRIAGE_MODEL'),
     triageBudgetUsd: number('TRIAGE_BUDGET_USD'),
+    triageDisclaimer: text('TRIAGE_DISCLAIMER'),
   }
 }
