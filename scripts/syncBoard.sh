@@ -4,6 +4,8 @@
 #
 #   closed                                  -> Done
 #   open, with an open PR that closes it    -> In review
+#   open, a spec's ticket marked merged     -> Done: done as the Ticket lifecycle counts it, its `merged` comment
+#                                              (below), though it stays open until the spec's PR closes it
 #   open, labelled in-progress              -> In progress
 #   open, labelled ready-for-agent          -> Ready
 #   open, none of those                     -> Backlog, but only from a status one of the rules above set (work
@@ -95,6 +97,7 @@ rows=$(jq -rs --arg mark "$MARK" '
   | [.id, $c.number, $c.repository.nameWithOwner, (.status.name // ""),
      (if $c.state == "CLOSED" then "Done"
       elif ($prs | length) > 0 then "In review"
+      elif .merged != null then "Done"
       elif (.labels | index("in-progress")) then "In progress"
       elif (.labels | index("ready-for-agent")) then "Ready"
       elif (.status.name // "") | IN("Ready", "Backlog") then .status.name
