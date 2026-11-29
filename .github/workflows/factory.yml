@@ -1155,20 +1155,28 @@ jobs:
           node-version: ${{ env.NODE_MAJOR }}
       # Writes `issues`, the open issues carrying TRIAGE_LABEL that someone with the triage role or above vouched for,
       # oldest first: whoever added the label to each last, by its events, as an issue form's labels apply for anyone
-      # (ADR 0006). An issue no one vouched for is left as it is, with a notice. A role that can't be read is none.
+      # (ADR 0006), and whoever edited its title (a renamed event) or body (GraphQL's lastEditedAt) since, as the vouch
+      # covers the issue as it stood. An issue no one vouched for is left as it is, with a notice. A role that can't be
+      # read is none.
       - name: List the issues to triage
         id: batch
         if: steps.sender.outputs.allowed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           OPEN_JSON: ${{ runner.temp }}/open.json
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
           EVENTS_DIR: ${{ runner.temp }}/events
+          EDITS_DIR: ${{ runner.temp }}/edits
           ROLES_JSON: ${{ runner.temp }}/roles.json
         run: |
           gh api --paginate --slurp "repos/$REPO/issues?state=open&per_page=100" > "$OPEN_JSON"
-          mkdir -p "$EVENTS_DIR"
+          mkdir -p "$EVENTS_DIR" "$EDITS_DIR"
           for n in $(node factory/triageList.ts labelled); do
             gh api --paginate --slurp "repos/$REPO/issues/$n/events?per_page=100" > "$EVENTS_DIR/$n.json"
+            gh api graphql -F n="$n" -f o="$OWNER" -f r="$NAME" --jq .data.repository.issue -f query='
+              query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) {
+                issue(number: $n) { lastEditedAt editor { login } } } }' > "$EDITS_DIR/$n.json"
           done
           echo '{}' > "$ROLES_JSON"
           for login in $(node factory/triageList.ts labellers); do
@@ -1248,7 +1256,7 @@ jobs:
           tree="$RUNNER_TEMP/tree"
           echo "TREE=$tree" >> "$GITHUB_ENV"
           git clone --quiet -c core.hooksPath=/dev/null "$GITHUB_SERVER_URL/$REPO.git" "$tree"
-      - name: Triage the batch in the sandbox, and check the plan
+      - name: Triage the batch in the sandbox, and hand on the plan
         timeout-minutes: ${{ fromJSON(env.TRIAGE_AGENT_MINUTES) }}
         env:
           # reaches the agent only through factoryAgent()'s env, which Sandcastle hands bwrap
@@ -1297,6 +1305,7 @@ jobs:
       issues: write
     outputs:
       accepted: ${{ steps.check.outputs.accepted }}
+      refused: ${{ steps.check.outputs.refused }} # set by factory/triageCheck.ts itself, only on a refusal
       done: ${{ steps.done.outputs.issues }}
       undispatched: ${{ steps.done.outputs.undispatched }}
     steps:
@@ -1384,11 +1393,13 @@ jobs:
           DONE: ${{ needs.triage-apply.outputs.done }}
           UNDISPATCHED: ${{ needs.triage-apply.outputs.undispatched }}
           ACCEPTED: ${{ needs.triage-apply.outputs.accepted }}
+          REFUSED: ${{ needs.triage-apply.outputs.refused }}
           TRIAGE: ${{ needs.triage.result }}
           APPLY: ${{ needs.triage-apply.result }}
         run: |
           if [ "$APPLY" = failure ] && [ "$ACCEPTED" = true ]; then why="applying the plan stopped before this issue's writes were all made, so some may be missing."
-          elif [ "$APPLY" = failure ]; then why="the agent's plan was refused, so the factory wrote nothing to it. The run's log says why."
+          elif [ "$APPLY" = failure ] && [ "$REFUSED" = true ]; then why="the agent's plan was refused, so the factory wrote nothing to it. The run's log says why."
+          elif [ "$APPLY" = failure ]; then why="applying the plan failed before its check finished, so the factory wrote nothing to it. The run's log says why."
           elif [ "$TRIAGE" = failure ]; then why="the agent failed, or wrote no plan, so the factory wrote nothing to it. The run's log says why."
           else why="the run stopped before triaging it."
           fi

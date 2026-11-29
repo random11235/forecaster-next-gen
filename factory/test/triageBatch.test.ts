@@ -2,11 +2,13 @@ import { existsSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import {
   batchNumbers,
+  editorsSince,
   labelledNumbers,
   labeller,
   triageBatch,
   VOUCHING_ROLES,
   type BatchIssue,
+  type BodyEdit,
   type IssueEvent,
   type OpenIssue,
   type TriageBatch,
@@ -146,12 +148,27 @@ describe("the open issues the batch file lists beside it, as GitHub's REST API l
 })
 
 /** A `labeled` or `unlabeled` event as GitHub's REST API lists an issue's (`gh api repos/<o>/<r>/issues/<n>/events`). */
-const labelEvent = (event: 'labeled' | 'unlabeled', login: string, label = 'needs-triage'): IssueEvent => ({
+const labelEvent = (event: 'labeled' | 'unlabeled', login: string, label = 'needs-triage', minute = 0): IssueEvent => ({
   event,
   actor: { login, type: 'User' },
   label: { name: label, color: 'ededed' },
-  created_at: '2026-11-29T10:00:00Z',
+  created_at: `2026-11-29T10:${String(minute).padStart(2, '0')}:00Z`,
 })
+
+/** A title edit as the events list it. */
+const renamed = (login: string | null, minute: number): IssueEvent => ({
+  event: 'renamed',
+  actor: login === null ? null : { login, type: 'User' },
+  rename: { from: 'Old title', to: 'New title' },
+  created_at: `2026-11-29T10:${String(minute).padStart(2, '0')}:00Z`,
+})
+
+/** An issue's last body edit, as `gh api graphql` gives an issue's `lastEditedAt` and `editor`. */
+const bodyEdit = (login: string | null, minute: number): BodyEdit => ({
+  lastEditedAt: `2026-11-29T10:${String(minute).padStart(2, '0')}:00Z`,
+  editor: login === null ? null : { login },
+})
+const UNEDITED: BodyEdit = { lastEditedAt: null, editor: null }
 
 /** Each login's role, as `gh api repos/<o>/<r>/collaborators/<login>/permission --jq .role_name` gives it. */
 const ROLES = new Map([
@@ -192,6 +209,29 @@ describe('who last added the triage label to an issue, from its events oldest fi
     expect(labeller([labelEvent('labeled', 'owner', 'bug')], DEFAULTS)).toBeUndefined()
     expect(labeller([{ ...labelEvent('labeled', 'owner'), actor: null }], DEFAULTS)).toBeUndefined()
   })
+
+  test("goes by the events' times, not the order the API lists them in", () => {
+    expect(labeller([labelEvent('labeled', 'triager', 'needs-triage', 5), labelEvent('labeled', 'stranger', 'needs-triage', 1)], DEFAULTS)).toBe('triager')
+  })
+})
+
+describe('who edited an issue after the triage label was last added, from its events and its last body edit', () => {
+  test('are those who renamed it since, and who last edited its body since, a deleted account as null', () => {
+    const events = [renamed('stranger', 1), labelEvent('labeled', 'triager', 'needs-triage', 2), renamed('writer', 3), renamed(null, 4)]
+
+    expect(editorsSince(events, bodyEdit('reporter', 5), DEFAULTS)).toEqual(['writer', null, 'reporter'])
+  })
+
+  test('are no one when the edits came before the label, in time whatever the order listed', () => {
+    const events = [labelEvent('labeled', 'triager', 'needs-triage', 5), renamed('stranger', 1)]
+
+    expect(editorsSince(events, bodyEdit('stranger', 4), DEFAULTS)).toEqual([])
+    expect(editorsSince(events, UNEDITED, DEFAULTS)).toEqual([])
+  })
+
+  test("count an edit whose time doesn't parse as since", () => {
+    expect(editorsSince([labelEvent('labeled', 'triager')], { lastEditedAt: 'soon', editor: { login: 'stranger' } }, DEFAULTS)).toEqual(['stranger'])
+  })
 })
 
 // ADR 0006: an outsider's issue reaches no agent until a collaborator vouches for it by adding the label. A form's
@@ -205,7 +245,8 @@ describe('the open issues to triage, the labelled ones someone with the triage r
         login === null ? [] : [labelEvent('labeled', 'stranger'), labelEvent('labeled', login)],
       ]),
     )
-    return batchNumbers(open, DEFAULTS, events, ROLES)
+    const edits = new Map(Object.keys(labellers).map((number) => [Number(number), UNEDITED]))
+    return batchNumbers(open, DEFAULTS, events, edits, ROLES)
   }
 
   test('takes an issue whose triage label an admin, maintainer, writer or triager added last', () => {
@@ -217,7 +258,39 @@ describe('the open issues to triage, the labelled ones someone with the triage r
   })
 
   test('leaves out an issue whose events were not read', () => {
-    expect(batchNumbers([issue(3)], DEFAULTS, new Map(), ROLES)).toEqual([])
+    expect(batchNumbers([issue(3)], DEFAULTS, new Map(), new Map([[3, UNEDITED]]), ROLES)).toEqual([])
+  })
+
+  // After a collaborator vouches, the reporter could swap in other text: the vouch covers the issue as it stood then.
+  test('leaves out an issue whose title or body someone without the triage role edited after the vouch, or a deleted account did', () => {
+    const vouched = [labelEvent('labeled', 'triager', 'needs-triage', 2)]
+    const events = new Map([
+      [3, [...vouched, renamed('stranger', 3)]],
+      [4, vouched],
+      [5, [...vouched, renamed(null, 3)]],
+      [6, vouched],
+      [7, [renamed('stranger', 1), ...vouched, renamed('writer', 3)]],
+      [8, vouched],
+      [9, vouched],
+    ])
+    const edits = new Map([
+      [3, UNEDITED],
+      [4, bodyEdit('stranger', 3)],
+      [5, UNEDITED],
+      [6, bodyEdit(null, 3)],
+      [7, bodyEdit('stranger', 1)],
+      [8, bodyEdit('owner', 3)],
+    ])
+
+    expect(
+      batchNumbers(
+        [3, 4, 5, 6, 7, 8, 9].map((number) => issue(number)),
+        DEFAULTS,
+        events,
+        edits,
+        ROLES,
+      ),
+    ).toEqual([7, 8])
   })
 
   test('takes the roles the role check of whoever added the label takes', () => {

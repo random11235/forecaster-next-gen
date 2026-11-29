@@ -51,8 +51,20 @@ const isIssue = (issue: OpenIssue): boolean => issue.pull_request === undefined
 const isTriageNote = (comment: Authored, disclaimer: string): boolean =>
   byActionsBot(comment) && (comment.body ?? '').replace(/^(\s*<!--[\s\S]*?-->)*\s*/, '').startsWith(disclaimer)
 
-/** An event of an issue as GitHub's REST API lists them (`gh api repos/<o>/<r>/issues/<n>/events`): null for a deleted account. */
-export type IssueEvent = { event: string; actor: { login: string; type: string } | null; label?: { name: string; color: string }; created_at: string }
+/**
+ * An event of an issue as GitHub's REST API lists them (`gh api repos/<o>/<r>/issues/<n>/events`): null for a deleted
+ * account. A `renamed` one is a title edit.
+ */
+export type IssueEvent = {
+  event: string
+  actor: { login: string; type: string } | null
+  label?: { name: string; color: string }
+  rename?: { from: string; to: string }
+  created_at: string
+}
+
+/** An issue's last body edit, as `gh api graphql` gives its `lastEditedAt` and `editor`: both null if never edited. */
+export type BodyEdit = { lastEditedAt: string | null; editor: { login: string } | null }
 
 /**
  * The roles, as `gh api repos/<o>/<r>/collaborators/<login>/permission` names them in `role_name`, that may vouch for an
@@ -70,26 +82,53 @@ export const labelledNumbers = (open: readonly OpenIssue[], config: LabelConfig)
     .map(({ number }) => number)
     .sort((a, b) => a - b)
 
-/** Who last added the triage label to an issue, from its events oldest first, or undefined if no one did. */
-export const labeller = (events: readonly IssueEvent[], config: LabelConfig): string | undefined =>
-  events.filter(({ event, label }) => event === 'labeled' && label?.name === config.triageLabel).at(-1)?.actor?.login
+/** The last event that added the triage label, by the events' times rather than the order the API lists them in. */
+const vouchingEvent = (events: readonly IssueEvent[], config: LabelConfig): IssueEvent | undefined =>
+  events
+    .filter(({ event, label }) => event === 'labeled' && label?.name === config.triageLabel)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .at(-1)
+
+/** Who last added the triage label to an issue, from its events, or undefined if no one did. */
+export const labeller = (events: readonly IssueEvent[], config: LabelConfig): string | undefined => vouchingEvent(events, config)?.actor?.login
+
+/**
+ * Who edited an issue's title or body after the triage label was last added, null for a deleted account: whoever
+ * renamed it since, then whoever last edited its body since. GitHub keeps only the last body edit's editor.
+ */
+export const editorsSince = (events: readonly IssueEvent[], edit: BodyEdit, config: LabelConfig): (string | null)[] => {
+  const vouch = vouchingEvent(events, config)
+  if (vouch === undefined) return []
+  // Not "after", but "not before": a time that does not parse counts as since
+  const since = (time: string) => !(Date.parse(time) <= Date.parse(vouch.created_at))
+  const renamers = events.filter(({ event, created_at }) => event === 'renamed' && since(created_at)).map(({ actor }) => actor?.login ?? null)
+  const bodyEditor = edit.lastEditedAt !== null && since(edit.lastEditedAt) ? [edit.editor?.login ?? null] : []
+  return [...renamers, ...bodyEditor]
+}
 
 /**
  * The batch to triage: of the open issues carrying the triage label, oldest first, those whose label was last added by
- * someone with a vouching role. The label alone vouches for nothing, as an issue form's labels apply for any reporter.
- * `events` holds each labelled issue's events, oldest first, and `roles` each labeller's `role_name`.
+ * someone with a vouching role, and whose title and body no one else edited since. The label alone vouches for nothing,
+ * as an issue form's labels apply for any reporter, and the vouch covers the issue as it stood. `events` holds each
+ * labelled issue's events, `edits` its last body edit, and `roles` each labeller's and editor's `role_name`.
  */
 export const batchNumbers = (
   open: readonly OpenIssue[],
   config: LabelConfig,
   events: ReadonlyMap<number, readonly IssueEvent[]>,
+  edits: ReadonlyMap<number, BodyEdit>,
   roles: ReadonlyMap<string, string>,
-): number[] =>
-  labelledNumbers(open, config).filter((number) => {
-    const login = labeller(events.get(number) ?? [], config)
-    const role = login === undefined ? undefined : roles.get(login)
+): number[] => {
+  const vouches = (login: string | null | undefined) => {
+    const role = login ? roles.get(login) : undefined
     return VOUCHING_ROLES.some((each) => each === role)
+  }
+  return labelledNumbers(open, config).filter((number) => {
+    const issueEvents = events.get(number) ?? []
+    const edit = edits.get(number)
+    return edit !== undefined && vouches(labeller(issueEvents, config)) && editorsSince(issueEvents, edit, config).every(vouches)
   })
+}
 
 /**
  * The batch file's content, as JSON, and the agent's prompt, for the issues and each one's comments, oldest first as

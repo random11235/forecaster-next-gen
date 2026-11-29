@@ -3,10 +3,11 @@
 // plan and any write is the factory's code, whatever the agent's job did. It installs nothing, as the modules it runs
 // import only each other. PLAN is the plan the agent wrote, as the agent's job uploaded it, and ISSUES the batch, the
 // list job's issue numbers, oldest first. An accepted plan's writes go to OUT_DIR/steps.json as the apply job's steps
-// (factory/triageApply.ts); a refused plan, or none, writes no steps, names its reasons, and fails, so nothing is
+// (factory/triageApply.ts); a refused plan, or none, writes no steps, names its reasons, writes `refused=true` to the
+// step's outputs, so the park job can tell a refusal from a failure before the check, and fails, so nothing is
 // written.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { factoryConfig } from './factoryConfig.ts'
 import { applySteps } from './triageApply.ts'
@@ -39,5 +40,6 @@ if (checked.accepted) {
   console.log(`The plan for #${batch.join(', #')} is accepted.`)
 } else {
   for (const reason of checked.reasons) console.log(`::error::the plan is refused: ${reason}`)
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'refused=true\n')
   process.exitCode = 1
 }

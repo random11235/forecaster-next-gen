@@ -83,6 +83,21 @@ test("triage's check of whoever added the label takes the roles the batch's vouc
   expect(cases).toEqual([[...VOUCHING_ROLES].sort()])
 })
 
+// Apply can fail before its check runs (its checkout, Node or the plan's download), so park says a plan was refused only
+// when the check itself said so: factory/triageCheck.ts writes `refused=true` to its step's outputs
+test("triage's park says the plan was refused only when apply's check step said so", () => {
+  const factory = readFileSync(new URL('factory.yml', DIR), 'utf8')
+  const check = readFileSync(new URL('../triageCheck.ts', import.meta.url), 'utf8')
+  const park = job(factory, 'triage-park')
+
+  expect(check).toContain("appendFileSync(process.env.GITHUB_OUTPUT, 'refused=true\\n')")
+  expect(job(factory, 'triage-apply')).toContain('      refused: ${{ steps.check.outputs.refused }}')
+  expect(park).toContain('REFUSED: ${{ needs.triage-apply.outputs.refused }}')
+  const refusedReasons = park.split('\n').filter((line) => line.includes('was refused'))
+  expect(refusedReasons).toHaveLength(1)
+  expect(refusedReasons[0]).toContain('[ "$REFUSED" = true ]')
+})
+
 // GitHub shares no env between workflows, so the smoke test repeats the factory's Node and install, which it sets up as
 // the build does
 test('the smoke test installs the Node and runs the install command the config sets', () => {
