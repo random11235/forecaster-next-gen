@@ -8,7 +8,9 @@
 # is open already; once the owner merges it, `close` closes the spec and every ticket, takes ready-for-agent and
 # in-progress off them, and deletes spec/<n> (#339). A spec with no ticket to build is told why, in a comment, and so
 # is one whose chain stops. A spec's ticket labelled on its own, a closed issue and a ticket with an open PR are skipped
-# with a log line. Background, and the risks it answers (R1-R10): docs/research/sandcastle-factory.md.
+# with a log line. A workflow_dispatch naming an issue builds it as its label would (#364), so triage can start a build
+# (factory/factoryGate.ts): one without ready-for-agent is refused, in a comment, but a spec's chained run's.
+# Background, and the risks it answers (R1-R10): docs/research/sandcastle-factory.md.
 #
 # The jobs that write to GitHub (`tell`, `start`, `publish`, `park`, `close`, `reply`) use the job's own GITHUB_TOKEN,
 # raised to the write it needs in that job alone, and it expires when the job ends. They run none of the code an agent
@@ -47,10 +49,12 @@ on:
   workflow_run: # a question asked on a line of a PR's diff, named by factory-relay.yml
     workflows: [Factory relay]
     types: [completed]
-  workflow_dispatch: # a spec's next run, which publish starts once a ticket merges into spec/<n> (#338)
+  # An issue to build as its label would (#364): triage's, or a spec's next run, which publish starts once a ticket
+  # merges into spec/<n> (#338)
+  workflow_dispatch:
     inputs:
-      spec:
-        description: The spec whose next ticket to build
+      issue:
+        description: The issue to build, a spec or a ticket outside any spec, which must carry the trigger label
         required: true
         type: number
       hop:
@@ -64,7 +68,7 @@ permissions:
   issues: read
 
 env:
-  ISSUE: ${{ github.event.issue.number || inputs.spec }}
+  ISSUE: ${{ github.event.issue.number || inputs.issue }}
   HOP: ${{ inputs.hop || 0 }} # how many runs chained before this one: 0 for a label's (factory/factoryFrontier.ts)
   REPO: ${{ github.repository }}
   BASE: ${{ github.event.repository.default_branch }}
@@ -99,20 +103,20 @@ env:
 
 # One run per issue at a time, and so one per spec, whose run is the spec's own (its tickets are skipped when labelled
 # alone): a second label event waits for the first run and doesn't cancel it. Only the trigger label shares the group,
-# so another label someone adds by hand can't take the one pending place from a waiting `ready-for-agent`. A spec's
-# dispatched next run shares its spec's group, so it waits for the run that started it to finish.
-# Its label is TRIGGER_LABEL's.
+# so another label someone adds by hand can't take the one pending place from a waiting `ready-for-agent`. A dispatch
+# shares its issue's group, so a spec's next run waits for the run that started it to finish, and a dispatched ticket
+# for its label's run. Its label is TRIGGER_LABEL's.
 concurrency:
   group: >-
     factory-issue-${{ (github.event.label.name == 'ready-for-agent' && github.event.issue.number)
-    || (github.event_name == 'workflow_dispatch' && inputs.spec) || github.run_id }}
+    || (github.event_name == 'workflow_dispatch' && inputs.issue) || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   # A failed step fails this job. Once the labeller is known to have write access, `tell` says so on the labelled
   # issue, and parks nothing, a ticket outside any spec as well as a spec; before, nothing touches it. A ticket not to
-  # build ends the job with a notice; a spec with none, with `tell`'s comment. The jobs after take the ticket to build,
-  # its branch, and the spec it's in, if any, from here.
+  # build ends the job with a notice; a spec with none, and a dispatched issue without the trigger label, with `tell`'s
+  # comment. The jobs after take the ticket to build, its branch, and the spec it's in, if any, from here.
   gate:
     if: github.event.label.name == 'ready-for-agent' || github.event_name == 'workflow_dispatch' # TRIGGER_LABEL
     runs-on: ubuntu-24.04
@@ -127,11 +131,11 @@ jobs:
       branch: ${{ steps.pick.outputs.branch }}
       spec: ${{ steps.pick.outputs.spec }}
       propose: ${{ steps.pick.outputs.propose }}
-      say: ${{ steps.pick.outputs.say }}
+      say: ${{ steps.ticket.outputs.say || steps.pick.outputs.say }}
     steps:
       # A dispatch by github-actions[bot] is a job's GITHUB_TOKEN's, with actions: write, which only this repo's own
-      # workflows hold, publish's among them: a fork's PR gets a read-only token. Anyone else's dispatch is checked as a
-      # label is.
+      # workflows hold, publish's and triage's among them: a fork's PR gets a read-only token. Anyone else's dispatch is
+      # checked as a label is.
       - name: Check that whoever added the label, or started the run, has write access
         id: sender
         env:
@@ -151,49 +155,36 @@ jobs:
             admin | write) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "::notice::@$SENDER started the run but has $permission permission, not admin or write: nothing to build." ;;
           esac
+      # The gate's scripts run no code but the default branch's, and need nothing installed
+      - if: steps.sender.outputs.allowed == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - if: steps.sender.outputs.allowed == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_MAJOR }}
+      # Writes `kind` (spec or ticket) to build, or `say`, for `tell`'s comment, refusing a dispatched issue without the
+      # trigger label; a skipped one gets a notice (factory/factoryGate.ts). The factory's PRs for the ticket count
+      # whether or not their bodies link it.
       - name: Check that the issue is open, and a spec or a ticket outside any spec, with no open PR
         id: ticket
         if: steps.sender.outputs.allowed == 'true'
-        shell: bash # with pipefail, so a failed `gh pr list` fails the step, as a failed lookup does
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER: ${{ github.repository_owner }}
           NAME: ${{ github.event.repository.name }}
           EVENT: ${{ github.event_name }}
+          ISSUE_JSON: ${{ runner.temp }}/issue.json
+          PULLS_JSON: ${{ runner.temp }}/pulls.json
         run: |
-          found=$(gh api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
+          gh api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
             query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { issue(number: $n) {
-              state parent { number } subIssuesSummary { total }
-              closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { number } } } } }' \
-            --jq '.data.repository.issue | "\(.state) \(.parent.number // "none") \(.subIssuesSummary.total) \([.closedByPullRequestsReferences.nodes[].number | tostring] | join(","))"')
-          read -r state parent subs linked <<< "$found"
-          # a factory PR for this ticket, whether or not its body links the ticket
-          built=$(gh pr list --repo "$REPO" --state open --limit 500 --json number,headRefName \
-            | jq -r --arg prefix "agent/$ISSUE-" '[.[] | select(.headRefName | startswith($prefix)) | .number | tostring] | join(",")')
-          prs=$(printf '%s,%s' "$linked" "$built" | tr ',' '\n' | sed '/^$/d' | sort -un | sed 's/^/#/' | paste -sd' ' -)
-          if [ "$state" != OPEN ]; then
-            echo "::notice::#$ISSUE is closed: nothing to build."
-          elif [ "$parent" != none ]; then
-            echo "::notice::#$ISSUE is a ticket of #$parent: label the spec, #$parent, $TRIGGER_LABEL to build its next ticket."
-          elif [ "$subs" != 0 ]; then
-            echo "kind=spec" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT" = workflow_dispatch ]; then
-            echo "::notice::#$ISSUE isn't a spec: a dispatched run only builds a spec's next ticket."
-          elif [ -n "$prs" ]; then
-            echo "::notice::#$ISSUE already has an open PR ($prs): the factory doesn't open a second."
-          else
-            echo "kind=ticket" >> "$GITHUB_OUTPUT"
-          fi
-      # The frontier runs no code but the default branch's, and needs nothing installed
-      - if: steps.ticket.outputs.kind == 'spec'
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      - if: steps.ticket.outputs.kind == 'spec'
-        uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_MAJOR }}
+              number state parent { number } subIssuesSummary { total } labels(first: 50) { nodes { name } }
+              closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { number } } } } }' > "$ISSUE_JSON"
+          gh pr list --repo "$REPO" --state open --limit 500 --json number,headRefName > "$PULLS_JSON"
+          node factory/factoryAdmit.ts
       # Writes `action` (build, open-pr or stop), and `ticket` or `why`, stopping at the hop cap. A spec holds at most 100
       # sub-issues.
       - name: Pick the spec's next ticket
@@ -298,9 +289,9 @@ jobs:
           url=$(gh pr create --repo "$REPO" --base "$BASE" --head "spec/$ISSUE" --title="$title" --body-file "$OUT_DIR/body.md")
           echo "pr=$url" >> "$GITHUB_OUTPUT"
 
-  # Tells the labelled issue what came of the label, unless it's a ticket being built, which `start` tells: a spec,
-  # which ticket is being built, its PR to the default branch, or why there's neither; any issue, that checking it
-  # failed. The label comes off, as an epic's would: labelling it again, once the owner has seen to it, starts a run.
+  # Tells the labelled, or dispatched, issue what came of it, unless it's a ticket being built, which `start` tells: a
+  # spec, which ticket is being built, its PR to the default branch, or why there's neither; a dispatched issue without
+  # the trigger label, that it was refused; any issue, that checking it failed. The label comes off, as an epic's would: labelling it again, once the owner has seen to it, starts a run.
   # Nothing is parked here: a failed check, and a spec with nothing to build, are the owner's to see to.
   tell:
     needs: [gate, propose]
@@ -703,7 +694,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh workflow run factory.yml --repo "$REPO" --ref "$BASE" -f spec="$SPEC" -f hop="$((HOP + 1))"; then
+          if ! gh workflow run factory.yml --repo "$REPO" --ref "$BASE" -f issue="$SPEC" -f hop="$((HOP + 1))"; then
             echo "::warning::the spec's next run didn't start"
             gh issue comment "$SPEC" --repo "$REPO" --body "$MARK
           The factory stopped building this spec: #$TICKET merged into $BRANCH, but starting the spec's next run failed. Label the spec $TRIGGER_LABEL to build on. $RUN_URL" \
