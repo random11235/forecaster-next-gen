@@ -82,12 +82,15 @@ export const labelledNumbers = (open: readonly OpenIssue[], config: LabelConfig)
     .map(({ number }) => number)
     .sort((a, b) => a - b)
 
-/** The last event that added the triage label, by the events' times rather than the order the API lists them in. */
-const vouchingEvent = (events: readonly IssueEvent[], config: LabelConfig): IssueEvent | undefined =>
-  events
-    .filter(({ event, label }) => event === 'labeled' && label?.name === config.triageLabel)
-    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
-    .at(-1)
+/**
+ * The last event that added the triage label, by the events' times rather than the order the API lists them in, or
+ * undefined if none did. A time that doesn't parse leaves the order unknown, so it is none too: no vouch.
+ */
+const vouchingEvent = (events: readonly IssueEvent[], config: LabelConfig): IssueEvent | undefined => {
+  const added = events.filter(({ event, label }) => event === 'labeled' && label?.name === config.triageLabel)
+  if (added.some(({ created_at }) => Number.isNaN(Date.parse(created_at)))) return undefined
+  return added.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).at(-1)
+}
 
 /** Who last added the triage label to an issue, from its events, or undefined if no one did. */
 export const labeller = (events: readonly IssueEvent[], config: LabelConfig): string | undefined => vouchingEvent(events, config)?.actor?.login
@@ -99,8 +102,9 @@ export const labeller = (events: readonly IssueEvent[], config: LabelConfig): st
 export const editorsSince = (events: readonly IssueEvent[], edit: BodyEdit, config: LabelConfig): (string | null)[] => {
   const vouch = vouchingEvent(events, config)
   if (vouch === undefined) return []
-  // Not "after", but "not before": a time that does not parse counts as since
-  const since = (time: string) => !(Date.parse(time) <= Date.parse(vouch.created_at))
+  // Not "after", but "not before": the times are whole seconds, so one in the vouch's second, or one that doesn't
+  // parse, counts as since
+  const since = (time: string) => !(Date.parse(time) < Date.parse(vouch.created_at))
   const renamers = events.filter(({ event, created_at }) => event === 'renamed' && since(created_at)).map(({ actor }) => actor?.login ?? null)
   const bodyEditor = edit.lastEditedAt !== null && since(edit.lastEditedAt) ? [edit.editor?.login ?? null] : []
   return [...renamers, ...bodyEditor]

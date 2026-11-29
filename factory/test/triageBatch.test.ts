@@ -213,6 +213,13 @@ describe('who last added the triage label to an issue, from its events oldest fi
   test("goes by the events' times, not the order the API lists them in", () => {
     expect(labeller([labelEvent('labeled', 'triager', 'needs-triage', 5), labelEvent('labeled', 'stranger', 'needs-triage', 1)], DEFAULTS)).toBe('triager')
   })
+
+  test("is no one when a time of the label's adding doesn't parse, as its order can't be told", () => {
+    const unparsed = { ...labelEvent('labeled', 'stranger'), created_at: 'soon' }
+
+    expect(labeller([labelEvent('labeled', 'triager', 'needs-triage', 5), unparsed], DEFAULTS)).toBeUndefined()
+    expect(labeller([unparsed, labelEvent('labeled', 'triager', 'needs-triage', 5)], DEFAULTS)).toBeUndefined()
+  })
 })
 
 describe('who edited an issue after the triage label was last added, from its events and its last body edit', () => {
@@ -227,6 +234,15 @@ describe('who edited an issue after the triage label was last added, from its ev
 
     expect(editorsSince(events, bodyEdit('stranger', 4), DEFAULTS)).toEqual([])
     expect(editorsSince(events, UNEDITED, DEFAULTS)).toEqual([])
+  })
+
+  // REST's and GraphQL's times are whole seconds, so an edit in the vouch's second may have come after it
+  test('count a rename in the same second as the label as since', () => {
+    expect(editorsSince([labelEvent('labeled', 'triager', 'needs-triage', 2), renamed('stranger', 2)], UNEDITED, DEFAULTS)).toEqual(['stranger'])
+  })
+
+  test('count a body edit in the same second as the label as since', () => {
+    expect(editorsSince([labelEvent('labeled', 'triager', 'needs-triage', 2)], bodyEdit('stranger', 2), DEFAULTS)).toEqual(['stranger'])
   })
 
   test("count an edit whose time doesn't parse as since", () => {
