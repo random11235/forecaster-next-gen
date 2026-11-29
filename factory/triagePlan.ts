@@ -81,7 +81,8 @@ const refused = (reasons: readonly string[]): Checked => ({ accepted: false, rea
 
 function writesFor(entry: PlannedIssue, byNumber: ReadonlyMap<number, PlannedIssue>, config: TriageConfig): Write[] {
   const stateLabel = (state: State): StateLabel => (state === 'already-implemented' ? 'wontfix' : state === 'ready-for-agent' ? config.triggerLabel : state)
-  const commentBody = (comment: string, brief: boolean): string => [TRIAGE_DISCLAIMER, ...(brief ? [config.briefMark] : []), comment.trim()].join('\n\n')
+  // The brief mark opens the comment, as factory/factoryTrust.ts's triageBrief reads it; hidden, it leaves the disclaimer first
+  const commentBody = (comment: string, brief: boolean): string => [...(brief ? [config.briefMark] : []), TRIAGE_DISCLAIMER, comment.trim()].join('\n\n')
   const issue = entry.number
   if (entry.duplicate_of !== undefined) {
     const survivor = byNumber.get(entry.duplicate_of)

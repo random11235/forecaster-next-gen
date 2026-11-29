@@ -82,9 +82,11 @@ test("the jobs that open and close a spec's PR to the default branch hold only t
 })
 
 // Triage (#365) reads every open issue the triage label names, so its agent's job may write nothing: the list job only
-// reads, and the jobs that write to issues run no agent and nothing it wrote
-test("triage's agent runs in a job that can write nothing, and the jobs around it write only to issues", () => {
+// reads, and the jobs that write to issues run no agent and nothing it wrote. Apply also starts each ready-for-agent
+// issue's build (#366), with a dispatch, the one event its GITHUB_TOKEN may start a workflow with
+test("triage's agent runs in a job that can write nothing, and the jobs around it write only to issues, and start builds", () => {
   expect(factoryJob('triage-list')).toEqual(['contents: read', 'issues: read'])
   expect(factoryJob('triage')).toEqual(['contents: read'])
-  for (const job of ['triage-start', 'triage-apply', 'triage-park']) expect([job, factoryJob(job)]).toEqual([job, ['issues: write']])
+  for (const job of ['triage-start', 'triage-park']) expect([job, factoryJob(job)]).toEqual([job, ['issues: write']])
+  expect(factoryJob('triage-apply')).toEqual(['actions: write', 'issues: write'])
 })

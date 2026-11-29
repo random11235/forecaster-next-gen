@@ -49,12 +49,39 @@ describe("what the apply job does, step by step, for an accepted plan's writes",
     ])
   })
 
-  test("leaves a ready-for-agent issue's build undispatched, but marks the issue done", () => {
+  test("dispatches a ready-for-agent issue's build after its labels, before the issue is done", () => {
     const writes: Write[] = [
       { kind: 'comment', issue: 7, body: 'a' },
+      { kind: 'labels', issue: 7, category: 'bug', state: 'ready-for-agent' },
       { kind: 'dispatch', issue: 7 },
     ]
 
-    expect(applySteps(writes, DEFAULTS).map(({ kind }) => kind)).toEqual(['comment', 'done'])
+    expect(applySteps(writes, DEFAULTS).map(({ kind, issue }) => `${kind} #${issue}`)).toEqual(['comment #7', 'labels #7', 'dispatch #7', 'done #7'])
+  })
+
+  test('dispatches one build for each ready-for-agent issue, and none for an issue in any other state', () => {
+    const writes: Write[] = [
+      { kind: 'comment', issue: 3, body: 'a' },
+      { kind: 'labels', issue: 3, category: 'bug', state: 'ready-for-agent' },
+      { kind: 'dispatch', issue: 3 },
+      { kind: 'comment', issue: 4, body: 'b' },
+      { kind: 'labels', issue: 4, category: 'enhancement', state: 'ready-for-human' },
+      { kind: 'comment', issue: 5, body: 'c' },
+      { kind: 'labels', issue: 5, category: 'bug', state: 'needs-info' },
+      { kind: 'comment', issue: 6, body: 'd' },
+      { kind: 'labels', issue: 6, category: 'enhancement', state: 'wontfix' },
+      { kind: 'close-as-implemented', issue: 6 },
+      { kind: 'comment', issue: 8, body: 'e' },
+      { kind: 'labels', issue: 8, category: 'bug', state: 'ready-for-agent' },
+      { kind: 'dispatch', issue: 8 },
+      { kind: 'comment', issue: 9, body: 'f' },
+      { kind: 'labels', issue: 9, category: 'bug', state: 'ready-for-agent' },
+      { kind: 'close-as-duplicate', issue: 9, of: 3 },
+    ]
+
+    expect(applySteps(writes, DEFAULTS).filter(({ kind }) => kind === 'dispatch')).toEqual([
+      { kind: 'dispatch', issue: 3 },
+      { kind: 'dispatch', issue: 8 },
+    ])
   })
 })

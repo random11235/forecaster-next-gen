@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { workflowEnv } from './workflowConfig.ts'
+import { applySteps } from '../triageApply.ts'
+import type { Write } from '../triagePlan.ts'
+import { DEFAULTS, workflowEnv } from './workflowConfig.ts'
 
 const DIR = new URL('../../.github/workflows/', import.meta.url)
 
@@ -57,4 +59,30 @@ test('factory.yml names a label outside its config only where it cannot read the
   const named = [env.TRIGGER_LABEL, env.IN_PROGRESS_LABEL, env.TRIAGE_LABEL, `\`${env.PARKED_LABEL}\``, `'${env.PARKED_LABEL}'`, `"${env.PARKED_LABEL}"`]
 
   expect(code.filter((line) => named.some((label) => line.includes(label ?? '')))).toEqual([])
+})
+
+// triage-apply runs factory/triageApply.ts's steps as data, one shell case for each kind: a kind it lacks would fail
+// the job, and parking would follow, at the first such step of a real run
+test("triage's apply job makes each kind of step triage writes, and the park job tells a build that didn't start", () => {
+  const writes: Write[] = [
+    { kind: 'comment', issue: 1, body: 'a' },
+    { kind: 'labels', issue: 1, category: 'bug', state: 'ready-for-agent' },
+    { kind: 'dispatch', issue: 1 },
+    { kind: 'comment', issue: 2, body: 'b' },
+    { kind: 'labels', issue: 2, category: 'bug', state: 'wontfix' },
+    { kind: 'close-as-duplicate', issue: 2, of: 1 },
+  ]
+  const kinds = [...new Set(applySteps(writes, DEFAULTS).map(({ kind }) => kind))].sort()
+  const factory = readFileSync(new URL('factory.yml', DIR), 'utf8')
+  const job = (name: string) => {
+    const lines = factory.split('\n')
+    const start = lines.indexOf(`  ${name}:`)
+    const end = lines.findIndex((line, at) => at > start && /^ {2}[a-z-]+:/.test(line))
+    return lines.slice(start, end === -1 ? undefined : end).join('\n')
+  }
+  const cases = [...job('triage-apply').matchAll(/^ {14}([a-z]+)\)/gm)].map(([, kind]) => kind).sort()
+
+  expect(cases).toEqual(kinds)
+  expect(job('triage-apply')).toContain('undispatched: ${{ steps.done.outputs.undispatched }}')
+  expect(job('triage-park')).toContain('UNDISPATCHED: ${{ needs.triage-apply.outputs.undispatched }}')
 })

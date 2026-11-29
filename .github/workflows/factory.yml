@@ -1113,8 +1113,8 @@ jobs:
   # the prompt (factory/triageList.ts); `triage-start` takes the label off them and comments the run link, so adding it
   # again queues the next run; `triage` runs the agent in the sandbox, with no write and no GitHub token in reach, and
   # checks its plan outside the sandbox (factory/triageRun.ts); `triage-apply`, with no checkout and no agent, makes the
-  # accepted plan's writes, checked against the digest `triage` took; `triage-park` parks every issue apply didn't
-  # finish. A refused plan fails `triage`, so nothing is written but the park. Issue text reaches the steps only as
+  # accepted plan's writes, checked against the digest `triage` took, and starts each ready-for-agent issue's build
+  # (#366); `triage-park` parks every issue apply didn't finish. A refused plan fails `triage`, so nothing is written but the park. Issue text reaches the steps only as
   # files; the outputs carry issue numbers alone.
   triage-list:
     if: github.event.label.name == 'needs-triage' # TRIAGE_LABEL
@@ -1267,14 +1267,19 @@ jobs:
 
   # Makes the accepted plan's writes in order (factory/triageApply.ts), each to an issue in the batch, and records each
   # issue whose writes are all made, so `triage-park` parks only the rest. It runs nothing `triage` made: it reads the
-  # steps as data, checked against the digest. A ready-for-agent issue's build isn't started here yet (#366).
+  # steps as data, checked against the digest. A ready-for-agent issue's last write starts its build (#366), a
+  # workflow_dispatch, the one event GITHUB_TOKEN may start a workflow with, which the gate takes as the factory's. A
+  # dispatch that fails stops nothing: the other issues' writes go on, that issue alone isn't done, and the job fails
+  # at the end, so `triage-park` parks it, saying its build didn't start.
   triage-apply:
     needs: [triage-list, triage]
     runs-on: ubuntu-24.04
     permissions:
+      actions: write # the builds' dispatches
       issues: write
     outputs:
       done: ${{ steps.done.outputs.issues }}
+      undispatched: ${{ steps.done.outputs.undispatched }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -1299,6 +1304,7 @@ jobs:
             fi
           done
           : > "$RUNNER_TEMP/done"
+          : > "$RUNNER_TEMP/undispatched"
           count=$(jq length "$steps")
           for ((i = 0; i < count; i++)); do
             step=$(jq -c ".[$i]" "$steps")
@@ -1318,16 +1324,26 @@ jobs:
                 # adding a label the repo lacks makes it
                 jq '{labels: .add}' <<< "$step" | gh api "repos/$REPO/issues/$n/labels" --input - --silent ;;
               close) gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=not_planned --silent ;;
-              done) echo "$n" >> "$RUNNER_TEMP/done" ;;
+              dispatch)
+                if ! gh workflow run factory.yml --repo "$REPO" --ref "$BASE" -f issue="$n"; then
+                  echo "::error::#$n's build didn't start"
+                  echo "$n" >> "$RUNNER_TEMP/undispatched"
+                fi ;;
+              done) if ! grep -qxF "$n" "$RUNNER_TEMP/undispatched"; then echo "$n" >> "$RUNNER_TEMP/done"; fi ;;
               *) echo "::error::step $i is of an unknown kind"; exit 1 ;;
             esac
           done
-      - name: Record the issues whose writes are all made
+          if [ -s "$RUNNER_TEMP/undispatched" ]; then exit 1; fi
+      - name: Record the issues whose writes are all made, and those whose build didn't start
         id: done
         if: always()
-        run: if [ -f "$RUNNER_TEMP/done" ]; then echo "issues=$(tr '\n' ' ' < "$RUNNER_TEMP/done")" >> "$GITHUB_OUTPUT"; fi
+        run: |
+          for list in done undispatched; do
+            if [ -f "$RUNNER_TEMP/$list" ]; then echo "$list=$(tr '\n' ' ' < "$RUNNER_TEMP/$list")" >> "$GITHUB_OUTPUT"; fi
+          done
 
-  # Re-adding TRIAGE_LABEL retries a parked issue; parking writes nothing else, so the issue keeps its labels
+  # Re-adding TRIAGE_LABEL retries a parked issue; parking writes nothing else, so the issue keeps its labels. An issue
+  # whose build didn't start keeps its comment and labels too, and can also be built by dispatching it by hand.
   triage-park:
     needs: [triage-list, triage-start, triage, triage-apply]
     if: always() && needs.triage-list.outputs.issues != '' && needs.triage-apply.result != 'success'
@@ -1341,6 +1357,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUES: ${{ needs.triage-list.outputs.issues }}
           DONE: ${{ needs.triage-apply.outputs.done }}
+          UNDISPATCHED: ${{ needs.triage-apply.outputs.undispatched }}
           TRIAGE: ${{ needs.triage.result }}
           APPLY: ${{ needs.triage-apply.result }}
         run: |
@@ -1351,10 +1368,16 @@ jobs:
           failed=0
           for n in $ISSUES; do
             if [[ " $DONE " == *" $n "* ]]; then continue; fi
+            retry="Add \`$TRIAGE_LABEL\` again to retry."
+            if [[ " $UNDISPATCHED " == *" $n "* ]]; then
+              said="Triage parked this issue: it's triaged, with its comment and labels written, but starting its build failed."
+              retry="$retry Or build it as triaged: \`gh workflow run factory.yml -f issue=$n\`."
+            else said="Triage parked this issue: $why"
+            fi
             # adding a label the repo lacks makes it
             if ! gh api "repos/$REPO/issues/$n/labels" -f "labels[]=$PARKED_LABEL" --silent \
               || ! gh issue comment "$n" --repo "$REPO" --body "$MARK
-          Triage parked this issue: $why Add \`$TRIAGE_LABEL\` again to retry. $RUN_URL"; then
+          $said $retry $RUN_URL"; then
               echo "::error::Couldn't park #$n."
               failed=1
             fi
