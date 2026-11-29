@@ -80,3 +80,11 @@ test("the jobs that open and close a spec's PR to the default branch hold only t
   expect(factoryJob('propose')).toEqual(['contents: read', 'issues: read', 'pull-requests: read'])
   expect(factoryJob('close')).toEqual(['actions: write', 'contents: write', 'issues: write'])
 })
+
+// Triage (#365) reads every open issue the triage label names, so its agent's job may write nothing: the list job only
+// reads, and the jobs that write to issues run no agent and nothing it wrote
+test("triage's agent runs in a job that can write nothing, and the jobs around it write only to issues", () => {
+  expect(factoryJob('triage-list')).toEqual(['contents: read', 'issues: read'])
+  expect(factoryJob('triage')).toEqual(['contents: read'])
+  for (const job of ['triage-start', 'triage-apply', 'triage-park']) expect([job, factoryJob(job)]).toEqual([job, ['issues: write']])
+})
