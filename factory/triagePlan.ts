@@ -44,6 +44,10 @@ export type TriageConfig = Pick<FactoryConfig, 'mark' | 'briefMark' | 'triggerLa
 /** A state label the apply job sets, replacing the issue's last one: a state's own name, `wontfix`, or the trigger label. */
 export type StateLabel = string
 
+/** A state's label: `already-implemented`'s is `wontfix`, `ready-for-agent`'s the trigger label, and any other its own name. */
+export const stateLabel = (state: State, config: Pick<FactoryConfig, 'triggerLabel'>): StateLabel =>
+  state === 'already-implemented' ? 'wontfix' : state === 'ready-for-agent' ? config.triggerLabel : state
+
 export type Write =
   | { kind: 'comment'; issue: number; body: string }
   | { kind: 'labels'; issue: number; category: Category; state: StateLabel }
@@ -80,7 +84,6 @@ export function checkPlan(batch: readonly number[], plan: unknown, config: Triag
 const refused = (reasons: readonly string[]): Checked => ({ accepted: false, reasons })
 
 function writesFor(entry: PlannedIssue, byNumber: ReadonlyMap<number, PlannedIssue>, config: TriageConfig): Write[] {
-  const stateLabel = (state: State): StateLabel => (state === 'already-implemented' ? 'wontfix' : state === 'ready-for-agent' ? config.triggerLabel : state)
   // The brief mark opens the comment, as factory/factoryTrust.ts's triageBrief reads it; hidden, it leaves the disclaimer first
   const commentBody = (comment: string, brief: boolean): string => [...(brief ? [config.briefMark] : []), TRIAGE_DISCLAIMER, comment.trim()].join('\n\n')
   const issue = entry.number
@@ -89,14 +92,14 @@ function writesFor(entry: PlannedIssue, byNumber: ReadonlyMap<number, PlannedIss
     if (survivor?.duplicate_of !== undefined || !survivor) throw new Error(`#${issue}'s survivor wasn't checked`)
     return [
       { kind: 'comment', issue, body: `${commentBody(entry.comment, false)}\n\nDuplicate of #${survivor.number}` },
-      { kind: 'labels', issue, category: survivor.category, state: stateLabel(survivor.state) },
+      { kind: 'labels', issue, category: survivor.category, state: stateLabel(survivor.state, config) },
       { kind: 'close-as-duplicate', issue, of: survivor.number },
     ]
   }
   const brief = entry.state === 'ready-for-agent' || entry.state === 'ready-for-human'
   const writes: Write[] = [
     { kind: 'comment', issue, body: commentBody(entry.comment, brief) },
-    { kind: 'labels', issue, category: entry.category, state: stateLabel(entry.state) },
+    { kind: 'labels', issue, category: entry.category, state: stateLabel(entry.state, config) },
   ]
   if (entry.state === 'already-implemented') writes.push({ kind: 'close-as-implemented', issue })
   if (entry.state === 'ready-for-agent') writes.push({ kind: 'dispatch', issue })
