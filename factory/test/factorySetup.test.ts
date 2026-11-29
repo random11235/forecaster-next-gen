@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { applySteps } from '../triageApply.ts'
+import { VOUCHING_ROLES } from '../triageBatch.ts'
 import type { Write } from '../triagePlan.ts'
 import { DEFAULTS, workflowEnv } from './workflowConfig.ts'
 
@@ -66,6 +67,20 @@ test("triage's own comments open with the factory's mark and /triage's AI discla
     expect([name, bodies.length]).toEqual([name, 1])
     expect([name, disclaimed.length]).toEqual([name, bodies.length])
   }
+})
+
+// triage-list's first step checks, before any checkout, whoever added the label, in the shell; the batch checks whoever
+// last added it to each issue (factory/triageBatch.ts): one set of roles for both
+test("triage's check of whoever added the label takes the roles the batch's vouching takes", () => {
+  const list = job(readFileSync(new URL('factory.yml', DIR), 'utf8'), 'triage-list')
+  const cases = [...list.matchAll(/^ {12}([a-z |]+)\) /gm)].map(([, roles]) =>
+    (roles ?? '')
+      .split('|')
+      .map((role) => role.trim())
+      .sort(),
+  )
+
+  expect(cases).toEqual([[...VOUCHING_ROLES].sort()])
 })
 
 // GitHub shares no env between workflows, so the smoke test repeats the factory's Node and install, which it sets up as

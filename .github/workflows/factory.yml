@@ -1111,7 +1111,7 @@ jobs:
           fi
 
   # Triage (#365, ADR 0006): adding TRIAGE_LABEL to an issue, by someone with the triage role or above, triages every
-  # open issue carrying it, as one batch. `triage-list` reads them with a read-only token and writes the batch file and
+  # open issue carrying it that someone with that role added it to last, as one batch. `triage-list` reads them with a read-only token and writes the batch file and
   # the prompt (factory/triageList.ts); `triage-start` takes the label off them and comments the run link, so adding it
   # again queues the next run; `triage` runs the agent in the sandbox, with no write and no GitHub token in reach, and
   # checks its plan outside the sandbox (factory/triageRun.ts); `triage-apply`, with no checkout and no agent, makes the
@@ -1152,15 +1152,30 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_MAJOR }}
-      # Writes `issues`, the open issues carrying TRIAGE_LABEL, oldest first
+      # Writes `issues`, the open issues carrying TRIAGE_LABEL that someone with the triage role or above vouched for,
+      # oldest first: whoever added the label to each last, by its events, as an issue form's labels apply for anyone
+      # (ADR 0006). An issue no one vouched for is left as it is, with a notice. A role that can't be read is none.
       - name: List the issues to triage
         id: batch
         if: steps.sender.outputs.allowed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           OPEN_JSON: ${{ runner.temp }}/open.json
+          EVENTS_DIR: ${{ runner.temp }}/events
+          ROLES_JSON: ${{ runner.temp }}/roles.json
         run: |
           gh api --paginate --slurp "repos/$REPO/issues?state=open&per_page=100" > "$OPEN_JSON"
+          mkdir -p "$EVENTS_DIR"
+          for n in $(node factory/triageList.ts labelled); do
+            gh api --paginate --slurp "repos/$REPO/issues/$n/events?per_page=100" > "$EVENTS_DIR/$n.json"
+          done
+          echo '{}' > "$ROLES_JSON"
+          for login in $(node factory/triageList.ts labellers); do
+            if role=$(gh api "repos/$REPO/collaborators/$login/permission" --jq .role_name); then
+              jq --arg login "$login" --arg role "$role" '.[$login] = $role' "$ROLES_JSON" > "$ROLES_JSON.next"
+              mv "$ROLES_JSON.next" "$ROLES_JSON"
+            fi
+          done
           node factory/triageList.ts batch
       - name: Write the batch file and the prompt
         if: steps.batch.outputs.issues != ''

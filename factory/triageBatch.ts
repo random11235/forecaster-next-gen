@@ -51,12 +51,45 @@ const isIssue = (issue: OpenIssue): boolean => issue.pull_request === undefined
 const isTriageNote = (comment: Authored, disclaimer: string): boolean =>
   byActionsBot(comment) && (comment.body ?? '').replace(/^(\s*<!--[\s\S]*?-->)*\s*/, '').startsWith(disclaimer)
 
-/** The open issues, not pull requests, that carry the triage label, oldest first: the batch to triage. */
-export const batchNumbers = (open: readonly OpenIssue[], config: Pick<FactoryConfig, 'triageLabel'>): number[] =>
+/** An event of an issue as GitHub's REST API lists them (`gh api repos/<o>/<r>/issues/<n>/events`): null for a deleted account. */
+export type IssueEvent = { event: string; actor: { login: string; type: string } | null; label?: { name: string; color: string }; created_at: string }
+
+/**
+ * The roles, as `gh api repos/<o>/<r>/collaborators/<login>/permission` names them in `role_name`, that may vouch for an
+ * issue by adding the triage label (ADR 0006): the triage role and above. factory.yml's check of whoever added the
+ * label takes the same ones (factory/test/factorySetup.test.ts).
+ */
+export const VOUCHING_ROLES = ['admin', 'maintain', 'write', 'triage'] as const
+
+type LabelConfig = Pick<FactoryConfig, 'triageLabel'>
+
+/** The open issues, not pull requests, that carry the triage label, oldest first, whoever added it. */
+export const labelledNumbers = (open: readonly OpenIssue[], config: LabelConfig): number[] =>
   open
     .filter((issue) => isIssue(issue) && issue.labels.some(({ name }) => name === config.triageLabel))
     .map(({ number }) => number)
     .sort((a, b) => a - b)
+
+/** Who last added the triage label to an issue, from its events oldest first, or undefined if no one did. */
+export const labeller = (events: readonly IssueEvent[], config: LabelConfig): string | undefined =>
+  events.filter(({ event, label }) => event === 'labeled' && label?.name === config.triageLabel).at(-1)?.actor?.login
+
+/**
+ * The batch to triage: of the open issues carrying the triage label, oldest first, those whose label was last added by
+ * someone with a vouching role. The label alone vouches for nothing, as an issue form's labels apply for any reporter.
+ * `events` holds each labelled issue's events, oldest first, and `roles` each labeller's `role_name`.
+ */
+export const batchNumbers = (
+  open: readonly OpenIssue[],
+  config: LabelConfig,
+  events: ReadonlyMap<number, readonly IssueEvent[]>,
+  roles: ReadonlyMap<string, string>,
+): number[] =>
+  labelledNumbers(open, config).filter((number) => {
+    const login = labeller(events.get(number) ?? [], config)
+    const role = login === undefined ? undefined : roles.get(login)
+    return VOUCHING_ROLES.some((each) => each === role)
+  })
 
 /**
  * The batch file's content, as JSON, and the agent's prompt, for the issues and each one's comments, oldest first as

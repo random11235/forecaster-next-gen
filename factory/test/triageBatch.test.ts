@@ -1,6 +1,16 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { batchNumbers, triageBatch, type BatchIssue, type OpenIssue, type TriageBatch } from '../triageBatch.ts'
+import {
+  batchNumbers,
+  labelledNumbers,
+  labeller,
+  triageBatch,
+  VOUCHING_ROLES,
+  type BatchIssue,
+  type IssueEvent,
+  type OpenIssue,
+  type TriageBatch,
+} from '../triageBatch.ts'
 import type { Association, Authored } from '../factoryTrust.ts'
 import { DEFAULTS } from './workflowConfig.ts'
 
@@ -135,8 +145,25 @@ describe("the open issues the batch file lists beside it, as GitHub's REST API l
   })
 })
 
-describe("the open issues to triage, from the repo's open issues as GitHub's REST API lists them", () => {
-  test('are the issues carrying the triage label, oldest first, but pull requests', () => {
+/** A `labeled` or `unlabeled` event as GitHub's REST API lists an issue's (`gh api repos/<o>/<r>/issues/<n>/events`). */
+const labelEvent = (event: 'labeled' | 'unlabeled', login: string, label = 'needs-triage'): IssueEvent => ({
+  event,
+  actor: { login, type: 'User' },
+  label: { name: label, color: 'ededed' },
+  created_at: '2026-11-29T10:00:00Z',
+})
+
+/** Each login's role, as `gh api repos/<o>/<r>/collaborators/<login>/permission --jq .role_name` gives it. */
+const ROLES = new Map([
+  ['owner', 'admin'],
+  ['keeper', 'maintain'],
+  ['writer', 'write'],
+  ['triager', 'triage'],
+  ['stranger', 'read'],
+])
+
+describe("the open issues carrying the triage label, from the repo's open issues as GitHub's REST API lists them", () => {
+  test('are those issues, oldest first, but pull requests', () => {
     const open: OpenIssue[] = [
       issue(12),
       issue(3),
@@ -144,7 +171,57 @@ describe("the open issues to triage, from the repo's open issues as GitHub's RES
       { ...issue(9), pull_request: { url: 'https://api.github.com/repos/o/r/pulls/9' } },
     ]
 
-    expect(batchNumbers(open, DEFAULTS)).toEqual([3, 12])
+    expect(labelledNumbers(open, DEFAULTS)).toEqual([3, 12])
+  })
+})
+
+describe('who last added the triage label to an issue, from its events oldest first', () => {
+  test("is the newest labeled event's actor for the triage label, whatever came after for other labels", () => {
+    const events = [
+      labelEvent('labeled', 'stranger'),
+      labelEvent('unlabeled', 'owner'),
+      labelEvent('labeled', 'triager'),
+      labelEvent('labeled', 'stranger', 'bug'),
+      { event: 'commented', actor: { login: 'stranger', type: 'User' }, created_at: '2026-11-29T11:00:00Z' },
+    ] satisfies IssueEvent[]
+
+    expect(labeller(events, DEFAULTS)).toBe('triager')
+  })
+
+  test('is no one when the label was never added, or by a deleted account', () => {
+    expect(labeller([labelEvent('labeled', 'owner', 'bug')], DEFAULTS)).toBeUndefined()
+    expect(labeller([{ ...labelEvent('labeled', 'owner'), actor: null }], DEFAULTS)).toBeUndefined()
+  })
+})
+
+// ADR 0006: an outsider's issue reaches no agent until a collaborator vouches for it by adding the label. A form's
+// labels apply for any reporter, so the label alone vouches for nothing: who added it last must have the triage role
+describe('the open issues to triage, the labelled ones someone with the triage role or above vouched for', () => {
+  const batch = (labellers: Record<number, string | null>) => {
+    const open = Object.keys(labellers).map((number) => issue(Number(number)))
+    const events = new Map(
+      Object.entries(labellers).map(([number, login]) => [
+        Number(number),
+        login === null ? [] : [labelEvent('labeled', 'stranger'), labelEvent('labeled', login)],
+      ]),
+    )
+    return batchNumbers(open, DEFAULTS, events, ROLES)
+  }
+
+  test('takes an issue whose triage label an admin, maintainer, writer or triager added last', () => {
+    expect(batch({ 3: 'owner', 4: 'keeper', 5: 'writer', 6: 'triager' })).toEqual([3, 4, 5, 6])
+  })
+
+  test('leaves out one a reader added, its form or anyone else, one with no role read, and one with no labeled event', () => {
+    expect(batch({ 3: 'stranger', 4: 'ghost', 5: null, 6: 'owner' })).toEqual([6])
+  })
+
+  test('leaves out an issue whose events were not read', () => {
+    expect(batchNumbers([issue(3)], DEFAULTS, new Map(), ROLES)).toEqual([])
+  })
+
+  test('takes the roles the role check of whoever added the label takes', () => {
+    expect([...VOUCHING_ROLES].sort()).toEqual(['admin', 'maintain', 'triage', 'write'])
   })
 })
 
