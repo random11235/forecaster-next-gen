@@ -128,6 +128,7 @@ jobs:
       allowed: ${{ steps.sender.outputs.allowed }}
       go: ${{ steps.pick.outputs.go }}
       ticket: ${{ steps.pick.outputs.ticket }}
+      title: ${{ steps.ticket.outputs.title }} # a ticket outside any spec's, which its PR takes
       branch: ${{ steps.pick.outputs.branch }}
       spec: ${{ steps.pick.outputs.spec }}
       propose: ${{ steps.pick.outputs.propose }}
@@ -165,9 +166,9 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_MAJOR }}
-      # Writes `kind` (spec or ticket) to build, or `say`, for `tell`'s comment, refusing a dispatched issue without the
-      # trigger label; a skipped one gets a notice (factory/factoryGate.ts). The factory's PRs for the ticket count
-      # whether or not their bodies link it.
+      # Writes `kind` (spec or ticket, with its `title`) to build, or `say`, for `tell`'s comment, refusing a dispatched
+      # issue without the trigger label; a skipped one gets a notice (factory/factoryGate.ts). The factory's PRs for the
+      # ticket count whether or not their bodies link it.
       - name: Check that the issue is open, and a spec or a ticket outside any spec, with no open PR
         id: ticket
         if: steps.sender.outputs.allowed == 'true'
@@ -181,7 +182,7 @@ jobs:
         run: |
           gh api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
             query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { issue(number: $n) {
-              number state parent { number } subIssuesSummary { total } labels(first: 50) { nodes { name } }
+              number title state parent { number } subIssuesSummary { total } labels(first: 50) { nodes { name } }
               closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { number } } } } }' > "$ISSUE_JSON"
           gh pr list --repo "$REPO" --state open --limit 500 --json number,headRefName > "$PULLS_JSON"
           node factory/factoryAdmit.ts
@@ -657,7 +658,7 @@ jobs:
         if: needs.gate.outputs.spec == ''
         env:
           GH_TOKEN: ${{ secrets.FACTORY_TOKEN }}
-          TITLE: ${{ github.event.issue.title }}
+          TITLE: ${{ needs.gate.outputs.title }} # the gate's, as a dispatch's event holds no issue
         run: gh pr create --repo "$REPO" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/pr-body.md"
       # Cycle time stops here (docs/agents/issue-tracker.md); the ticket stays open, to close with the spec's PR to main.
       # Opening with the mark, by this job's GITHUB_TOKEN, github-actions[bot], it's what factory/factoryFrontier.ts

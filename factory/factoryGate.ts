@@ -15,6 +15,7 @@ import type { FactoryConfig } from './factoryConfig.ts'
 /** The issue a run names, as GitHub's GraphQL API gives it. */
 export type GateIssue = {
   number: number
+  title: string
   state: 'OPEN' | 'CLOSED'
   parent: { number: number } | null
   subIssuesSummary: { total: number }
@@ -33,7 +34,8 @@ export type OpenPull = { number: number; headRefName: string }
 
 export type Trigger = { event: 'labeled' } | { event: 'workflow_dispatch'; hop: number }
 
-export type Admission = { kind: 'spec' } | { kind: 'ticket' } | { kind: 'skip'; notice: string } | { kind: 'refuse'; say: string }
+/** A ticket carries its title, which its PR takes: a dispatch's event holds no issue to read it from. */
+export type Admission = { kind: 'spec' } | { kind: 'ticket'; title: string } | { kind: 'skip'; notice: string } | { kind: 'refuse'; say: string }
 
 /** The open PRs for the issue: those that would close it, and the factory's from its branch, `agent/<n>-<run id>`. */
 const openPullsFor = (each: GateIssue, pulls: readonly OpenPull[]): number[] => {
@@ -68,11 +70,15 @@ export function admit(response: IssueResponse, pulls: readonly OpenPull[], trigg
   if (trigger.event === 'workflow_dispatch' && !chained && !each.labels.nodes.some(({ name }) => name === label)) {
     return { kind: 'refuse', say: `a dispatch builds only an issue labelled ${label}, and ${n} isn't: label it ${label} to build it` }
   }
-  return isSpec ? { kind: 'spec' } : { kind: 'ticket' }
+  return isSpec ? { kind: 'spec' } : { kind: 'ticket', title: each.title }
 }
 
-/** The admission as the gate's step outputs: `kind` to build, `say` for `tell`'s comment, and nothing to skip. */
+/**
+ * The admission as the gate's step outputs: `kind` to build, and a ticket's `title`; `say` for `tell`'s comment; and
+ * nothing to skip. A title's line breaks become spaces, so an issue's author can't set another output.
+ */
 export function admissionOutputs(admission: Admission): string {
   if (admission.kind === 'skip') return ''
-  return admission.kind === 'refuse' ? `say=${admission.say}\n` : `kind=${admission.kind}\n`
+  if (admission.kind === 'refuse') return `say=${admission.say}\n`
+  return admission.kind === 'ticket' ? `kind=ticket\ntitle=${admission.title.replace(/[\r\n]+/g, ' ')}\n` : 'kind=spec\n'
 }

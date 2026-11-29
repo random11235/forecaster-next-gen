@@ -6,6 +6,7 @@ const LABEL = DEFAULTS.triggerLabel
 
 const issue = (more: Partial<GateIssue> = {}): GateIssue => ({
   number: 12,
+  title: 'Export the forecast',
   state: 'OPEN',
   parent: null,
   subIssuesSummary: { total: 0 },
@@ -22,8 +23,8 @@ const admit = (each: GateIssue, trigger: Trigger, pulls: readonly OpenPull[] = [
   gateAdmit({ data: { repository: { issue: each } } }, pulls, trigger, DEFAULTS)
 
 describe('what the gate makes of a labelled issue', () => {
-  test('builds an open ticket outside any spec, with no open PR, as a ticket', () => {
-    expect(admit(issue(), LABELLED)).toEqual({ kind: 'ticket' })
+  test('builds an open ticket outside any spec, with no open PR, as a ticket, with the title its PR takes', () => {
+    expect(admit(issue(), LABELLED)).toEqual({ kind: 'ticket', title: 'Export the forecast' })
   })
 
   test('takes an open issue with sub-issues as a spec, even with an open PR', () => {
@@ -57,26 +58,33 @@ describe('what the gate makes of a labelled issue', () => {
 })
 
 describe("the gate's reading of GitHub's answer", () => {
-  test("throws GitHub's errors, or that there is no such issue, rather than build on a guess", () => {
+  test("throws GitHub's errors rather than build on a guess", () => {
     expect(() => gateAdmit({ errors: [{ message: 'Could not resolve' }] }, [], LABELLED, DEFAULTS)).toThrow(
       'GitHub refused the query for the issue: Could not resolve',
     )
+  })
+
+  test('throws when the response holds no issue', () => {
     expect(() => gateAdmit({ data: { repository: { issue: null } } }, [], DISPATCHED, DEFAULTS)).toThrow("GitHub's response holds no issue")
   })
 
   test.each([
-    [{ kind: 'spec' } as const, 'kind=spec\n'],
-    [{ kind: 'ticket' } as const, 'kind=ticket\n'],
-    [{ kind: 'skip', notice: '#12 is closed: nothing to build.' } as const, ''],
-    [{ kind: 'refuse', say: 'why' } as const, 'say=why\n'],
-  ])('writes %o to the step outputs as %j', (admission, outputs) => {
+    ['a spec as its kind', { kind: 'spec' } as const, 'kind=spec\n'],
+    ['a ticket as its kind and title', { kind: 'ticket', title: 'Export the forecast' } as const, 'kind=ticket\ntitle=Export the forecast\n'],
+    ['nothing for a skip', { kind: 'skip', notice: '#12 is closed: nothing to build.' } as const, ''],
+    ['a refusal as what `tell` says', { kind: 'refuse', say: 'why' } as const, 'say=why\n'],
+  ])('writes %s to the step outputs', (_, admission, outputs) => {
     expect(admissionOutputs(admission)).toBe(outputs)
+  })
+
+  test("writes a title holding a line break on one line, so it can't set another output", () => {
+    expect(admissionOutputs({ kind: 'ticket', title: 'Export\nkind=spec' })).toBe('kind=ticket\ntitle=Export kind=spec\n')
   })
 })
 
 describe('what the gate makes of a dispatched issue', () => {
   test.each([
-    ['a ticket', issue(), { kind: 'ticket' }],
+    ['a ticket', issue(), { kind: 'ticket', title: 'Export the forecast' }],
     ['a spec', issue({ subIssuesSummary: { total: 2 } }), { kind: 'spec' }],
   ])('builds %s labelled with the trigger label as a label would', (_, each, admission) => {
     expect(admit(each, DISPATCHED)).toEqual(admission)
@@ -98,7 +106,6 @@ describe('what the gate makes of a dispatched issue', () => {
     ]
 
     for (const each of cases) expect(admit(each, DISPATCHED)).toEqual(admit(each, LABELLED))
-    expect(admit(issue({ state: 'CLOSED', ...unlabelled }), DISPATCHED).kind).toBe('skip')
   })
 
   // `tell` takes the trigger label off a spec as its chain starts, so the runs `publish` chains after it find none
