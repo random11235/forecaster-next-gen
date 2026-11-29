@@ -21,9 +21,11 @@ test('the values a job sets where it cannot read the config are the config’s',
   const factory = read('factory.yml')
 
   const timeouts = all(factory, /^ {4}timeout-minutes: (\d+) # ([A-Z_]+)$/gm)
-  expect(timeouts.map(([, name]) => name)).toEqual(['JOB_MINUTES', 'CHECK_MINUTES', 'ASK_MINUTES'])
+  expect(timeouts.map(([, name]) => name)).toEqual(['JOB_MINUTES', 'CHECK_MINUTES', 'ASK_MINUTES', 'TRIAGE_MINUTES'])
   for (const [minutes, name] of timeouts) expect(minutes).toBe(env[name ?? ''])
-  expect(all(factory, /github\.event\.label\.name == '([^']*)'/g).flat()).toEqual(Array(3).fill(env.TRIGGER_LABEL))
+  const labels = all(factory, /github\.event\.label\.name == '([^']*)'/g).flat()
+  expect(labels.filter((label) => label !== env.TRIAGE_LABEL)).toEqual(Array(3).fill(env.TRIGGER_LABEL))
+  expect(labels.filter((label) => label === env.TRIAGE_LABEL)).toHaveLength(2) // triage-list's `if`, and the concurrency group
   const mentions = [factory, read('factory-relay.yml')].flatMap((text) => all(text, /contains\(github\.event\.comment\.body, '([^']*)'\)/g).flat())
   expect(mentions).toEqual(Array(2).fill(env.MENTION))
 })
@@ -52,7 +54,7 @@ test('factory.yml names a label outside its config only where it cannot read the
         .replace(/github\.event\.label\.name == '[^']*'/g, '')
         .replace(/cancel-in-progress/g, ''),
     )
-  const named = [env.TRIGGER_LABEL, env.IN_PROGRESS_LABEL, `\`${env.PARKED_LABEL}\``, `'${env.PARKED_LABEL}'`, `"${env.PARKED_LABEL}"`]
+  const named = [env.TRIGGER_LABEL, env.IN_PROGRESS_LABEL, env.TRIAGE_LABEL, `\`${env.PARKED_LABEL}\``, `'${env.PARKED_LABEL}'`, `"${env.PARKED_LABEL}"`]
 
   expect(code.filter((line) => named.some((label) => line.includes(label ?? '')))).toEqual([])
 })

@@ -1,6 +1,6 @@
 // What the triage agent reads (#362, part of #359; ADR 0006), from the open `needs-triage` issues and their comments as
 // GitHub's REST API gives them: the batch file, and the agent's prompt, which sends it to that file. It does no I/O.
-// Nothing runs it yet: the triage jobs will.
+// The triage jobs run it (factory/triageList.ts).
 //
 // The batch keeps every issue's own text, whoever opened it: a collaborator vouched for it by adding `needs-triage`.
 // Of the comments, only the owner's and collaborators' are kept (factory/factoryTrust.ts), and none carrying the
@@ -16,7 +16,13 @@ import { CATEGORIES, STATES, TRIAGE_DISCLAIMER, type TriagePlan } from './triage
 /** An open `needs-triage` issue as GitHub's REST API gives it (`gh api repos/<o>/<r>/issues/<n>`), the fields the batch keeps. */
 export type BatchIssue = Authored & { number: number; title: string; labels: readonly { name: string }[] }
 
-/** The batch file's content: each issue with its owner's and collaborators' comments, oldest issue first. */
+/** An open issue, or pull request, as GitHub's REST API lists the repo's (`gh api repos/<o>/<r>/issues`). */
+export type OpenIssue = BatchIssue & { pull_request?: unknown }
+
+/**
+ * The batch file's content: each issue with its owner's and collaborators' comments, oldest issue first, and the other
+ * open issues the owner and collaborators opened, for a conflict with an open ticket.
+ */
 export type TriageBatch = {
   issues: {
     number: number
@@ -27,20 +33,36 @@ export type TriageBatch = {
     labels: string[]
     comments: { author: string; author_association: Association; body: string }[]
   }[]
+  open_issues: { number: number; title: string; labels: string[] }[]
 }
 
 /** Where the agent reads the batch and writes its plan, relative to the checkout it runs in. */
 export type TriageFiles = { batch: string; plan: string }
 
+/** Where the factory puts the batch file in the agent's worktree, and where the agent writes the plan, untracked. */
+export const TRIAGE_FILES: TriageFiles = { batch: '.factory-triage/batch.json', plan: '.factory-triage/plan.json' }
+
+const isIssue = (issue: OpenIssue): boolean => issue.pull_request === undefined
+
+/** The open issues, not pull requests, that carry the triage label, oldest first: the batch to triage. */
+export const batchNumbers = (open: readonly OpenIssue[], config: Pick<FactoryConfig, 'triageLabel'>): number[] =>
+  open
+    .filter((issue) => isIssue(issue) && issue.labels.some(({ name }) => name === config.triageLabel))
+    .map(({ number }) => number)
+    .sort((a, b) => a - b)
+
 /**
  * The batch file's content, as JSON, and the agent's prompt, for the issues and each one's comments, oldest first as
- * GitHub's REST API lists them.
+ * GitHub's REST API lists them, and the repo's open issues. Of those, only the ones the owner and collaborators opened
+ * are listed, by number, title and labels, as anyone else's are unvouched (ADR 0006).
  */
 export function triageBatch(
   issues: readonly { issue: BatchIssue; comments: readonly Authored[] }[],
   config: Pick<FactoryConfig, 'mark'>,
   files: TriageFiles,
+  open: readonly OpenIssue[],
 ): { batch: string; prompt: string } {
+  const inBatch = new Set(issues.map(({ issue }) => issue.number))
   const batch: TriageBatch = {
     issues: [...issues]
       .sort((a, b) => a.issue.number - b.issue.number)
@@ -55,6 +77,10 @@ export function triageBatch(
           .filter((each) => isTrusted(each.author_association) && !byFactory(each.body, config.mark))
           .map(({ user, author_association, body }) => ({ author: user.login, author_association, body: body ?? '' })),
       })),
+    open_issues: open
+      .filter((issue) => isIssue(issue) && !inBatch.has(issue.number) && isTrusted(issue.author_association))
+      .sort((a, b) => a.number - b.number)
+      .map(({ number, title, labels }) => ({ number, title, labels: labels.map(({ name }) => name) })),
   }
   const numbers = batch.issues.map(({ number }) => `#${number}`).join(', ')
   return { batch: JSON.stringify(batch, null, 2), prompt: triagePrompt(numbers, files) }
@@ -90,6 +116,7 @@ const triagePrompt = (numbers: string, files: TriageFiles): string =>
     "  - a change to how a screen looks or works that the design docs don't already cover",
     '  - an issue whose intent is still unclear after reading the code',
     '  - an issue that conflicts with an open ticket, an ADR or a design doc, naming what it conflicts with',
+    "- The batch file's `open_issues` lists the other open issues the owner and collaborators opened, by number, title and labels: check each issue against them for a conflict with an open ticket, and link the ones it relates to. An issue duplicating one of them goes to `ready-for-human`, naming it: `duplicate_of` names only an issue in the batch.",
     '- An issue you would reject goes to `ready-for-human` with your reasons: never close it as rejected, and write nothing to `.out-of-scope/`.',
     "- An issue whose claims don't hold up says so, with the evidence. An issue already built is `already-implemented`, its comment pointing at where it lives.",
     "- Group related issues first, and read each group side by side. Confirm a duplicate from the code, not the wording: two issues that need separate changes both survive. Of a set of duplicates the oldest, the lowest number, survives: each other one names it in `duplicate_of`, and the survivor's comment credits any detail only a duplicate had. Link related issues in the comment.",

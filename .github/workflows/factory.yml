@@ -37,6 +37,10 @@
 # its answer with MARK, under the question's thread when it was asked on a line. `reply` runs none of the agent's output as code: it posts the reply as a comment's body, from a
 # file, checked against the digest `ask` took. A question builds nothing, and no other job runs on it, nor `ask` on a
 # label.
+#
+# Adding `needs-triage` to an issue, with the triage role or above, triages every open issue carrying it as one batch
+# (#365, ADR 0006): the triage-* jobs, at the end, say how. The agent's job writes nothing; the jobs that write run no
+# agent, and write only to issues.
 name: Factory
 
 on:
@@ -79,6 +83,7 @@ env:
   # factory/test/factorySetup.test.ts pins that they match.
   TRIGGER_LABEL: ready-for-agent
   PARKED_LABEL: parked
+  TRIAGE_LABEL: needs-triage # adding it, with the triage role or above, triages every open issue carrying it (#365)
   IN_PROGRESS_LABEL: in-progress
   MARK: '<!-- forecaster-factory -->' # on every comment the factory makes (factory/factoryTrust.ts)
   BRIEF_MARK: '<!-- forecaster-brief -->' # on triage's brief for a ticket
@@ -98,6 +103,9 @@ env:
   ASK_IDLE_SECONDS: 300
   ASK_MINUTES: 30 # ask's timeout-minutes
   ASK_COMMITS: 30 # how many of the default branch's commits a question's prompt lists
+  TRIAGE_MODEL: opus
+  TRIAGE_BUDGET_USD: 15 # a batch reads code and may write a throwaway test, but builds nothing
+  TRIAGE_MINUTES: 60 # triage's timeout-minutes
   # At most 75, JOB_MINUTES - 15, so the build job has time to bundle and upload the logs once the agent is stopped
   AGENT_MINUTES: ${{ vars.FACTORY_AGENT_MINUTES && fromJSON(vars.FACTORY_AGENT_MINUTES) > 75 && '75' || vars.FACTORY_AGENT_MINUTES || '70' }}
 
@@ -105,11 +113,14 @@ env:
 # alone): a second label event waits for the first run and doesn't cancel it. Only the trigger label shares the group,
 # so another label someone adds by hand can't take the one pending place from a waiting `ready-for-agent`. A dispatch
 # shares its issue's group, so a spec's next run waits for the run that started it to finish, and a dispatched ticket
-# for its label's run. Its label is TRIGGER_LABEL's.
+# for its label's run. Its label is TRIGGER_LABEL's. Triage has one group of its own, whichever issue its label is
+# added to (#365): a label added while a batch runs waits, and its run triages every issue then carrying the label, so
+# one pending run is all it needs. Its label is TRIAGE_LABEL's.
 concurrency:
   group: >-
-    factory-issue-${{ (github.event.label.name == 'ready-for-agent' && github.event.issue.number)
-    || (github.event_name == 'workflow_dispatch' && inputs.issue) || github.run_id }}
+    factory-${{ (github.event.label.name == 'needs-triage' && 'triage')
+    || format('issue-{0}', (github.event.label.name == 'ready-for-agent' && github.event.issue.number)
+    || (github.event_name == 'workflow_dispatch' && inputs.issue) || github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -1096,3 +1107,256 @@ jobs:
           if [ -n "$REVIEW" ]; then gh api "repos/$REPO/pulls/$ISSUE/comments/$REVIEW/replies" -F body=@"$reply" --silent
           else gh api "repos/$REPO/issues/$ISSUE/comments" -F body=@"$reply" --silent
           fi
+
+  # Triage (#365, ADR 0006): adding TRIAGE_LABEL to an issue, by someone with the triage role or above, triages every
+  # open issue carrying it, as one batch. `triage-list` reads them with a read-only token and writes the batch file and
+  # the prompt (factory/triageList.ts); `triage-start` takes the label off them and comments the run link, so adding it
+  # again queues the next run; `triage` runs the agent in the sandbox, with no write and no GitHub token in reach, and
+  # checks its plan outside the sandbox (factory/triageRun.ts); `triage-apply`, with no checkout and no agent, makes the
+  # accepted plan's writes, checked against the digest `triage` took; `triage-park` parks every issue apply didn't
+  # finish. A refused plan fails `triage`, so nothing is written but the park. Issue text reaches the steps only as
+  # files; the outputs carry issue numbers alone.
+  triage-list:
+    if: github.event.label.name == 'needs-triage' # TRIAGE_LABEL
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      issues: ${{ steps.batch.outputs.issues }}
+    steps:
+      # role_name, not permission: the triage role reads as `read` in permission
+      - name: Check that whoever added the label has the triage role or above
+        id: sender
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          if ! role=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .role_name); then
+            echo "::error::Couldn't read @$SENDER's role on $REPO, so the factory can't tell whether to triage."
+            exit 1
+          fi
+          case "$role" in
+            admin | maintain | write | triage) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::notice::@$SENDER added $TRIAGE_LABEL with the $role role, below triage: nothing to triage." ;;
+          esac
+      # The list's scripts run no code but the default branch's, and need nothing installed
+      - if: steps.sender.outputs.allowed == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - if: steps.sender.outputs.allowed == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_MAJOR }}
+      # Writes `issues`, the open issues carrying TRIAGE_LABEL, oldest first
+      - name: List the issues to triage
+        id: batch
+        if: steps.sender.outputs.allowed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPEN_JSON: ${{ runner.temp }}/open.json
+        run: |
+          gh api --paginate --slurp "repos/$REPO/issues?state=open&per_page=100" > "$OPEN_JSON"
+          node factory/triageList.ts batch
+      - name: Write the batch file and the prompt
+        if: steps.batch.outputs.issues != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUES: ${{ steps.batch.outputs.issues }}
+          OPEN_JSON: ${{ runner.temp }}/open.json
+          COMMENTS_DIR: ${{ runner.temp }}/comments
+          OUT_DIR: ${{ runner.temp }}/triage-batch
+        run: |
+          mkdir -p "$COMMENTS_DIR"
+          for n in $ISSUES; do gh api --paginate --slurp "repos/$REPO/issues/$n/comments" > "$COMMENTS_DIR/$n.json"; done
+          node factory/triageList.ts prompt
+      - if: steps.batch.outputs.issues != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: triage-batch
+          path: ${{ runner.temp }}/triage-batch
+          retention-days: 7
+
+  triage-start:
+    needs: triage-list
+    if: needs.triage-list.outputs.issues != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Take ${{ env.TRIAGE_LABEL }} off the batch, and comment the run link on each issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUES: ${{ needs.triage-list.outputs.issues }}
+        run: |
+          for n in $ISSUES; do
+            gh issue edit "$n" --repo "$REPO" --remove-label "$TRIAGE_LABEL"
+            gh issue comment "$n" --repo "$REPO" --body "$MARK
+          The factory is triaging this issue, in a batch of $(wc -w <<< "$ISSUES"): $RUN_URL"
+          done
+
+  triage:
+    needs: [triage-list, triage-start]
+    runs-on: ubuntu-24.04 # pinned, for bwrap, as build
+    timeout-minutes: 60 # TRIAGE_MINUTES
+    permissions:
+      contents: read
+    outputs:
+      steps: ${{ steps.steps.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_MAJOR }}
+          cache: npm
+      - run: $INSTALL_COMMAND
+      - uses: ./factory/actions/sandbox
+      - uses: actions/download-artifact@v8
+        with:
+          name: triage-batch
+          path: ${{ runner.temp }}/triage-batch
+      # As build's: the runner's checkout is the only code that runs here outside the sandbox, and the agent works in
+      # TREE, a plain clone of the default branch with git's hooks off
+      - name: Clone the default branch
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          tree="$RUNNER_TEMP/tree"
+          echo "TREE=$tree" >> "$GITHUB_ENV"
+          git clone --quiet -c core.hooksPath=/dev/null "$GITHUB_SERVER_URL/$REPO.git" "$tree"
+      - name: Triage the batch in the sandbox, and check the plan
+        timeout-minutes: 45 # at most TRIAGE_MINUTES - 15, so the job has time to upload the logs
+        env:
+          # reaches the agent only through factoryAgent()'s env, which Sandcastle hands bwrap
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          BATCH_DIR: ${{ runner.temp }}/triage-batch
+          OUT_DIR: ${{ runner.temp }}/triage-out # steps.json, an accepted plan's writes
+          LOG_DIR: ${{ runner.temp }}/factory-logs # the transcript, Sandcastle's log and the plan
+        run: node factory/triageRun.ts
+      # The logs are public with the run, and the comments will be: the token the agent held may be in neither
+      - name: Scrub the Claude Code token from the logs and the steps
+        if: always()
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then exit 0; fi # an empty pattern would match everywhere
+          for dir in "$RUNNER_TEMP/factory-logs" "$RUNNER_TEMP/triage-out"; do
+            if [ -d "$dir" ]; then find "$dir" -type f -exec perl -pi -e 's/\Q$ENV{TOKEN}\E/[token]/g' {} +; fi
+          done
+      # The digest goes out as an output, which no later job can change, so apply makes only these writes
+      - name: Take the steps' digest
+        id: steps
+        run: echo "digest=$(sha256sum "$RUNNER_TEMP/triage-out/steps.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: triage-steps
+          path: ${{ runner.temp }}/triage-out
+          retention-days: 7
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: factory-logs
+          path: ${{ runner.temp }}/factory-logs
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Makes the accepted plan's writes in order (factory/triageApply.ts), each to an issue in the batch, and records each
+  # issue whose writes are all made, so `triage-park` parks only the rest. It runs nothing `triage` made: it reads the
+  # steps as data, checked against the digest. A ready-for-agent issue's build isn't started here yet (#366).
+  triage-apply:
+    needs: [triage-list, triage]
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    outputs:
+      done: ${{ steps.done.outputs.issues }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: triage-steps
+          path: ${{ runner.temp }}/triage-steps
+      - name: Make the plan's writes
+        shell: bash # with pipefail, so a failed write fails the step
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.triage.outputs.steps }}
+          ISSUES: ${{ needs.triage-list.outputs.issues }}
+        run: |
+          steps="$RUNNER_TEMP/triage-steps/steps.json"
+          if [ -z "$DIGEST" ] || ! echo "$DIGEST  $steps" | sha256sum -c --quiet; then
+            echo "::error::the steps aren't the ones triage checked"
+            exit 1
+          fi
+          for n in $(jq -r '.[].issue' "$steps"); do
+            if ! [[ "$n" =~ ^[0-9]+$ ]] || [[ " $ISSUES " != *" $n "* ]]; then
+              echo "::error::a step names #$n, which isn't in the batch, so nothing is written"
+              exit 1
+            fi
+          done
+          : > "$RUNNER_TEMP/done"
+          count=$(jq length "$steps")
+          for ((i = 0; i < count; i++)); do
+            step=$(jq -c ".[$i]" "$steps")
+            kind=$(jq -r .kind <<< "$step")
+            n=$(jq -r .issue <<< "$step")
+            case "$kind" in
+              comment)
+                jq -r .body <<< "$step" > "$RUNNER_TEMP/body.md"
+                gh api "repos/$REPO/issues/$n/comments" -F body=@"$RUNNER_TEMP/body.md" --silent ;;
+              labels)
+                on=$(gh api "repos/$REPO/issues/$n" --jq '.labels[].name')
+                jq -r '.remove[]' <<< "$step" | while read -r label; do
+                  if grep -qxF "$label" <<< "$on"; then
+                    gh api -X DELETE "repos/$REPO/issues/$n/labels/$(jq -rn --arg label "$label" '$label | @uri')" --silent
+                  fi
+                done
+                # adding a label the repo lacks makes it
+                jq '{labels: .add}' <<< "$step" | gh api "repos/$REPO/issues/$n/labels" --input - --silent ;;
+              close) gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=not_planned --silent ;;
+              done) echo "$n" >> "$RUNNER_TEMP/done" ;;
+              *) echo "::error::step $i is of an unknown kind"; exit 1 ;;
+            esac
+          done
+      - name: Record the issues whose writes are all made
+        id: done
+        if: always()
+        run: if [ -f "$RUNNER_TEMP/done" ]; then echo "issues=$(tr '\n' ' ' < "$RUNNER_TEMP/done")" >> "$GITHUB_OUTPUT"; fi
+
+  # Re-adding TRIAGE_LABEL retries a parked issue; parking writes nothing else, so the issue keeps its labels
+  triage-park:
+    needs: [triage-list, triage-start, triage, triage-apply]
+    if: always() && needs.triage-list.outputs.issues != '' && needs.triage-apply.result != 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Park every issue triage didn't finish, with the run link
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUES: ${{ needs.triage-list.outputs.issues }}
+          DONE: ${{ needs.triage-apply.outputs.done }}
+          TRIAGE: ${{ needs.triage.result }}
+          APPLY: ${{ needs.triage-apply.result }}
+        run: |
+          if [ "$APPLY" = failure ]; then why="applying the plan stopped before this issue's writes were all made, so some may be missing."
+          elif [ "$TRIAGE" = failure ]; then why="the agent failed, or its plan was refused, so the factory wrote nothing to it. The run's log says why."
+          else why="the run stopped before triaging it."
+          fi
+          failed=0
+          for n in $ISSUES; do
+            if [[ " $DONE " == *" $n "* ]]; then continue; fi
+            # adding a label the repo lacks makes it
+            if ! gh api "repos/$REPO/issues/$n/labels" -f "labels[]=$PARKED_LABEL" --silent \
+              || ! gh issue comment "$n" --repo "$REPO" --body "$MARK
+          Triage parked this issue: $why Add \`$TRIAGE_LABEL\` again to retry. $RUN_URL"; then
+              echo "::error::Couldn't park #$n."
+              failed=1
+            fi
+          done
+          exit "$failed"
