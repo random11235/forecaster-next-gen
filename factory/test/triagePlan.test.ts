@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import { DECISION_MARK, triageBrief } from '../factoryTrust.ts'
-import { checkPlan as checkPlanWith, TRIAGE_DISCLAIMER, type Write } from '../triagePlan.ts'
+import { checkPlan as checkPlanWith, stateLabel, type State, type Write } from '../triagePlan.ts'
 import { DEFAULTS } from './workflowConfig.ts'
 
-const { mark: FACTORY_MARK, briefMark: BRIEF_MARK } = DEFAULTS
+const { mark: FACTORY_MARK, briefMark: BRIEF_MARK, triageDisclaimer: TRIAGE_DISCLAIMER } = DEFAULTS
 
 /** With the workflow's default marks and trigger label. */
 const checkPlan = (batch: readonly number[], plan: unknown) => checkPlanWith(batch, plan, DEFAULTS)
@@ -241,5 +241,20 @@ describe("the triage plan's check, reading JSON", () => {
     const plan = { issues: [issue(5, { duplicate_of: null }), { number: 6, comment: 'Dup', duplicate_of: 5, category: null, state: null }] }
 
     expect(writesOf([5, 6], plan)).toContainEqual({ kind: 'close-as-duplicate', issue: 6, of: 5 })
+  })
+})
+
+describe("each state's label, which the apply job sets and clears", () => {
+  test.each([
+    ['needs-info', 'needs-info'],
+    ['ready-for-human', 'ready-for-human'],
+    ['ready-for-agent', 'ready-for-agent'],
+    ['already-implemented', 'wontfix'],
+  ] satisfies [State, string][])('labels %s as %s', (state, label) => {
+    expect(stateLabel(state, DEFAULTS)).toBe(label)
+  })
+
+  test("gives ready-for-agent the config's trigger label", () => {
+    expect(stateLabel('ready-for-agent', { ...DEFAULTS, triggerLabel: 'build-me' })).toBe('build-me')
   })
 })

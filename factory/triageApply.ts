@@ -4,7 +4,7 @@
 // dispatch (#366), after its labels, so the build's gate finds the trigger label and its prompt the brief.
 
 import type { FactoryConfig } from './factoryConfig.ts'
-import { CATEGORIES, STATES, type Write } from './triagePlan.ts'
+import { CATEGORIES, stateLabel, STATES, type Write } from './triagePlan.ts'
 
 /** One write to GitHub, or `done`: the issue's writes are all made. */
 export type ApplyStep =
@@ -19,7 +19,7 @@ type ApplyConfig = Pick<FactoryConfig, 'triggerLabel' | 'triageLabel' | 'parkedL
 /** Every label triage sets or clears: the categories, the states' labels, and the triage and parked labels. */
 const triageLabels = (config: ApplyConfig): string[] => [
   ...CATEGORIES,
-  ...STATES.map((state) => (state === 'already-implemented' ? 'wontfix' : state === 'ready-for-agent' ? config.triggerLabel : state)),
+  ...STATES.map((state) => stateLabel(state, config)),
   config.triageLabel,
   config.parkedLabel,
 ]
