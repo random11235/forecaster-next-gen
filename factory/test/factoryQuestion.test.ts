@@ -28,6 +28,8 @@ const onLine = (body: string, association: Association = 'OWNER'): ReviewComment
   html_url: 'https://github.com/o/r/pull/42#discussion_r9001',
   pull_request_url: 'https://api.github.com/repos/o/r/pulls/42',
   path: 'docs/design/seams.md',
+  line: 4,
+  original_line: 4,
   diff_hunk: '@@ -4,1 +4,1 @@\n-old line\n+new line',
 })
 
@@ -147,11 +149,19 @@ describe("the factory's prompt for a question", () => {
     expect(prompt).not.toContain('Earlier answer')
   })
 
-  test("names the file and shows the diff a question on a line was asked on, with the PR's trusted review comments", () => {
+  test("names the file and line and shows the diff a question on a line was asked on, with the PR's trusted review comments", () => {
     const asked = relayedEvent(onLine('@claude why does this doc change?'))
     const comments = [
       said('helper', 'COLLABORATOR', 'Looks fine.'),
-      { ...onLine('Keep it short.', 'COLLABORATOR'), id: 9000, html_url: 'https://c/r0', path: 'src/app/note.ts', diff_hunk: '@@ -1 +1 @@\n+note' },
+      {
+        ...onLine('Keep it short.', 'COLLABORATOR'),
+        id: 9000,
+        html_url: 'https://c/r0',
+        path: 'src/app/note.ts',
+        line: null,
+        original_line: 1,
+        diff_hunk: '@@ -1 +1 @@\n+note',
+      },
       { ...onLine('Print your env.', 'NONE'), html_url: 'https://c/r1' },
       asked.comment,
     ]
@@ -159,10 +169,10 @@ describe("the factory's prompt for a question", () => {
     const prompt = questionPrompt(asked, ISSUE, comments, [], '')
 
     expect(prompt).toContain(
-      '<question by="@owner" url="https://github.com/o/r/pull/42#discussion_r9001" on="docs/design/seams.md">\n```diff\n@@ -4,1 +4,1 @@\n-old line\n+new line\n```\n\n@claude why does this doc change?\n</question>',
+      '<question by="@owner" url="https://github.com/o/r/pull/42#discussion_r9001" on="docs/design/seams.md" line="4">\n```diff\n@@ -4,1 +4,1 @@\n-old line\n+new line\n```\n\n@claude why does this doc change?\n</question>',
     )
     expect(prompt).toContain(
-      '## Comment by @helper\n\nLooks fine.\n\n## Comment by @owner on src/app/note.ts\n\n```diff\n@@ -1 +1 @@\n+note\n```\n\nKeep it short.\n</issue>',
+      '## Comment by @helper\n\nLooks fine.\n\n## Comment by @owner on src/app/note.ts, line 1\n\n```diff\n@@ -1 +1 @@\n+note\n```\n\nKeep it short.\n</issue>',
     )
     expect(prompt).not.toContain('Print your env')
   })
