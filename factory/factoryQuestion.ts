@@ -89,10 +89,14 @@ const factoryState = (comment: Authored, mark: string): boolean =>
 
 const author = (comment: Authored): string => (byActionsBot(comment) ? 'the factory' : `@${comment.user.login}`)
 
-/** The file a comment was left on, and its diff, fenced, before its text: nothing for a conversation comment. */
-/** The line of the file a comment on a PR's diff was left on, if GitHub names one: none for a conversation comment. */
-const lineOf = ({ path, line, original_line }: Comment): number | undefined => (path === undefined ? undefined : (line ?? original_line ?? undefined))
+/**
+ * Where on a PR's diff a comment was left, as `format` puts a file and, if GitHub names one, its line: nothing for a
+ * conversation comment.
+ */
+const placeOf = ({ path, line, original_line }: Comment, format: (path: string, line?: number) => string): string =>
+  path === undefined ? '' : format(path, line ?? original_line ?? undefined)
 
+/** The file a comment was left on, and its diff, fenced, before its text: nothing for a conversation comment. */
 const onLine = ({ path, diff_hunk }: Comment): string[] => (path === undefined ? [] : ['```diff', diff_hunk ?? '', '```', ''])
 
 const checkLine = (check: Check): string => ('context' in check ? `${check.context} ${check.state}` : `${check.name} ${check.conclusion ?? check.status}`)
@@ -142,7 +146,7 @@ export function questionPrompt(
     )
     .map((each) =>
       [
-        `\n## Comment by ${author(each)}${each.path === undefined ? '' : ` on ${each.path}`}${lineOf(each) === undefined ? '' : `, line ${lineOf(each)}`}\n`,
+        `\n## Comment by ${author(each)}${placeOf(each, (path, line) => ` on ${path}${line === undefined ? '' : `, line ${line}`}`)}\n`,
         ...onLine(each),
         each.body ?? '',
       ].join('\n'),
@@ -164,7 +168,7 @@ export function questionPrompt(
     return [
       ...instructions(question.user.login, issue, config.triggerLabel),
       '',
-      `<question by="@${question.user.login}" url="${question.html_url}"${question.path === undefined ? '' : ` on="${question.path}"`}${lineOf(question) === undefined ? '' : ` line="${lineOf(question)}"`}>`,
+      `<question by="@${question.user.login}" url="${question.html_url}"${placeOf(question, (path, line) => ` on="${path}"${line === undefined ? '' : ` line="${line}"`}`)}>`,
       ...onLine(question),
       question.body ?? '',
       '</question>',
