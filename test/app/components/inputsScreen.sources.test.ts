@@ -102,6 +102,8 @@ describe('each source of tickets remaining and pace', () => {
     byRole(following, 'img', { name: /^Pace trend/ })
     expect(hasRole(pace, 'button', { name: 'GitHub reads differently' })).toBe(false)
     expect(all(following, '.was')).toEqual([])
+    // the range and the typed counts greyed out, not in use (#429)
+    expect(all(pace, '.unused').map((part) => part.id || part.className)).toEqual(['pace-range', 'pace-counts', 'counts unused'])
     const weeks = one(following, 'details')
     expect(text(one(weeks, 'summary'))).toBe('Show weeks')
     weeks.setAttribute('open', '')

@@ -37,11 +37,13 @@ export function paceSection(screen: InputsView, error: FormError, period: Period
   const trendIfUsed = (mode: PaceMode): string => (mode === inUse ? renderPaceTrend(paceTrend, period, '          ') : '')
   const { paceRange: range, paceCounts: counts } = screen.forms
   const chipIfUsed = (mode: PaceMode): string => (mode === inUse ? paceChip(trackerPace, period) : '')
+  // a pace the forecast doesn't use is greyed out (#429), still there to type into
+  const unusedIf = (mode: PaceMode): string => (mode === inUse ? '' : ' unused')
   const modes: readonly PaceMode[] = trackerPace ? ['tracker', 'counts', 'range'] : ['range', 'counts']
   const name = (mode: PaceMode): string => (mode === 'tracker' ? escapeHtml(trackerPace?.tracker ?? '') : PACE_MODE_NAMES[mode])
   const tracker = trackerPace
     ? `
-        <div class="pace-following" id="pace-tracker">
+        <div class="pace-following${unusedIf('tracker')}" id="pace-tracker">
           <h3>${escapeHtml(trackerPace.tracker)}</h3>${errorLine(error('paceSkip'))}${trackerReading(trackerPace, period, inUse === 'tracker')}${notesIfUsed('tracker')}${trendIfUsed('tracker')}
         </div>`
     : ''
@@ -53,7 +55,7 @@ export function paceSection(screen: InputsView, error: FormError, period: Period
 ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
           <div class="actions"><button type="submit" class="primary">Use this pace</button></div>
         </form>${chipForms(PACE_CHIP, trackerPace?.readsDifferently)}${tracker}
-        <form method="post" action="/inputs/pace#pace-range" id="pace-range">${errorLine(error('paceRange'))}
+        <form method="post" action="/inputs/pace#pace-range" id="pace-range"${classIf(unusedIf('range'))}>${errorLine(error('paceRange'))}
           <h3>${PACE_MODE_NAMES.range}</h3>
           <div class="pace">
             <label>Low <input type="number" name="low" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.low)}" required></label>
@@ -63,14 +65,14 @@ ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
           </div>${notesIfUsed('range')}
           <div class="actions"><button type="submit" class="primary">Save and forecast</button></div>
         </form>
-        <form method="post" action="/inputs/pace-counts#pace-counts" id="pace-counts">${errorLine(error('paceCounts'))}
+        <form method="post" action="/inputs/pace-counts#pace-counts" id="pace-counts"${classIf(unusedIf('counts'))}>${errorLine(error('paceCounts'))}
           <h3>${PACE_MODE_NAMES.counts}</h3>
           <div class="fields">
             <label class="wide">Tickets done each ${period}, oldest first <input type="text" name="counts" value="${escapeHtml(counts.counts)}" inputmode="numeric" placeholder="6, 4, 9"></label>${chipIfUsed('counts')}
           </div>${notesIfUsed('counts')}${trendIfUsed('counts')}
           <div class="actions"><button type="submit">Save counts</button></div>
         </form>
-        <div class="counts">
+        <div class="counts${unusedIf('counts')}">
           <form method="post" action="/inputs/pace-counts/add#pace-counts">
             <div class="fields">
               <label>Newest ${period} <input type="number" name="count" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(counts.count)}" required></label>
@@ -82,6 +84,11 @@ ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
           </form>
         </div>`,
   )
+}
+
+/** A class attribute holding `names`, given with a leading space, or none without them. */
+function classIf(names: string): string {
+  return names ? ` class="${names.trim()}"` : ''
 }
 
 /** The typed counts or the range in use, with its chip when the tracker reads pace differently: its periods' counts as bars. */
