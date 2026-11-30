@@ -60,6 +60,9 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     }
     fieldset.levels label:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
     section.input h3 { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    /* A pace the forecast doesn't use (#429): greyed out, back to full while it's pointed at or typed into, or holds a refusal. */
+    section.input .unused { opacity: 0.45; transition: opacity 0.15s; }
+    section.input .unused:hover, section.input .unused:focus-within, section.input .unused:has([role=alert]) { opacity: 1; }
     .counts { display: flex; align-items: end; gap: 12px; }
     .counts .fields { flex-wrap: nowrap; }
     .counts button { white-space: nowrap; }

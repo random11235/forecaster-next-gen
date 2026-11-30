@@ -199,6 +199,16 @@ describe('the Inputs screen in the browser build', () => {
     expect(text(around(byRole(page, 'radio', { name: 'Typed counts' }), 'fieldset'))).toBe('Range Typed counts')
     expect(byRole(page, 'radio', { name: 'Typed counts' }).hasAttribute('checked')).toBe(true)
   })
+
+  test('the pace not in use greyed out (#429): the range at first, the typed counts once they are used', async () => {
+    const unused = (page: ReturnType<typeof render>) => all(section(page, 'Pace'), '.unused').map((part) => part.id || part.className)
+
+    expect(unused(await screen(team))).toEqual(['pace-counts', 'counts unused'])
+    await submitInputs(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: START, ticketsRemaining: '40' })
+    await submitInputs(team, { kind: 'setPaceCounts', counts: '5, 6, 4, 7, 5' })
+    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'counts' })
+    expect(unused(await screen(team))).toEqual(['pace-range'])
+  })
 })
 
 describe('the Inputs screen with setup', () => {
