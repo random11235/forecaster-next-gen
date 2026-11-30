@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 2.6.0 (2026-11-30)
+
+- The pace the forecast doesn't use, the range or the typed counts, is greyed out on the Inputs screen (#429, PR #430)
+
 ## 2.5.2 (2026-11-28)
 
 - Pace from finished comparable work counts its full window at short cadences: reads reach back from its last finished ticket, not from today (#424, PR #425)
