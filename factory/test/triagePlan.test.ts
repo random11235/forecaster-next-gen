@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { DECISION_MARK } from '../factoryTrust.ts'
-import { checkPlan as checkPlanWith, TRIAGE_DISCLAIMER, type Write } from '../triagePlan.ts'
+import { DECISION_MARK, triageBrief } from '../factoryTrust.ts'
+import { checkPlan as checkPlanWith, stateLabel, type State, type Write } from '../triagePlan.ts'
 import { DEFAULTS } from './workflowConfig.ts'
 
-const { mark: FACTORY_MARK, briefMark: BRIEF_MARK } = DEFAULTS
+const { mark: FACTORY_MARK, briefMark: BRIEF_MARK, triageDisclaimer: TRIAGE_DISCLAIMER } = DEFAULTS
 
 /** With the workflow's default marks and trigger label. */
 const checkPlan = (batch: readonly number[], plan: unknown) => checkPlanWith(batch, plan, DEFAULTS)
@@ -20,7 +20,7 @@ const issue = (number: number, more: Record<string, unknown> = {}) => ({
 })
 
 const said = (text: string) => `${TRIAGE_DISCLAIMER}\n\n${text}`
-const brief = (text: string) => `${TRIAGE_DISCLAIMER}\n\n${BRIEF_MARK}\n\n${text}`
+const brief = (text: string) => `${BRIEF_MARK}\n\n${TRIAGE_DISCLAIMER}\n\n${text}`
 
 const writesOf = (batch: readonly number[], plan: unknown): readonly Write[] => {
   const checked = checkPlan(batch, plan)
@@ -40,6 +40,17 @@ describe("the triage plan's check, accepting", () => {
         { kind: 'dispatch', issue: 5 },
       ],
     })
+  })
+
+  // The build's prompt (factory/factoryTicket.ts) takes as triage's brief only a github-actions comment that opens with
+  // the brief mark: the mark is hidden, so the comment still reads as opening with the disclaimer
+  test("posts a ready-for-agent issue's comment as the brief its build reads, under the disclaimer", () => {
+    const plan = { issues: [{ number: 5, category: 'bug', state: 'ready-for-agent', comment: '## Agent Brief\nFix it.' }] }
+    const [comment] = writesOf([5], plan)
+    if (comment?.kind !== 'comment') throw new Error('no comment first')
+    const posted = { body: comment.body, user: { login: 'github-actions[bot]', type: 'Bot' }, author_association: 'NONE' } as const
+
+    expect(triageBrief([posted], BRIEF_MARK)).toBe(`${TRIAGE_DISCLAIMER}\n\n## Agent Brief\nFix it.`)
   })
 
   test('marks a ready-for-human comment as a brief, dispatching nothing, and a needs-info one as neither', () => {
@@ -230,5 +241,20 @@ describe("the triage plan's check, reading JSON", () => {
     const plan = { issues: [issue(5, { duplicate_of: null }), { number: 6, comment: 'Dup', duplicate_of: 5, category: null, state: null }] }
 
     expect(writesOf([5, 6], plan)).toContainEqual({ kind: 'close-as-duplicate', issue: 6, of: 5 })
+  })
+})
+
+describe("each state's label, which the apply job sets and clears", () => {
+  test.each([
+    ['needs-info', 'needs-info'],
+    ['ready-for-human', 'ready-for-human'],
+    ['ready-for-agent', 'ready-for-agent'],
+    ['already-implemented', 'wontfix'],
+  ] satisfies [State, string][])('labels %s as %s', (state, label) => {
+    expect(stateLabel(state, DEFAULTS)).toBe(label)
+  })
+
+  test("gives ready-for-agent the config's trigger label", () => {
+    expect(stateLabel('ready-for-agent', { ...DEFAULTS, triggerLabel: 'build-me' })).toBe('build-me')
   })
 })

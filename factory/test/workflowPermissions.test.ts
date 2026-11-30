@@ -80,3 +80,36 @@ test("the jobs that open and close a spec's PR to the default branch hold only t
   expect(factoryJob('propose')).toEqual(['contents: read', 'issues: read', 'pull-requests: read'])
   expect(factoryJob('close')).toEqual(['actions: write', 'contents: write', 'issues: write'])
 })
+
+// Triage (#365) reads every open issue the triage label names, so its agent's job may write nothing: the list job only
+// reads, and the jobs that write to issues run no agent and nothing it wrote. Apply also starts each ready-for-agent
+// issue's build (#366), with a dispatch, the one event its GITHUB_TOKEN may start a workflow with
+test("triage's agent runs in a job that can write nothing, and the jobs around it write only to issues, and start builds", () => {
+  expect(factoryJob('triage-list')).toEqual(['contents: read', 'issues: read'])
+  expect(factoryJob('triage')).toEqual(['contents: read'])
+  for (const job of ['triage-start', 'triage-park']) expect([job, factoryJob(job)]).toEqual([job, ['issues: write']])
+  expect(factoryJob('triage-apply')).toEqual(['actions: write', 'contents: read', 'issues: write'])
+})
+
+/** A job of factory.yml as text, from its key to the next job's. */
+const factoryJobText = (job: string): string => {
+  const lines = readFileSync(new URL('factory.yml', DIR), 'utf8').split('\n')
+  const start = lines.indexOf(`  ${job}:`)
+  const end = lines.findIndex((line, at) => at > start && /^ {2}[a-z-]+:/.test(line))
+  return lines.slice(start, end === -1 ? undefined : end).join('\n')
+}
+
+// Apply checks the agent's plan itself, by the factory's own code at the workflow's commit, never the agent's job's
+// say-so: its one checkout is factory/ alone, at github.sha, keeps no credentials, and installs nothing
+test("triage's apply job checks the plan with the factory's code at the workflow's commit, and runs nothing else", () => {
+  const apply = factoryJobText('triage-apply')
+  const checkouts = [...apply.matchAll(/uses: actions\/checkout@\S+\n((?: {8}.*\n)*)/g)].map(([, block]) => block)
+
+  expect(checkouts).toHaveLength(1)
+  expect(checkouts[0]).toContain('ref: ${{ github.sha }}')
+  expect(checkouts[0]).toMatch(/sparse-checkout: factory\n/)
+  expect(checkouts[0]).toContain('persist-credentials: false')
+  expect(apply).toContain('node factory/triageCheck.ts')
+  expect(apply).not.toMatch(/INSTALL_COMMAND|npm |sha256sum/)
+  expect(factoryJobText('triage')).not.toContain('digest')
+})

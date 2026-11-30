@@ -13,6 +13,8 @@ export type FactoryConfig = {
   parkedLabel: string
   /** The label on a ticket being built. */
   inProgressLabel: string
+  /** The label that starts a triage run, which only someone with the triage role or above can add (ADR 0006). */
+  triageLabel: string
   /** The hidden mark every comment the factory makes carries (factory/factoryTrust.ts). */
   mark: string
   /** The hidden mark triage's brief for a ticket opens with. */
@@ -33,6 +35,11 @@ export type FactoryConfig = {
   askBudgetUsd: number
   askIdleSeconds: number
   askCommits: number
+  /** Triage's model, and the spend after which Claude Code stops. */
+  triageModel: string
+  triageBudgetUsd: number
+  /** `/triage`'s AI disclaimer, which every comment triage makes opens with (`.claude/skills/triage/SKILL.md`). */
+  triageDisclaimer: string
 }
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -52,6 +59,7 @@ export function factoryConfig(env: Env = process.env): FactoryConfig {
   return {
     triggerLabel: text('TRIGGER_LABEL'),
     parkedLabel: text('PARKED_LABEL'),
+    triageLabel: text('TRIAGE_LABEL'),
     inProgressLabel: text('IN_PROGRESS_LABEL'),
     mark: text('MARK'),
     briefMark: text('BRIEF_MARK'),
@@ -65,5 +73,8 @@ export function factoryConfig(env: Env = process.env): FactoryConfig {
     askBudgetUsd: number('ASK_BUDGET_USD'),
     askIdleSeconds: number('ASK_IDLE_SECONDS'),
     askCommits: number('ASK_COMMITS'),
+    triageModel: text('TRIAGE_MODEL'),
+    triageBudgetUsd: number('TRIAGE_BUDGET_USD'),
+    triageDisclaimer: text('TRIAGE_DISCLAIMER'),
   }
 }
