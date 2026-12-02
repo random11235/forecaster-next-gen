@@ -210,7 +210,7 @@ describe('the Inputs screen in the browser build', () => {
     expect(unused(await screen(team))).toEqual(['pace-range'])
   })
 
-  test('the pace not in use locked (#432): its fields and buttons disabled, the range at first, the typed counts once they are used', async () => {
+  test('the pace not in use locked (#432): the typed counts at first, the range once the counts are used', async () => {
     const locked = (page: ReturnType<typeof render>) =>
       all(section(page, 'Pace'), 'input:not([type=radio]), form:not([action^="/inputs/pace-mode"]) button')
         .filter((control) => control.hasAttribute('disabled'))
@@ -229,6 +229,9 @@ describe('the Inputs screen in the browser build', () => {
     const counts = one(section(page, 'Pace'), '#pace-counts')
     byRole(counts, 'alert')
     expect(all(counts, 'input, button').filter((control) => control.hasAttribute('disabled'))).toEqual([])
+    // and shown in full, the newest count's row with it
+    expect(all(section(page, 'Pace'), '.unused').map((part) => part.id || part.className)).toEqual([])
+    expect(all(section(page, 'Pace'), '.counts input, .counts button').filter((control) => control.hasAttribute('disabled'))).toEqual([])
   })
 })
 

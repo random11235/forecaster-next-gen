@@ -1,4 +1,4 @@
-import { dayMonth, MAX_TICKETS_PER_PERIOD, type InputsView, type PeriodName, type TrackerPaceView } from '../../forecast/index.js'
+import { dayMonth, MAX_TICKETS_PER_PERIOD, type InputsForm, type InputsView, type PeriodName, type TrackerPaceView } from '../../forecast/index.js'
 import type { PaceMode } from '../../model/milestoneInputs.js'
 import { escapeHtml } from '../html.js'
 import { renderPaceTrend } from '../paceTrendGraph.js'
@@ -24,6 +24,9 @@ const PACE_MODE_TARGET: FormTarget = { path: '/inputs/pace-mode', anchor: 'pace'
 /** The chip on the pace: its Follow posts as that form does, choosing the tracker's. */
 const PACE_CHIP: Chip = { id: 'pace', reading: 'pace', follow: { ...PACE_MODE_TARGET, fields: { paceMode: 'tracker' } } }
 
+/** The form whose refusal each pace shows. */
+const PACE_FORMS: Record<PaceMode, InputsForm> = { tracker: 'paceSkip', range: 'paceRange', counts: 'paceCounts' }
+
 /** Each pace's name; the tracker's is the connected tracker's own, GitHub or Jira. */
 const PACE_MODE_NAMES: Record<Exclude<PaceMode, 'tracker'>, string> = { range: 'Range', counts: INPUT_LABELS.typedCounts }
 
@@ -38,9 +41,10 @@ export function paceSection(screen: InputsView, error: FormError, period: Period
   const { paceRange: range, paceCounts: counts } = screen.forms
   const chipIfUsed = (mode: PaceMode): string => (mode === inUse ? paceChip(trackerPace, period) : '')
   // a pace the forecast doesn't use is greyed out (#429) and locked (#432), unless it holds a refusal to put right
-  const unusedIf = (mode: PaceMode): string => (mode === inUse ? '' : ' unused')
-  const rangeLock = inUse === 'range' || error('paceRange') ? '' : ' disabled'
-  const countsLock = inUse === 'counts' || error('paceCounts') ? '' : ' disabled'
+  const open = (mode: PaceMode): boolean => mode === inUse || error(PACE_FORMS[mode]) !== undefined
+  const unusedIf = (mode: PaceMode): string => (open(mode) ? '' : ' unused')
+  const rangeLock = open('range') ? '' : ' disabled'
+  const countsLock = open('counts') ? '' : ' disabled'
   const modes: readonly PaceMode[] = trackerPace ? ['tracker', 'counts', 'range'] : ['range', 'counts']
   const name = (mode: PaceMode): string => (mode === 'tracker' ? escapeHtml(trackerPace?.tracker ?? '') : PACE_MODE_NAMES[mode])
   const tracker = trackerPace
