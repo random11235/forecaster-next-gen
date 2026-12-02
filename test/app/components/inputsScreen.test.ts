@@ -209,6 +209,27 @@ describe('the Inputs screen in the browser build', () => {
     await submitInputs(team, { kind: 'setPaceMode', paceMode: 'counts' })
     expect(unused(await screen(team))).toEqual(['pace-range'])
   })
+
+  test('the pace not in use locked (#432): its fields and buttons disabled, the range at first, the typed counts once they are used', async () => {
+    const locked = (page: ReturnType<typeof render>) =>
+      all(section(page, 'Pace'), 'input:not([type=radio]), form:not([action^="/inputs/pace-mode"]) button')
+        .filter((control) => control.hasAttribute('disabled'))
+        .map((control) => control.getAttribute('name') ?? text(control))
+
+    expect(locked(await screen(team))).toEqual(['counts', 'Save counts', 'count', 'Add count', 'Remove last'])
+    await submitInputs(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: START, ticketsRemaining: '40' })
+    await submitInputs(team, { kind: 'setPaceCounts', counts: '5, 6, 4, 7, 5' })
+    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'counts' })
+    expect(locked(await screen(team))).toEqual(['low', 'high', 'Save and forecast'])
+  })
+
+  test('the pace not in use, refused, left open (#432): so what was typed can be put right', async () => {
+    const page = await refused(team, { kind: 'setPaceCounts', counts: '5, x' })
+
+    const counts = one(section(page, 'Pace'), '#pace-counts')
+    byRole(counts, 'alert')
+    expect(all(counts, 'input, button').filter((control) => control.hasAttribute('disabled'))).toEqual([])
+  })
 })
 
 describe('the Inputs screen with setup', () => {
