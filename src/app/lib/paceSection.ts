@@ -1,4 +1,4 @@
-import { dayMonth, MAX_TICKETS_PER_PERIOD, type InputsView, type PeriodName, type TrackerPaceView } from '../../forecast/index.js'
+import { dayMonth, MAX_TICKETS_PER_PERIOD, type InputsForm, type InputsView, type PeriodName, type TrackerPaceView } from '../../forecast/index.js'
 import type { PaceMode } from '../../model/milestoneInputs.js'
 import { escapeHtml } from '../html.js'
 import { renderPaceTrend } from '../paceTrendGraph.js'
@@ -24,6 +24,9 @@ const PACE_MODE_TARGET: FormTarget = { path: '/inputs/pace-mode', anchor: 'pace'
 /** The chip on the pace: its Follow posts as that form does, choosing the tracker's. */
 const PACE_CHIP: Chip = { id: 'pace', reading: 'pace', follow: { ...PACE_MODE_TARGET, fields: { paceMode: 'tracker' } } }
 
+/** The form whose refusal each pace shows. */
+const PACE_FORMS: Record<PaceMode, InputsForm> = { tracker: 'paceSkip', range: 'paceRange', counts: 'paceCounts' }
+
 /** Each pace's name; the tracker's is the connected tracker's own, GitHub or Jira. */
 const PACE_MODE_NAMES: Record<Exclude<PaceMode, 'tracker'>, string> = { range: 'Range', counts: INPUT_LABELS.typedCounts }
 
@@ -37,8 +40,11 @@ export function paceSection(screen: InputsView, error: FormError, period: Period
   const trendIfUsed = (mode: PaceMode): string => (mode === inUse ? renderPaceTrend(paceTrend, period, '          ') : '')
   const { paceRange: range, paceCounts: counts } = screen.forms
   const chipIfUsed = (mode: PaceMode): string => (mode === inUse ? paceChip(trackerPace, period) : '')
-  // a pace the forecast doesn't use is greyed out (#429), still there to type into
-  const unusedIf = (mode: PaceMode): string => (mode === inUse ? '' : ' unused')
+  // a pace the forecast doesn't use is greyed out (#429) and locked (#432), unless it holds a refusal to put right
+  const open = (mode: PaceMode): boolean => mode === inUse || error(PACE_FORMS[mode]) !== undefined
+  const unusedIf = (mode: PaceMode): string => (open(mode) ? '' : ' unused')
+  const rangeLock = open('range') ? '' : ' disabled'
+  const countsLock = open('counts') ? '' : ' disabled'
   const modes: readonly PaceMode[] = trackerPace ? ['tracker', 'counts', 'range'] : ['range', 'counts']
   const name = (mode: PaceMode): string => (mode === 'tracker' ? escapeHtml(trackerPace?.tracker ?? '') : PACE_MODE_NAMES[mode])
   const tracker = trackerPace
@@ -58,29 +64,29 @@ ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
         <form method="post" action="/inputs/pace#pace-range" id="pace-range"${classIf(unusedIf('range'))}>${errorLine(error('paceRange'))}
           <h3>${PACE_MODE_NAMES.range}</h3>
           <div class="pace">
-            <label>Low <input type="number" name="low" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.low)}" required></label>
+            <label>Low <input type="number" name="low" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.low)}" required${rangeLock}></label>
             <span class="to">to</span>
-            <label>High <input type="number" name="high" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.high)}" required></label>
+            <label>High <input type="number" name="high" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.high)}" required${rangeLock}></label>
             <span class="unit">tickets per ${period}</span>${chipIfUsed('range')}
           </div>${notesIfUsed('range')}
-          <div class="actions"><button type="submit" class="primary">Save and forecast</button></div>
+          <div class="actions"><button type="submit" class="primary"${rangeLock}>Save and forecast</button></div>
         </form>
         <form method="post" action="/inputs/pace-counts#pace-counts" id="pace-counts"${classIf(unusedIf('counts'))}>${errorLine(error('paceCounts'))}
           <h3>${PACE_MODE_NAMES.counts}</h3>
           <div class="fields">
-            <label class="wide">Tickets done each ${period}, oldest first <input type="text" name="counts" value="${escapeHtml(counts.counts)}" inputmode="numeric" placeholder="6, 4, 9"></label>${chipIfUsed('counts')}
+            <label class="wide">Tickets done each ${period}, oldest first <input type="text" name="counts" value="${escapeHtml(counts.counts)}" inputmode="numeric" placeholder="6, 4, 9"${countsLock}></label>${chipIfUsed('counts')}
           </div>${notesIfUsed('counts')}${trendIfUsed('counts')}
-          <div class="actions"><button type="submit">Save counts</button></div>
+          <div class="actions"><button type="submit"${countsLock}>Save counts</button></div>
         </form>
         <div class="counts${unusedIf('counts')}">
           <form method="post" action="/inputs/pace-counts/add#pace-counts">
             <div class="fields">
-              <label>Newest ${period} <input type="number" name="count" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(counts.count)}" required></label>
-              <button type="submit">Add count</button>
+              <label>Newest ${period} <input type="number" name="count" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(counts.count)}" required${countsLock}></label>
+              <button type="submit"${countsLock}>Add count</button>
             </div>
           </form>
           <form method="post" action="/inputs/pace-counts/remove-last#pace-counts">
-            <button type="submit">Remove last</button>
+            <button type="submit"${countsLock}>Remove last</button>
           </form>
         </div>`,
   )
