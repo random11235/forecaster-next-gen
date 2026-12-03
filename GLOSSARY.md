@@ -49,6 +49,20 @@ _Avoid_: team change (names a cause), pace trend (the bars and their line)
 **Forecast ledger** (of a team): every forecast the team has been shown, each a forecast log of its case, its result (the case's hash among it), when it was logged and the release that made it, oldest first; the app only ever adds a log, never changing one, and only the web build's bound drops the oldest; re-running a log's case alone gives its result again.
 _Avoid_: history, audit log
 
+## Costing a milestone
+
+**Cost** (of a milestone): what AI agents would bill to build every ticket in a trial, drawn in each trial beside its date and read at the same confidence. It never changes the date.
+_Avoid_: budget, people cost
+
+**Agent setup** (of a team): a harness, a model and an effort level the team's tickets could be built with, such as Claude Code · Opus 5.5 · medium. It belongs to the team, and a milestone's cost is shown for each of the team's setups side by side.
+_Avoid_: combination, config, agent (alone)
+
+**Usage per ticket** (of an agent setup): the tokens of each kind (input, output, cache write, cache read) one ticket takes to build with it, given as a range. It belongs to the setup, not the ticket, since harness, model and effort each change it.
+_Avoid_: cost per ticket (that is usage priced)
+
+**Pricing plan** (of an agent setup): how it is billed: metered, per token at its model's prices; or subscription, a fee per seat per month, costed over the months to the finish.
+_Avoid_: tier, billing mode
+
 ## Connecting a tracker
 
 **Connection** (of a team): the one tracker, GitHub or Jira, and the one repo or Jira project in it, that the team's tickets are read from; nothing is written back.
