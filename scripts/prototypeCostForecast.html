@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway (#435 Map: Cost forecasting). Not part of the app.
+  Open by double-click. Keep its four sibling files beside it. prototypeCostForecast.model.js
+  is the pure module (no DOM); the page scripts are a thin shell over it.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Prototype: cost forecasting</title>
+    <link rel="stylesheet" href="prototypeCostForecast.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Prototype: what would agents bill to finish a milestone?</h1>
+      <p class="intro muted">
+        Throwaway, for <b>#435 Map: Cost forecasting</b>. The question: does the proposed cost model hold up once you push it through real cases? Each trial of
+        the date forecast also costs every ticket it builds, for each of the team's agent setups side by side, and the cost is read at the same confidence as
+        the date. Press buttons; watch the state and the cost below change.
+      </p>
+      <div class="note small">
+        <b>Stand-ins.</b> Prices are sample figures standing in for models.dev's live prices, and usage ranges are made-up but shaped like the SWE-rebench
+        findings (cache reads dominate, around a million or more per ticket). The date part is a cut-down trial: tickets remaining grown by ambiguity, a pace
+        range drawn each week. 2,000 trials, fixed seed, so the same inputs always give the same numbers.
+      </div>
+
+      <div id="changed"></div>
+
+      <h2>Current state</h2>
+      <div id="state"></div>
+
+      <h2>The forecast: date and cost, per agent setup</h2>
+      <div id="forecast"></div>
+
+      <h2>Free play</h2>
+      <div id="freeplay"></div>
+
+      <h2>Guided walkthroughs</h2>
+      <div id="walkthroughs"></div>
+    </main>
+
+    <script src="prototypeCostForecast.model.js"></script>
+    <script src="prototypeCostForecast.page.js"></script>
+    <script src="prototypeCostForecast.walkthroughs.js"></script>
+  </body>
+</html>
