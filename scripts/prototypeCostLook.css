@@ -1,0 +1,395 @@
+/* PROTOTYPE, throwaway (#435). Only what the app's stylesheet lacks; every colour is one of its tokens, but for the
+   token-kind hues, which come from the dataviz reference palette and are validated on the page colour. */
+.proto-banner {
+  margin: -24px 0 -24px;
+  font-size: 12px;
+  color: var(--risk);
+  font-family: var(--mono);
+}
+.faint {
+  color: var(--faint);
+  font-size: 12px;
+}
+.tag {
+  font-size: 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 7px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-weight: 500;
+}
+.tag.risk {
+  border-color: var(--risk);
+  color: var(--risk);
+}
+.lede .quiet {
+  font-size: 14px;
+  color: var(--faint);
+}
+
+section[aria-label='Warnings'] {
+  margin-bottom: 28px;
+}
+
+/* A: the cost table, in table.compared's look. */
+table.cost {
+  width: 100%;
+}
+table.cost th[scope='row'] {
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+  padding: 10px 20px 4px 0;
+  border-top: 1px solid var(--hairline);
+}
+table.cost thead th:not(:first-child),
+table.cost td {
+  text-align: right;
+}
+table.cost td {
+  font-family: var(--mono);
+  padding-top: 10px;
+}
+table.cost td.stress {
+  font-weight: 700;
+}
+table.cost .plan {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 2px;
+}
+table.cost tr.more td {
+  border-top: 0;
+  text-align: left;
+  font-family: inherit;
+  padding: 0 0 10px;
+}
+table.cost details > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--link);
+}
+.where {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  max-width: 560px;
+}
+
+/* The token-kind split: 2px page-coloured gaps between segments, every segment named in the legend with its share. */
+.kind-bar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+}
+.kind-bar > span {
+  position: relative;
+  display: block;
+  border-radius: 2px;
+  min-width: 3px;
+  outline: none;
+}
+.kind-bar > span:hover,
+.kind-bar > span:focus-visible {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.kind-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.kind-legend b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.key {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: 0;
+}
+
+/* Hover text, as the finish graph's bars have it. */
+i.tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  width: max-content;
+  max-width: 320px;
+  font-style: normal;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 8px;
+  opacity: 0;
+  pointer-events: none;
+}
+*:hover > i.tip,
+*:focus-visible > i.tip {
+  opacity: 1;
+}
+
+/* B: the setup chooser, the cost on each date row, and the side's setup section. */
+.chooser {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: -20px;
+}
+.chooser .label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.modes {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.modes button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 5px 12px;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.modes button + button {
+  border-left: 1px solid var(--border);
+}
+.modes button.on {
+  background: var(--ink);
+  color: var(--page);
+}
+ul.dates .row-cost {
+  margin-left: auto;
+  color: var(--muted);
+}
+ul.dates .row-cost b {
+  font-family: var(--mono);
+  color: var(--ink);
+}
+h1 .cost-figure {
+  white-space: nowrap;
+}
+.side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 12px;
+}
+.side-section > .heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.side-section .sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+ul.compare {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+ul.compare li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+}
+ul.compare .later {
+  color: var(--risk);
+  font-family: var(--mono);
+}
+ul.compare .sooner {
+  color: var(--good);
+  font-family: var(--mono);
+}
+
+/* C: the shared-axis range chart, the splits and the prices. */
+.brief.wide {
+  margin-top: 40px;
+}
+h3.minor {
+  margin: 14px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.range-chart {
+  display: flex;
+  flex-direction: column;
+}
+.range-row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 150px;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.range-row.axis-row {
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--ink);
+}
+.range-row .who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+.range-row .who .tag {
+  align-self: flex-start;
+}
+.range-row .per {
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.track {
+  position: relative;
+  height: 34px;
+}
+.track.axis {
+  height: 18px;
+}
+.track .tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--hairline);
+}
+.track .tick i {
+  position: absolute;
+  left: 4px;
+  top: 0;
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--faint);
+}
+.track .span {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--bar);
+  border-radius: 1px;
+}
+.track .dot {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--bar);
+  box-shadow: 0 0 0 2px var(--page);
+  outline: none;
+}
+.track .dot.stress {
+  width: 13px;
+  height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+  background: var(--ink);
+}
+.track .dot:hover,
+.track .dot:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--page),
+    0 0 0 4px var(--link);
+}
+.track .label {
+  position: absolute;
+  top: -4px;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+.splits {
+  display: flex;
+  flex-direction: column;
+}
+.split-row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.split-row .kind-bar {
+  margin-bottom: 4px;
+}
+details.prices > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--link);
+  margin-top: 6px;
+}
+details.prices table {
+  margin-top: 8px;
+}
+
+/* The prototype's own bar, plainly not part of the design. */
+.switcher {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: #1c1b18;
+  color: #fff;
+  padding: 6px 12px;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+}
+.switcher button {
+  color: #fff;
+  border: 1px solid #444;
+  border-radius: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  background: transparent;
+  cursor: pointer;
+}
+.switcher select {
+  font: inherit;
+  background: #222;
+  color: #fff;
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 3px 6px;
+}

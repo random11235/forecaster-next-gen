@@ -309,7 +309,9 @@ const CostModel = (() => {
       )
 
     const setups = state.setups.map((s) => costSetup(state, s, trialTickets, trialPeriods, periodAt))
-    return { dates, periodAt, ticketsAt, medianTickets: median(trialTickets), setups }
+    const finishCounts = []
+    for (const p of trialPeriods) finishCounts[p] = (finishCounts[p] || 0) + 1
+    return { dates, periodAt, ticketsAt, medianTickets: median(trialTickets), setups, finishCounts: Array.from(finishCounts, (n) => n || 0) }
   }
 
   function costSetup(state, s, trialTickets, trialPeriods, periodAt) {
