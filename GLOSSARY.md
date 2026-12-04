@@ -57,7 +57,7 @@ _Avoid_: budget, people cost
 **Agent setup** (of a team): a harness, a model and an effort level the team's tickets could be built with, such as Claude Code · Opus 5.5 · medium. It belongs to the team, and a milestone's cost is shown for each of the team's setups side by side.
 _Avoid_: combination, config, agent (alone)
 
-**Usage per ticket** (of an agent setup): the tokens of each kind (input, output, cache write, cache read) one ticket takes to build with it, given as a range. It belongs to the setup, not the ticket, since harness, model and effort each change it.
+**Usage per ticket** (of an agent setup): the tokens of each kind (input, output, cache write, cache read) a milestone's tickets take on average to build with it, given as a range for each kind. It is an average, not any one ticket's usage: a heavy ticket and a light one even out, but the average itself is uncertain. It belongs to the setup, not the ticket, since harness, model and effort each change it.
 _Avoid_: cost per ticket (that is usage priced)
 
 **Pricing plan** (of an agent setup): how it is billed: metered, per token at its model's prices; or subscription, a fee per seat per month, costed over the months to the finish.
