@@ -66,6 +66,9 @@ _Avoid_: tier, billing mode
 **Spent so far** (of a milestone): an estimate of what its finished tickets cost: their count times what each ticket left costs in the forecast, for either pricing plan. Known only when the tracker gives the milestone's finished tickets.
 _Avoid_: actual spend, burn
 
+**Price** (of a model): what one million tokens of each kind (input, output, cache write, cache read) cost with it, in US dollars. It belongs to the model, so every setup using the model shares it. Each follows the published price, with the date it was last seen, or is typed by the EM, and a typed price is kept until the EM follows the published one again.
+_Avoid_: rate card, cost per token
+
 ## Connecting a tracker
 
 **Connection** (of a team): the one tracker, GitHub or Jira, and the one repo or Jira project in it, that the team's tickets are read from; nothing is written back.
