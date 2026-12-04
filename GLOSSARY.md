@@ -60,8 +60,11 @@ _Avoid_: combination, config, agent (alone)
 **Usage per ticket** (of an agent setup): the tokens of each kind (input, output, cache write, cache read) a milestone's tickets take on average to build with it, given as a range for each kind. It is an average, not any one ticket's usage: a heavy ticket and a light one even out, but the average itself is uncertain. It belongs to the setup, not the ticket, since harness, model and effort each change it.
 _Avoid_: cost per ticket (that is usage priced)
 
-**Pricing plan** (of an agent setup): how it is billed: metered, per token at its model's prices; or subscription, a fee per seat per month, costed over the months to the finish.
+**Pricing plan** (of an agent setup): how it is billed, one way per setup: metered, per token at its model's prices; or subscription, a fee per seat per month for a fixed number of seats, costed over the months from the start date to the finish, part months by their days, whatever the team's capacity.
 _Avoid_: tier, billing mode
+
+**Spent so far** (of a milestone): an estimate of what its finished tickets cost: their count times what each ticket left costs in the forecast, for either pricing plan. Known only when the tracker gives the milestone's finished tickets.
+_Avoid_: actual spend, burn
 
 ## Connecting a tracker
 
