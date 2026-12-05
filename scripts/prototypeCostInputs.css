@@ -1,0 +1,159 @@
+/* PROTOTYPE, throwaway (#450). Only what the app's own styles lack; the banner and switcher come from prototypeCostLook.css. */
+.pf-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 8px 0;
+}
+.pf-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pf-row select,
+.pf-row input,
+.pf-table input,
+.pf-table select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+.pf-table {
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.pf-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.pf-table td {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: middle;
+}
+.pf-table td.num {
+  font-family: var(--mono);
+}
+.pf-table input[type='number'] {
+  width: 80px;
+}
+.pf-table .dim {
+  opacity: 0.45;
+}
+.pf-setups {
+  width: 100%;
+}
+.pf-open > td {
+  background: #fff;
+  padding: 12px 16px;
+}
+.pf-open h3,
+.pf-detail h3 {
+  margin: 16px 0 4px;
+  font-size: 13px;
+}
+.chip {
+  font-size: 12px;
+  color: var(--risk);
+  margin-left: 6px;
+}
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--link);
+  cursor: pointer;
+  text-decoration: underline;
+}
+button.link.risk {
+  color: var(--risk);
+}
+.faint {
+  color: var(--faint);
+  font-size: 12px;
+}
+.pf-master {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 32px;
+  align-items: start;
+}
+.pf-list ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pf-list li.on .pf-pick {
+  background: var(--active);
+}
+.pf-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.pf-badge {
+  font-size: 11px;
+  color: var(--good);
+  border: 1px solid var(--good);
+  border-radius: 10px;
+  padding: 0 6px;
+}
+.pf-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.pf-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.pf-detail-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.pf-detail section.input {
+  grid-template-columns: 180px 1fr;
+}
+.pf-summary {
+  flex-direction: column;
+  align-items: stretch;
+}
+.pf-lines {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.5;
+}
+.pf-state {
+  font-size: 11px;
+  color: var(--faint);
+}
+.pf-state pre {
+  white-space: pre-wrap;
+  font-family: var(--mono);
+}

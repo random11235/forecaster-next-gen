@@ -26,7 +26,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:changes": "node scripts/checkChanges.ts",
-    "prepare": "husky"
+    "prepare": "husky",
+    "prototype:cost-inputs": "npm run build && node scripts/prototypeCostInputs.ts"
   },
   "devDependencies": {
     "@ai-hero/sandcastle": "0.14.0",
