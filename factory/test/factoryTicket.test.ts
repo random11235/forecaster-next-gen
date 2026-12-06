@@ -50,6 +50,15 @@ describe("the factory's prompt for a ticket", () => {
     expect(rules).not.toMatch(/\bnpm\b|change file|\.github|docs/)
   })
 
+  // #466 parked: the agent ran the check and committed in one command, so the check read the commit before, which
+  // the repo's check reads files from, and the unformatted file it then committed failed the factory's check.
+  test('says, in that block, that the check reads the commits, so it is to run once more after the last commit', () => {
+    const rules = factoryRules(ticketPrompt(TICKET, [], CHECK))
+
+    expect(rules).toMatch(/after your last commit, run `pnpm verify`/)
+    expect(rules).toMatch(/files as committed, not as on disk/)
+  })
+
   test("gives a spec's ticket the same rules as a ticket outside a spec", () => {
     const spec: Ticket = { number: 40, title: 'Forecasts', body: 'The whole plan.', user: { login: 'owner', type: 'User' }, author_association: 'OWNER' }
 
