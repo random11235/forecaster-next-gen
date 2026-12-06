@@ -39,6 +39,7 @@ const factoryRules = (check: string): string[] => [
   '- Give `code-review` the `<ticket>` block as the ticket to review against.',
   `- The factory runs \`${check}\` on your commits and opens no PR if it fails, so whatever that check requires must be in them. The repo's rules, which you reach through \`AGENTS.md\`, say what it requires.`,
   "- Commit everything you change: the factory doesn't open a PR from a tree left dirty.",
+  `- The check reads files as committed, not as on disk, so a run before a commit misses that commit's changes. Once more, after your last commit, run \`${check}\`; if it fails, fix it in a new commit and run it again.`,
   "- End your reply with the PR's body, written with the `pr` skill, in a `<pr-body>` block. The factory opens the PR with it and adds the line closing the ticket itself.",
   '</factory-rules>',
 ]
