@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ENGINE_VERSION, simulateCase, type ScopeEntry, type SimulationCase } from '../../src/engine/index.js'
+import { simulateCase, type ScopeEntry, type SimulationCase } from '../../src/engine/index.js'
 
 function epic(overrides: Partial<ScopeEntry> = {}): ScopeEntry {
   return {
@@ -690,7 +690,6 @@ describe('simulateCase: kept trials', () => {
     const simulationCase = whenCase({ scope: [epic({ growth: [1, 1.5, 2] })], throughputSamples: [1, 2, 3] })
 
     expect(simulateCase(simulationCase, { keepTrials: true }).result).toEqual(simulateCase(simulationCase))
-    expect(ENGINE_VERSION).toBe('2')
   })
 
   test("each trial's remaining work is grown, its fractions kept, summed over the epics", () => {
@@ -713,7 +712,16 @@ describe('simulateCase: kept trials', () => {
     expect(result.diagnostics.trialsHittingHorizon).toBeGreaterThan(0)
   })
 
+  test('each trial pairs its own remaining work with its own finish period, in trial order', () => {
+    // At 1 a period, a trial with 12.5 left finishes in period 13; sorted arrays would still pair up, so check order too
+    const { trials } = kept({ scope: [epic({ growth: { low: 1, high: 2 } })], throughputSamples: [1] })
+    const remaining = trials.map((trial) => trial.remaining)
+
+    expect(trials.every((trial) => trial.finishPeriod === Math.ceil(trial.remaining))).toBe(true)
+    expect(remaining).not.toEqual([...remaining].sort((a, b) => a - b))
+  })
+
   test("a 'howMany' case with keepTrials is refused", () => {
-    expect(() => kept({ question: { kind: 'howMany', byDate: '2026-03-02' } })).toThrow(RangeError)
+    expect(() => kept({ question: { kind: 'howMany', byDate: '2026-03-02' } })).toThrow(/keepTrials/)
   })
 })

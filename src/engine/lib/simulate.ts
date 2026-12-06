@@ -10,7 +10,7 @@ const BEYOND_HORIZON = Number.POSITIVE_INFINITY
 type QuestionResult = Pick<ForecastResult, 'quantiles' | 'finishCounts' | 'finishedFraction' | 'percentileDates' | 'percentileCounts' | 'perEpic'> & {
   trialsHittingHorizon: number
   span: ForecastSpan
-  trials?: KeptTrial[]
+  keptTrials?: KeptTrial[]
 }
 
 /**
@@ -29,7 +29,7 @@ export function simulateCase(simulationCase: SimulationCase, options?: { keepTri
   const questionResult =
     question.kind === 'when' ? simulateWhen(simulationCase, ranked, random, keepTrials) : simulateHowMany(simulationCase, question.byDate, random)
 
-  const { trialsHittingHorizon, span, trials, ...questionFigures } = questionResult
+  const { trialsHittingHorizon, span, keptTrials: trials, ...questionFigures } = questionResult
   const paceVariationDiagnostic =
     !isRange(throughputSamples) && throughputSamples.length >= 2 ? { paceVariation: relativeStandardError(throughputSamples) } : {}
 
@@ -129,7 +129,7 @@ function simulateWhen(simulationCase: SimulationCase, ranked: readonly ScopeEntr
     perEpic: ranked.map((epic, i) => ({ epicId: epic.epicId, quantiles: finishQuantiles(epicFinishPeriods[i]!) })),
     trialsHittingHorizon: trials - finishedTrials,
     span: { periods: quantiles[50]!, tickets: nearestRankPercentile(remainingTotals.sort(), 50) },
-    ...(kept === undefined ? {} : { trials: kept }),
+    ...(kept === undefined ? {} : { keptTrials: kept }),
   }
 }
 
