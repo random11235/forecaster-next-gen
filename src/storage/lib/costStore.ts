@@ -4,8 +4,8 @@ import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional, 
 import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
 
 /*
- * What cost/ keeps (`CostStorage`), behind sqliteStorage.ts and webStorage.ts: the team's agent setups, and its models'
- * typed prices. Each storage opens it only when asked (`costStore()`), so a build or launch without cost never does.
+ * What cost/ keeps (`CostStorage`), behind sqliteStorage.ts and webStorage.ts: the team's agent setups, the one it costs
+ * with, and its models' typed prices. Each storage opens it only when asked (`costStore()`), so a build or launch without cost never does.
  */
 
 /** Every value of a stored union, so a value read back that this version doesn't know is refused. */
@@ -40,7 +40,7 @@ export function openedOnce(open: () => CostStorage): () => CostStorage {
 /** A setup's usage as the SQLite file keeps it: each kind's low and high, NULL until typed. */
 const endsOf = (usage: StoredAgentSetup['usage']): (number | null)[] => KINDS.flatMap((kind) => [usage[kind].low ?? null, usage[kind].high ?? null])
 
-/** The cost store in the SQLite file `db`: `agent_setups` and `model_prices` (step 23). */
+/** The cost store in the SQLite file `db`: `agent_setups`, `model_prices` and `costed_setups` (step 23). */
 export function sqliteCostStore(db: DatabaseSync): CostStorage {
   const usageColumns = KINDS.flatMap((kind) => [`${COLUMNS[kind]}_low`, `${COLUMNS[kind]}_high`])
   const priceColumns = KINDS.map((kind) => COLUMNS[kind])
@@ -61,6 +61,11 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
     INSERT INTO model_prices (team_id, provider, model, ${priceColumns.join(', ')}) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (team_id, provider, model) DO UPDATE SET ${priceColumns.map((column) => `${column} = excluded.${column}`).join(', ')}`)
   const selectPrices = db.prepare('SELECT * FROM model_prices WHERE team_id = ? AND provider = ? AND model = ?')
+  const selectCosted = db.prepare('SELECT setup_id FROM costed_setups WHERE team_id = ?')
+  const upsertCosted = db.prepare(
+    'INSERT INTO costed_setups (team_id, setup_id) VALUES (?, ?) ON CONFLICT (team_id) DO UPDATE SET setup_id = excluded.setup_id',
+  )
+  const deleteCosted = db.prepare('DELETE FROM costed_setups WHERE team_id = ?')
 
   return {
     agentSetups(teamId) {
@@ -94,6 +99,13 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
     saveModelPrices(teamId, model, prices) {
       upsertPrices.run(teamId, model.provider, model.id, ...KINDS.map((kind) => prices[kind] ?? null))
     },
+    costedSetup(teamId) {
+      return numberOrNone(selectCosted.get(teamId)?.setup_id)
+    },
+    saveCostedSetup(teamId, id) {
+      if (id === undefined) deleteCosted.run(teamId)
+      else upsertCosted.run(teamId, id)
+    },
   }
 }
 
@@ -106,6 +118,8 @@ interface StoredCost {
   /** The last number each team gave a setup, so none is given twice. */
   lastSetupIds: Record<string, number>
   modelPrices: Record<string, (ModelRef & { prices: Partial<ModelPrices> })[]>
+  /** The setup each team costs its forecast with; none for a team that costs with none. */
+  costedSetups?: Record<string, number>
 }
 
 const isModelRef = (value: unknown): value is ModelRef => isObject(value) && isString(value.provider) && isString(value.id)
@@ -125,7 +139,8 @@ const isStoredCost: ShapeCheck<Partial<StoredCost>> = (value): value is Partial<
   isObject(value) &&
   optional(isRecordOf(isListOf(isAgentSetup)))(value.agentSetups) &&
   optional(isRecordOf(isNumber))(value.lastSetupIds) &&
-  optional(isRecordOf(isListOf(isModelPrices)))(value.modelPrices)
+  optional(isRecordOf(isListOf(isModelPrices)))(value.modelPrices) &&
+  optional(isRecordOf(isNumber))(value.costedSetups)
 
 /**
  * The cost store in the browser's `store`, as the rest of the web build's storage keeps its own: read once as it opens,
@@ -169,6 +184,14 @@ export function webCostStore(store: KeyValueStore | undefined): CostStorage {
     saveModelPrices(teamId, model, prices) {
       const others = (stored().modelPrices[teamId] ?? []).filter((each) => !sameModel(model)(each))
       stored().modelPrices[teamId] = [...others, { provider: model.provider, id: model.id, prices: { ...prices } }]
+      write()
+    },
+    costedSetup(teamId) {
+      return stored().costedSetups?.[teamId]
+    },
+    saveCostedSetup(teamId, id) {
+      const { [teamId]: _, ...others } = stored().costedSetups ?? {}
+      stored().costedSetups = id === undefined ? others : { ...others, [teamId]: id }
       write()
     },
   }

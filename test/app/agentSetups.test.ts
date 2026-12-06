@@ -5,7 +5,7 @@ import { openWebApp } from '../../src/app/webApp.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { memoryStore } from '../memoryStore.js'
-import { allByRole, byRole, one, render, text } from './dom.js'
+import { allByRole, byRole, hasRole, one, render, text } from './dom.js'
 
 // The routes' Agent setups screen, at /agent-setups, and the sidebar linking it on every screen, only where the
 // team's handle costs (spec #451): the local server launched without cost, and the web build without it, have neither.
@@ -68,6 +68,35 @@ describe('the local server’s Agent setups forms', () => {
 
     expect(await route(post('/agent-setups/remove', { setup: '1' }), team)).toEqual({ kind: 'redirect', location: '/agent-setups' })
     expect((await team.agentSetupsView()).setups).toEqual([])
+  })
+})
+
+describe('costing the forecast with a setup (ticket #456)', () => {
+  test('“Cost the forecast with this setup” badges it in the list, and its form then offers to stop costing with it', async () => {
+    const team = await forecastingForTest({ costing: true })
+    await route(post('/agent-setups/add', ADD), team)
+    const formOf = async () => {
+      const reply = await route({ method: 'GET', path: '/agent-setups?setup=1' }, team)
+      return render(reply.kind === 'html' ? reply.html : '')
+    }
+    expect(byRole(await formOf(), 'button', { name: 'Cost the forecast with this setup' })).toBeDefined()
+
+    expect(await route(post('/agent-setups/cost-with', { setup: '1' }), team)).toEqual({ kind: 'redirect', location: '/agent-setups?setup=1' })
+    const costed = await formOf()
+    expect(text(byRole(costed, 'region', { name: 'Agent setups' }))).toContain('Costs the forecast')
+
+    await route(post('/agent-setups/stop-costing', { setup: '1' }), team)
+    expect(text(byRole(await formOf(), 'region', { name: 'Agent setups' }))).not.toContain('Costs the forecast')
+  })
+
+  test('How it works explains how cost is drawn only where the handle costs', async () => {
+    const shown = async (costing: boolean) => {
+      const reply = await route({ method: 'GET', path: '/how-it-works' }, await forecastingForTest({ costing }))
+      return hasRole(render(reply.kind === 'html' ? reply.html : ''), 'region', { name: 'How cost is drawn' })
+    }
+
+    expect(await shown(true)).toBe(true)
+    expect(await shown(false)).toBe(false)
   })
 })
 

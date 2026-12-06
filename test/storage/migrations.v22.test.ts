@@ -5,7 +5,7 @@ import { TEAM, VERSION_22_SCHEMA } from './pastSchemas.js'
 // Opening a data file an earlier release left: see migrationsHarness.ts.
 
 describe('step 23: a data file from schema version 22, from before cost', () => {
-  test('keeps the team’s inputs, and has no agent setups and no prices, which it then keeps', () => {
+  test('keeps the team’s inputs, and has no agent setups, no prices and no costed setup, which it then keeps', () => {
     const file = writeFile('v22.db', VERSION_22_SCHEMA, 22)
     const opus = { provider: 'anthropic', id: 'claude-opus-5-5' }
     const none = { low: undefined, high: undefined }
@@ -22,10 +22,13 @@ describe('step 23: a data file from schema version 22, from before cost', () => 
 
     expect(opened.milestoneInputs(TEAM)).toMatchObject({ name: 'Launch' })
     expect(costs.agentSetups(TEAM)).toEqual([])
+    expect(costs.costedSetup(TEAM)).toBeUndefined()
     expect(costs.modelPrices(TEAM, opus)).toEqual({ input: undefined, output: undefined, cacheWrite: undefined, cacheRead: undefined })
     costs.addAgentSetup(TEAM, setup)
     costs.saveModelPrices(TEAM, opus, { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 })
+    costs.saveCostedSetup(TEAM, 1)
     expect(open(file).costStore().agentSetups(TEAM)).toEqual([{ id: 1, ...setup }])
+    expect(open(file).costStore().costedSetup(TEAM)).toBe(1)
     expect(versionOf(file)).toBe(23)
   })
 })

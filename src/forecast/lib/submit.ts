@@ -123,7 +123,7 @@ async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: Su
   const { capacityOpen = false, inPlace = false } = opening
   const milestoneName = (): string => storage.milestoneInputs(teamId)?.name ?? ''
   const named = milestoneName()
-  const submitted = submitInputs(team, edit, { capacityOpen })
+  const submitted = await submitInputs(team, edit, { capacityOpen })
   if (!submitted.saved) {
     if (submitted.screen === 'forecast') return { kind: 'refusedOnForecast', view: submitted.view }
     return refused(team, opening, { inputs: submitted.view, unlisted: inPlace })

@@ -64,7 +64,7 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
       const team = call()
       return openCandidates(connected(team), team.storage, team.teamId, team.at)
     },
-    rerunForecast: async (log) => rerunForecast(log),
+    rerunForecast: async (log) => rerunForecast(log, options.costing),
     agentSetupsView: async (opening) => costing(options.costing).agentSetupsView(costContext(call()), opening),
   }
 }

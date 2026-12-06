@@ -15,6 +15,11 @@ export interface LoggedForecast {
   result: ForecastResult
   /** The release that made it, package.json's version; the engine's is the case's `engineVersion`. */
   appVersion: string
+  /**
+   * What the costed setup billed, as cost/ logs it: its own versioned JSON, kept as text unread, which re-runs on the
+   * case's trials to the same cost. None for a forecast shown without a cost, as every forecast logged before cost was.
+   */
+  costLog?: string
 }
 
 /** A forecast in the team's ledger. */

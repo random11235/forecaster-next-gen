@@ -72,7 +72,7 @@ export function inputsView({ storage, teamId, settings, at, tracker }: TeamConte
  * again as it was (`shown`) with its Capacity section open; every other form is on the Inputs screen. With the team's
  * tracker reads (`shown.tracker`, the local server build), a value can be set to follow the tracker.
  */
-export function submitInputs(team: TeamContext, edit: InputsEdit, shown: CapacityShown = {}): Submitted {
+export async function submitInputs(team: TeamContext, edit: InputsEdit, shown: CapacityShown = {}): Promise<Submitted> {
   if (isCapacityEdit(edit)) return submitCapacity(team, edit, shown)
   if (isPaceActionEdit(edit)) return submitPaceAction(team, edit, shown)
   const { storage, teamId, at, tracker } = team
@@ -89,20 +89,20 @@ export function submitInputs(team: TeamContext, edit: InputsEdit, shown: Capacit
  * A capacity form, saved, goes to the forecast it changes. Refused, the Milestone forecast screen shows it again as
  * typed with why; a screen with no forecast yet has no capacity section to show it on.
  */
-function submitCapacity(team: TeamContext, edit: CapacityEdit, shown: CapacityShown): Submitted {
+async function submitCapacity(team: TeamContext, edit: CapacityEdit, shown: CapacityShown): Promise<Submitted> {
   const result = editCapacity(team.storage, team.teamId, team.at.today, edit)
   if (result.ok) return { saved: true, next: 'forecast' }
-  const view = milestoneForecastView(team, shown)
+  const view = await milestoneForecastView(team, shown)
   if (view.kind !== 'forecast') return { saved: false, screen: 'forecast', view }
   // open to say why, whether or not it was open when submitted
   return { saved: false, screen: 'forecast', view: { ...view, capacity: { ...view.capacity, open: true, ...refusedCapacity(edit, result.error) } } }
 }
 
 /** A pace pattern's action, applied or undone, goes to the forecast it changes; refused, the forecast says why. */
-function submitPaceAction(team: TeamContext, edit: PaceActionEdit, shown: CapacityShown): Submitted {
+async function submitPaceAction(team: TeamContext, edit: PaceActionEdit, shown: CapacityShown): Promise<Submitted> {
   const result = editPaceAction(team.storage, team.teamId, edit)
   if (result.ok) return { saved: true, next: 'forecast' }
-  const view = milestoneForecastView(team, shown)
+  const view = await milestoneForecastView(team, shown)
   // with no milestone, the empty screen says what to do
   return { saved: false, screen: 'forecast', view: view.kind === 'empty' ? view : { ...view, paceActionRefusal: result.error } }
 }

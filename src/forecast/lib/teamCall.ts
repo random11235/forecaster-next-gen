@@ -50,7 +50,7 @@ export function connected({ reading }: TeamCall): SetupContext & Skipping {
 }
 
 /** The team's calls, adding the default team on first launch, when nothing is stored yet: a fresh one for each handle call. */
-export function openTeamCalls({ storage, connecting, clock, settings = DEFAULT_SETTINGS }: ForecastingOptions): () => TeamCall {
+export function openTeamCalls({ storage, connecting, clock, settings = DEFAULT_SETTINGS, costing }: ForecastingOptions): () => TeamCall {
   const teamId = (storage.teams()[0] ?? addDefaultTeam(storage, clock.now())).id
   const { timeZone } = clock
   const tracker: TrackerReads | undefined = connecting && { ...connecting, timeZone }
@@ -58,7 +58,7 @@ export function openTeamCalls({ storage, connecting, clock, settings = DEFAULT_S
     const readAt = clock.now()
     const at: ReadClock = { readAt, today: calendarDayIn(timeZone)(readAt), timeZone }
     const reading = connecting && { ...listingOnce(connecting), milestoneInputs: storage, today: at.today, timeZone }
-    return { storage, teamId, settings, at, tracker, reading }
+    return { storage, teamId, settings, at, tracker, reading, ...(costing && { costing }) }
   }
 }
 

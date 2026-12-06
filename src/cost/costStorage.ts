@@ -1,6 +1,6 @@
 // Where cost/ keeps what it stores, which storage/ implements: types only, so storage/ imports it with `import type`
-// and nothing else of cost/ (docs/design/cost.md). It keeps the team's agent setups and its models' typed prices; the
-// costed setup and fetched prices join it with the tickets that edit them (spec #451).
+// and nothing else of cost/ (docs/design/cost.md). It keeps the team's agent setups, the costed setup and its models'
+// typed prices; fetched prices join it with the ticket that fetches them (spec #451).
 import type { TokenKind } from '../forecast/costingPort.js'
 
 export type { TokenKind }
@@ -54,4 +54,8 @@ export interface CostStorage {
   modelPrices(teamId: string, model: ModelRef): ModelPrices
   /** Replaces the model's prices, for the team. */
   saveModelPrices(teamId: string, model: ModelRef, prices: ModelPrices): void
+  /** The number of the setup the team costs its forecast with, as last saved: none until it picks one. */
+  costedSetup(teamId: string): number | undefined
+  /** Saves the setup the team costs its forecast with, or none. */
+  saveCostedSetup(teamId: string, id: number | undefined): void
 }

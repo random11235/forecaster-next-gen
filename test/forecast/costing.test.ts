@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import type { CostEdit } from '../../src/forecast/index.js'
-import { forecastingForTest } from './forecastingForTest.js'
+import { openForecasting, type CostEdit, type Forecasting } from '../../src/forecast/index.js'
+import { forecastingForTest, TEAM } from './forecastingForTest.js'
+import { edit, enter } from './forecastViewScenario.js'
 
 // Seam B's wiring of costing (Seam D): the handle passes its cost calls on to the costing it was opened with, adding the
 // team and today, and without one, offers none.
@@ -40,5 +41,100 @@ describe('a handle without a costing', () => {
     expect(team.costs).toBe(false)
     await expect(team.agentSetupsView()).rejects.toThrow('This build or launch costs nothing.')
     await expect(team.submit({ form: 'cost', edit: ADD })).rejects.toThrow('This build or launch costs nothing.')
+  })
+})
+
+// The forecast's cost (ticket #456): the forecast shown, its trials kept and costed by the costing, its figures placed
+// in the view as the costing gives them and its log kept in the ledger; the runs it is only compared with carry none.
+
+const TODAY = '2026-08-24'
+const RANGE = (low: string, high: string) => ({ low, high })
+const USAGE = { input: RANGE('20000', '60000'), output: RANGE('8000', '30000'), cacheWrite: RANGE('0', '0'), cacheRead: RANGE('600000', '1500000') }
+const PRICES = { input: '5', output: '25', cacheWrite: '6.25', cacheRead: '0.5' }
+
+/** A costing team on `TODAY` with a forecast to show: 40 tickets at 3–8 a week from 1 Sep 2026; and setup 1, its usage and prices typed. */
+async function costingTeam() {
+  const team = await forecastingForTest({ costing: true, browser: true, clock: { now: `${TODAY}T09:00:00Z` } })
+  await enter(team, { startDate: '2026-09-01', ticketsRemaining: '40' }, { low: '3', high: '8' })
+  for (const edit of [ADD, { kind: 'setUsage', setup: 1, usage: USAGE }, { kind: 'setPrices', setup: 1, prices: PRICES }] as CostEdit[])
+    await team.submit({ form: 'cost', edit })
+  return team
+}
+
+const costWith = (team: Pick<Forecasting, 'submit'>, setup = 1) => team.submit({ form: 'cost', edit: { kind: 'costWith', setup } })
+const forecastOf = async (team: Pick<Forecasting, 'milestoneForecastView'>) => {
+  const view = await team.milestoneForecastView()
+  if (view.kind !== 'forecast') throw new Error(`no forecast: ${view.kind}`)
+  return view
+}
+
+describe('the forecast, with a costing', () => {
+  test('with no costed setup, is the forecast without cost, and logs none', async () => {
+    const team = await costingTeam()
+
+    expect(await forecastOf(team)).not.toHaveProperty('cost')
+    expect(team.storage.forecastLogs(TEAM).map(({ costLog }) => costLog)).toEqual([undefined])
+  })
+
+  test('with a costed setup, carries the costing’s cost at each confidence level, and its dates are those without it', async () => {
+    const team = await costingTeam()
+    const without = await forecastOf(team)
+    await costWith(team)
+
+    const costed = await forecastOf(team)
+
+    expect(costed.dates).toEqual(without.dates)
+    expect(costed.cost).toMatchObject({ kind: 'costed', setup: { id: 1, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered' } })
+    const costs = costed.cost?.kind === 'costed' ? costed.cost.costs : []
+    expect(costs.map(({ percent }) => percent)).toEqual(without.dates.map(({ percent }) => percent))
+    // more work, at most 40 tickets × 2 growth × $1.69 a ticket at the most: never above, the levels rising
+    expect(costs.every(({ dollars }, at) => dollars > 0 && dollars < 40 * 2 * 1.7 && dollars >= (costs[at - 1]?.dollars ?? 0))).toBe(true)
+  })
+
+  test('with capacity in use, costs only the forecast shown: its date compared at usual capacity carries none', async () => {
+    const team = await costingTeam()
+    await costWith(team)
+    await edit(team, { kind: 'addCapacity', percent: '50', from: '2026-09-01', to: '2026-10-01', onward: false, note: '' })
+
+    const view = await forecastOf(team)
+
+    expect(view.comparison?.every((compared) => !('cost' in compared))).toBe(true)
+    expect(view.cost?.kind).toBe('costed')
+  })
+
+  test('a costed setup needing prices says so in place of a cost', async () => {
+    const team = await costingTeam()
+    await team.submit({ form: 'cost', edit: { kind: 'addSetup', harness: 'codex', effort: 'high', provider: 'openai', model: 'gpt-6' } })
+    await costWith(team, 2)
+
+    expect((await forecastOf(team)).cost).toEqual({
+      kind: 'needs',
+      setup: { id: 2, name: 'Codex · gpt-6 · high', plan: 'metered' },
+      needs: ['usage', 'prices'],
+    })
+  })
+
+  test('logs the cost beside the case, which re-runs to the same cost', async () => {
+    const team = await costingTeam()
+    await costWith(team)
+    await team.milestoneForecastView()
+
+    const logged = team.storage.forecastLogs(TEAM).at(-1)
+
+    expect(logged?.costLog).toEqual(expect.any(String))
+    expect(logged && (await team.rerunForecast(logged))).toMatchObject({ kind: 'rerun', result: logged?.result, cost: { kind: 'rerun', same: true } })
+  })
+})
+
+describe('a logged cost, re-run without a costing', () => {
+  test('re-runs the case alone, saying its cost wasn’t re-checked', async () => {
+    const team = await costingTeam()
+    await costWith(team)
+    await team.milestoneForecastView()
+    const logged = team.storage.forecastLogs(TEAM).at(-1)
+
+    const withoutCosting = openForecasting({ storage: team.storage, clock: { now: () => `${TODAY}T09:00:00Z`, timeZone: 'UTC' } })
+
+    expect(logged && (await withoutCosting.rerunForecast(logged))).toEqual({ kind: 'rerun', result: logged?.result, cost: { kind: 'notRechecked' } })
   })
 })

@@ -368,7 +368,9 @@ ALTER TABLE milestone_inputs DROP COLUMN pace_cadence_days;
   // 23: cost (spec #451): the team's agent setups, numbered in the order added, each a harness, a model by its provider and
   // id, an effort and a pricing plan, with its usage per ticket typed as a range per kind of token, an end NULL until
   // typed; the last number the team gave a setup, so none is given twice; and its models' prices per million tokens of
-  // each kind, typed, NULL until typed. A file from before has none.
+  // each kind, typed, NULL until typed; the setup each team costs its forecast with, a team with no row costing none;
+  // and each logged forecast's cost, cost/'s own JSON kept as text, NULL for a forecast logged without one. A file
+  // from before has none of them.
   `
 CREATE TABLE agent_setups (
   team_id TEXT NOT NULL REFERENCES teams(id),
@@ -402,6 +404,11 @@ CREATE TABLE model_prices (
   cache_read REAL,
   PRIMARY KEY (team_id, provider, model)
 );
+CREATE TABLE costed_setups (
+  team_id TEXT PRIMARY KEY REFERENCES teams(id),
+  setup_id INTEGER NOT NULL
+);
+ALTER TABLE forecast_logs ADD COLUMN cost_log TEXT;
 `,
 ]
 

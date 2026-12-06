@@ -47,7 +47,9 @@ describe('adding a setup', () => {
     expect(await submitted(costing, OPUS_MEDIUM)).toEqual({ saved: true, opening: { setup: 1 } })
     const shown = await view(costing, { setup: 1 })
 
-    expect(shown.setups).toEqual([{ id: 1, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered', picked: true, needs: ['usage', 'prices'] }])
+    expect(shown.setups).toEqual([
+      { id: 1, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered', picked: true, costed: false, needs: ['usage', 'prices'] },
+    ])
     expect(shown.adding).toBeUndefined()
     expect(shown.form).toEqual({
       id: 1,
@@ -59,6 +61,7 @@ describe('adding a setup', () => {
       usage: BLANK_USAGE,
       prices: { input: '', output: '', cacheWrite: '', cacheRead: '' },
       sharingPrices: [],
+      costed: false,
       needs: ['usage', 'prices'],
     })
   })

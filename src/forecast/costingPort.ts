@@ -30,6 +30,8 @@ export interface AgentSetupRow {
   plan: string
   /** Whether its form is the one shown. */
   picked: boolean
+  /** Whether it is the costed setup, the one the forecast is costed with. */
+  costed: boolean
   needs: readonly SetupNeed[]
 }
 
@@ -60,6 +62,8 @@ export interface AgentSetupForm {
   prices: Record<TokenKind, string>
   /** The other setups on the same model, which share its prices, by name. */
   sharingPrices: readonly string[]
+  /** Whether it is the costed setup: its form offers to stop costing with it, or else to cost with it. */
+  costed: boolean
   needs: readonly SetupNeed[]
   refused?: { section: 'usage' | 'prices'; error: string }
 }
@@ -93,9 +97,73 @@ export type CostEdit =
   | { kind: 'setUsage'; setup: number; usage: Record<TokenKind, TypedTokenRange> }
   | { kind: 'setPrices'; setup: number; prices: Record<TokenKind, string> }
   | { kind: 'removeSetup'; setup: number }
+  | { kind: 'costWith'; setup: number }
+  | { kind: 'stopCosting'; setup: number }
 
 /** A cost edit saved, and how the Agent setups screen opens next; or refused, with that screen to show again, as typed. */
 export type CostSubmitted = { saved: true; opening: AgentSetupsOpening } | { saved: false; view: AgentSetupsView }
+
+/** One trial of the forecast, as the engine keeps it: its grown remaining work, fractions kept, and the period it finished in, none beyond the horizon. */
+export interface CostTrial {
+  remaining: number
+  finishPeriod: number | null
+}
+
+/** The forecast shown, to cost: its trials, and the case they come from. */
+export interface CostForecastInput {
+  context: CostContext
+  trials: readonly CostTrial[]
+  /** The case's seed, which cost's own random stream is seeded from. */
+  seed: number
+  startDate: string
+  periodDays: number
+  /** The most periods the forecast reaches: its horizon. */
+  maxPeriods: number
+  /** The confidence levels the forecast gives, each read as the cost's own percentile. */
+  percentiles: readonly number[]
+}
+
+/** What the costed setup bills, at one confidence level: no more than `dollars` in `percent`% of the trials. */
+export interface CostAtPercent {
+  percent: number
+  dollars: number
+}
+
+/** One kind of token's share of the cost, from 0 to 1, by the name the screen gives it. */
+export interface KindShare {
+  kind: TokenKind
+  name: string
+  share: number
+}
+
+/** The costed setup, by its number and name, with its pricing plan as the forecast says it: `metered`. */
+export interface CostedSetup {
+  id: number
+  name: string
+  plan: string
+}
+
+/** The cost beside the forecast: what the costed setup bills at each level, split by token kind, and per ticket; or what it needs first. */
+export type CostShown =
+  | {
+      kind: 'costed'
+      setup: CostedSetup
+      costs: CostAtPercent[]
+      /** Each kind's share of the cost, averaged across the trials; they sum to 1, or are all 0 when nothing bills. */
+      split: KindShare[]
+      /** In US dollars: the middle trial's, and the typed ranges' low and high, priced. */
+      perTicket: { typical: number; low: number; high: number }
+    }
+  | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
+
+/** What a costing gives for the forecast shown: the cost to show, and, costed, its log for the ledger, cost/'s own versioned JSON. */
+export interface CostForecast {
+  shown: CostShown
+  log?: string
+}
+
+/** A logged cost re-run on the same trials: what it comes to now, and whether that is what was logged; or a log of a version this costing can't read. */
+export type CostRerun = { kind: 'rerun'; costs: CostAtPercent[]; same: boolean } | { kind: 'otherVersion'; loggedWith: string; running: string }
 
 /** What the team's handle asks of a costing: each a call passed on to it, with the context added. */
 export interface CostingPort {
@@ -103,4 +171,8 @@ export interface CostingPort {
   agentSetupsView(context: CostContext, opening?: AgentSetupsOpening): Promise<AgentSetupsView>
   /** A change on the Agent setups screen, saved as it is made, or refused. */
   submit(context: CostContext, edit: CostEdit): Promise<CostSubmitted>
+  /** The cost of the forecast shown, over its trials; none with no costed setup. */
+  costForecast(input: CostForecastInput): Promise<CostForecast | undefined>
+  /** A logged cost (`CostForecast.log`) re-run on the trials of its case re-run. */
+  rerunCost(log: string, trials: readonly CostTrial[]): Promise<CostRerun>
 }

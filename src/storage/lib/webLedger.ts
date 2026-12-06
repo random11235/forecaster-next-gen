@@ -1,6 +1,6 @@
 import type { ForecastLog, ForecastLogStamp, Ledger } from '../../ledger/ledger.js'
 import { isForecastResult, isSimulationCase } from './forecastLogJson.js'
-import { checkStored, isListOf, isNumber, isObject, isRecordOf, isString, type ShapeCheck } from './storedJson.js'
+import { checkStored, isListOf, isNumber, isObject, isRecordOf, isString, optional, type ShapeCheck } from './storedJson.js'
 import { held, readKey, storedAt, writeKey, type Kept, type KeyValueStore } from './webStore.js'
 
 /*
@@ -30,6 +30,7 @@ const STAMP_CHECKS: { [Field in keyof StoredStamp]-?: ShapeCheck<StoredStamp[Fie
   createdAt: isString,
   milestoneName: isString,
   appVersion: isString,
+  costLog: optional(isString),
 }
 
 /**
@@ -64,13 +65,13 @@ export function webLedger(store: KeyValueStore | undefined): Ledger {
   const read = (): Kept<StoredLedger> => readKey(store, LEDGER_KEY, isRecordOf(isStoredTeamLedger), { empty: {}, unreadable: inMemory })
 
   return {
-    saveForecastLog({ teamId, milestoneName, appVersion, simulationCase, result }) {
+    saveForecastLog({ teamId, milestoneName, appVersion, simulationCase, result, costLog }) {
       const kept = read()
       if ('refused' in kept) return
       const ledger = knownFieldsOf(kept.value)
       const { lastId, logs } = ledger[teamId] ?? { lastId: 0, logs: [] }
       const id = lastId + 1
-      const log = { id, createdAt: new Date().toISOString(), milestoneName, appVersion, simulationCase, result }
+      const log = { id, createdAt: new Date().toISOString(), milestoneName, appVersion, ...(costLog !== undefined && { costLog }), simulationCase, result }
       inMemory = newestWithinLimit({ ...ledger, [teamId]: { lastId: id, logs: [...logs, structuredClone(log)] } })
       writeKey(store, LEDGER_KEY, JSON.stringify(inMemory))
     },
@@ -87,9 +88,9 @@ export function webLedger(store: KeyValueStore | undefined): Ledger {
   }
 }
 
-/** The log's stamp fields. */
-function stampOf({ id, createdAt, milestoneName, appVersion }: StoredStamp): StoredStamp {
-  return { id, createdAt, milestoneName, appVersion }
+/** The log's stamp fields; its cost only when it has one. */
+function stampOf({ id, createdAt, milestoneName, appVersion, costLog }: StoredStamp): StoredStamp {
+  return { id, createdAt, milestoneName, appVersion, ...(costLog !== undefined && { costLog }) }
 }
 
 /** `ledger`, each team's ledger and each log with only the fields it knows; a log's case and result are kept whole. */

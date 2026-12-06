@@ -1,0 +1,79 @@
+import { describe, expect, test } from 'vitest'
+import type { CostShown } from '../../../src/forecast/index.js'
+import { all, byRole, hasRole, one, text } from '../dom.js'
+import { dateSaid, drawn, entered, forecast, headline } from './milestoneForecastScreenHarness.js'
+
+// The Milestone forecast screen's cost (spec #451, ticket #456, variant B): the costed setup's bill in the headline and
+// beside each date, its setup under the headline, and the side column's Agent setup section; drawn from a forecast Seam
+// B gives, its cost written here as a costing would give it.
+
+const SETUP = { id: 2, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered' }
+/** What the setup bills at each level, and as the screen says it. */
+const BILLS: Record<number, [number, string]> = { 50: [412.4, '$412'], 70: [497, '$497'], 85: [584.2, '$584'], 95: [1_203.5, '$1,204'] }
+const COSTED: CostShown = {
+  kind: 'costed',
+  setup: SETUP,
+  costs: Object.entries(BILLS).map(([percent, [dollars]]) => ({ percent: Number(percent), dollars })),
+  split: [
+    { kind: 'input', name: 'Input', share: 0.2 },
+    { kind: 'output', name: 'Output', share: 0.3 },
+    { kind: 'cacheWrite', name: 'Cache write', share: 0 },
+    { kind: 'cacheRead', name: 'Cache read', share: 0.5 },
+  ],
+  perTicket: { typical: 2.1, low: 1.2, high: 3.4 },
+}
+
+/** Checkout v2's forecast, 100 tickets at 4–8 a week from 1 Sep 2026, with `cost` as the costing gave it. */
+async function costedForecast(cost?: CostShown) {
+  const view = forecast(await (await entered('100', ['4', '8'])).milestoneForecastView())
+  return { view, page: drawn(cost ? { ...view, cost } : view) }
+}
+
+describe('with a costed setup', () => {
+  test('the headline gives the date and the cost as one answer, and the lede names the setup, its plan and what the cost covers', async () => {
+    const { view, page } = await costedForecast(COSTED)
+
+    expect(text(one(page, 'h1'))).toBe(`Starting 1 Sep 2026: 85% confident of finishing by ${headline(view)}, for no more than $584`)
+    expect(text(one(page, 'header'))).toContain('Costed with Claude Code · claude-opus-5-5 · medium, metered. AI spend only. In US dollars.')
+  })
+
+  test('each date row adds what the setup bills by it', async () => {
+    const { view, page } = await costedForecast(COSTED)
+
+    expect(all(byRole(page, 'region', { name: 'Forecast' }), 'li').map(text)).toEqual(
+      view.dates.map(({ percent, date }) => `${percent}% confident by ${dateSaid(date)} and bills no more than ${BILLS[percent]?.[1]}`),
+    )
+  })
+
+  test('the Agent setup section changes it on Agent setups, and shows its split by token kind, every kind named, and its cost per ticket', async () => {
+    const { page } = await costedForecast(COSTED)
+    const section = byRole(page, 'region', { name: 'Agent setup' })
+
+    expect(byRole(section, 'link', { name: 'Change' }).getAttribute('href')).toBe('/agent-setups?setup=2')
+    expect(byRole(section, 'img').getAttribute('aria-label')).toBe('Cost by token kind: Input 20%, Output 30%, Cache write 0%, Cache read 50%')
+    expect(all(section, 'li').map(text)).toEqual(['Input 20%', 'Output 30%', 'Cache write 0%', 'Cache read 50%'])
+    expect(text(section)).toContain('$2.10 a ticket, typically; $1.20–$3.40')
+  })
+})
+
+describe('with a costed setup that needs prices or usage', () => {
+  test('says so in place of a cost, linking to the setup on Agent setups, and bills nothing', async () => {
+    const { view, page } = await costedForecast({ kind: 'needs', setup: SETUP, needs: ['usage', 'prices'] })
+
+    expect(text(one(page, 'h1'))).toBe(`Starting 1 Sep 2026: 85% confident of finishing by ${headline(view)}`)
+    expect(text(one(page, 'header'))).toContain(
+      'Claude Code · claude-opus-5-5 · medium, the costed setup, needs usage per ticket and prices before the forecast can be costed',
+    )
+    expect(byRole(one(page, 'header'), 'link', { name: 'Agent setups' }).getAttribute('href')).toBe('/agent-setups?setup=2')
+    expect(text(one(page, 'main'))).not.toContain('bills')
+  })
+})
+
+describe('with no cost', () => {
+  test('the screen is as it is without cost: no bill, no lede on cost, and no Agent setup section', async () => {
+    const { page } = await costedForecast()
+
+    expect(text(one(page, 'main'))).not.toMatch(/bills|AI spend|\$/)
+    expect(hasRole(page, 'region', { name: 'Agent setup' })).toBe(false)
+  })
+})

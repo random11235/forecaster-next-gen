@@ -13,6 +13,8 @@ const PATHS = {
   usage: `${AGENT_SETUPS_PATH}/usage`,
   prices: `${AGENT_SETUPS_PATH}/prices`,
   remove: `${AGENT_SETUPS_PATH}/remove`,
+  costWith: `${AGENT_SETUPS_PATH}/cost-with`,
+  stopCosting: `${AGENT_SETUPS_PATH}/stop-costing`,
 } as const
 
 /** Each kind of token, in the order the screen lists them, by its name there. */
@@ -46,6 +48,8 @@ export const AGENT_SETUP_FORMS: ReadonlyMap<string, (body: URLSearchParams) => C
   ],
   [PATHS.prices, (body) => ({ kind: 'setPrices', setup: setupOf(body), prices: byKind((kind) => body.get(kind) ?? '') })],
   [PATHS.remove, (body) => ({ kind: 'removeSetup', setup: setupOf(body) })],
+  [PATHS.costWith, (body) => ({ kind: 'costWith', setup: setupOf(body) })],
+  [PATHS.stopCosting, (body) => ({ kind: 'stopCosting', setup: setupOf(body) })],
 ])
 
 /** How the screen opens, as its URL asks: at a setup (`?setup=2`), or adding one (`?add`). */
@@ -82,10 +86,11 @@ ${right}
 }
 
 function setupList({ setups }: AgentSetupsView): string {
-  const rows = setups.map(({ id, name, plan, picked, needs }) => {
+  const rows = setups.map(({ id, name, plan, picked, costed, needs }) => {
     // usage is typed only once all four ranges are, else the setup needs it
     const line = [plan, ...(needs.includes('usage') ? [] : ['usage typed']), ...needs.map((need) => NEEDS[need])].join(' · ')
-    return `          <li><a href="${agentSetupsPath({ setup: id })}"${picked ? ' aria-current="true"' : ''}>${escapeHtml(name)}</a> <span class="plan">${escapeHtml(line)}</span></li>`
+    const badge = costed ? ' <span class="costed">Costs the forecast</span>' : ''
+    return `          <li><a href="${agentSetupsPath({ setup: id })}"${picked ? ' aria-current="true"' : ''}>${escapeHtml(name)}</a>${badge} <span class="plan">${escapeHtml(line)}</span></li>`
   })
   const list = rows.length === 0 ? '' : `\n        <ul>\n${rows.join('\n')}\n        </ul>`
   return `      <section class="setup-list" aria-label="Agent setups">${list}
@@ -188,10 +193,16 @@ ${priceFields}
     { id: 'prices' },
   ),
 ])}
-        <form method="post" action="${PATHS.remove}" class="remove">
-          ${hidden}
-          <button type="submit">Remove ${escapeHtml(form.name)}</button>
-        </form>`
+        <div class="setup-foot">
+          <form method="post" action="${form.costed ? PATHS.stopCosting : PATHS.costWith}">
+            ${hidden}
+            <button type="submit"${form.costed ? '' : ' class="primary"'}>${form.costed ? 'Stop costing with this setup' : 'Cost the forecast with this setup'}</button>
+          </form>
+          <form method="post" action="${PATHS.remove}" class="remove">
+            ${hidden}
+            <button type="submit">Remove ${escapeHtml(form.name)}</button>
+          </form>
+        </div>`
 }
 
 const byKind = <T>(make: (kind: TokenKind) => T): Record<TokenKind, T> =>
@@ -218,6 +229,7 @@ const STYLE = `
     .setup-model dt { color: var(--muted); }
     .setup-model dd { margin: 0; }
     table.usage input[type=number] { width: 110px; }
-    form.remove { display: flex; justify-content: flex-end; }
+    .setup-list .costed { align-self: flex-start; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--good); color: var(--good); }
+    .setup-foot { display: flex; justify-content: space-between; gap: 16px; }
     @media (max-width: 720px) { .agent-setups { grid-template-columns: 1fr; } }
 `

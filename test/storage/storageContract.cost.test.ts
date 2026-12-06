@@ -81,4 +81,15 @@ describe.each(kinds)('%s storage’s cost store', (_, opened) => {
     expect(reopen().modelPrices(TEAM.id, OPUS)).toStrictEqual({ input: 5, output: 25, cacheWrite: undefined, cacheRead: 0 })
     expect(reopen().modelPrices(TEAM.id, { provider: 'openai', id: 'claude-opus-5-5' })).toStrictEqual(none)
   })
+  test('keeps the setup the team costs with, none until saved and none once cleared, through a reopen', () => {
+    const { store, reopen } = opened()
+    expect(store.costedSetup(TEAM.id)).toBeUndefined()
+
+    store.saveCostedSetup(TEAM.id, 2)
+    expect(reopen().costedSetup(TEAM.id)).toBe(2)
+    expect(reopen().costedSetup('another team')).toBeUndefined()
+
+    reopen().saveCostedSetup(TEAM.id, undefined)
+    expect(reopen().costedSetup(TEAM.id)).toBeUndefined()
+  })
 })

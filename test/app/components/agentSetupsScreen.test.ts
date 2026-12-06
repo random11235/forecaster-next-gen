@@ -22,12 +22,13 @@ const OPUS: AgentSetupForm = {
   usage: { input: { low: '20000', high: '60000' }, output: BLANK, cacheWrite: BLANK, cacheRead: BLANK },
   prices: { input: '5', output: '25', cacheWrite: '', cacheRead: '0.5' },
   sharingPrices: ['Claude Code · claude-opus-5-5 · high'],
+  costed: false,
   needs: ['usage', 'prices'],
 }
 const WITH_SETUPS: AgentSetupsView = {
   setups: [
-    { id: 1, name: OPUS.name, plan: 'metered', picked: true, needs: ['usage', 'prices'] },
-    { id: 2, name: 'Claude Code · claude-opus-5-5 · high', plan: 'metered', picked: false, needs: [] },
+    { id: 1, name: OPUS.name, plan: 'metered', picked: true, costed: false, needs: ['usage', 'prices'] },
+    { id: 2, name: 'Claude Code · claude-opus-5-5 · high', plan: 'metered', picked: false, costed: true, needs: [] },
   ],
   form: OPUS,
   harnesses: HARNESSES,
@@ -62,12 +63,12 @@ describe('the Agent setups screen', () => {
     expect(values(add, 'input[type=text]')).toEqual(['openai', 'gpt-6'])
   })
 
-  test('lists each setup by name with its plan and what it needs, the picked one marked, and Add a setup', () => {
+  test('lists each setup by name with its plan and what it needs, the picked one marked, the costed one badged, and Add a setup', () => {
     const list = byRole(render(renderAgentSetupsScreen(WITH_SETUPS)), 'region', { name: 'Agent setups' })
 
     expect(allByRole(list, 'listitem').map(text)).toEqual([
       'Claude Code · claude-opus-5-5 · medium metered · Needs usage per ticket · Needs prices',
-      'Claude Code · claude-opus-5-5 · high metered · usage typed',
+      'Claude Code · claude-opus-5-5 · high Costs the forecast metered · usage typed',
     ])
     expect(one(list, '[aria-current]').getAttribute('href')).toBe('/agent-setups?setup=1')
     expect(byRole(list, 'link', { name: 'Add a setup' }).getAttribute('href')).toBe('/agent-setups?add')
