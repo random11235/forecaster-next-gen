@@ -141,6 +141,7 @@ jobs:
       allowed: ${{ steps.sender.outputs.allowed }}
       go: ${{ steps.pick.outputs.go }}
       ticket: ${{ steps.pick.outputs.ticket }}
+      tickets: ${{ steps.pick.outputs.tickets }} # every ticket it could build now, as a JSON list: `ticket` is the first
       title: ${{ steps.ticket.outputs.title }} # a ticket outside any spec's, which its PR takes
       branch: ${{ steps.pick.outputs.branch }}
       spec: ${{ steps.pick.outputs.spec }}
@@ -199,10 +200,8 @@ jobs:
               closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { number } } } } }' > "$ISSUE_JSON"
           gh pr list --repo "$REPO" --state open --limit 500 --json number,headRefName > "$PULLS_JSON"
           node factory/factoryAdmit.ts
-      # Writes `action` (build, open-pr or stop), and `ticket` or `why`, stopping at the hop cap. A spec holds at most 100
-      # sub-issues.
-      - name: Pick the spec's next ticket
-        id: frontier
+      # A spec holds at most 100 sub-issues.
+      - name: Read the spec's tickets
         if: steps.ticket.outputs.kind == 'spec'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -215,26 +214,16 @@ jobs:
               subIssues(first: 100) { nodes { number state labels(first: 50) { nodes { name } }
                 blockedBy(first: 50) { nodes { number state } }
                 comments(last: 100) { nodes { body authorAssociation author { __typename login } } } } } } } }' > "$SPEC_JSON"
-          SPEC="$ISSUE" node factory/factoryNext.ts
-      - name: Choose the ticket and its branch
+      # Writes every output the jobs after route on (factory/factoryFrontier.ts): `go`, `ticket`, `branch`, `spec` and
+      # `tickets` to build, `propose` to open a spec's PR, or `say` why a spec stops, stopping at the hop cap.
+      - name: Pick what to build
         id: pick
         if: steps.ticket.outputs.kind != ''
         env:
           KIND: ${{ steps.ticket.outputs.kind }}
-          ACTION: ${{ steps.frontier.outputs.action }}
-          NEXT: ${{ steps.frontier.outputs.ticket }}
-          WHY: ${{ steps.frontier.outputs.why }}
           RUN_ID: ${{ github.run_id }}
-        run: |
-          if [ "$KIND" = ticket ]; then
-            printf 'go=true\nticket=%s\nbranch=agent/%s-%s\n' "$ISSUE" "$ISSUE" "$RUN_ID" >> "$GITHUB_OUTPUT"
-          elif [ "$ACTION" = build ]; then
-            printf 'go=true\nticket=%s\nbranch=spec/%s\nspec=%s\n' "$NEXT" "$ISSUE" "$ISSUE" >> "$GITHUB_OUTPUT"
-          elif [ "$ACTION" = open-pr ]; then
-            echo "propose=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "say=$WHY" >> "$GITHUB_OUTPUT"
-          fi
+          SPEC_JSON: ${{ runner.temp }}/sub-issues.json
+        run: node factory/factoryNext.ts
 
   # Every ticket of the spec is in (factory/factoryFrontier.ts says `open-pr`): opens the spec's one PR, from spec/<n>
   # to the default branch (#339), with FACTORY_TOKEN, so CI starts on it as on a ticket's PR. Not when an open PR from

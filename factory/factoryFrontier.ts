@@ -1,14 +1,17 @@
-// What the factory (.github/workflows/factory.yml) does next on a spec labelled with its trigger label (#337): build its
-// next ticket on spec/<n>, open the spec's PR to main once every ticket is in, or stop, saying why. A workflow step
-// fetches the spec's sub-issues with `gh api graphql` and factory/factoryNext.ts hands them over.
+// What the factory (.github/workflows/factory.yml) does next on the issue its gate admitted (#337, #408): build a ticket
+// outside any spec on agent/<n>-<run id>; on a spec, build its next ticket on spec/<n>, open the spec's PR to main once
+// every ticket is in, or stop, saying why. It decides every output the gate gives the jobs after it, so the workflow
+// only routes on them. A workflow step fetches a spec's sub-issues with `gh api graphql` and factory/factoryNext.ts
+// hands them over.
 //
-// The next ticket is the first of the spec's sub-issues, in their order, that is neither done, nor parked, nor for a
-// human, nor blocked. A ticket is done once closed, or once it merged into spec/<n>, which leaves it open (it closes
-// with the spec's PR): that is the factory's comment `merged into spec/<n>`, which opens with its mark and is by the
-// factory's github-actions bot, or by the owner or a collaborator by hand (factory/factoryTrust.ts). A blocker counts
-// while it is open and not merged into spec/<n>, as the ticket built on it then has its code. A parked ticket waits for
-// the owner, who takes the label off. A `ready-for-human` ticket waits for a person to build it locally and comment it
-// merged by hand.
+// The tickets it can build now are the spec's sub-issues, in their order, that are neither done, nor parked, nor for a
+// human, nor blocked; the first of them is the one built. A run builds one ticket: the rest are listed for a later
+// fan-out over the frontier to route on. A ticket is done once closed, or once it merged into spec/<n>, which leaves it
+// open (it closes with the spec's PR): that is the factory's comment `merged into spec/<n>`, which opens with its mark
+// and is by the factory's github-actions bot, or by the owner or a collaborator by hand (factory/factoryTrust.ts). A
+// blocker counts while it is open and not merged into spec/<n>, as the ticket built on it then has its code. A parked
+// ticket waits for the owner, who takes the label off. A `ready-for-human` ticket waits for a person to build it locally
+// and comment it merged by hand.
 //
 // After a ticket merges, the factory starts its own next run on the spec (#338), one hop further along the chain; the
 // run its label started is hop 0. Each hop builds one ticket, so a chain needs at most one hop per sub-issue: at the
@@ -29,7 +32,7 @@ export type SubIssue = {
   comments: { nodes: readonly { body: string; authorAssociation: Association; author: Author | null }[] }
 }
 
-export type Next = { action: 'build'; ticket: number } | { action: 'open-pr' } | { action: 'stop'; why: string }
+export type Next = { action: 'build'; tickets: [number, ...number[]] } | { action: 'open-pr' } | { action: 'stop'; why: string }
 
 type Comment = SubIssue['comments']['nodes'][number]
 
@@ -76,13 +79,13 @@ export function nextStep(spec: number, subIssues: readonly SubIssue[], hop: numb
   if (left.length === 0) return { action: 'open-pr' }
   const blockers = ({ blockedBy }: SubIssue): number[] =>
     blockedBy.nodes.filter(({ number, state }) => state === 'OPEN' && !done.has(number)).map(({ number }) => number)
-  const ticket = left.find((each) => !parked(each) && !forAHuman(each) && blockers(each).length === 0)
+  const [first, ...rest] = left.filter((each) => !parked(each) && !forAHuman(each) && blockers(each).length === 0).map(({ number }) => number)
   const cap = subIssues.length
-  if (ticket && hop >= cap) {
+  if (first !== undefined && hop >= cap) {
     const why = `its runs have chained ${cap} times, once for each of its ${cap} tickets: label the spec ${config.triggerLabel} to build on`
     return { action: 'stop', why }
   }
-  if (ticket) return { action: 'build', ticket: ticket.number }
+  if (first !== undefined) return { action: 'build', tickets: [first, ...rest] }
   const why = left.map((each) =>
     parked(each)
       ? `#${each.number} is parked`
@@ -93,10 +96,22 @@ export function nextStep(spec: number, subIssues: readonly SubIssue[], hop: numb
   return { action: 'stop', why: `no ticket can be built: ${why.join('; ')}` }
 }
 
-/** The next step as the gate's step outputs, one `name=value` line each: `action`, then `ticket` or `why`. */
-export function stepOutputs(next: Next): string {
-  const lines = [`action=${next.action}`]
-  if (next.action === 'build') lines.push(`ticket=${next.ticket}`)
-  if (next.action === 'stop') lines.push(`why=${next.why}`)
-  return `${lines.join('\n')}\n`
+/** What the gate admitted: a ticket outside any spec, built on a branch named for the run, or a spec and its next step. */
+export type GateChoice = { kind: 'ticket'; ticket: number; runId: string } | { kind: 'spec'; spec: number; next: Next }
+
+/**
+ * The gate's step outputs, one `name=value` line each: `go`, `ticket`, `branch`, `spec` (a spec's only) and `tickets`,
+ * a JSON list of every ticket it could build now, the first being `ticket`, for a build; `propose` for a spec whose
+ * tickets are all in; `say` for one that stops, on one line, so a line break in it sets no other output.
+ */
+export function gateOutputs(pick: GateChoice): string {
+  const build = (ticket: number, branch: string, spec: number | null, tickets: readonly number[]): string =>
+    [`go=true`, `ticket=${ticket}`, `branch=${branch}`, ...(spec === null ? [] : [`spec=${spec}`]), `tickets=${JSON.stringify(tickets)}`]
+      .map((line) => `${line}\n`)
+      .join('')
+  if (pick.kind === 'ticket') return build(pick.ticket, `agent/${pick.ticket}-${pick.runId}`, null, [pick.ticket])
+  const { spec, next } = pick
+  if (next.action === 'build') return build(next.tickets[0], `spec/${spec}`, spec, next.tickets)
+  if (next.action === 'open-pr') return 'propose=true\n'
+  return `say=${next.why.replace(/[\r\n]+/g, ' ')}\n`
 }

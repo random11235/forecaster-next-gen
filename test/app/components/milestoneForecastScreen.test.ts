@@ -125,18 +125,11 @@ describe('the Milestone forecast screen', () => {
     expect(hasRole(page, 'figure')).toBe(false)
   })
 
-  test('every date past: each marked already past, and the headline’s as a risk', async () => {
+  test('a start date past: the headline starts today, from today’s tickets remaining', async () => {
+    // newTeam's today is 24 Aug 2026
     const view = forecast(await (await entered('40', ['4', '8'], { startDate: '2026-03-02' })).milestoneForecastView())
-    if (!view.dates.every(({ alreadyPast }) => alreadyPast)) throw new Error('Expected every date already past')
-    const page = drawn(view)
 
-    expect(text(one(page, 'header'))).toBe(
-      `Checkout v2 · 40 tickets remaining Starting 2 Mar 2026: 85% confident of finishing by ${headline(view)} (already past)`,
-    )
-    expect(text(one(page, 'h1 .risk'))).toBe(headline(view))
-    expect(allByRole(byRole(page, 'region', { name: 'Forecast' }), 'listitem').map((date) => text(date))).toEqual(
-      view.dates.map(({ percent, date }) => `${percent}% confident by ${dateSaid(date)} (already past)`),
-    )
+    expect(text(one(drawn(view), 'header'))).toBe(`Checkout v2 · 40 tickets remaining Starting 24 Aug 2026: 85% confident of finishing by ${headline(view)}`)
   })
 
   test('a start date past: warned, and the dates still to come', async () => {

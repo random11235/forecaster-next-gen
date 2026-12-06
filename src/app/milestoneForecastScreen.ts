@@ -3,7 +3,6 @@ import {
   type CapacityEdit,
   type ComparedDate,
   type FinishBar,
-  type ForecastDate,
   type InputNote,
   type MilestoneForecastView,
   type PaceActionEdit,
@@ -121,7 +120,7 @@ function headline(view: Forecast): PageHeader {
   }
   return {
     context,
-    heading: `${starting}: ${view.headlinePercent}% confident of finishing by <span class="${headline.alreadyPast ? 'risk' : 'good'}">${formatDate(headline.date)}</span>${pastMark(headline)}${headlineCost(view.cost, view.headlinePercent)}`,
+    heading: `${starting}: ${view.headlinePercent}% confident of finishing by <span class="good">${formatDate(headline.date)}</span>${headlineCost(view.cost, view.headlinePercent)}`,
   }
 }
 
@@ -136,10 +135,10 @@ ${dates}
 
 function renderDates(view: Forecast): string {
   const dates = view.dates
-    .map(({ percent, date, alreadyPast }) =>
+    .map(({ percent, date }) =>
       date === null
         ? `          <li><span class="percent">${percent}%</span> confident: later than <span class="date">${formatDate(view.horizonDate)}</span>${billsAt(view.cost, percent)}</li>`
-        : `          <li><span class="percent">${percent}%</span> confident by <span class="date">${formatDate(date)}</span>${pastMark({ alreadyPast })}${billsAt(view.cost, percent)}</li>`,
+        : `          <li><span class="percent">${percent}%</span> confident by <span class="date">${formatDate(date)}</span>${billsAt(view.cost, percent)}</li>`,
     )
     .join('\n')
   return `      <ul class="dates">
@@ -332,11 +331,6 @@ function edge(left: number): string {
 /** `part` as a percentage of `whole`, to 2 decimal places. */
 function percentOf(part: number, whole: number): number {
   return Math.round((part / whole) * 10_000) / 100
-}
-
-/** A forecast date before today is marked, so a past start date's finish can't be read as one still to come. */
-function pastMark({ alreadyPast }: Pick<ForecastDate, 'alreadyPast'>): string {
-  return alreadyPast ? ' <span class="past">(already past)</span>' : ''
 }
 
 /** Notes about the inputs, each naming its input by its label on the Inputs screen, unless the note already does. */
