@@ -112,7 +112,7 @@ async function saved(kept: Kept, context: CostContext, edit: CostEdit): Promise<
   const setups = storage.agentSetups(teamId)
   switch (edit.kind) {
     case 'addSetup': {
-      const added = addedSetup(setups, edit)
+      const added = addedSetup(setups, edit, book.catalogue())
       if (!added.ok)
         return refused({
           adding: {
@@ -222,6 +222,7 @@ const openingAt = (setups: readonly StoredAgentSetup[], setup: number | undefine
 function addedSetup(
   setups: readonly StoredAgentSetup[],
   typed: Extract<CostEdit, { kind: 'addSetup' }>,
+  catalogue: readonly ModelRef[],
 ): { ok: true; setup: Omit<StoredAgentSetup, 'id'> } | { ok: false; error: string } {
   if (setups.length >= MAX_SETUPS) return { ok: false, error: `The team has ${MAX_SETUPS} agent setups, the most it can have: remove one to add another.` }
   const harness = typed.harness
@@ -229,11 +230,14 @@ function addedSetup(
   const effort = effortOf(harness, typed.effort)
   const { name, efforts } = HARNESSES[harness]
   if (!effort) return { ok: false, error: `${name}’s effort is one of ${either(efforts)}.` }
-  const model = pickedModel(typed.pick) ?? { provider: typed.provider.trim(), id: typed.model.trim() }
+  // a pick the catalogue doesn't list, as typed in the picker's field, is no pick
+  const picked = pickedModel(typed.pick)
+  const listed = picked && catalogue.some((model) => sameModel(model, picked)) ? picked : undefined
+  const model = listed ?? { provider: typed.provider.trim(), id: typed.model.trim() }
   if (model.provider === '' || model.id === '') {
     // part of a name, typed in the picker to find the model, but none of the models it found picked
-    const found = (typed.pick ?? '').trim() !== ''
-    const error = found
+    const typedInPicker = (typed.pick ?? '').trim() !== ''
+    const error = typedInPicker
       ? 'Pick the model from the list its name finds, or add it by its provider and id.'
       : 'Type the model’s provider and id, such as anthropic and claude-opus-5-5.'
     return { ok: false, error }

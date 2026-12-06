@@ -105,9 +105,16 @@ describe('adding a setup', () => {
       { pick: 'opus', model: '' },
       'Pick the model from the list its name finds, or add it by its provider and id.',
     ],
+    [
+      'a provider and id typed in the picker, listed by no provider',
+      { pick: 'anthropic/claude-opus', model: '' },
+      'Pick the model from the list its name finds, or add it by its provider and id.',
+    ],
     ['a plan that isn’t one, the model picked', { pick: 'anthropic/claude-opus-5-5', plan: 'barter' }, 'Pick the plan: metered or subscription.'],
   ])('with %s, is refused, keeping what was typed and saying why', async (_, typed, error) => {
     const costing = costingForTest()
+    costing.prices.answer = { ok: true, models: [{ provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5', prices: NO_PRICES }] }
+    await view(costing)
     const { kind: _kind, ...edit } = { ...OPUS_MEDIUM, ...typed }
 
     const refused = await submitted(costing, { kind: 'addSetup', ...edit })
