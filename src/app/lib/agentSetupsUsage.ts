@@ -37,17 +37,21 @@ export function usageSourceLines({ id, usageSource, measured }: AgentSetupForm):
         <form method="post" action="${USAGE_SOURCE_PATH}">
           <input type="hidden" name="setup" value="${id}">
 ${radios('source', 'Source', ['typed', 'measured'] as const, usageSource, (source) => SOURCES[source])}
+          <div class="actions"><button type="submit">Save source</button></div>
         </form>`
       : ''
+  // falling back, the warning below says how many are measured
   const counted = offered
     ? `Measured from the ${ticketsSaid(tickets)} finished most recently.`
-    : `${tickets} of ${offeredFrom} tickets measured: Measured is offered from ${offeredFrom}.`
+    : fallsBack
+      ? ''
+      : `${tickets} of ${offeredFrom} tickets measured: Measured is offered from ${offeredFrom}.`
   const averaged = average ? ` On average a ticket took ${averageSaid(average)} tokens.` : ''
   const fallback = fallsBack
-    ? `\n        <p class="warning">⚠ Measured needs ${offeredFrom} measured tickets and has ${tickets}, so the typed ranges are used.</p>`
+    ? `\n        <p class="warning">⚠ ${tickets} of ${offeredFrom} tickets measured: Measured needs ${offeredFrom}, so the typed ranges are used.</p>`
     : ''
   return `${choice}
-        <p class="hint measured">${counted}${averaged}</p>${fallback}${recordsReadDifferently({ id, usageSource, measured })}`
+        <p class="hint measured">${`${counted}${averaged}`.trim()}</p>${fallback}${recordsReadDifferently({ id, usageSource, measured })}`
 }
 
 /** The "reads differently" chip on the typed ranges, offering to follow the records; and the form it posts, outside the ranges' own. */

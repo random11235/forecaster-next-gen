@@ -2,7 +2,7 @@ import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, Ticket
 import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, UsageRecord } from '../costStorage.js'
 import { readUsageRecord, USAGE_RECORD_MARKER } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
-import { recordMatches } from './measuredUsage.js'
+import { mainModel, recordMatches } from './measuredUsage.js'
 
 // Usage records read from the tracker (spec #451, "Reading records"): through the context's reader, with the marker
 // cost/ names; each marked comment parsed strictly, keeping only the record's fields, never its text or author, so
@@ -80,10 +80,10 @@ export function recordsShown(storage: CostStorage, { teamId, readMarked }: CostC
 /** Runs matching no setup, grouped by harness, model and effort, each group as a setup to add; the most runs first, then by name. */
 function unmatchedSetups(runs: readonly UsageRecord[]): UnmatchedSetup[] {
   const groups = new Map<string, UnmatchedSetup>()
-  for (const { harness, effort, models } of runs) {
+  for (const run of runs) {
+    const { harness, effort } = run
     // a run of several models is grouped under the one it used most tokens of
-    const tokensOf = ({ tokens }: UsageRecord['models'][number]) => tokens.input + tokens.output + tokens.cacheWrite + tokens.cacheRead
-    const main = models.reduce((most, model) => (tokensOf(model) > tokensOf(most) ? model : most))
+    const main = mainModel(run)
     const key = JSON.stringify([harness, main.provider, main.id, effort])
     const group = groups.get(key) ?? {
       name: `${HARNESSES[harness].name} · ${main.id} · ${effort}`,

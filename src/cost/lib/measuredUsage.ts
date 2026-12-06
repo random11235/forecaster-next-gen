@@ -14,13 +14,17 @@ export type TicketTokens = Record<TokenKind, number>
 
 const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
 
-/** Whether the record is the setup's: the same harness and effort, the harness version aside, and the setup's model among its models. */
+/** The model a run used most tokens of, which it is counted under: a run of Opus with a little Haiku is Opus's. */
+export function mainModel({ models }: UsageRecord): UsageRecord['models'][number] {
+  const tokensOf = ({ tokens }: UsageRecord['models'][number]) => KINDS.reduce((sum, kind) => sum + tokens[kind], 0)
+  // a record holds at least one model, as usageRecord.ts reads it
+  return models.reduce((most, model) => (tokensOf(model) > tokensOf(most) ? model : most))
+}
+
+/** Whether the record is the setup's: the same harness and effort, the harness version aside, and the setup's model its main one. */
 export function recordMatches(record: UsageRecord, setup: Pick<StoredAgentSetup, 'harness' | 'model' | 'effort'>): boolean {
-  return (
-    record.harness === setup.harness &&
-    record.effort === setup.effort &&
-    record.models.some(({ provider, id }) => provider === setup.model.provider && id === setup.model.id)
-  )
+  const { provider, id } = mainModel(record)
+  return record.harness === setup.harness && record.effort === setup.effort && provider === setup.model.provider && id === setup.model.id
 }
 
 /**
@@ -33,7 +37,12 @@ export function measuredTickets(records: StoredUsageRecords | undefined, setup: 
   const measured: TicketTokens[] = []
   for (const ticket of newestFirst) {
     if (measured.length >= most) break
-    const runs = ticket.records.filter((record) => recordMatches(record, setup) && !counted.has(record.runId) && (counted.add(record.runId), true))
+    const runs: UsageRecord[] = []
+    for (const record of ticket.records) {
+      if (!recordMatches(record, setup) || counted.has(record.runId)) continue
+      counted.add(record.runId)
+      runs.push(record)
+    }
     if (runs.length === 0) continue
     measured.push(byKind((kind) => runs.reduce((sum, { models }) => sum + models.reduce((each, { tokens }) => each + tokens[kind], 0), 0)))
   }

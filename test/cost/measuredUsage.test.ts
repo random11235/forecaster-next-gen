@@ -102,6 +102,16 @@ describe('a setup’s measured tickets', () => {
     expect((await form(costing))?.measured?.average).toEqual(tokens((3000 + 1500) / 2, (300 + 50) / 2))
   })
 
+  test('count a run of several models toward the setup of the one it used most', async () => {
+    const mostlySonnet = [
+      { ...OPUS, tokens: tokens(10) },
+      { provider: 'anthropic', id: 'claude-sonnet-5-5', tokens: tokens(9000) },
+    ]
+    const costing = await withRecords([ticket(1, [record('run-1', tokens(1000))]), ticket(2, [record('run-2', tokens(1), { models: mostlySonnet })])])
+
+    expect((await form(costing))?.measured).toMatchObject({ tickets: 1, average: tokens(1000) })
+  })
+
   test('leave out a ticket with no matching records, never counting it as zero', async () => {
     const costing = await withRecords([ticket(1, [record('run-1', tokens(1000))]), ticket(2, [record('run-2', tokens(9000), { effort: 'high' })])])
 
