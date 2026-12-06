@@ -80,6 +80,77 @@ describe('canned connector', () => {
   })
 })
 
+describe("canned connector's search of choices", () => {
+  const EPICS: Choice[] = [
+    { kind: 'epic', name: 'Card payments', query: 'parent-issue:1' },
+    { kind: 'epic', name: 'Repayment plans', query: 'parent-issue:2' },
+    { kind: 'epic', name: 'Payment methods', query: 'parent-issue:3' },
+  ]
+
+  test('finds among the searchable choices those with a word starting with each word typed, ignoring case', async () => {
+    const found = await cannedConnector({ ...FIXTURE, searchable: { epic: EPICS } }).searchChoices('epic', 'PAY card')
+
+    expect(found).toEqual({ ok: true, choices: [EPICS[0]] })
+  })
+
+  test('of a kind with no searchable choices finds among those milestone choices list', async () => {
+    expect(await cannedConnector(FIXTURE).searchChoices('label', 'check')).toEqual({
+      ok: true,
+      choices: [{ kind: 'label', name: 'checkout', query: 'label:checkout' }],
+    })
+  })
+
+  test('of a kind with no searchable choices finds nothing when milestone choices fail', async () => {
+    const connector = cannedConnector({ ...FIXTURE, milestoneChoices: { failure: 'unavailable' } })
+
+    expect(await connector.searchChoices('label', 'check')).toEqual({ ok: true, choices: [] })
+  })
+
+  test('returns the failure cued for its kind', async () => {
+    const connector = cannedConnector({ ...FIXTURE, searchable: { epic: { failure: 'unauthorised' } } })
+
+    expect(await connector.searchChoices('epic', 'pay')).toEqual({ ok: false, failure: 'unauthorised' })
+  })
+})
+
+describe("canned connector's read of marked comments", () => {
+  const MARKER = 'Forecaster usage record v1'
+  const COMMENTED: CannedFixture['commented'] = [
+    { id: 'T1', url: 'https://tracker.example/T1', finishedAt: '2026-11-01T10:00:00Z', comments: ['Looks good', `${MARKER}\n{}`] },
+    { id: 'T2', url: 'https://tracker.example/T2', finishedAt: '2026-11-20T10:00:00Z', comments: [`  ${MARKER}\n{}`] },
+    { id: 'T3', url: 'https://tracker.example/T3', finishedAt: '2026-11-25T10:00:00Z', comments: [`The ${MARKER} is in the docs.`] },
+    { id: 'T4', url: 'https://tracker.example/T4', finishedAt: '2026-11-10T10:00:00Z', comments: [`${MARKER}\n{}`] },
+  ]
+
+  test('gives the tickets with a comment opening with the marker, newest finished first, with only those comments', async () => {
+    const result = await cannedConnector({ ...FIXTURE, commented: COMMENTED }).markedTickets(MARKER, 10)
+
+    expect(result).toEqual({
+      ok: true,
+      tickets: [
+        { id: 'T2', url: 'https://tracker.example/T2', finishedAt: '2026-11-20T10:00:00Z', comments: [`  ${MARKER}\n{}`] },
+        { id: 'T4', url: 'https://tracker.example/T4', finishedAt: '2026-11-10T10:00:00Z', comments: [`${MARKER}\n{}`] },
+        { id: 'T1', url: 'https://tracker.example/T1', finishedAt: '2026-11-01T10:00:00Z', comments: [`${MARKER}\n{}`] },
+      ],
+      incomplete: false,
+    })
+  })
+
+  test('stops at the cap, keeping the newest finished', async () => {
+    const result = await cannedConnector({ ...FIXTURE, commented: COMMENTED }).markedTickets(MARKER, 2)
+
+    expect(result.ok && result.tickets.map(({ id }) => id)).toEqual(['T2', 'T4'])
+  })
+
+  test('with no commented tickets in its fixture gives an empty list, not a failure', async () => {
+    expect(await cannedConnector(FIXTURE).markedTickets(MARKER, 10)).toEqual({ ok: true, tickets: [], incomplete: false })
+  })
+
+  test.each(FAILURES)('returns $failure on cue', async (failure) => {
+    expect(await cannedConnector({ ...FIXTURE, commented: failure }).markedTickets(MARKER, 10)).toEqual({ ok: false, ...failure })
+  })
+})
+
 describe("demo mode's connector", () => {
   const REPO: Connection = { tracker: 'github', owner: 'shop-team', repo: 'shop' }
 
@@ -143,8 +214,12 @@ describe("demo mode's connector, refusing on cue", () => {
     ],
     ['a repo named `unknown`', { tracker: 'github', owner: 'shop-team', repo: 'unknown' }, 'any-token', 'notFound'],
     ['a project named `unknown`', { tracker: 'jira', site: 'shop.atlassian.net', projectKey: 'UNKNOWN', email: 'em@shop.example' }, 'any-token', 'notFound'],
-  ] as const)('%s is refused', async (_, connection, token, failure) => {
-    expect(await demoConnector(connection, token).milestoneChoices()).toEqual({ ok: false, failure })
-    expect(await demoConnector(connection, token).read('milestone:"Synthetic launch"', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure })
+  ] as const)('%s is refused by every call', async (_, connection, token, failure) => {
+    const connector = demoConnector(connection, token)
+
+    expect(await connector.milestoneChoices()).toEqual({ ok: false, failure })
+    expect(await connector.searchChoices('epic', 'payment')).toEqual({ ok: false, failure })
+    expect(await connector.read('milestone:"Synthetic launch"', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure })
+    expect(await connector.markedTickets?.('Forecaster usage record v1', 10)).toEqual({ ok: false, failure })
   })
 })

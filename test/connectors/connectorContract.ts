@@ -71,6 +71,8 @@ export interface MarkedSubject {
   refusedToken(): Connector
   unknown(): Connector
   unreachable(): Connector
+  /** On a tracker answering a ticket's comments with a server error: one no recording holds, so it stands in. */
+  commentsUnavailable(): Connector
   /** The ids of the finished tickets with a comment opening with the marker, newest finished first. */
   newestFirst: string[]
   /** A finished ticket mentioning the marker, in no comment's opening. */

@@ -86,6 +86,11 @@ function standIn(repo: string): Transport {
 
 const connect = (transport: Transport, token = 'token'): Connector => githubConnector(REPO, token, transport, noWait)
 
+/** `transport`, answering each issue's comments with a server error. */
+function failingComments(transport: Transport): Transport {
+  return async (url, init) => (/\/comments\?/.test(url) ? json(500, { message: 'Server Error' }) : transport(url, init))
+}
+
 export const githubMarked: MarkedSubject = {
   synthetic: () => connect(standIn(`${REPO.owner}/${REPO.repo}`)),
   refusedToken: () => connect(standIn(`${REPO.owner}/${REPO.repo}`), 'refused'),
@@ -94,6 +99,7 @@ export const githubMarked: MarkedSubject = {
     connect(async () => {
       throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })
     }),
+  commentsUnavailable: () => connect(failingComments(standIn(`${REPO.owner}/${REPO.repo}`))),
   newestFirst: [2, 5, 1].map(nodeId),
   mentionedOnly: nodeId(3),
   gone: nodeId(6),

@@ -156,6 +156,12 @@ function search(project: string, { jql, maxResults, nextPageToken }: Record<stri
 
 const connect = (transport: Transport, token = 'token'): Connector => jiraConnector(CONNECTION, token, transport, noWait)
 
+/** The synthetic connector, on a Jira answering each request `fails` picks, by its URL and body, with a server error. */
+export function jiraMarkedFailing(fails: (url: string, body: string) => boolean): Connector {
+  const jira = standIn(CONNECTION.projectKey)
+  return connect(async (url, init) => (fails(url, String(init?.body ?? '')) ? json(500, { errorMessages: ['Internal server error.'] }) : jira(url, init)))
+}
+
 export const jiraMarked: MarkedSubject = {
   synthetic: () => connect(standIn(CONNECTION.projectKey)),
   refusedToken: () => connect(standIn(CONNECTION.projectKey), 'refused'),
@@ -164,6 +170,7 @@ export const jiraMarked: MarkedSubject = {
     connect(async () => {
       throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })
     }),
+  commentsUnavailable: () => jiraMarkedFailing((url) => /\/comment\?/.test(url)),
   newestFirst: ['20008', '20002', '20005', '20007', '20001'],
   mentionedOnly: '20003',
   gone: '20006',
