@@ -31,12 +31,20 @@ export function recordMatches(record: UsageRecord, setup: Pick<StoredAgentSetup,
  * The setup's measured tickets, the newest finished first, up to `most`: each ticket's matching records summed, every
  * model in a record into the setup's, a run id counted once however many times or tickets it was posted on.
  */
-export function measuredTickets(records: StoredUsageRecords | undefined, setup: StoredAgentSetup, most: number): TicketTokens[] {
+export const measuredTickets = (records: StoredUsageRecords | undefined, setup: StoredAgentSetup, most: number): TicketTokens[] =>
+  measuredById(records, setup)
+    .slice(0, most)
+    .map(({ tokens }) => tokens)
+
+/**
+ * Every ticket the setup's records are on, by its id, the newest finished first, with its tokens: its matching records
+ * summed, every model in a record into the setup's, a run id counted once, on the newest ticket it was posted on.
+ */
+export function measuredById(records: StoredUsageRecords | undefined, setup: StoredAgentSetup): { id: string; tokens: TicketTokens }[] {
   const counted = new Set<string>()
   const newestFirst = [...(records?.tickets ?? [])].sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : a.finishedAt > b.finishedAt ? -1 : 0))
-  const measured: TicketTokens[] = []
+  const measured: { id: string; tokens: TicketTokens }[] = []
   for (const ticket of newestFirst) {
-    if (measured.length >= most) break
     const runs: UsageRecord[] = []
     for (const record of ticket.records) {
       if (!recordMatches(record, setup) || counted.has(record.runId)) continue
@@ -44,7 +52,8 @@ export function measuredTickets(records: StoredUsageRecords | undefined, setup: 
       runs.push(record)
     }
     if (runs.length === 0) continue
-    measured.push(byKind((kind) => runs.reduce((sum, { models }) => sum + models.reduce((each, { tokens }) => each + tokens[kind], 0), 0)))
+    const tokens = byKind((kind) => runs.reduce((sum, { models }) => sum + models.reduce((each, { tokens: used }) => each + used[kind], 0), 0))
+    measured.push({ id: ticket.id, tokens })
   }
   return measured
 }

@@ -8,6 +8,7 @@ import type {
   CostForecastInput,
   CostingPort,
   CostTrial,
+  FinishedTicket,
   MarkedTicket,
   MarkedTicketsRead,
 } from '../forecast/costingPort.js'
@@ -20,7 +21,7 @@ import { readRecords } from './lib/usageRecords.js'
 import type { PriceSource } from './lib/prices.js'
 import { DEFAULT_COST_SETTINGS, type CostSettings } from './lib/settings.js'
 
-export type { AgentSetupsView, CostContext, CostEdit, CostForecastInput, CostTrial, MarkedTicket, MarkedTicketsRead }
+export type { AgentSetupsView, CostContext, CostEdit, CostForecastInput, CostTrial, FinishedTicket, MarkedTicket, MarkedTicketsRead }
 export type { CatalogueModel, CatalogueRead, PriceSource, TokenKind } from './lib/prices.js'
 export { DEFAULT_COST_SETTINGS, type CostSettings }
 

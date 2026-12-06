@@ -45,6 +45,29 @@ export function paceReachFor(
   return finishedSinceFor(last !== undefined && inputs && endsBefore(last, readAt, inputs) ? last : readAt, inputs)
 }
 
+/**
+ * How far back the milestone query is read, as at `readAt`: as the pace needs (`paceReachFor`), or, where the read
+ * reaches its start date (`toStart`, with a costing, for spent so far), from the start date (`startReach`) when that is
+ * earlier.
+ */
+export function milestoneReachFor(
+  queries: TeamQueries,
+  teamId: string,
+  readAt: string,
+  inputs: Pick<MilestoneInputs, 'cadenceDays' | 'paceWindow' | 'startDate'> | undefined,
+  toStart: boolean,
+): string {
+  const pace = paceReachFor(queries, teamId, readAt, inputs)
+  const start = toStart && inputs?.startDate !== undefined ? startReach(inputs.startDate) : undefined
+  return start !== undefined && Date.parse(start) < Date.parse(pace) ? start : pace
+}
+
+/**
+ * The UTC instant a read reaching the start date `startDate` reads from: midnight UTC the day before, so a ticket
+ * finished on the start date in any time zone is read.
+ */
+export const startReach = (startDate: string): string => `${addDays(startDate, -1)}T00:00:00.000Z`
+
 /** The instant of the last ticket a complete read finished, with none open; none with one open, or none finished. */
 function lastFinished(read: SavedRead | undefined): string | undefined {
   const whole = completeRead(read)

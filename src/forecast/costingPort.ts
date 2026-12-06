@@ -262,7 +262,14 @@ export interface CostTrial {
   finishPeriod: number | null
 }
 
-/** The forecast shown, to cost: its trials, and the case they come from. */
+/** One of the milestone's finished tickets, as its query's read gives it: its id, as the tracker's marked comments give it too, and when it finished. */
+export interface FinishedTicket {
+  id: string
+  /** The UTC instant of its last finish. */
+  finishedAt: string
+}
+
+/** The forecast shown, to cost: its trials, the case they come from, and the milestone's finished tickets. */
 export interface CostForecastInput {
   context: CostContext
   trials: readonly CostTrial[]
@@ -274,6 +281,11 @@ export interface CostForecastInput {
   maxPeriods: number
   /** The confidence levels the forecast gives, each read as the cost's own percentile. */
   percentiles: readonly number[]
+  /**
+   * The milestone's tickets finished since its start date, as its query's last read gives them, for a metered setup's
+   * spent so far; none where the milestone isn't connected, or its read is incomplete or doesn't reach the start date.
+   */
+  finished?: readonly FinishedTicket[]
 }
 
 /**
@@ -321,6 +333,19 @@ export interface MeteredBreakdown {
   perTicket: { typical: number; low: number; high: number }
   /** Usage per ticket measured: from how many tickets; none where typed. */
   measured?: { tickets: number }
+  /** What the milestone's finished tickets have cost so far, estimated; none where the forecast is given no finished tickets. */
+  spent?: MeteredSpent
+}
+
+/**
+ * A metered setup's spent so far, estimated: the `finished` tickets, the `measured` ones among them, whose records are
+ * the setup's, at their own tokens at today's prices, and the rest at their count × each trial's cost per ticket, read
+ * at each confidence level as the cost's own percentile.
+ */
+export interface MeteredSpent {
+  costs: CostAtPercent[]
+  finished: number
+  measured: number
 }
 
 /** What a subscription's cost comes from: seats × fee per seat a month × the months to the finish at `months.percent`%, prorated. */

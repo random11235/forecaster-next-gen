@@ -6,14 +6,16 @@ import type {
   CostForecastInput,
   CostRerun,
   CostTrial,
+  FinishedTicket,
   KindShare,
   MeteredBreakdown,
+  MeteredSpent,
   OtherSetupCost,
   SetupNeed,
 } from '../../forecast/costingPort.js'
 import type { ModelPrices, StoredAgentSetup, TokenKind } from '../costStorage.js'
 import { measuredOf, nameOf, needsOf, type Kept } from './agentSetups.js'
-import { bootstrapAverages, measuredInUse, type TicketTokens } from './measuredUsage.js'
+import { bootstrapAverages, measuredById, measuredInUse, type TicketTokens } from './measuredUsage.js'
 import { billedOver, DAYS_A_MONTH, daysBetween, planSaid, wholeSubscription, type Subscription } from './plans.js'
 import { byKind, TOKEN_KINDS } from './typed.js'
 
@@ -83,7 +85,7 @@ const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
  */
 export function costForecast(
   kept: Kept,
-  { context, trials, seed, percentiles, startDate, periodDays, maxPeriods }: CostForecastInput,
+  { context, trials, seed, percentiles, startDate, periodDays, maxPeriods, finished }: CostForecastInput,
 ): CostForecast | undefined {
   const { storage, book } = kept
   const { teamId } = context
@@ -113,9 +115,11 @@ export function costForecast(
   if (rates.billing === 'metered') {
     const { billing: _, ...meteredRates } = rates
     const draw: MeteredDraw = { billing: 'metered', seed, percentiles: [...percentiles], ...meteredRates }
-    const shown = meteredCost(draw, trials, draws)
+    const { shown, perTrial } = meteredCost(draw, trials, draws)
     const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
-    return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, others }, ...warned, log: JSON.stringify(log) }
+    // the milestone's finished tickets only where it is connected, its read whole and reaching the start date
+    const spent = finished && spentSoFar(finished, measuredById(storage.usageRecords(teamId), costed), rates.prices, perTrial, percentiles)
+    return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, ...(spent && { spent }), others }, ...warned, log: JSON.stringify(log) }
   }
   const draw: SubscriptionDraw = { billing: 'subscription', seats: rates.seats, fee: rates.fee, ...periods, percentiles: [...percentiles] }
   const costs = subscriptionCosts(draw, trials)
@@ -177,7 +181,7 @@ export function rerunCost(logged: string, trials: readonly CostTrial[]): CostRer
   const log = readLog(logged)
   if (!log.ok) return { kind: 'otherVersion', loggedWith: log.version === undefined ? 'unknown' : String(log.version), running: String(COST_LOG_VERSION) }
   const draw = log.log
-  const costs = draw.billing === 'subscription' ? subscriptionCosts(draw, trials) : meteredCost(draw, trials, drawsFor(draw.seed, trials)).costs
+  const costs = draw.billing === 'subscription' ? subscriptionCosts(draw, trials) : meteredCost(draw, trials, drawsFor(draw.seed, trials)).shown.costs
   return { kind: 'rerun', costs, same: JSON.stringify(costs) === JSON.stringify(draw.costs) }
 }
 
@@ -256,15 +260,34 @@ function subscriptionCosts({ percentiles, ...draw }: SubscriptionDraw, trials: r
 }
 
 /**
+ * A metered setup's spent so far, estimated: the `finished` tickets with the setup's records (`measured`, by id) at
+ * their own tokens at today's `prices`; the rest at their count × each trial's cost per ticket (`perTrial`, sorted,
+ * its cost ÷ its grown remaining work), read at each level as its own nearest-rank percentile.
+ */
+function spentSoFar(
+  finished: readonly FinishedTicket[],
+  measured: readonly { id: string; tokens: TicketTokens }[],
+  prices: Record<TokenKind, number>,
+  perTrial: Float64Array,
+  percentiles: readonly number[],
+): MeteredSpent {
+  const recorded = new Map(measured.map(({ id, tokens }) => [id, tokens]))
+  const own = finished.flatMap(({ id }) => recorded.get(id) ?? [])
+  const priced = own.reduce((total, tokens) => total + sum(billedByKind(prices, tokens)), 0)
+  const estimated = finished.length - own.length
+  const costs = percentiles.map((percent) => ({ percent, dollars: priced + (estimated === 0 ? 0 : estimated * nearestRank(perTrial, percent)) }))
+  return { costs, finished: finished.length, measured: own.length }
+}
+
+/** What a metered cost shows, besides the setup, the others and spent so far. */
+type MeteredShown = { costs: CostAtPercent[] } & Omit<MeteredBreakdown, 'billing' | 'spent'>
+
+/**
  * A metered setup's cost over the trials: each trial bills its grown remaining work × the usage its draw gives × the
  * price, summed over the kinds; every trial counted, those beyond the horizon too. Each confidence level is the cost's
- * own nearest-rank percentile, as the engine reads a date's.
+ * own nearest-rank percentile, as the engine reads a date's. With it, each trial's cost per ticket, sorted (`perTrial`).
  */
-function meteredCost(
-  draw: MeteredDraw,
-  trials: readonly CostTrial[],
-  draws: Float64Array,
-): { costs: CostAtPercent[]; split: KindShare[]; perTicket: MeteredBreakdown['perTicket']; measured?: { tickets: number } } {
+function meteredCost(draw: MeteredDraw, trials: readonly CostTrial[], draws: Float64Array): { shown: MeteredShown; perTrial: Float64Array } {
   const { percentiles, prices, seed } = draw
   const usageAt = usageByTrial(draw, seed, draws)
   const perTicket = new Float64Array(trials.length)
@@ -287,11 +310,11 @@ function meteredCost(
   if (draw.measured) {
     // measured: the 5th to 95th percentile of the trials' averages, priced
     const range = { typical, low: nearestRank(perTicket, 5), high: nearestRank(perTicket, 95) }
-    return { costs: atPercent, split, perTicket: range, measured: { tickets: draw.measured.length } }
+    return { shown: { costs: atPercent, split, perTicket: range, measured: { tickets: draw.measured.length } }, perTrial: perTicket }
   }
   const usage = draw.usage
   const priced = (end: 'low' | 'high'): number => KINDS.reduce((total, kind) => total + (usage[kind][end] * prices[kind]) / 1_000_000, 0)
-  return { costs: atPercent, split, perTicket: { typical, low: priced('low'), high: priced('high') } }
+  return { shown: { costs: atPercent, split, perTicket: { typical, low: priced('low'), high: priced('high') } }, perTrial: perTicket }
 }
 
 /** The `p`th nearest-rank percentile of `sorted`, 0 for none. */

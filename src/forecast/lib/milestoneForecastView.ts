@@ -17,6 +17,7 @@ import {
 } from './capacity.js'
 import { periodName, type PeriodName } from './cadence.js'
 import { counted } from './counted.js'
+import { finishedSinceStart } from './finishedSinceStart.js'
 import { logForecast } from './forecastLedger.js'
 import { milestoneGrowth } from './growth.js'
 import { assessMilestone, type ForecastableInputs, type ForecastPace, type InputNote } from './milestoneAssessment.js'
@@ -228,14 +229,17 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
 }
 
 /**
- * The forecast shown, run, and with a costing, its trials kept and passed on to it with the case they come from; the
- * result is the same either way, as cost draws on a stream of its own.
+ * The forecast shown, run, and with a costing, its trials kept and passed on to it with the case they come from, and
+ * the milestone's tickets finished since its start date, where it is connected; the result is the same either way, as
+ * cost draws on a stream of its own.
  */
-async function costedRun({ costing, teamId, at }: TeamContext, simulationCase: SimulationCase): Promise<{ result: ForecastResult; cost?: CostForecast }> {
+async function costedRun({ costing, teamId, at, tracker }: TeamContext, simulationCase: SimulationCase): Promise<{ result: ForecastResult; cost?: CostForecast }> {
   if (!costing) return { result: simulateCase(simulationCase) }
   const { result, trials } = simulateCase(simulationCase, { keepTrials: true })
   const { seed, startDate, periodDays, maxPeriods, percentiles } = simulationCase
-  const cost = await costing.costForecast({ context: { teamId, today: at.today }, trials, seed, startDate, periodDays, maxPeriods, percentiles })
+  const finished = finishedSinceStart(tracker, teamId, startDate)
+  const context = { teamId, today: at.today }
+  const cost = await costing.costForecast({ context, trials, seed, startDate, periodDays, maxPeriods, percentiles, ...(finished && { finished }) })
   return { result, ...(cost && { cost }) }
 }
 

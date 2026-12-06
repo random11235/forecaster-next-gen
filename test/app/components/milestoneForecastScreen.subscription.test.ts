@@ -72,8 +72,9 @@ describe('with a subscription costed', () => {
   })
 
   test('another setup on a subscription is labelled with its seats and fee, prorated', async () => {
+    const { spent: _, ...subscription } = SUBSCRIPTION
     const { page } = await costedForecast({
-      ...SUBSCRIPTION,
+      ...subscription,
       billing: 'metered',
       setup: { ...SETUP, plan: 'metered' },
       split: [],

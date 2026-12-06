@@ -88,6 +88,23 @@ describe('with a costed setup', () => {
   })
 })
 
+describe('a metered setup’s spent so far', () => {
+  test('is said at 85%, estimated, with how many finished tickets it comes from and how many of them are measured', async () => {
+    const spent = { finished: 12, measured: 4, costs: [{ percent: 50, dollars: 1_100 }, { percent: 85, dollars: 1_240.4 }] }
+    const { page } = await costedForecast({ ...COSTED, spent } as CostShown)
+
+    expect(text(one(byRole(page, 'region', { name: 'Agent setup' }), '.spent'))).toBe(
+      'Spent so far: no more than $1,240 at 85%, estimated from 12 finished tickets, 4 of them measured',
+    )
+  })
+
+  test('is not said where the costing gives none, for a milestone that isn’t connected', async () => {
+    const { page } = await costedForecast(COSTED)
+
+    expect(all(byRole(page, 'region', { name: 'Agent setup' }), '.spent')).toEqual([])
+  })
+})
+
 describe('the other setups, beside the costed one', () => {
   test('each says how much more or less it would bill at 85%, with its plan', async () => {
     const { page } = await costedForecast(OTHERS)

@@ -63,7 +63,7 @@ export function renderCostSide(cost: CostShown | undefined): string {
       : cost.billing === 'subscription'
         ? `${renderSubscription(cost)}${renderOthers(cost)}`
         : `${renderSplit(cost)}
-        <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}${cost.measured ? `, measured from ${cost.measured.tickets} ${cost.measured.tickets === 1 ? 'ticket' : 'tickets'}` : ''}</p>${renderOthers(cost)}`
+        <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}${cost.measured ? `, measured from ${cost.measured.tickets} ${cost.measured.tickets === 1 ? 'ticket' : 'tickets'}` : ''}</p>${renderMeteredSpent(cost)}${renderOthers(cost)}`
   return `
         <section class="agent-setup" aria-label="Agent setup">
           <div class="heading"><h2>Agent setup</h2><a href="${setupPath(cost.setup.id)}">Change</a></div>
@@ -109,6 +109,18 @@ function renderSubscription({ seats, fee, feeAsOf, months, spent }: Subscription
   const monthsSaid = `${months.moreThan ? 'more than ' : ''}${months.months.toFixed(1)} months`
   return `        <p class="note subscription">${seats} ${seats === 1 ? 'seat' : 'seats'} × ${dollars(fee)} a seat a month${asOf} × ${monthsSaid} to the ${months.percent}% finish, prorated</p>
         <p class="note spent">Spent so far: ${dollars(spent)}, estimated</p>`
+}
+
+/**
+ * A metered setup's spent so far, estimated, at the level the other setups are compared at (85%), from how many
+ * finished tickets, and how many of them are measured; nothing where the costing gives none.
+ */
+function renderMeteredSpent({ spent, others }: Costed & MeteredBreakdown): string {
+  const at = spent?.costs.find(({ percent }) => percent === others.percent) ?? spent?.costs.at(-1)
+  if (!spent || !at) return ''
+  const tickets = `${spent.finished} finished ${spent.finished === 1 ? 'ticket' : 'tickets'}`
+  return `
+        <p class="note spent">Spent so far: ${billSaid(at)} at ${at.percent}%, estimated from ${tickets}, ${spent.measured} of them measured</p>`
 }
 
 /** Each kind's shade in the split, by its place in it: the screen's bar colours, darkest last. */

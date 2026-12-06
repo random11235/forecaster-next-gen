@@ -57,7 +57,8 @@ export function openTeamCalls({ storage, connecting, clock, settings = DEFAULT_S
   return () => {
     const readAt = clock.now()
     const at: ReadClock = { readAt, today: calendarDayIn(timeZone)(readAt), timeZone }
-    const reading = connecting && { ...listingOnce(connecting), milestoneInputs: storage, today: at.today, timeZone }
+    // with a costing, the milestone query's read reaches its start date, for spent so far
+    const reading = connecting && { ...listingOnce(connecting), milestoneInputs: storage, today: at.today, timeZone, ...(costing && { reachesStart: true }) }
     return { storage, teamId, settings, at, tracker, reading, ...(costing && { costing }) }
   }
 }

@@ -140,10 +140,11 @@ async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: Su
 
 /**
  * After a cadence is saved, the pace's queries read again as far back as its periods need: a read made at a shorter
- * cadence reaches too few of them whole. The browser build reads nothing.
+ * cadence reaches too few of them whole. With a costing, after the milestone is saved, the milestone query read again
+ * from its start date, where that moved before the read's reach, for spent so far. The browser build reads nothing.
  */
 async function cadenceReachedBack(team: TeamCall, edit: InputsEdit): Promise<void> {
-  if (edit.kind === 'setCadence') await paceReachedBack(team, { ended: false })
+  if (edit.kind === 'setCadence' || (edit.kind === 'setMilestone' && team.reading?.reachesStart)) await paceReachedBack(team, { ended: false })
 }
 
 /** After the milestone's query is read: the pace's queries read again as far back as they need, and the costing's usage records read. */
