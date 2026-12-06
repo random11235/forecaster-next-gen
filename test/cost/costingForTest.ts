@@ -1,9 +1,17 @@
-import { openCosting, type CatalogueRead, type CostContext, type Costing, type CostSettings, type PriceSource } from '../../src/cost/index.js'
+import {
+  openCosting,
+  type CatalogueRead,
+  type CostContext,
+  type Costing,
+  type CostSettings,
+  type MarkedTicketsRead,
+  type PriceSource,
+} from '../../src/cost/index.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 
 // Seam D's one arrangement (docs/design/architecture-test-seams-cost.md): the costing itself, opened as app/'s wiring
 // opens it, on storage/'s cost store in an in-memory SQLite file holding the team, a canned price source the test can
-// change or fail, and a clock the test can move. Seam D's tests open their costing here, and call it with `context`, as the team's handle does.
+// change or fail, canned marked comments the test can change between reads, and a clock the test can move. Seam D's tests open their costing here, and call it with `context`, as the team's handle does.
 
 /** The instant the clock reads unless given. */
 export const NOW = '2026-12-06T09:00:00Z'
@@ -22,8 +30,17 @@ export interface CannedPrices extends PriceSource {
 /** The costing itself, and what the test arranges and moves it with. */
 export interface CostingForTest extends Costing {
   prices: CannedPrices
-  /** What the team's handle calls the costing with: the team, and today, the clock's date in UTC, the zone the test's clock is in. */
+  /**
+   * What the team's handle calls the costing with in the local server build: the team, today, the clock's date in UTC,
+   * the zone the test's clock is in, and a reader of the tracker's marked comments answering with `marked`.
+   */
   readonly context: CostContext
+  /** What the browser build's handle calls it with: the team and today, reading no tracker. */
+  readonly browserContext: CostContext
+  /** What the context's reader answers with, as it is when read: no tickets unless set. */
+  marked: MarkedTicketsRead
+  /** The markers the reader was asked for, in order. */
+  markers: string[]
   /** Moves the clock to `now`. */
   at(now: string): void
 }
@@ -53,12 +70,18 @@ export function costingForTest(options: { now?: string; settings?: CostSettings 
     },
   }
   const costing = openCosting({ storage, prices, clock: { now: () => now }, ...(options.settings && { settings: options.settings }) })
-  return {
+  const test: CostingForTest = {
     ...costing,
     prices,
+    marked: { ok: true, tickets: [], incomplete: false },
+    markers: [],
     get context() {
+      return { ...test.browserContext, readMarked: async (marker: string) => (test.markers.push(marker), structuredClone(test.marked)) }
+    },
+    get browserContext() {
       return { teamId: TEAM, today: now.slice(0, 10) }
     },
     at: (later) => void (now = later),
   }
+  return test
 }

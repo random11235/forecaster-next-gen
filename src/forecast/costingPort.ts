@@ -2,12 +2,32 @@
 // so forecast/ never imports cost/. cost/'s `Costing` implements it, and app/'s wiring alone builds one and hands it to
 // `openForecasting`. A build or a launch without cost hands none, and the handle offers no cost at all.
 
-/** What each call of the costing is made with, which the team's handle adds: the team, and today, the EM's date. */
+import type { Failure } from '../model/failure.js'
+import type { MarkedTicket } from '../model/markedTicket.js'
+
+export type { MarkedTicket }
+
+/**
+ * The tracker's finished tickets with marked comments, newest finished first, as the team's connection reads them; or
+ * why they couldn't be: the tracker's failure, the keychain failing to give the token, no connection, or a tracker
+ * whose connector reads no marked comments yet (`notRead`).
+ */
+export type MarkedTicketsRead =
+  | { ok: true; tickets: readonly MarkedTicket[]; incomplete: boolean }
+  | { ok: false; failure: Failure['failure'] | 'keychainFailed' | 'notConnected' | 'notRead' }
+
+/**
+ * What each call of the costing is made with, which the team's handle adds: the team, today, the EM's date, and, in
+ * the local server build alone, a reader of the tracker's marked comments, through the team's connection, with the
+ * marker the costing names.
+ */
 export interface CostContext {
   /** The team whose setups and prices are meant. */
   teamId: string
   /** Today, as `YYYY-MM-DD`, in the EM's time zone. */
   today: string
+  /** Reads the connection's finished tickets with comments opening with `marker`; none in the browser build, which reads no tracker. */
+  readMarked?: (marker: string) => Promise<MarkedTicketsRead>
 }
 
 /** The four kinds of token a model bills, each at its own price. */
@@ -150,12 +170,33 @@ export interface AgentSetupsView {
   catalogue: readonly CatalogueChoice[]
   /** The team's last fetch of prices; none before the first. */
   priceFetch?: PriceFetchShown
+  /** The usage records last read from the tracker; none in the browser build, which reads no tracker. */
+  records?: RecordsShown
+}
+
+/** A ticket a screen links to: where the tracker shows it, and its name there (`#12`, `ABC-12`). */
+export interface TicketLink {
+  url: string
+  name: string
+}
+
+/**
+ * The usage records last read from the tracker, as Agent setups says them: when they were read, none before the
+ * first; why a read since failed; how many runs' records match no setup; and the records that couldn't be read, with
+ * the tickets they are on.
+ */
+export interface RecordsShown {
+  readAt?: string
+  failed?: { at: string; reason: string }
+  /** Runs, each counted once by its run id, whose harness, model and effort match no setup's. */
+  unmatched: number
+  unreadable: { count: number; tickets: readonly TicketLink[] }
 }
 
 /**
  * A change on the Agent setups screen, as typed: a setup added by its harness, effort and model (picked, or by provider
  * and id); its usage per ticket, its four ranges; its model's four prices, typed, or one kind following models.dev
- * again; prices fetched again; or the setup removed.
+ * again; prices fetched again; usage records read again; or the setup removed.
  */
 export type CostEdit =
   | { kind: 'addSetup'; harness: string; effort: string; provider: string; model: string; pick?: string; plan?: string }
@@ -164,6 +205,7 @@ export type CostEdit =
   | { kind: 'setPlan'; setup: number; plan: string; seats: string; fee: string; feeAsOf: string }
   | { kind: 'followModelsDev'; setup: number; tokenKind: TokenKind }
   | { kind: 'fetchPrices'; setup?: number }
+  | { kind: 'readRecords'; setup?: number }
   | { kind: 'removeSetup'; setup: number }
   | { kind: 'costWith'; setup: number }
   | { kind: 'stopCosting'; setup: number }
@@ -291,6 +333,8 @@ export interface CostingPort {
   recordingUsageView(): Promise<RecordingUsageView>
   /** A change on the Agent setups screen, saved as it is made, or refused. */
   submit(context: CostContext, edit: CostEdit): Promise<CostSubmitted>
+  /** Reads the usage records through the context's reader, with the milestone's reads; nothing without one. */
+  readRecords(context: CostContext): Promise<void>
   /** The cost of the forecast shown, over its trials; none with no costed setup. */
   costForecast(input: CostForecastInput): Promise<CostForecast | undefined>
   /** A logged cost (`CostForecast.log`) re-run on the trials of its case re-run. */

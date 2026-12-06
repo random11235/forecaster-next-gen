@@ -1,4 +1,4 @@
-import { CHOICES_LIMIT, type Choice, type ChoiceKind, type ChoicesOfKind, type Connector, type Failure, type Ticket } from '../connector.js'
+import { CHOICES_LIMIT, type Choice, type ChoiceKind, type ChoicesOfKind, type Connector, type Failure, type MarkedTicket, type Ticket } from '../connector.js'
 
 /** What a canned read answers: tickets in the shape a connector returns them, or a failure on cue. */
 export type CannedRead = { tickets: Ticket[]; incomplete: boolean } | Failure
@@ -14,6 +14,8 @@ export interface CannedFixture {
   searchable?: Partial<Record<ChoiceKind, Choice[] | Failure>>
   /** Keyed by query. */
   reads: Record<string, CannedRead>
+  /** The finished tickets with their comments, whatever they open with, or a failure on cue; none unless given. */
+  commented?: MarkedTicket[] | Failure
 }
 
 /** Whether each word of `text` starts a word of `name`, ignoring case: as a tracker's search of names matches. */
@@ -30,9 +32,10 @@ function wordsMatch(name: string, text: string): boolean {
  * A connector that answers from a fixture, with no tracker, token or network: what Seam B tests and demo mode use.
  * A search finds the choices whose names have a word starting with each word searched for, ignoring case.
  * A query the fixture doesn't hold matches nothing. A read leaves out tickets finished before `finishedSince`, as a
- * real connector does.
+ * real connector does. Marked tickets are those of `commented` with a comment opening with the marker, newest finished
+ * first, up to the cap, each with only those comments.
  */
-export function cannedConnector(fixture: CannedFixture): Connector {
+export function cannedConnector(fixture: CannedFixture): Required<Connector> {
   return {
     milestoneChoices: async () => {
       const canned = fixture.milestoneChoices
@@ -50,6 +53,15 @@ export function cannedConnector(fixture: CannedFixture): Connector {
       const since = Date.parse(finishedSince)
       const tickets = canned.tickets.filter((ticket) => ticket.finishedAt === undefined || Date.parse(ticket.finishedAt) >= since)
       return { ok: true, tickets, incomplete: canned.incomplete }
+    },
+    markedTickets: async (marker, cap) => {
+      const canned = fixture.commented ?? []
+      if (!Array.isArray(canned)) return { ok: false, ...canned }
+      const tickets = canned
+        .map((ticket) => ({ ...ticket, comments: ticket.comments.filter((body) => body.trimStart().startsWith(marker)) }))
+        .filter(({ comments }) => comments.length > 0)
+        .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
+      return { ok: true, tickets: tickets.slice(0, cap), incomplete: false }
     },
   }
 }

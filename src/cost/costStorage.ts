@@ -1,6 +1,7 @@
 // Where cost/ keeps what it stores, which storage/ implements: types only, so storage/ imports it with `import type`
 // and nothing else of cost/ (docs/design/cost.md). It keeps the team's agent setups, the costed setup and its models'
-// prices, each fetched from models.dev or typed, the last fetch of them, and each setup's plan (spec #451).
+// prices, each fetched from models.dev or typed, the last fetch of them, each setup's plan, and the usage records last
+// read from the tracker (spec #451).
 import type { TokenKind } from '../forecast/costingPort.js'
 
 export type { TokenKind }
@@ -72,6 +73,49 @@ export interface StoredPriceFetch {
   failure: string | undefined
 }
 
+/** One model a run used, by its provider and id as models.dev names them, and the tokens of each kind it used. */
+export interface UsageRecordModel {
+  provider: string
+  id: string
+  tokens: Record<TokenKind, number>
+}
+
+/** What a run used: its tokens by kind per model, which harness (and its version) at which effort, the run's id and when it ran. */
+export interface UsageRecord {
+  version: 1
+  /** The run's id, Claude Code's `session_id`: two records with the same one are the same run. */
+  runId: string
+  /** When the run was recorded, a UTC instant. */
+  timestamp: string
+  harness: Harness
+  harnessVersion: string
+  effort: Effort
+  /** At least one, each model once, in order of provider, then id. */
+  models: UsageRecordModel[]
+}
+
+/**
+ * A finished ticket with usage records, as last read: its id, where the tracker shows it, when it finished, the records
+ * its marked comments hold, and how many of them couldn't be read. Only the records' fields, never a comment's text or author.
+ */
+export interface StoredRecordedTicket {
+  id: string
+  url: string
+  finishedAt: string
+  records: UsageRecord[]
+  unreadable: number
+}
+
+/**
+ * The team's usage records as last read from the tracker, when (the instant; none before a read succeeds), and why the
+ * last read failed, if one failed since.
+ */
+export interface StoredUsageRecords {
+  readAt: string | undefined
+  tickets: StoredRecordedTicket[]
+  failed: { at: string; reason: string } | undefined
+}
+
 /** What cost/ stores, by team. */
 export interface CostStorage {
   /** The team's agent setups, in the order added. */
@@ -94,4 +138,8 @@ export interface CostStorage {
   costedSetup(teamId: string): number | undefined
   /** Saves the setup the team costs its forecast with, or none. */
   saveCostedSetup(teamId: string, id: number | undefined): void
+  /** The team's usage records as last read; none until it first reads them. */
+  usageRecords(teamId: string): StoredUsageRecords | undefined
+  /** Replaces the team's usage records, as read. */
+  saveUsageRecords(teamId: string, records: StoredUsageRecords): void
 }

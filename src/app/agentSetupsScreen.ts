@@ -2,6 +2,7 @@ import type { AddSetupForm, AgentSetupForm, AgentSetupsOpening, AgentSetupsView,
 import { AGENT_SETUPS_PATH, escapeHtml, FETCH_PRICES_PATH, formatDate, htmlPage, type PageHeader } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
 import { FOLLOW_PATH, KIND_NAMES, placeholderOf, priceFetchLine, pricesShown } from './lib/agentSetupsPrices.js'
+import { READ_RECORDS_PATH, recordsReadLine } from './lib/agentSetupsRecords.js'
 
 import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
 import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
@@ -23,6 +24,7 @@ const PATHS = {
   prices: `${AGENT_SETUPS_PATH}/prices`,
   follow: FOLLOW_PATH,
   fetchPrices: FETCH_PRICES_PATH,
+  readRecords: READ_RECORDS_PATH,
   remove: `${AGENT_SETUPS_PATH}/remove`,
   costWith: `${AGENT_SETUPS_PATH}/cost-with`,
   stopCosting: `${AGENT_SETUPS_PATH}/stop-costing`,
@@ -76,6 +78,7 @@ export const AGENT_SETUP_FORMS: ReadonlyMap<string, (body: URLSearchParams) => C
   [PATHS.prices, (body) => ({ kind: 'setPrices', setup: setupOf(body), prices: byKind((kind) => body.get(kind) ?? '') })],
   [PATHS.follow, (body) => ({ kind: 'followModelsDev', setup: setupOf(body), tokenKind: kindOf(body.get('kind')) })],
   [PATHS.fetchPrices, (body) => (body.has('setup') ? { kind: 'fetchPrices', setup: setupOf(body) } : { kind: 'fetchPrices' })],
+  [PATHS.readRecords, (body) => (body.has('setup') ? { kind: 'readRecords', setup: setupOf(body) } : { kind: 'readRecords' })],
   [PATHS.remove, (body) => ({ kind: 'removeSetup', setup: setupOf(body) })],
   [PATHS.costWith, (body) => ({ kind: 'costWith', setup: setupOf(body) })],
   [PATHS.stopCosting, (body) => ({ kind: 'stopCosting', setup: setupOf(body) })],
@@ -104,7 +107,9 @@ export function renderAgentSetupsScreen(view: AgentSetupsView): string {
   const shell = { sidebar: { agentSetups: true }, script: INPUTS_SCRIPT }
   const header = view.setups.length === 0 ? EMPTY_STATE_HEADER : HEADER
   const right = view.form ? setupForm(view.form) : view.adding ? addForm(view.adding, view) : ''
-  const main = `${priceFetchLine(view)}
+  const main = `    <div class="reads">
+${priceFetchLine(view)}${recordsReadLine(view)}
+    </div>
     <div class="agent-setups">
 ${setupList(view)}
       <div class="setup-form">
@@ -325,6 +330,11 @@ const STYLE = `
     .setup-list .costed { align-self: flex-start; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--good); color: var(--good); }
     .price-fetch { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; font-size: 13px; color: var(--muted); }
     .price-fetch p { margin: 0; }
+    .reads { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+    .reads .price-fetch { margin-bottom: 0; }
+    .records-read { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; color: var(--muted); }
+    .records-read p { margin: 0; }
+    .records-read .records-note { flex-basis: 100%; order: 1; }
     table.prices td { padding-right: 16px; }
     .setup-form .fields label { min-width: 0; }
     .setup-form select { max-width: 100%; }

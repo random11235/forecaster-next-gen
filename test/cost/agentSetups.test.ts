@@ -41,6 +41,7 @@ describe('with no setups', () => {
       ],
       catalogue: [{ provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5' }],
       priceFetch: { attemptedAt: '2026-12-06T09:00:00Z', succeededAt: '2026-12-06T09:00:00Z' },
+      records: { unmatched: 0, unreadable: { count: 0, tickets: [] } },
     })
     expect(costing.prices.reads).toBe(1)
   })

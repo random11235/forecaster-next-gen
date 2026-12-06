@@ -428,6 +428,13 @@ CREATE TABLE costed_setups (
   team_id TEXT PRIMARY KEY REFERENCES teams(id),
   setup_id INTEGER NOT NULL
 );
+CREATE TABLE usage_record_reads (
+  team_id TEXT PRIMARY KEY REFERENCES teams(id),
+  read_at TEXT,
+  failed_at TEXT,
+  failure TEXT,
+  tickets TEXT NOT NULL
+);
 ALTER TABLE forecast_logs ADD COLUMN cost_log TEXT;
 `,
 ]

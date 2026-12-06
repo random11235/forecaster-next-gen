@@ -11,6 +11,7 @@ import { submitReadAgain } from './setupReads.js'
 import type { SetupStep } from './setupSteps.js'
 import { submitSkip, type SkipEdit } from './skippedPeriods.js'
 import { connected, type TeamCall } from './teamCall.js'
+import { recordsReadWithMilestone } from './usageRecordsRead.js'
 
 /**
  * Every form the EM submits, each as typed: an Inputs form, or a Capacity or pace pattern form beside the forecast
@@ -79,7 +80,8 @@ export interface SubmitOpening extends InputsOpening {
 
 /**
  * Seam B: one submit, which owns what follows from it, but for a cost edit, which the handle passes on to its costing. A save that renames the milestone moves the milestone query to
- * the new name, where it is just the tracker's milestone of the old one (`followRenamedMilestone`).
+ * the new name, where it is just the tracker's milestone of the old one (`followRenamedMilestone`). The milestone's
+ * reads (setup's "Use these", a query edit read, Read again) read the costing's usage records too.
  */
 export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' }>, opening: SubmitOpening = {}): Promise<Outcome> {
   const { teamId, at } = team
@@ -97,16 +99,21 @@ export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' 
     }
     case 'setup': {
       const { saved, next } = await submitSetup(connected(team), teamId, edit.edit)
+      if (saved && edit.edit.kind === 'useThese') await recordsReadWithMilestone(team)
       return { kind: saved ? 'saved' : 'refusedThere', next: inputsAt(next) }
     }
     case 'readAgain':
       if ((await submitReadAgain(connected(team), teamId, at.readAt)).kind === 'read') await paceReachedBack(team, { ended: true })
+      await recordsReadWithMilestone(team)
       return { kind: 'saved', next: { kind: 'screen', screen: 'inputs' } }
     case 'stepQuery': {
       const submitted = await submitStepQuery(connected(team), teamId, edit.edit, at.readAt, STEP_QUERIES[edit.step])
       if (submitted.kind === 'refused') return again({ refused: { step: edit.step, query: submitted } })
       if (submitted.kind === 'confirmClear') return { kind: 'confirmClear', next: { kind: 'confirmingBack', step: edit.step } }
-      if (submitted.kind === 'saved' && submitted.read?.ok) await paceReachedBack(team, { ended: true })
+      if (submitted.kind === 'saved' && submitted.read?.ok) {
+        await paceReachedBack(team, { ended: true })
+        await recordsReadWithMilestone(team)
+      }
       // a query edited by hand stays open for editing; every other change goes back to finding
       return { kind: 'saved', next: { kind: edit.edit.kind === 'editQuery' ? 'editing' : 'step', step: edit.step } }
     }

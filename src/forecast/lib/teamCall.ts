@@ -83,6 +83,7 @@ function listingOnce(connecting: Connecting): Connecting {
         milestoneChoices: () => (listed ??= connector.milestoneChoices()),
         searchChoices: (kind, text) => connector.searchChoices(kind, text),
         read: (query, finishedSince) => connector.read(query, finishedSince),
+        ...(connector.markedTickets && { markedTickets: connector.markedTickets.bind(connector) }),
       }
     },
   }

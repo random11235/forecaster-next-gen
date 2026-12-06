@@ -2,32 +2,14 @@
 // can be read back from the tracker. cost/ owns its format, writing it and parsing it strictly; the recorder script
 // (scripts/recordUsage.ts) builds one from a headless Claude Code run's `result` event. A record holds tokens only, never
 // a cost: they are priced when they are read.
-import type { Effort, Harness, TokenKind } from './costStorage.js'
+import type { TokenKind, UsageRecord, UsageRecordModel } from './costStorage.js'
 import { effortOf, HARNESSES, isHarness } from './lib/harnesses.js'
 
 /** The line a record's comment opens with, which the tracker is searched for. */
 export const USAGE_RECORD_MARKER = 'Forecaster usage record v1'
 
-/** One model a run used, by its provider and id as models.dev names them, and the tokens of each kind it used. */
-export interface UsageRecordModel {
-  provider: string
-  id: string
-  tokens: Record<TokenKind, number>
-}
-
-/** What a run used: its tokens by kind per model, which harness (and its version) at which effort, the run's id and when it ran. */
-export interface UsageRecord {
-  version: 1
-  /** The run's id, Claude Code's `session_id`: two records with the same one are the same run. */
-  runId: string
-  /** When the run was recorded, a UTC instant. */
-  timestamp: string
-  harness: Harness
-  harnessVersion: string
-  effort: Effort
-  /** At least one, each model once, in order of provider, then id. */
-  models: UsageRecordModel[]
-}
+// the record's fields, which the cost store keeps as read
+export type { UsageRecord, UsageRecordModel }
 
 /** A record read, or built; or why it couldn't be, as a clause: `it has no run id`. */
 export type UsageRecordRead = { ok: true; record: UsageRecord } | { ok: false; reason: string }

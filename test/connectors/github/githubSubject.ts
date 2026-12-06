@@ -5,6 +5,7 @@ import { noWait } from '../backoff.js'
 import { json } from '../standIn.js'
 import { REPLAYED_CREDENTIAL, replayedSubject } from '../connectorContract.js'
 import { GITHUB_CASES } from '../scenarios.js'
+import { githubMarked } from './githubMarkedStandIn.js'
 import refusedToken from './recordings/refusedToken.json' with { type: 'json' }
 import synthetic from './recordings/synthetic.json' with { type: 'json' }
 import unknown from './recordings/unknown.json' with { type: 'json' }
@@ -34,6 +35,8 @@ export const githubSubject = replayedSubject({
   ids: Object.values(issues).map((issue) => issue.node_id),
   batches: manifest.batches,
   capped: () => githubConnector(GITHUB_CASES.scenarios.synthetic.connection, REPLAYED_CREDENTIAL, searchCapped, noWait),
+  // stands in for GitHub until the synthetic repo's marked comments are seeded and recorded
+  marked: githubMarked,
   roles: {
     checkout: [
       ...Array.from({ length: 105 }, (_, k) => `leaf-${String(k + 1).padStart(3, '0')}`),

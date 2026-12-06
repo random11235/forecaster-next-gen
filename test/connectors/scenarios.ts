@@ -20,6 +20,18 @@ export const FROM_THE_START = '1970-01-01T00:00:00Z'
 /** Text no synthetic choice has in its name: a search for it is recorded finding nothing. */
 export const NO_SUCH_CHOICE = 'zzqxnosuchchoice'
 
+/**
+ * The marked-comments reads each scenario makes: the marker usage records open with, as seeded on the synthetic
+ * tracker, read up to the cap and up to `capped`; and a marker no comment opens with.
+ */
+export const MARKED = { marker: 'Forecaster usage record v1', nothing: 'Forecaster no such marker v0', cap: 200, capped: 2 } as const
+
+/** One read of marked comments: the marker, and the most tickets it gives. */
+export interface MarkedReading {
+  marker: string
+  cap: number
+}
+
 /** Queries in the tracker's own syntax. */
 export interface Queries {
   /** The tickets of the open milestone "Search revamp", as its milestone choice reads them. */
@@ -55,6 +67,8 @@ export interface ScenarioSetup<C extends Connection> {
   refused: boolean
   searches: ChoiceSearch[]
   reads: string[]
+  /** The reads of marked comments, made last; none on a tracker whose connector reads none yet. */
+  marked: MarkedReading[]
 }
 
 export interface TrackerCases<C extends Connection> {
@@ -77,23 +91,32 @@ export interface TrackerCases<C extends Connection> {
 /**
  * Every scenario but the synthetic one makes only the first search and reads only "Search revamp", to record their
  * failures. The synthetic one makes every search and reads every query, and `quirks`: the tracker's own queries, read
- * by the tests in its folder.
+ * by the tests in its folder. A tracker whose connector reads marked comments (`marksRead`) reads them too: the
+ * synthetic one each of `MARKED`'s reads, the others the first, to record their failures.
  */
 function cases<C extends Connection>(
   synthetic: C,
   unknown: C,
   { queries, invalidMessage, outOfScope, searches }: Pick<TrackerCases<C>, 'queries' | 'invalidMessage' | 'outOfScope' | 'searches'>,
   quirks: string[] = [],
+  marksRead = false,
 ): TrackerCases<C> {
+  const marked: MarkedReading[] = marksRead
+    ? [
+        { marker: MARKED.marker, cap: MARKED.cap },
+        { marker: MARKED.marker, cap: MARKED.capped },
+        { marker: MARKED.nothing, cap: MARKED.cap },
+      ]
+    : []
   return {
     queries,
     invalidMessage,
     outOfScope,
     searches,
     scenarios: {
-      synthetic: { connection: synthetic, refused: false, searches, reads: [...Object.values(queries), ...quirks] },
-      refusedToken: { connection: synthetic, refused: true, searches: searches.slice(0, 1), reads: [queries.searchRevamp] },
-      unknown: { connection: unknown, refused: false, searches: searches.slice(0, 1), reads: [queries.searchRevamp] },
+      synthetic: { connection: synthetic, refused: false, searches, reads: [...Object.values(queries), ...quirks], marked },
+      refusedToken: { connection: synthetic, refused: true, searches: searches.slice(0, 1), reads: [queries.searchRevamp], marked: marked.slice(0, 1) },
+      unknown: { connection: unknown, refused: false, searches: searches.slice(0, 1), reads: [queries.searchRevamp], marked: marked.slice(0, 1) },
     },
   }
 }
@@ -131,6 +154,7 @@ export const GITHUB_CASES = cases<Extract<Connection, { tracker: 'github' }>>(
     ],
   },
   Object.values(GITHUB_QUIRKS),
+  true,
 )
 
 /** Recorded as the shared test account; `scripts/record.ts` swaps in `FORECASTER_JIRA_EMAIL` when it is set. */

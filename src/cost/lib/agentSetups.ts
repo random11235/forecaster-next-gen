@@ -13,6 +13,7 @@ import { effortOf, either, HARNESSES, isHarness } from './harnesses.js'
 import type { PriceBook } from './priceBook.js'
 import { planSaid, readPlan, subscriptionForm, wholeSubscription } from './plans.js'
 import { byKind, pricesWhole, readPrices, readUsage, shown, TOKEN_KINDS, usageWhole } from './typed.js'
+import { readRecords, recordsShown } from './usageRecords.js'
 
 /** The most agent setups a team can have. */
 export const MAX_SETUPS = 20
@@ -21,14 +22,16 @@ export const MAX_SETUPS = 20
 type ShownAgain =
   { adding: AddSetupForm } | { form: Pick<AgentSetupForm, 'id' | 'refused'> & Partial<Pick<AgentSetupForm, 'usage' | 'prices' | 'plan' | 'subscription'>> }
 
-/** Where the Agent setups screen's setups and prices are kept. */
+/** Where the Agent setups screen's setups, prices and records are kept, and the clock, the UTC instant now, records are read by. */
 export interface Kept {
   storage: CostStorage
   book: PriceBook
+  now: () => string
 }
 
 /** The Agent setups screen: the team's setups, the one `opening` asks for open, or the first; or Add a setup's form. */
-export function agentSetupsView({ storage, book }: Kept, { teamId }: CostContext, opening: AgentSetupsOpening = {}, again?: ShownAgain): AgentSetupsView {
+export function agentSetupsView({ storage, book }: Kept, context: CostContext, opening: AgentSetupsOpening = {}, again?: ShownAgain): AgentSetupsView {
+  const { teamId } = context
   const setups = storage.agentSetups(teamId)
   const harnesses = Object.entries(HARNESSES).map(([harness, { name, efforts }]) => ({ harness, name, efforts }))
   const addingAgain = again && 'adding' in again ? again.adding : undefined
@@ -45,7 +48,14 @@ export function agentSetupsView({ storage, book }: Kept, { teamId }: CostContext
     needs: needs(setup),
   }))
   const lastFetch = book.lastFetch(teamId)
-  const view: AgentSetupsView = { setups: rows, harnesses, catalogue: book.catalogue(), ...(lastFetch && { priceFetch: lastFetch }) }
+  const records = recordsShown(storage, context, setups)
+  const view: AgentSetupsView = {
+    setups: rows,
+    harnesses,
+    catalogue: book.catalogue(),
+    ...(lastFetch && { priceFetch: lastFetch }),
+    ...(records && { records }),
+  }
   if (!picked) return { ...view, adding: addingAgain ?? { harness: '', effort: '', provider: '', model: '' } }
   const { prices } = storage.modelPrices(teamId, picked.model)
   const form: AgentSetupForm = {
@@ -124,6 +134,9 @@ async function saved(kept: Kept, context: CostContext, edit: CostEdit): Promise<
     }
     case 'fetchPrices':
       await book.fetch(teamId)
+      return { saved: true, opening: edit.setup === undefined || !setups.some(({ id }) => id === edit.setup) ? {} : { setup: edit.setup } }
+    case 'readRecords':
+      await readRecords(storage, context, kept.now())
       return { saved: true, opening: edit.setup === undefined || !setups.some(({ id }) => id === edit.setup) ? {} : { setup: edit.setup } }
     case 'setPlan': {
       const setup = setups.find(({ id }) => id === edit.setup)

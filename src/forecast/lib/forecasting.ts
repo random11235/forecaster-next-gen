@@ -1,6 +1,6 @@
 import type { ChoiceKind } from '../../model/choice.js'
 import type { ForecastLog } from '../../ledger/ledger.js'
-import type { AgentSetupsOpening, AgentSetupsView, CostContext, CostEdit, CostingPort, RecordingUsageView } from '../costingPort.js'
+import type { AgentSetupsOpening, AgentSetupsView, CostEdit, CostingPort, RecordingUsageView } from '../costingPort.js'
 import { openCandidates, type CandidateOpening } from './candidates.js'
 import { rerunForecast, type Rerun } from './forecastLedger.js'
 import { howItWorksView, type HowItWorksView } from './howItWorksView.js'
@@ -9,6 +9,7 @@ import { milestoneForecastView, type CapacityShown, type MilestoneForecastView }
 import { searchedChoiceList, type ChoiceList } from './queryStep.js'
 import { submit, type Edit, type Outcome, type SubmitOpening } from './submit.js'
 import { connected, openTeamCalls, type ForecastingOptions, type TeamCall } from './teamCall.js'
+import { costContext } from './usageRecordsRead.js'
 
 export type { Clock, ForecastingOptions } from './teamCall.js'
 export type { CapacityShown } from './milestoneForecastView.js'
@@ -80,9 +81,6 @@ function costing(handed: CostingPort | undefined): CostingPort {
   if (!handed) throw new Error('This build or launch costs nothing.')
   return handed
 }
-
-/** What a cost call is made with: the team, and today. */
-const costContext = ({ teamId, at }: TeamCall): CostContext => ({ teamId, today: at.today })
 
 /**
  * A cost edit passed on to the costing: saved, the Agent setups screen next, as the costing opens it, or, saved in

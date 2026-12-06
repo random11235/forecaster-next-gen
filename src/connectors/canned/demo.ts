@@ -1,5 +1,5 @@
 import type { Connection } from '../../model/connection.js'
-import type { Connector, Failure } from '../connector.js'
+import type { Connector, Failure, MarkedTicket } from '../connector.js'
 import { cannedConnector, type CannedFixture } from './cannedConnector.js'
 import fixture from './demoFixture.json' with { type: 'json' }
 
@@ -21,6 +21,46 @@ const DEMO_FAILED_READS: CannedFixture['reads'] = {
   'repo:someone/else': { failure: 'outOfScope' },
 }
 
+/** A usage record's comment, as the recorder posts it, of a run `runId` of Claude Code at `effort` on `model`. */
+function demoRecord(runId: string, model: string, effort: string): string {
+  const tokens = { input: 42000, output: 18000, cacheWrite: 96000, cacheRead: 1100000 }
+  const fields = {
+    version: 1,
+    runId,
+    timestamp: '2026-11-05T10:00:00Z',
+    harness: 'claudeCode',
+    harnessVersion: '2.1.0',
+    effort,
+    models: [{ provider: 'anthropic', id: model, tokens }],
+  }
+  return `Forecaster usage record v1\n\n\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\`\n`
+}
+
+/**
+ * The finished issues demo mode's tracker holds comments on, for Agent setups' records: usage records of three runs,
+ * one at Opus 5.5 medium, and one comment opening with the marker that holds no record.
+ */
+const DEMO_COMMENTED: MarkedTicket[] = [
+  {
+    id: 'I_demo_310',
+    url: 'https://github.com/shop-team/shop/issues/310',
+    finishedAt: '2026-11-06T15:00:00Z',
+    comments: [demoRecord('demo-run-1', 'claude-opus-5-5', 'medium'), demoRecord('demo-run-2', 'claude-sonnet-5-5', 'high')],
+  },
+  {
+    id: 'I_demo_311',
+    url: 'https://github.com/shop-team/shop/issues/311',
+    finishedAt: '2026-11-09T11:00:00Z',
+    comments: [demoRecord('demo-run-3', 'claude-sonnet-5-5', 'high')],
+  },
+  {
+    id: 'I_demo_312',
+    url: 'https://github.com/shop-team/shop/issues/312',
+    finishedAt: '2026-11-10T16:00:00Z',
+    comments: ['Forecaster usage record v1\n\nThe run crashed before it recorded.'],
+  },
+]
+
 /** The fixture. JSON types each choice's kind as any string, so `test/connectors/cannedConnector.test.ts` checks each is a kind. */
 const DEMO_FIXTURE = fixture as CannedFixture
 
@@ -28,16 +68,18 @@ const DEMO_FIXTURE = fixture as CannedFixture
  * Demo mode's connector: canned, from a committed synthetic fixture (made up for demos, holding no real team's data),
  * so demo screenshots and the launch smoke test need no tracker or token. Any connection and token connect, but for
  * two cues that show the Connect step's refusals: the token `refused` is refused (`unauthorised`), and a repo or Jira
- * project named `unknown` (in any case) isn't found (`notFound`). Reads of `DEMO_FAILED_READS`' queries fail.
+ * project named `unknown` (in any case) isn't found (`notFound`). Reads of `DEMO_FAILED_READS`' queries fail. Its
+ * finished issues hold `DEMO_COMMENTED`'s comments, usage records among them.
  */
 export function demoConnector(connection: Connection, token: string): Connector {
   const failure = cuedFailure(connection, token)
-  if (!failure) return cannedConnector({ ...DEMO_FIXTURE, reads: { ...DEMO_FIXTURE.reads, ...DEMO_FAILED_READS } })
+  if (!failure) return cannedConnector({ ...DEMO_FIXTURE, reads: { ...DEMO_FIXTURE.reads, ...DEMO_FAILED_READS }, commented: DEMO_COMMENTED })
   // a refused token or an unknown repo fails every call, as it would on the tracker
   return {
     milestoneChoices: async () => ({ ok: false, ...failure }),
     searchChoices: async () => ({ ok: false, ...failure }),
     read: async () => ({ ok: false, ...failure }),
+    markedTickets: async () => ({ ok: false, ...failure }),
   }
 }
 

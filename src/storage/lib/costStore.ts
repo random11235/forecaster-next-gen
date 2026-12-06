@@ -14,11 +14,12 @@ import type {
   TokenKind,
 } from '../../cost/costStorage.js'
 import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional, type ShapeCheck } from './storedJson.js'
+import { isWebUsageRecords, sqliteUsageRecords, webUsageRecords, type WebUsageRecords } from './usageRecordsStore.js'
 import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
 
 /*
  * What cost/ keeps (`CostStorage`), behind sqliteStorage.ts and webStorage.ts: the team's agent setups, the one it costs
- * with, its models' prices, typed and fetched, and its last fetch of them. Each storage opens it only when asked (`costStore()`), so a build or launch without cost never does.
+ * with, its models' prices, typed and fetched, its last fetch of them, and its usage records as last read (usageRecordsStore.ts). Each storage opens it only when asked (`costStore()`), so a build or launch without cost never does.
  */
 
 /** Every value of a stored union, so a value read back that this version doesn't know is refused. */
@@ -68,7 +69,7 @@ const subscriptionOf = ({ subscription: { seats, fee, feeAsOf } }: Omit<StoredAg
   feeAsOf ?? null,
 ]
 
-/** The cost store in the SQLite file `db`: `agent_setups`, `model_prices`, `price_fetches` and `costed_setups` (step 23). */
+/** The cost store in the SQLite file `db`: `agent_setups`, `model_prices`, `price_fetches`, `costed_setups` and `usage_record_reads` (step 23). */
 export function sqliteCostStore(db: DatabaseSync): CostStorage {
   const usageColumns = KINDS.flatMap((kind) => [`${COLUMNS[kind]}_low`, `${COLUMNS[kind]}_high`])
   const priceColumns = KINDS.flatMap((kind) => [`${COLUMNS[kind]}_typed`, `${COLUMNS[kind]}_typed_at`, `${COLUMNS[kind]}_fetched`]).concat(
@@ -104,6 +105,7 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
   const deleteCosted = db.prepare('DELETE FROM costed_setups WHERE team_id = ?')
 
   return {
+    ...sqliteUsageRecords(db),
     agentSetups(teamId) {
       return selectSetups.all(teamId).map((row) => {
         const harness = known(HARNESSES, row.harness, 'agent_setups.harness')
@@ -192,6 +194,8 @@ interface StoredCost {
   priceFetches?: Record<string, Partial<StoredPriceFetch> & { attemptedAt: string }>
   /** The setup each team costs its forecast with; none for a team that costs with none. */
   costedSetups?: Record<string, number>
+  /** Each team's usage records as last read; none for a team that hasn't read any. */
+  usageRecords?: Record<string, WebUsageRecords>
 }
 
 const isModelRef = (value: unknown): value is ModelRef => isObject(value) && isString(value.provider) && isString(value.id)
@@ -225,7 +229,8 @@ const isStoredCost: ShapeCheck<Partial<StoredCost>> = (value): value is Partial<
   optional(isRecordOf(isNumber))(value.lastSetupIds) &&
   optional(isRecordOf(isListOf(isModelPrices)))(value.modelPrices) &&
   optional(isRecordOf(isNumber))(value.costedSetups) &&
-  optional(isRecordOf(isPriceFetch))(value.priceFetches)
+  optional(isRecordOf(isPriceFetch))(value.priceFetches) &&
+  optional(isRecordOf(isWebUsageRecords))(value.usageRecords)
 
 /**
  * The cost store in the browser's `store`, as the rest of the web build's storage keeps its own: read once as it opens,
@@ -238,6 +243,7 @@ export function webCostStore(store: KeyValueStore | undefined): CostStorage {
   const sameModel = (model: ModelRef) => (each: ModelRef) => each.provider === model.provider && each.id === model.id
 
   return {
+    ...webUsageRecords(() => (stored().usageRecords ??= {}), write),
     agentSetups(teamId) {
       // JSON drops a range's end not typed, so it reads back undefined
       return (stored().agentSetups[teamId] ?? []).map((setup) => ({
