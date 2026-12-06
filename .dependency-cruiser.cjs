@@ -135,6 +135,60 @@ module.exports = {
       from: { path: `^${R}/`, pathNot: `^${R}/forecast/lib/appVersion\\.ts$` },
       to: { path: '^package\\.json$' },
     },
+    // cost/ (docs/design/cost.md) can be left out of a build or a launch, so nothing depends on its code but app/'s
+    // wiring, and it reaches the rest of the app only through the port forecast/ defines.
+    {
+      name: 'cost-imports-only-model-engine-and-port',
+      comment: "cost/ imports only model/, the engine's interface and its random stream, and the port forecast/costingPort.ts.",
+      severity: 'error',
+      from: { path: `^${R}/cost/` },
+      to: {
+        path: `^${R}/`,
+        pathNot: [`^${R}/cost/`, `^${R}/model/`, `^${R}/engine/index\\.ts$`, `^${R}/engine/random\\.ts$`, `^${R}/forecast/costingPort\\.ts$`],
+      },
+    },
+    {
+      name: 'cost-engine-and-port-types-only',
+      comment: "cost/ reaches engine/index.ts only for the engine's types, and the port only for its types, with `import type`.",
+      severity: 'error',
+      from: { path: `^${R}/cost/` },
+      to: { path: [`^${R}/engine/index\\.ts$`, `^${R}/forecast/costingPort\\.ts$`], dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'forecast-imports-no-cost',
+      comment: 'forecast/ imports nothing from cost/, not even types: it reaches a costing through its own port.',
+      severity: 'error',
+      from: { path: `^${R}/forecast/` },
+      to: { path: `^${R}/cost/` },
+    },
+    {
+      name: 'cost-only-from-app-wiring',
+      comment: "Only app/'s wiring (app/costing.ts) imports cost/, and storage/ the interface it implements; nothing else in src/.",
+      severity: 'error',
+      from: { path: `^${R}/`, pathNot: [`^${R}/cost/`, `^${R}/app/costing\\.ts$`, `^${R}/storage/`] },
+      to: { path: `^${R}/cost/` },
+    },
+    {
+      name: 'storage-only-cost-storage',
+      comment: 'storage/ imports nothing from cost/ but the interface it implements, cost/costStorage.ts.',
+      severity: 'error',
+      from: { path: `^${R}/storage/` },
+      to: { path: `^${R}/cost/`, pathNot: `^${R}/cost/costStorage\\.ts$` },
+    },
+    {
+      name: 'storage-cost-storage-types-only',
+      comment: 'storage/ imports cost/costStorage.ts only with `import type`.',
+      severity: 'error',
+      from: { path: `^${R}/storage/` },
+      to: { path: `^${R}/cost/`, dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'scripts-only-usage-record',
+      comment: "scripts/ imports nothing from cost/ but the usage record's format, cost/usageRecord.ts, for the recorder.",
+      severity: 'error',
+      from: { path: '^scripts/' },
+      to: { path: `^${R}/cost/`, pathNot: `^${R}/cost/usageRecord\\.ts$` },
+    },
     // The factory (factory/, docs/agents/factory.md) is a module apart from the app: src/, its scripts and its tests.
     // It may import Sandcastle and Node's built-ins.
     {

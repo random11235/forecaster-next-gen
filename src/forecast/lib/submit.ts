@@ -1,3 +1,4 @@
+import type { AgentSetupsOpening, AgentSetupsView, CostEdit } from '../costingPort.js'
 import { submitConnection, type ConnectionEdit } from './connection.js'
 import { submitInputs, type InputsEdit, type NextScreen } from './inputs.js'
 import { inputsScreen, STEP_QUERIES, type InputsOpening, type InputsScreen, type QuerySetupStep, type ShownAgain } from './inputsScreenView.js'
@@ -10,11 +11,13 @@ import { submitReadAgain } from './setupReads.js'
 import type { SetupStep } from './setupSteps.js'
 import { submitSkip, type SkipEdit } from './skippedPeriods.js'
 import { connected, type TeamCall } from './teamCall.js'
+import { recordsReadWithMilestone } from './usageRecordsRead.js'
 
 /**
  * Every form the EM submits, each as typed: an Inputs form, or a Capacity or pace pattern form beside the forecast
  * (`inputs`); the tracker's periods skipped or counted again (`skip`); the Connect step's (`connection`); setup's own
- * (`setup`); a query step's (`stepQuery`, of the step it edits); and Read again on setup's summary (`readAgain`).
+ * (`setup`); a query step's (`stepQuery`, of the step it edits); Read again on setup's summary (`readAgain`); and
+ * the Agent setups screen's, passed on to the costing (`cost`).
  */
 export type Edit =
   | { form: 'inputs'; edit: InputsEdit }
@@ -23,11 +26,12 @@ export type Edit =
   | { form: 'setup'; edit: SetupEdit }
   | { form: 'stepQuery'; step: QuerySetupStep; edit: StepQueryEdit }
   | { form: 'readAgain' }
+  | { form: 'cost'; edit: CostEdit }
 
 /**
  * Where the EM goes next, told by its `kind`: a screen (`screen`); or on the Inputs screen, the setup step it opens at
  * (`step`), a query step with its query open for editing (`editing`) or asking the EM to confirm going back to finding
- * clears it (`confirmingBack`), or the tracker's pace (`paceTracker`).
+ * clears it (`confirmingBack`), or the tracker's pace (`paceTracker`); or the Agent setups screen, as it opens (`agentSetups`).
  */
 export type Place =
   | { kind: 'screen'; screen: NextScreen }
@@ -35,6 +39,7 @@ export type Place =
   | { kind: 'editing'; step: QuerySetupStep }
   | { kind: 'confirmingBack'; step: QuerySetupStep }
   | { kind: 'paceTracker' }
+  | { kind: 'agentSetups'; opening: AgentSetupsOpening }
 
 /** The Inputs screen, at the setup step it opens at, if any. */
 const inputsAt = (step: SetupStep | undefined): Place => (step ? { kind: 'step', step } : { kind: 'screen', screen: 'inputs' })
@@ -53,6 +58,7 @@ export type Followed = 'followed' | 'followedUnread' | 'refused'
  * beside the forecast, the Milestone forecast screen (`refusedOnForecast`); refused, changing nothing, and the place to
  * go to, for setup's own forms, whose steps say why there (`refusedThere`); or, going back to finding from a query it
  * clears, the EM asked to confirm that first, at the place that asks it (`confirmClear`). A query step's change the tracker reads as nothing new is done too.
+ * An Agent setups form is done in place with that screen to show (`savedOnAgentSetups`), or refused with it (`refusedOnAgentSetups`).
  */
 export type Outcome =
   | { kind: 'saved'; next: Place; followed?: Followed }
@@ -61,6 +67,8 @@ export type Outcome =
   | { kind: 'refusedOnForecast'; view: MilestoneForecastView }
   | { kind: 'refusedThere'; next: Place }
   | { kind: 'confirmClear'; next: Place }
+  | { kind: 'savedOnAgentSetups'; view: AgentSetupsView }
+  | { kind: 'refusedOnAgentSetups'; view: AgentSetupsView }
 
 /**
  * How a submit's reply opens: as its URL asks (`InputsOpening`), and, for an Inputs form saved as it changes
@@ -71,10 +79,11 @@ export interface SubmitOpening extends InputsOpening {
 }
 
 /**
- * Seam B: one submit, which owns what follows from it. A save that renames the milestone moves the milestone query to
- * the new name, where it is just the tracker's milestone of the old one (`followRenamedMilestone`).
+ * Seam B: one submit, which owns what follows from it, but for a cost edit, which the handle passes on to its costing. A save that renames the milestone moves the milestone query to
+ * the new name, where it is just the tracker's milestone of the old one (`followRenamedMilestone`). The milestone's
+ * reads (setup's "Use these", a query edit read, Read again) read the costing's usage records too.
  */
-export async function submit(team: TeamCall, edit: Edit, opening: SubmitOpening = {}): Promise<Outcome> {
+export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' }>, opening: SubmitOpening = {}): Promise<Outcome> {
   const { teamId, at } = team
   const again = (shown: ShownAgain): Promise<Outcome> => refused(team, opening, shown)
   switch (edit.form) {
@@ -90,16 +99,17 @@ export async function submit(team: TeamCall, edit: Edit, opening: SubmitOpening 
     }
     case 'setup': {
       const { saved, next } = await submitSetup(connected(team), teamId, edit.edit)
+      if (saved && edit.edit.kind === 'useThese') await recordsReadWithMilestone(team)
       return { kind: saved ? 'saved' : 'refusedThere', next: inputsAt(next) }
     }
     case 'readAgain':
-      if ((await submitReadAgain(connected(team), teamId, at.readAt)).kind === 'read') await paceReachedBack(team, { ended: true })
+      if ((await submitReadAgain(connected(team), teamId, at.readAt)).kind === 'read') await milestoneRead(team)
       return { kind: 'saved', next: { kind: 'screen', screen: 'inputs' } }
     case 'stepQuery': {
       const submitted = await submitStepQuery(connected(team), teamId, edit.edit, at.readAt, STEP_QUERIES[edit.step])
       if (submitted.kind === 'refused') return again({ refused: { step: edit.step, query: submitted } })
       if (submitted.kind === 'confirmClear') return { kind: 'confirmClear', next: { kind: 'confirmingBack', step: edit.step } }
-      if (submitted.kind === 'saved' && submitted.read?.ok) await paceReachedBack(team, { ended: true })
+      if (submitted.kind === 'saved' && submitted.read?.ok) await milestoneRead(team)
       // a query edited by hand stays open for editing; every other change goes back to finding
       return { kind: 'saved', next: { kind: edit.edit.kind === 'editQuery' ? 'editing' : 'step', step: edit.step } }
     }
@@ -116,7 +126,7 @@ async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: Su
   const { capacityOpen = false, inPlace = false } = opening
   const milestoneName = (): string => storage.milestoneInputs(teamId)?.name ?? ''
   const named = milestoneName()
-  const submitted = submitInputs(team, edit, { capacityOpen })
+  const submitted = await submitInputs(team, edit, { capacityOpen })
   if (!submitted.saved) {
     if (submitted.screen === 'forecast') return { kind: 'refusedOnForecast', view: submitted.view }
     return refused(team, opening, { inputs: submitted.view, unlisted: inPlace })
@@ -130,10 +140,17 @@ async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: Su
 
 /**
  * After a cadence is saved, the pace's queries read again as far back as its periods need: a read made at a shorter
- * cadence reaches too few of them whole. The browser build reads nothing.
+ * cadence reaches too few of them whole. With a costing, after the milestone is saved, the milestone query read again
+ * from its start date, where that moved before the read's reach, for spent so far. The browser build reads nothing.
  */
 async function cadenceReachedBack(team: TeamCall, edit: InputsEdit): Promise<void> {
-  if (edit.kind === 'setCadence') await paceReachedBack(team, { ended: false })
+  if (edit.kind === 'setCadence' || (edit.kind === 'setMilestone' && team.reading?.reachesStart)) await paceReachedBack(team, { ended: false })
+}
+
+/** After the milestone's query is read: the pace's queries read again as far back as they need, and the costing's usage records read. */
+async function milestoneRead(team: TeamCall): Promise<void> {
+  await paceReachedBack(team, { ended: true })
+  await recordsReadWithMilestone(team)
 }
 
 /**

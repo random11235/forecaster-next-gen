@@ -33,6 +33,10 @@ export interface ContractSubject {
    * that caps its search results (GitHub's, at 1,000) has one.
    */
   capped?(): Connector
+  /**
+   * Its connector reading marked comments, on a tracker holding them; none on a tracker whose connector reads none.
+   */
+  marked?: MarkedSubject
   queries: Queries
   /** The tracker's own message refusing `queries.invalid`. */
   invalidMessage: string
@@ -55,6 +59,30 @@ export interface ContractSubject {
   }
   /** When the seed script's batches of finishes ran: `cut` falls between the early and later ones. */
   batches: { laterStart: string; laterEnd: string; cut: string }
+}
+
+/**
+ * A connector reading marked comments, as the contract suite tests it: on a tracker whose finished tickets hold comments
+ * opening with `MARKED.marker`, from more than one commenter, one past the first page of a ticket's comments; one
+ * ticket mentioning the marker only inside a comment, and one with a record still open.
+ */
+export interface MarkedSubject {
+  synthetic(): Connector
+  refusedToken(): Connector
+  unknown(): Connector
+  unreachable(): Connector
+  /** On a tracker answering a ticket's comments with a server error: one no recording holds, so it stands in. */
+  commentsUnavailable(): Connector
+  /** The ids of the finished tickets with a comment opening with the marker, newest finished first. */
+  newestFirst: string[]
+  /** A finished ticket mentioning the marker, in no comment's opening. */
+  mentionedOnly: string
+  /** An open ticket with a comment opening with the marker. */
+  open: string
+  /** A finished ticket with one, deleted since the tracker's search indexed it. */
+  gone: string
+  /** The comments opening with the marker, by ticket id, oldest first. */
+  comments: Record<string, string[]>
 }
 
 /** Recordings keep no headers, so any credential stands in for the one they were recorded with. */
@@ -91,6 +119,7 @@ export function replayedSubject<C extends Connection>(tracker: {
   batches: { later_start: string; later_end: string; cut: string }
   roles: ContractSubject['roles']
   capped?: ContractSubject['capped']
+  marked?: MarkedSubject
 }): ContractSubject {
   const { connect, cases, recordings, batches } = tracker
   const synthetic = cases.scenarios.synthetic.connection
@@ -107,6 +136,7 @@ export function replayedSubject<C extends Connection>(tracker: {
       return { connector: connect(synthetic, REPLAYED_CREDENTIAL, transport, wait), waits }
     },
     ...(tracker.capped ? { capped: tracker.capped } : {}),
+    ...(tracker.marked ? { marked: tracker.marked } : {}),
     queries: cases.queries,
     invalidMessage: cases.invalidMessage,
     outOfScope: cases.outOfScope,

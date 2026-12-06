@@ -1,0 +1,53 @@
+{
+  "anthropic": {
+    "id": "anthropic",
+    "name": "Anthropic",
+    "models": {
+      "claude-opus-5-5": {
+        "id": "claude-opus-5-5",
+        "name": "Claude Opus 5.5",
+        "cost": {
+          "input": 5,
+          "output": 25,
+          "cache_read": 0.5,
+          "cache_write": 6.25
+        }
+      },
+      "claude-haiku-5-5": {
+        "id": "claude-haiku-5-5",
+        "name": "Claude Haiku 5.5",
+        "cost": {
+          "input": 1,
+          "output": 5
+        }
+      }
+    }
+  },
+  "openai": {
+    "id": "openai",
+    "name": "OpenAI",
+    "models": {
+      "gpt-6": {
+        "id": "gpt-6",
+        "name": "GPT-6",
+        "cost": {
+          "input": 1.25,
+          "output": 10,
+          "cache_read": 0.125,
+          "cache_write": -1
+        }
+      },
+      "no-name": {
+        "id": "no-name"
+      },
+      "preview": {
+        "id": "preview",
+        "name": "Preview"
+      }
+    }
+  },
+  "retired": {
+    "id": "retired",
+    "name": "A provider listing no models"
+  }
+}

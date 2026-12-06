@@ -1,12 +1,12 @@
 import type { HowItWorksView } from '../forecast/index.js'
-import { htmlPage } from './html.js'
+import { htmlPage, type Sidebar } from './html.js'
 import { renderLaterFinishes } from './lib/laterFinishes.js'
 
 /**
  * The How it works screen: why a single date misleads, how the Forecaster plays the work out, and how the EM makes the
  * forecast better, each in pictures with a line under them. The pictures are inline SVG drawn from the example's forecast.
  */
-export function renderHowItWorksScreen(view: HowItWorksView): string {
+export function renderHowItWorksScreen(view: HowItWorksView, sidebar: Sidebar): string {
   const { ticketsRemaining, growth, pace } = view.example
   return htmlPage(
     '/how-it-works',
@@ -17,7 +17,8 @@ export function renderHowItWorksScreen(view: HowItWorksView): string {
     },
     `${renderProblem(view)}
 ${renderHowItWorks(view, growth)}
-${renderBetter()}`,
+${renderBetter()}${sidebar.agentSetups ? `\n${renderCost()}` : ''}`,
+    { sidebar },
   )
 }
 
@@ -65,6 +66,21 @@ ${step('2 · Spend a pace each week', spend(), 'Draw each week’s pace from you
 ${step('3 · Repeat', repeat(view), 'Every simulation draws again, so each <b>finishes in a different week</b>.')}
 ${step('4 · Read the dates', read(view), 'Count the finishes. The <b>85% date</b> is the week by which 85 in 100 simulations were done.')}
       </div>`,
+  )
+}
+
+/** How cost is drawn, shown only where the forecast can be costed: in the same simulations as the date, never moving it. */
+function renderCost(): string {
+  return part(
+    4,
+    'How cost is drawn',
+    'With a costed setup on Agent setups, the forecast gives what the agents will bill beside each date, drawn in the same simulations.',
+    `      <ul class="points">
+        <li><span class="mark">×</span><span>Each simulation bills its own grown work: the tickets left once the work has grown, × the setup’s usage per ticket, × the model’s price per token kind.</span></li>
+        <li><span class="mark">u</span><span>Usage is drawn once per simulation from the typed ranges, one draw shared by the four token kinds, as if they move together: an approximation.</span></li>
+        <li><span class="mark">%</span><span>“No more than $X” at 85% is the bill 85% of simulations stay within, read from the bills themselves, not from the simulations finishing on the 85% date.</span></li>
+        <li><span class="mark good">=</span><span>Cost draws on a random stream of its own, so costing a forecast, or changing a setup, never moves its dates. AI spend only, in US dollars.</span></li>
+      </ul>`,
   )
 }
 

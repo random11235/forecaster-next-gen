@@ -6,10 +6,34 @@ import { HOW_IT_WORKS_STYLE } from './lib/howItWorksStyle.js'
 import { APP_VERSION, dayMonth } from '../forecast/index.js'
 import { FEEDBACK_REPO } from './feedbackRepo.js'
 
-/** The screens in the sidebar, by path. */
-const SCREENS = { '/': 'Milestone forecast', '/inputs': 'Inputs', '/how-it-works': 'How it works' } as const
+/** Where the Agent setups screen is served, and linked from the sidebar, where the team's handle costs. */
+export const AGENT_SETUPS_PATH = '/agent-setups'
+
+/** Where "Fetch prices again" posts, from the Agent setups screen and from the forecast's warnings. */
+export const FETCH_PRICES_PATH = `${AGENT_SETUPS_PATH}/fetch-prices`
+
+/** The screens in the sidebar, by path, in its order. */
+const SCREENS = { '/': 'Milestone forecast', '/inputs': 'Inputs', [AGENT_SETUPS_PATH]: 'Agent setups', '/how-it-works': 'How it works' } as const
 
 export type ScreenPath = keyof typeof SCREENS
+
+/** What the sidebar offers beyond the screens every build has: Agent setups, where the team's handle costs. */
+export interface Sidebar {
+  agentSetups: boolean
+}
+
+/** The sidebar of a build or launch without cost: no Agent setups. */
+export const WITHOUT_COST: Sidebar = { agentSetups: false }
+
+/**
+ * What a screen puts around its own part: the sidebar it shows, and its script, if any, inlined at the end; and, for a
+ * page reached from a screen rather than the sidebar, its own title, the sidebar showing that screen as current.
+ */
+export interface PageShell {
+  sidebar: Sidebar
+  script?: string
+  title?: string
+}
 
 /** The top of a screen: a context line, the headline and an optional lede. `heading` and `lede` are HTML. */
 export interface PageHeader {
@@ -27,11 +51,13 @@ const FAVICON = `data:image/svg+xml,${encodeURIComponent(
 
 /**
  * A whole screen: the shared head and sidebar around `main`, in the 1b "Weekly brief" look
- * (`docs/design/redesign-1b/`). The browser tab shows the screen's name; `script`, if given, is inlined at the end.
+ * (`docs/design/redesign-1b/`). The browser tab shows the screen's name; `script`, if given, is inlined at the end. The
+ * sidebar links Agent setups only where `sidebar` says the team's handle costs: every screen is told which, so none
+ * can leave it out.
  */
-export function htmlPage(path: ScreenPath, header: PageHeader, main: string, script?: string): string {
-  const title = SCREENS[path]
+export function htmlPage(path: ScreenPath, header: PageHeader, main: string, { sidebar, script, title = SCREENS[path] }: PageShell): string {
   const links = Object.entries(SCREENS)
+    .filter(([screenPath]) => screenPath !== AGENT_SETUPS_PATH || sidebar.agentSetups)
     .map(([screenPath, name]) => `      <a href="${screenPath}"${screenPath === path ? ' aria-current="page"' : ''}>${name}</a>`)
     .join('\n')
   const context = header.context ? `\n      <p class="context">${escapeHtml(header.context)}</p>` : ''

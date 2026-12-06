@@ -1,6 +1,7 @@
 import type { Connector } from '../../connectors/connector.js'
 import type { Team } from '../../model/team.js'
 import type { Storage } from '../../storage/storage.js'
+import type { CostingPort } from '../costingPort.js'
 import type { Connecting } from './connection.js'
 import { calendarDayIn, type ReadClock } from './pace.js'
 import { DEFAULT_SETTINGS, type ForecastSettings } from './settings.js'
@@ -18,13 +19,14 @@ export interface Clock {
 /**
  * What the team's handle is opened on: where everything is stored, the clock, the settings (`DEFAULT_SETTINGS` unless
  * given), and, in the local server build, what it connects a tracker with; the browser build connects nothing, so its
- * views have no Connect or query step.
+ * views have no Connect or query step. Either build costs with `costing`, unless built or launched without cost.
  */
 export interface ForecastingOptions {
   storage: Storage
   connecting?: Connecting
   clock: Clock
   settings?: ForecastSettings
+  costing?: CostingPort
 }
 
 /**
@@ -48,15 +50,16 @@ export function connected({ reading }: TeamCall): SetupContext & Skipping {
 }
 
 /** The team's calls, adding the default team on first launch, when nothing is stored yet: a fresh one for each handle call. */
-export function openTeamCalls({ storage, connecting, clock, settings = DEFAULT_SETTINGS }: ForecastingOptions): () => TeamCall {
+export function openTeamCalls({ storage, connecting, clock, settings = DEFAULT_SETTINGS, costing }: ForecastingOptions): () => TeamCall {
   const teamId = (storage.teams()[0] ?? addDefaultTeam(storage, clock.now())).id
   const { timeZone } = clock
   const tracker: TrackerReads | undefined = connecting && { ...connecting, timeZone }
   return () => {
     const readAt = clock.now()
     const at: ReadClock = { readAt, today: calendarDayIn(timeZone)(readAt), timeZone }
-    const reading = connecting && { ...listingOnce(connecting), milestoneInputs: storage, today: at.today, timeZone }
-    return { storage, teamId, settings, at, tracker, reading }
+    // with a costing, the milestone query's read reaches its start date, for spent so far
+    const reading = connecting && { ...listingOnce(connecting), milestoneInputs: storage, today: at.today, timeZone, ...(costing && { reachesStart: true }) }
+    return { storage, teamId, settings, at, tracker, reading, ...(costing && { costing }) }
   }
 }
 
@@ -81,6 +84,7 @@ function listingOnce(connecting: Connecting): Connecting {
         milestoneChoices: () => (listed ??= connector.milestoneChoices()),
         searchChoices: (kind, text) => connector.searchChoices(kind, text),
         read: (query, finishedSince) => connector.read(query, finishedSince),
+        ...(connector.markedTickets && { markedTickets: connector.markedTickets.bind(connector) }),
       }
     },
   }

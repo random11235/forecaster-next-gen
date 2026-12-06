@@ -1,7 +1,8 @@
 // Every repo-specific value the factory's scripts use, read from the environment .github/workflows/factory.yml sets at
 // its top level, where each has its default: the one place they are written. A value left unset fails the script,
-// naming it, rather than run the factory on a guess. The workflow's own settings that no script reads (the Node version,
-// the job and agent time limits) are set there too.
+// naming it, rather than run the factory on a guess: all but EFFORT and RECORD_USAGE, which turn recording usage on
+// (factory/factoryUsage.ts), and without which the factory runs as it did before. The workflow's own settings that no
+// script reads (the Node version, the job and agent time limits) are set there too.
 //
 // It imports nothing, as factory/factoryAsked.ts reads it before the workflow installs anything
 // (factory/test/factoryAsked.test.ts).
@@ -28,6 +29,16 @@ export type FactoryConfig = {
   /** The build's model, and the spend after which Claude Code stops. */
   model: string
   budgetUsd: number
+  /**
+   * The effort the build's Claude Code runs at, one of CLAUDE_CODE_EFFORTS; unset, Claude Code's own default, which
+   * no record could name, so nothing is recorded.
+   */
+  effort: ClaudeCodeEffort | undefined
+  /**
+   * The app's recorder, run as a command after the build's agent with its `result` event on stdin, to post the run's
+   * usage record on the ticket (factory/factoryUsage.ts); unset, nothing is recorded.
+   */
+  recordUsage: string | undefined
   /** The mention that asks the factory a question, `@claude`: GitHub's logins ignore case. */
   mention: string
   /** A question's model, its spend cap, how long its agent may sit idle, and how many commits its prompt lists. */
@@ -41,6 +52,10 @@ export type FactoryConfig = {
   /** `/triage`'s AI disclaimer, which every comment triage makes opens with (`.claude/skills/triage/SKILL.md`). */
   triageDisclaimer: string
 }
+
+/** Claude Code's effort levels, as its `--effort` takes them and the recorder checks them. */
+export const CLAUDE_CODE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+export type ClaudeCodeEffort = (typeof CLAUDE_CODE_EFFORTS)[number]
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -56,6 +71,11 @@ export function factoryConfig(env: Env = process.env): FactoryConfig {
     if (!Number.isFinite(value) || value <= 0) throw new Error(`${name} is not a positive number: ${text(name)}`)
     return value
   }
+  const effort = (name: string): ClaudeCodeEffort | undefined => {
+    const value = env[name] || undefined
+    if (value === undefined || (CLAUDE_CODE_EFFORTS as readonly string[]).includes(value)) return value as ClaudeCodeEffort | undefined
+    throw new Error(`${name} is not one of ${CLAUDE_CODE_EFFORTS.join(', ')}: ${value}`)
+  }
   return {
     triggerLabel: text('TRIGGER_LABEL'),
     parkedLabel: text('PARKED_LABEL'),
@@ -68,6 +88,8 @@ export function factoryConfig(env: Env = process.env): FactoryConfig {
     requiredSkills: text('REQUIRED_SKILLS').split(/\s+/).filter(Boolean),
     model: text('MODEL'),
     budgetUsd: number('BUDGET_USD'),
+    effort: effort('EFFORT'),
+    recordUsage: env.RECORD_USAGE || undefined,
     mention: text('MENTION'),
     askModel: text('ASK_MODEL'),
     askBudgetUsd: number('ASK_BUDGET_USD'),

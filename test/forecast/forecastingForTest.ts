@@ -1,9 +1,11 @@
 import { cannedConnector, type CannedFixture } from '../../src/connectors/canned.js'
 import type { Choice, ChoiceKind, Ticket } from '../../src/connectors/connector.js'
+import { openCosting, type PriceSource } from '../../src/cost/index.js'
 import {
   DEFAULT_SETTINGS,
   openForecasting,
   type Connecting,
+  type CostingPort,
   type Forecasting,
   type ForecastSettings,
   type InputsEdit,
@@ -20,7 +22,8 @@ import { CHECKOUT, TEAM, type TeamStorage } from '../trackerScenario.js'
 // Seam B's one arrangement (#233): the team's handle itself, opened as either build opens it, on an in-memory SQLite
 // storage, the canned connector answering from a fixture the test can change between reads, `openMemorySecrets` in
 // place of the keychain, and a fixed clock the test can move; or, for the forecast ledger's tests, the browser build's
-// handle on a storage of the test's own, opened again on each restart. Seam B's tests build their handle here.
+// handle on a storage of the test's own, opened again on each restart. With `costing`, the handle costs with the real
+// costing on a price source that lists nothing, as either build's handle does unless built or launched without cost. Seam B's tests build their handle here.
 
 export { CHECKOUT, TEAM, type TeamStorage }
 /** The instant the clock reads unless given: a Thursday, 09:00 UTC, on trackerScenario.ts's `TODAY`. */
@@ -53,14 +56,23 @@ export interface ForecastingForTestOptions {
   settings?: ForecastSettings
   /** The browser build, which connects nothing. */
   browser?: boolean
+  /** Costing, with the real costing on a price source that lists nothing, or on the one given; none unless given, as a build without cost. */
+  costing?: boolean | PriceSource
 }
 
 /** The team's handle itself, and what the test arranges, reads and moves it with. */
 export interface ForecastingForTest extends Forecasting {
   readonly storage: TeamStorage
   fixture: CannedFixture
-  /** What the canned connector was asked: the choices listed, each query read and how far back, each search. */
-  calls: { choices: number; reads: string[]; since: string[]; searches: [ChoiceKind, string][]; built: { connection: Connection; token: string }[] }
+  /** What the canned connector was asked: the choices listed, each query read and how far back, each search, each read of marked comments. */
+  calls: {
+    choices: number
+    reads: string[]
+    since: string[]
+    searches: [ChoiceKind, string][]
+    built: { connection: Connection; token: string }[]
+    marked: { marker: string; cap: number }[]
+  }
   /** Where the team's token is kept, in memory in place of the keychain, read as it is, failing at nothing. */
   secrets: Connecting['secrets']
   /** Set one to make the keychain or the stored connection fail at it from now on. */
@@ -77,13 +89,16 @@ export interface ForecastingForTest extends Forecasting {
 export async function forecastingForTest(options: ForecastingForTestOptions = {}): Promise<ForecastingForTest> {
   const { fixture = checkoutFixture(), clock = {}, connected = false, setupOpen = false, settings = DEFAULT_SETTINGS } = options
   const storage: TeamStorage = openSqliteStorage(':memory:')
-  const calls: ForecastingForTest['calls'] = { choices: 0, reads: [], since: [], searches: [], built: [] }
+  const calls: ForecastingForTest['calls'] = { choices: 0, reads: [], since: [], searches: [], built: [], marked: [] }
   const secrets = openMemorySecrets()
   const fails: Fails = {}
   const connecting = options.browser ? undefined : failing(cannedConnecting(storage, secrets, fixture, calls), fails)
   const moving = movingClock(clock)
+  const costing: CostingPort | undefined = options.costing
+    ? openCosting({ storage: storage.costStore(), prices: options.costing === true ? listingNothing : options.costing, clock: moving.clock })
+    : undefined
   const open = (with_: ForecastSettings, using: Connecting | undefined) =>
-    openForecasting({ storage, ...(using && { connecting: using }), clock: moving.clock, settings: with_ })
+    openForecasting({ storage, ...(using && { connecting: using }), clock: moving.clock, settings: with_, ...(costing && { costing }) })
   const team: ForecastingForTest = Object.assign(open(settings, connecting), {
     storage,
     fixture,
@@ -97,7 +112,7 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
   if (!setupOpen) storage.saveSetupState(TEAM, { open: false, closed: 'done' })
   if (connected) {
     await team.submit({ form: 'connection', edit: CONNECTIONS[connected === true ? 'github' : connected] })
-    Object.assign(calls, { choices: 0, reads: [], since: [], searches: [], built: [] })
+    Object.assign(calls, { choices: 0, reads: [], since: [], searches: [], built: [], marked: [] })
   }
   return team
 }
@@ -138,6 +153,9 @@ export function storedForecasting({
   return team
 }
 
+/** A price source that lists no models. */
+const listingNothing = { read: async () => ({ ok: true as const, models: [] }) }
+
 /** A clock at `now` (`NOW` unless given) in `timeZone` (UTC unless given), and the means to move it. */
 function movingClock({ now = NOW, timeZone = 'UTC' }: NonNullable<ForecastingForTestOptions['clock']>) {
   let at = now
@@ -158,6 +176,7 @@ function cannedConnecting(storage: TeamStorage, secrets: Connecting['secrets'], 
         milestoneChoices: () => ((calls.choices += 1), canned.milestoneChoices()),
         searchChoices: (kind, text) => (calls.searches.push([kind, text]), canned.searchChoices(kind, text)),
         read: (query, since) => (calls.reads.push(query), calls.since.push(since), canned.read(query, since)),
+        markedTickets: (marker, cap) => (calls.marked.push({ marker, cap }), canned.markedTickets(marker, cap)),
       }
     },
   }

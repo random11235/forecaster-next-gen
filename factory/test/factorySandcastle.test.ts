@@ -93,6 +93,17 @@ describe("the factory's agent", () => {
     expect(agent.env).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: 'oauth' })
   })
 
+  test('runs Claude Code at the effort given, and at its own default when none is', () => {
+    const at = (effort?: 'xhigh') =>
+      factoryAgent('haiku', { oauthToken: 'oauth', maxBudgetUsd: 0.5, ...(effort && { effort }) }).buildPrintCommand({
+        prompt: 'hi',
+        dangerouslySkipPermissions: true,
+      }).command
+
+    expect(at('xhigh')).toBe(`${COMMAND} --effort xhigh --max-budget-usd 0.5 -p -- 'hi'`)
+    expect(at()).toBe(`${COMMAND} --max-budget-usd 0.5 -p -- 'hi'`)
+  })
+
   test('hands the sandbox only the OAuth token', () => {
     const agent = factoryAgent('haiku', { oauthToken: 'oauth', maxBudgetUsd: 0.5 })
 

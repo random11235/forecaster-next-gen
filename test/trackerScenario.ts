@@ -1,12 +1,20 @@
 import type { Choice, Ticket } from '../src/connectors/connector.js'
-import type { ConnectionStorage, MilestoneQueryStorage, SavedReadStorage, SetupStorage, Storage, TeamQueryStorage } from '../src/storage/storage.js'
+import type {
+  ConnectionStorage,
+  CostStoring,
+  MilestoneQueryStorage,
+  SavedReadStorage,
+  SetupStorage,
+  Storage,
+  TeamQueryStorage,
+} from '../src/storage/storage.js'
 
 // A team on a tracker, as the tests of what the tracker reads (#211–#215) arrange it: the team, today, the milestone
 // the tracker lists, and the tickets it answers with. forecast/'s tests open the team's handle on them through
 // test/forecast/forecastingForTest.ts; app/'s through test/app/appOnTracker.ts.
 
 /** What the local server build stores, by the interfaces its tests use. */
-export type TeamStorage = Storage & ConnectionStorage & SavedReadStorage & MilestoneQueryStorage & SetupStorage & TeamQueryStorage
+export type TeamStorage = Storage & CostStoring & ConnectionStorage & SavedReadStorage & MilestoneQueryStorage & SetupStorage & TeamQueryStorage
 
 export const TEAM = 'team'
 /** A Thursday. */

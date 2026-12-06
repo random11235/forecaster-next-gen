@@ -45,6 +45,35 @@ export function paceReachFor(
   return finishedSinceFor(last !== undefined && inputs && endsBefore(last, readAt, inputs) ? last : readAt, inputs)
 }
 
+/** How far back each of the team's queries is read, by which it is: the milestone query's, comparable work's. */
+export type QueryReaches = Record<'milestoneQuery' | 'comparableWork', string>
+
+/**
+ * How far back each of the team's queries is read, as at `readAt`: both as the pace needs (`paceReachFor`); the
+ * milestone query's, where its read reaches its start date (`reachesStart`, with a costing, for spent so far), from the
+ * start date (`startReach`) when that is earlier. Every read of the milestone query or comparable work's reaches as this says.
+ */
+export function queryReachesFor(
+  queries: TeamQueries,
+  teamId: string,
+  readAt: string,
+  inputs: Pick<MilestoneInputs, 'cadenceDays' | 'paceWindow' | 'startDate'> | undefined,
+  { reachesStart = false }: { reachesStart?: boolean | undefined },
+): QueryReaches {
+  const pace = paceReachFor(queries, teamId, readAt, inputs)
+  const start = reachesStart && inputs?.startDate !== undefined ? startReach(inputs.startDate) : undefined
+  return { milestoneQuery: start !== undefined && reachesFurther(start, pace) ? start : pace, comparableWork: pace }
+}
+
+/** Whether a read from `finishedSince` reaches further back than one from `than`. */
+export const reachesFurther = (finishedSince: string, than: string): boolean => Date.parse(finishedSince) < Date.parse(than)
+
+/**
+ * The UTC instant a read reaching the start date `startDate` reads from: midnight UTC the day before, so a ticket
+ * finished on the start date in any time zone is read.
+ */
+export const startReach = (startDate: string): string => `${addDays(startDate, -1)}T00:00:00.000Z`
+
 /** The instant of the last ticket a complete read finished, with none open; none with one open, or none finished. */
 function lastFinished(read: SavedRead | undefined): string | undefined {
   const whole = completeRead(read)

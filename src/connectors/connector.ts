@@ -7,16 +7,23 @@
 
 import type { Choice, ChoiceKind } from '../model/choice.js'
 import type { Failure } from '../model/failure.js'
+import type { MarkedTicket } from '../model/markedTicket.js'
 import type { Ticket } from '../model/ticket.js'
 
 // The record types a connector answers in live in model/, which saves them; its callers in forecast/ take them from here.
-export type { Choice, ChoiceKind, Failure, Ticket }
+export type { Choice, ChoiceKind, Failure, MarkedTicket, Ticket }
 
 /** A failed call: one failure, and nothing else. */
 export type FailedCall = { ok: false } & Failure
 
 /** A read's tickets, flagged incomplete when the tracker didn't return them all; or one failure. Matching nothing is an empty list. */
 export type ReadResult = { ok: true; tickets: Ticket[]; incomplete: boolean } | FailedCall
+
+/**
+ * The finished tickets with marked comments, newest finished first, up to the cap asked for, flagged incomplete when
+ * the tracker's search gave up before it found them all; or one failure. A marker matching nothing is an empty list.
+ */
+export type MarkedRead = { ok: true; tickets: MarkedTicket[]; incomplete: boolean } | FailedCall
 
 /** The most choices of one kind a connector lists; past it, the picker searches that kind in the tracker instead. */
 export const CHOICES_LIMIT = 100
@@ -50,4 +57,10 @@ export interface Connector {
   searchChoices(kind: ChoiceKind, text: string): Promise<SearchedChoices>
   /** The tickets the query matches that are open or finished at or after `finishedSince`, a UTC instant. */
   read(query: string, finishedSince: string): Promise<ReadResult>
+  /**
+   * The connection's finished tickets with a comment opening with `marker`, newest finished first, at most `cap` of
+   * them, each with only the comments that open with it, whoever wrote them. Optional, so a connector that can't read
+   * them can leave it out; GitHub's and Jira's read them.
+   */
+  markedTickets?(marker: string, cap: number): Promise<MarkedRead>
 }

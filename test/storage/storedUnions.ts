@@ -1,3 +1,4 @@
+import type { CostStorage, Effort, Harness, PricingPlan, UsageSource } from '../../src/cost/costStorage.js'
 import type { LoggedForecast } from '../../src/ledger/ledger.js'
 import type { Ambiguity } from '../../src/model/ambiguity.js'
 import type { Connection } from '../../src/model/connection.js'
@@ -98,6 +99,22 @@ export const STORED_UNIONS = {
     columns: [{ table: 'read_failures', column: 'of' }],
     web: false,
   },
+  Harness: {
+    values: { claudeCode: true, codex: true } satisfies Values<Harness>,
+    columns: [{ table: 'agent_setups', column: 'harness' }],
+    web: true,
+  },
+  Effort: {
+    values: { minimal: true, low: true, medium: true, high: true, xhigh: true, max: true } satisfies Values<Effort>,
+    columns: [{ table: 'agent_setups', column: 'effort' }],
+    web: true,
+  },
+  PricingPlan: { values: { metered: true, subscription: true } satisfies Values<PricingPlan>, columns: [{ table: 'agent_setups', column: 'plan' }], web: true },
+  UsageSource: {
+    values: { typed: true, measured: true } satisfies Values<UsageSource>,
+    columns: [{ table: 'agent_setups', column: 'usage_source' }],
+    web: true,
+  },
 } as const satisfies StoredUnions
 
 /** `T`'s string literals: none for `string` itself. */
@@ -130,8 +147,13 @@ type ReadFailureOf = 'whole' | 'query' | 'pick'
 interface SqliteEncodings {
   readFailureOf: ReadFailureOf
 }
-/** Each union the SQLite file stores: those its `save…` methods take, and those it encodes itself (SqliteEncodings). */
-type StoredBySqlite = StoredBy<SqliteStorage> | UnionsIn<SqliteEncodings>
+/**
+ * Each union the SQLite file stores: those its `save…` methods take, its cost store's too, and those it encodes itself
+ * (SqliteEncodings).
+ */
+type StoredBySqlite = StoredBy<SqliteStorage> | StoredBy<CostStorage> | UnionsIn<SqliteEncodings>
+/** Each union the web build's storage stores: those its `save…` methods take, and its cost store's. */
+type StoredByWeb = StoredBy<Storage> | StoredBy<CostStorage>
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 /** Whether one of the `Unions` tuples is `[U]`. */
@@ -144,7 +166,7 @@ type Listed = typeof STORED_UNIONS
 type ListedUnions = { [N in keyof Listed]: [keyof Listed[N]['values']] }[keyof Listed]
 type Unlisted = StoredBySqlite extends infer U ? (U extends [infer V] ? (Has<ListedUnions, V> extends true ? never : V) : never) : never
 type Unstored = { [N in keyof Listed]: Has<StoredBySqlite, keyof Listed[N]['values']> extends true ? never : N }[keyof Listed]
-type WebWrong = { [N in keyof Listed]: Has<StoredBy<Storage>, keyof Listed[N]['values']> extends Listed[N]['web'] ? never : N }[keyof Listed]
+type WebWrong = { [N in keyof Listed]: Has<StoredByWeb, keyof Listed[N]['values']> extends Listed[N]['web'] ? never : N }[keyof Listed]
 
 export type EveryStoredUnionListed = Assert<Check<Unlisted, 'stored, so list its union in STORED_UNIONS, and its values in storedValues.snapshot'>>
 export type EveryListedUnionStored = Assert<Check<Unstored, 'listed but not stored, as these values: list the union storage stores'>>

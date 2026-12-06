@@ -77,14 +77,14 @@ interface Tracker<C extends Connection> {
 /**
  * Runs each scenario's requests through `transport`, recording them: its milestone choices; each of its searches of
  * choices, and its first for text that finds nothing; then each of its reads, from the start and from the manifest's
- * cut, the `finishedSince`s the contract cases read from.
+ * cut, the `finishedSince`s the contract cases read from; then its reads of marked comments.
  * Records nothing, saying why, when the synthetic tracker refuses the recording credential, can't give its choices, or
  * fails a search or a read for any reason but the query being one it rejects: a recording with a gap fails the suite
  * later, less plainly.
  */
 async function recordTracker<C extends Connection>(tracker: Tracker<C>, credential: string, transport: Transport, connect: Connect<C>): Promise<Recorded> {
   const recordings = {} as Record<Scenario, Recording[]>
-  for (const [scenario, { connection, refused, searches, reads }] of Object.entries(tracker.cases.scenarios) as [
+  for (const [scenario, { connection, refused, searches, reads, marked }] of Object.entries(tracker.cases.scenarios) as [
     Scenario,
     TrackerCases<C>['scenarios'][Scenario],
   ][]) {
@@ -109,6 +109,10 @@ async function recordTracker<C extends Connection>(tracker: Tracker<C>, credenti
         const read = await connector.read(query, since)
         if (scenario === 'synthetic' && !read.ok && read.failure !== 'invalidQuery') return failed(`read of ${query}`, read.failure)
       }
+    }
+    for (const { marker, cap } of marked) {
+      const read = await connector.markedTickets?.(marker, cap)
+      if (scenario === 'synthetic' && read && !read.ok) return failed(`read of comments marked "${marker}"`, read.failure)
     }
     recordings[scenario] = recorder.recordings
   }
@@ -139,9 +143,11 @@ const GITHUB: Tracker<GithubConnection> = {
       const found = pick(body, ['total_count', 'incomplete_results', 'items'])
       // A read keeps each ticket's id and finish; the epics among the milestone choices, their number and title; and a
       // search for sub-epics, each one's parent.
-      found.items = (found.items as Body[]).map((item) => pick(item, ['node_id', 'number', 'title', 'state', 'closed_at', 'parent_issue_url']))
+      found.items = (found.items as Body[]).map((item) => pick(item, ['node_id', 'number', 'title', 'state', 'closed_at', 'parent_issue_url', 'html_url']))
       return found
     }
+    // A marked ticket's comments keep their bodies only, never their authors.
+    if (/\/issues\/\d+\/comments\?/.test(url)) return (body as Body[]).map((comment) => pick(comment, ['body']))
     throw new Error(`The recording script doesn't know what the connector reads from ${url}`)
   },
   refusedMessage: [
@@ -189,8 +195,8 @@ const JIRA: Tracker<JiraConnection> = {
       // Each search asks for its own fields: a read's, a subtask's parent, when a ticket was made, or an epic's summary.
       const { jql, fields: askedFields } = JSON.parse(requestBody ?? '{}') as { jql?: string; fields?: string[] }
       const asked = new Set(askedFields ?? [])
-      // A picked epic, looked up by its key, is known by its key.
-      const byKey = jql?.includes(' key in (') === true
+      // A picked epic, looked up by its key, is known by its key; and a ticket with marked comments, linked by its key.
+      const byKey = jql?.includes(' key in (') === true || jql?.includes(' comment ~ ') === true
       found.issues = (found.issues as Body[]).map((issue) => {
         const fields = pick(issue.fields, [...asked])
         const kept: Body = {}
@@ -207,6 +213,12 @@ const JIRA: Tracker<JiraConnection> = {
         return { id: issue.id, fields: kept }
       })
       return found
+    }
+    // A marked ticket's comments keep their bodies only, never their authors.
+    if (/\/issue\/\d+\/comment\?/.test(url)) {
+      const page = pick(body, ['comments', 'startAt', 'total'])
+      page.comments = (page.comments as Body[]).map((comment) => pick(comment, ['body']))
+      return page
     }
     if (url.endsWith('/changelog/bulkfetch')) {
       const fetched = pick(body, ['issueChangeLogs', 'nextPageToken'])

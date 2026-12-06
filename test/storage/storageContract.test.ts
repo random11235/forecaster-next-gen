@@ -189,6 +189,25 @@ describe.each(kinds)('%s storage', (_, opened) => {
     expect(reopen().forecastLogs('another')).toEqual([{ ...FORECAST, teamId: 'another', id: 1, createdAt: expect.any(String) }])
   })
 
+  test('logs a forecast’s cost as the text it was given, read back with it and in its header; a log without one has none', () => {
+    const { storage, reopen } = opened()
+    storage.saveTeam(TEAM)
+    const costLog = '{"version":1,"anything":["cost/ writes"]}'
+
+    storage.saveForecastLog({ ...FORECAST, costLog })
+    storage.saveForecastLog(FORECAST)
+
+    expect(storage.lastForecastLog('team')).not.toHaveProperty('costLog')
+    storage.saveForecastLog({ ...FORECAST, costLog })
+
+    expect(storage.lastForecastLog('team')?.costLog).toBe(costLog)
+    expect(
+      reopen()
+        .forecastLogs('team')
+        .map((log) => log.costLog),
+    ).toEqual([costLog, undefined, costLog])
+  })
+
   test('opened again, has everything saved before', () => {
     const { storage, reopen } = opened()
     storage.saveTeam(TEAM)

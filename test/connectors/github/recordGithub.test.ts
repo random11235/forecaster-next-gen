@@ -34,6 +34,10 @@ const github: Transport = async (url, init) => {
       ? json(200, [{ id: 1, name: 'comparable', color: '0e8a16', description: 'Synthetic', url: 'https://api.github.com/someone' }])
       : json(404, { message: 'Not Found', status: '404' })
   }
+  // A marked ticket's comments, each with its author and more.
+  if (known && url.includes('/issues/7/comments?')) {
+    return json(200, [{ id: 1, body: 'Forecaster usage record v1\n\nrecord', user: { login: 'someone' }, created_at: '2026-11-06T08:00:00Z' }])
+  }
   // Search names a repo it can't see with a 422, not a 404.
   if (!known) {
     const cannot = 'The listed users and repositories cannot be searched either because the resources do not exist or you do not have permission to view them.'
@@ -43,7 +47,16 @@ const github: Transport = async (url, init) => {
     total_count: 1,
     incomplete_results: false,
     items: [
-      { node_id: 'I_1', number: 7, state: 'closed', closed_at: '2026-11-06T08:47:38Z', title: 'Search leaf 1', body: 'Synthetic', user: { login: 'someone' } },
+      {
+        node_id: 'I_1',
+        number: 7,
+        state: 'closed',
+        closed_at: '2026-11-06T08:47:38Z',
+        html_url: 'https://github.com/random11235/forecaster-synthetic/issues/7',
+        title: 'Search leaf 1',
+        body: 'Synthetic',
+        user: { login: 'someone' },
+      },
     ],
     search_type: 'lexical',
   })
@@ -62,8 +75,19 @@ describe('the GitHub recording script', () => {
     expect(responses).toContainEqual({
       total_count: 1,
       incomplete_results: false,
-      items: [{ node_id: 'I_1', number: 7, title: 'Search leaf 1', state: 'closed', closed_at: '2026-11-06T08:47:38Z' }],
+      items: [
+        {
+          node_id: 'I_1',
+          number: 7,
+          title: 'Search leaf 1',
+          state: 'closed',
+          closed_at: '2026-11-06T08:47:38Z',
+          html_url: 'https://github.com/random11235/forecaster-synthetic/issues/7',
+        },
+      ],
     })
+    // a marked ticket's comments keep their bodies, never their authors
+    expect(responses).toContainEqual([{ body: 'Forecaster usage record v1\n\nrecord' }])
     expect(JSON.stringify(result.recordings)).not.toMatch(/someone|Synthetic|ratelimit|Bearer/)
   })
 
@@ -90,9 +114,9 @@ describe('the GitHub recording script', () => {
     const result = await recordGithub(TOKEN, github, githubConnector)
 
     if (!result.ok) throw new Error(result.message)
-    // The milestone choices, a search of choices and one for nothing, then the read from the start and from the cut.
-    expect(result.recordings.refusedToken.map((recording) => recording.response.status)).toEqual([401, 401, 401, 401, 401])
-    expect(result.recordings.unknown.map((recording) => recording.response.status)).toEqual([422, 422, 422, 422, 422])
+    // The milestone choices, a search of choices and one for nothing, the read from the start and from the cut, then the read of marked comments.
+    expect(result.recordings.refusedToken.map((recording) => recording.response.status)).toEqual([401, 401, 401, 401, 401, 401])
+    expect(result.recordings.unknown.map((recording) => recording.response.status)).toEqual([422, 422, 422, 422, 422, 422])
   })
 
   test('says plainly when the recording token is refused, and records nothing', async () => {

@@ -68,6 +68,27 @@ describe('web build smoke test', () => {
   })
 })
 
+describe('the web build’s costing (spec #451)', () => {
+  test('by default, its sidebar links Agent setups, which its script shows, empty, and it prices from models.dev', async () => {
+    const page = openBuiltScript()
+
+    expect(html).toContain('<a href="/agent-setups">Agent setups</a>')
+    expect(html).toContain('https://models.dev/api.json')
+    expect(await page.get('/agent-setups')).toContain('No agent setups yet.')
+  })
+
+  test('built with --no-cost, it holds no cost code: no Agent setups link or screen, and nothing of models.dev', async () => {
+    const built = await webPage(undefined, { cost: false })
+    const page = openBuiltScript(built)
+
+    expect(built).not.toContain('href="/agent-setups"')
+    expect(await page.get('/agent-setups')).toContain('Not found.')
+    expect(built).not.toContain('No agent setups yet')
+    expect(built).not.toContain('models.dev')
+    expect(built).not.toContain('recordUsage.js')
+  })
+})
+
 describe('the web build’s Send feedback (#371)', () => {
   test('a page built for a repo links its footer to that repo’s new-issue form, in a new tab, naming the version and the screen', async () => {
     const built = await webPage('a-fork/forecaster')

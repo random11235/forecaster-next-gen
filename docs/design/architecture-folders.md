@@ -87,7 +87,7 @@ src/
     keychainSecrets.ts    # the OS keychain, through @napi-rs/keyring; its errors never quote the token
     memorySecrets.ts      # in memory: the fake Seam B tests use
 
-  cost/                   # not built yet (spec #451, cost.md): agent setups, prices, usage records and the cost drawn over the engine's trials, behind forecast/'s costing port; Seam D. Optional: a build can leave it out
+  cost/                   # being built (spec #451, cost.md): agent setups, prices, usage records and the cost drawn over the engine's trials, behind forecast/'s costing port; Seam D. Optional: a build can leave it out
   ledger/                 # Layer 5: the forecast ledger's types (`Ledger`, `ForecastLog`), depending only on the engine's; storage keeps it
     ledger.ts
 

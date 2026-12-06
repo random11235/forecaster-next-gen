@@ -1,6 +1,7 @@
 import { periodEndDate, simulateCase, ENGINE_VERSION, type ForecastResult, type SimulationCase } from '../../engine/index.js'
 import type { Ambiguity, GrowthRange } from '../../model/ambiguity.js'
 import type { CapacityEntry } from '../../model/capacity.js'
+import type { CostForecast, CostShown, CostWarning } from '../costingPort.js'
 import {
   capacityFactors,
   capacityLine,
@@ -16,6 +17,7 @@ import {
 } from './capacity.js'
 import { periodName, type PeriodName } from './cadence.js'
 import { counted } from './counted.js'
+import { finishedSinceStart } from './finishedSinceStart.js'
 import { logForecast } from './forecastLedger.js'
 import { milestoneGrowth } from './growth.js'
 import { assessMilestone, type ForecastableInputs, type ForecastPace, type InputNote } from './milestoneAssessment.js'
@@ -121,6 +123,10 @@ export type MilestoneForecastView =
       comparison: ComparedDate[] | undefined
       /** The quiet line under the headline: what capacity does to its date; none when no capacity touches it. */
       capacityLine: string | undefined
+      /** What the costed setup bills, as the costing gives it, or what it needs first; none with no costing or no costed setup. */
+      cost?: CostShown
+      /** What the Warnings section warns of about the prices the cost is read at, as the costing gives it; none without. */
+      costWarnings?: CostWarning[]
     } & PaceActionRefused)
 
 /** A pace action the EM just submitted, refused: why, shown under the pace pattern, or alone with none to show. */
@@ -137,9 +143,11 @@ export interface CapacityShown {
  * Seam B: the Milestone forecast screen for the team's milestone, forecast from its start date, on `today`; from today
  * once the start date has gone by, as its tickets remaining are today's (#466). Each
  * entry's effect takes a run of its own, so it is worked out only with the Capacity section open. The forecast shown is
- * logged in the team's ledger, which storage keeps (#27).
+ * logged in the team's ledger, which storage keeps (#27). With a costing, the forecast shown keeps its trials, and the
+ * costing's cost of them is placed in the view as it gives it, and logged beside the case; the runs it is only compared
+ * with are never costed.
  */
-export function milestoneForecastView(team: TeamContext, { capacityOpen = false }: CapacityShown = {}): MilestoneForecastView {
+export async function milestoneForecastView(team: TeamContext, { capacityOpen = false }: CapacityShown = {}): Promise<MilestoneForecastView> {
   const { storage, teamId, settings, tracker } = team
   const { today } = team.at
   const saved = storage.milestoneInputs(teamId)
@@ -163,9 +171,9 @@ export function milestoneForecastView(team: TeamContext, { capacityOpen = false 
   const factors = factorsOf(entries)
   const on = storage.capacityOn(teamId)
   const simulationCase = milestoneCase(forecastInputs, pace, growth, settings, on ? factors : undefined)
-  const result = simulateCase(simulationCase)
+  const { result, cost } = await costedRun(team, simulationCase, assessment.inputs.startDate)
   // the forecast shown, logged; the runs it is compared with below are not shown, so not logged
-  logForecast(storage, { teamId, milestoneName: forecastInputs.name, simulationCase, result })
+  logForecast(storage, { teamId, milestoneName: forecastInputs.name, simulationCase, result, ...(cost?.log !== undefined && { costLog: cost.log }) })
   const { periodDays, maxPeriods, percentiles } = simulationCase
   // at usual capacity from the same seed, so the two differ by capacity alone
   const atUsual = on && factors ? simulateCase(milestoneCase(forecastInputs, pace, growth, settings, undefined)) : undefined
@@ -215,7 +223,29 @@ export function milestoneForecastView(team: TeamContext, { capacityOpen = false 
     capacity: capacityView(storage, teamId, today, use, period, { open: capacityOpen, ...(effects && { effects }), pace: pacePeriods(inUse) }),
     comparison,
     capacityLine: capacityLine(use),
+    ...(cost && { cost: cost.shown }),
+    ...(cost?.warnings && { costWarnings: cost.warnings }),
   }
+}
+
+/**
+ * The forecast shown, run, and with a costing, its trials kept and passed on to it with the case they come from, and
+ * the milestone's tickets finished since its start date, where it is connected; the result is the same either way, as
+ * cost draws on a stream of its own.
+ */
+async function costedRun(
+  { costing, teamId, at, tracker }: TeamContext,
+  simulationCase: SimulationCase,
+  milestoneStart: string,
+): Promise<{ result: ForecastResult; cost?: CostForecast }> {
+  if (!costing) return { result: simulateCase(simulationCase) }
+  const { result, trials } = simulateCase(simulationCase, { keepTrials: true })
+  const { seed, startDate, periodDays, maxPeriods, percentiles } = simulationCase
+  // spent so far counts from the milestone's start date, even where the forecast starts today, past it (#466)
+  const finished = finishedSinceStart(tracker, teamId, milestoneStart)
+  const context = { teamId, today: at.today }
+  const cost = await costing.costForecast({ context, trials, seed, startDate, periodDays, maxPeriods, percentiles, ...(finished && { finished }) })
+  return { result, ...(cost && { cost }) }
 }
 
 /** A date with capacity and at usual capacity, and how far capacity moves it, in periods and in words. */

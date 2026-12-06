@@ -1,9 +1,9 @@
-import type { Choice, ChoiceKind } from '../../connectors/connector.js'
+import type { Choice } from '../../connectors/connector.js'
 import type { Storage, TeamQueries } from '../../storage/storage.js'
 import { narrowedToAFew, openCandidates, type CandidateOpening, type Candidates } from './candidates.js'
 import { comparableWorkPace, type ComparableWorkPace } from './comparableWorkPace.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
-import { paceReachFor, readQuery, type QueryRead } from './queryRead.js'
+import { paceReachFor, queryReachesFor, readQuery, type QueryRead } from './queryRead.js'
 import { MILESTONE_QUERY, type QueryName, type StepQuery } from './stepQuery.js'
 import type { ReadClock } from './pace.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
@@ -142,10 +142,12 @@ export interface QueryStepOpening {
 
 /**
  * What a query step reads with, in the local server build: what it connects with, and the milestone's inputs, whose
- * cadence and skipped periods set how far back a read reaches (`finishedSinceFor`).
+ * cadence and skipped periods set how far back a read reaches (`finishedSinceFor`), and, with a costing
+ * (`reachesStart`), whose start date the milestone query's read reaches back to, for spent so far (`queryReachesFor`).
  */
 export interface StepReading extends Connecting {
   milestoneInputs: Pick<Storage, 'milestoneInputs'>
+  reachesStart?: boolean
 }
 
 /**
@@ -257,33 +259,6 @@ async function pickedQuery(
 }
 
 /**
- * Seam B: one kind past the limit, searched in the tracker for `find`, as the Milestone step's picker asks for it while
- * the EM types: the choices the tracker finds, less those already picked. With nothing typed (the find box cleared), it
- * is the first 100 the tracker lists, searching nothing. None before the team connects. Picked means picked for
- * `stepQuery`, the milestone query unless given.
- */
-export async function searchedChoiceList(
-  connecting: Connecting,
-  teamId: string,
-  kind: ChoiceKind,
-  find: string,
-  stepQuery: StepQuery = MILESTONE_QUERY,
-): Promise<ChoiceList | undefined> {
-  const { milestoneQueries } = withTeamQueries(connecting, 'current')
-  const connected = await teamConnection(connecting, teamId)
-  if (!connected) return undefined
-  if (connected.connector === 'keychainFailed') return { kind, choices: [], searchedInTracker: true, failure: KEYCHAIN_FAILED }
-  const unpicked = notPicked(stepQuery.saved(milestoneQueries, teamId)?.picks ?? [])
-  const marked = markedThisMilestone(milestoneQueries, teamId)
-  const typed = find.trim()
-  if (typed !== '') return marked(await foundInTracker(connected.connector, kind, typed, unpicked))
-  const choices = await connected.connector.milestoneChoices()
-  if (!choices.ok) return { kind, choices: [], searchedInTracker: true, failure: CHOICES_FAILED }
-  const listed = choices.kinds.find((each) => each.kind === kind)
-  return listed ? marked(listedHere(listed, '', unpicked)) : { kind, choices: [], searchedInTracker: true }
-}
-
-/**
  * A query step's submits: add a choice as a pick, or remove the pick with this query (`PicksEdit`); edit its query
  * by hand, as typed; go back to finding, which clears the query when the picker can't show it,
  * once the EM has `confirmed` that; or, in the Comparable work step, start afresh, clearing the picks and query at once.
@@ -354,7 +329,7 @@ export async function changeStepQuery(
     return { kind: 'saved' }
   }
   const inputs = connecting.milestoneInputs.milestoneInputs(teamId)
-  const finishedSince = paceReachFor(connecting, teamId, readAt, inputs)
+  const finishedSince = queryReachesFor(connecting, teamId, readAt, inputs, connecting)[stepQuery.kind]
   const read = await readQuery(connector, connecting.reads, { teamId, query: after.query, finishedSince, readAt })
   const rejection = read.ok ? undefined : rejectionOf(connection, read)
   if (rejection) return { kind: 'refused', query: after.query, refusal: rejection, ...(edit.kind !== 'editQuery' && { fromPicks: true as const }) }

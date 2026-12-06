@@ -6,7 +6,7 @@ import { isString, parseStored } from './storedJson.js'
 
 /*
  * The forecast ledger in the SQLite file, behind sqliteStorage.ts: each team's logged forecasts, numbered in the order
- * logged, the case and result each as JSON. A row is only ever added, never changed.
+ * logged, the case and result each as JSON, and its cost as cost/ logged it, as text. A row is only ever added, never changed.
  */
 
 /** Each of a log's stamp fields and the column it is kept in: the one list of them, read back by `stampIn`. */
@@ -16,6 +16,7 @@ const STAMP_COLUMNS: { [Field in keyof ForecastLogStamp]-?: string } = {
   createdAt: 'created_at',
   milestoneName: 'milestone_name',
   appVersion: 'app_version',
+  costLog: 'cost_log',
 }
 
 /** The stamp's columns, each read back under its field's name. */
@@ -43,9 +44,10 @@ export function forecastLogTable(db: DatabaseSync): Ledger {
     FROM forecast_logs WHERE team_id = ? ORDER BY id DESC LIMIT 1`)
 
   return {
-    saveForecastLog({ teamId, milestoneName, appVersion, simulationCase, result }) {
+    saveForecastLog({ teamId, milestoneName, appVersion, simulationCase, result, costLog }) {
       const createdAt = new Date().toISOString()
-      insert.run({ teamId, createdAt, milestoneName, appVersion, simulationCase: JSON.stringify(simulationCase), result: JSON.stringify(result) })
+      const kept = { teamId, createdAt, milestoneName, appVersion, costLog: costLog ?? null }
+      insert.run({ ...kept, simulationCase: JSON.stringify(simulationCase), result: JSON.stringify(result) })
     },
 
     forecastLogs(teamId) {
@@ -68,6 +70,8 @@ function stampIn(row: Row): ForecastLogStamp {
     createdAt: String(row.createdAt),
     milestoneName: String(row.milestoneName),
     appVersion: String(row.appVersion),
+    // a forecast logged without a cost, as every one logged before cost was, has none
+    ...(row.costLog !== null && row.costLog !== undefined && { costLog: String(row.costLog) }),
   }
 }
 

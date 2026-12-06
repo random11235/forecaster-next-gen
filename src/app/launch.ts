@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { APP_VERSION, openForecasting, type Clock, type Connecting, type Forecasting } from '../forecast/index.js'
+import { APP_VERSION, openForecasting, type Clock, type Connecting, type CostingPort, type Forecasting } from '../forecast/index.js'
 import type { Storage } from '../storage/storage.js'
 import { SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Reply, type Request } from './appContext.js'
@@ -17,6 +17,8 @@ export interface LaunchOptions {
   storage: Storage
   /** What the Inputs screen's Connect step connects a tracker with: the keychain and the real connectors, or demo mode's. */
   connecting?: Connecting
+  /** What the forecast costs with, unless launched without cost (`FORECASTER_COST=off`): then no screen shows cost. */
+  costing?: CostingPort
   /** The UTC instant now, which reads are made at, and the EM's time zone, which today is the date in; the system clock unless given. */
   clock?: Clock
 }
@@ -41,8 +43,8 @@ export interface RunningApp {
 
 /** Starts the local server and opens the browser on the Milestone forecast screen. */
 export async function startAppAndOpenBrowser(options: LaunchOptions): Promise<RunningApp> {
-  const { storage, connecting, clock = systemClock() } = options
-  const forecasting = openForecasting({ storage, clock, ...(connecting && { connecting }) })
+  const { storage, connecting, costing, clock = systemClock() } = options
+  const forecasting = openForecasting({ storage, clock, ...(connecting && { connecting }), ...(costing && { costing }) })
   const server = createServer((request, response) => {
     serve(request, response, forecasting).catch((error: unknown) => {
       response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })

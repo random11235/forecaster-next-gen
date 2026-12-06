@@ -35,6 +35,11 @@ const jira: Transport = async (url, init) => {
   if (url.includes('/jql/autocompletedata/suggestions?fieldName=labels&')) {
     return json(200, { results: [{ value: 'comparable', displayName: '<b>compar</b>able by Someone' }] })
   }
+  // The marked ticket's move into Done.
+  if (url.endsWith('/changelog/bulkfetch') && String(init?.body).includes('"10139"')) {
+    const moved = { id: '10240', created: 1794036079480, items: [{ field: 'status', fieldId: 'status', from: '10003', to: '10004' }] }
+    return json(200, { issueChangeLogs: [{ issueId: '10139', changeHistories: [moved] }] })
+  }
   if (url.endsWith('/changelog/bulkfetch')) {
     return json(200, {
       issueChangeLogs: [
@@ -52,6 +57,11 @@ const jira: Transport = async (url, init) => {
       ],
     })
   }
+  // A marked ticket's comments, each with its author and more.
+  if (url.includes('/rest/api/2/issue/10139/comment?')) {
+    const comment = { id: '1', body: 'Forecaster usage record v1\n\nrecord', author: { displayName: 'Someone' }, created: '2026-11-06T08:00:00.000+0000' }
+    return json(200, { comments: [comment], startAt: 0, maxResults: 100, total: 1 })
+  }
   const { jql } = JSON.parse(String(init?.body)) as { jql: string }
   // Like Jira, search on an unknown project matches nothing rather than failing; a refused query gets a 400.
   if (jql.includes('=='))
@@ -64,6 +74,9 @@ const jira: Transport = async (url, init) => {
   if (jql.includes(' key in (SYN-106)')) {
     const fields = { issuetype: { id: '10010', name: 'Epic', subtask: false, hierarchyLevel: 1 }, summary: 'Payment methods' }
     return json(200, { issues: [{ id: '10105', key: 'SYN-106', self: 'https://x', fields }], isLast: true })
+  }
+  if (jql.includes(' comment ~ ')) {
+    return json(200, { issues: [{ id: '10139', key: 'SYN-140', self: 'https://x', fields: {} }], isLast: true })
   }
   if (jql.includes('subTaskIssueTypes()')) {
     const parent = { id: '10133', key: 'SYN-134', fields: { summary: 'Search leaf 1', status: { name: 'In Progress' } } }
@@ -139,6 +152,9 @@ describe('the Jira recording script', () => {
     expect(responses).toContainEqual({
       issueChangeLogs: [{ issueId: '10134', changeHistories: [{ created: 1794036079480, items: [{ fieldId: 'status', from: '10003', to: '10004' }] }] }],
     })
+    // a marked ticket is linked by its key, and its comments keep their bodies, never their authors
+    expect(responses).toContainEqual({ issues: [{ id: '10139', key: 'SYN-140', fields: {} }], isLast: true })
+    expect(responses).toContainEqual({ comments: [{ body: 'Forecaster usage record v1\n\nrecord' }], startAt: 0, total: 1 })
     expect(JSON.stringify(result.recordings)).not.toMatch(/Someone|Synthetic|SYN-13[45]|Melbourne|To Do|x-arequestid|Basic|warningMessages|lead/)
   })
 
@@ -159,11 +175,11 @@ describe('the Jira recording script', () => {
     expect(requests.length).toBeGreaterThan(0)
     for (const { url, body } of requests) {
       if (url.endsWith('/_edge/tenant_info')) expect(url).toBe('https://ralphhockley.atlassian.net/_edge/tenant_info')
-      // Changelogs are fetched by id, only for tickets the space's search found.
+      // Changelogs and comments are fetched by id, only for tickets the space's search found.
       else if (url.endsWith('/changelog/bulkfetch')) {
         assert(body, 'a changelog fetch sends the ids it fetches')
-        expect(JSON.parse(body)).toMatchObject({ issueIdsOrKeys: ['10134'] })
-      }
+        expect(['10134', '10139']).toEqual(expect.arrayContaining((JSON.parse(body) as { issueIdsOrKeys: string[] }).issueIdsOrKeys))
+      } else if (url.includes('/comment?')) expect(url).toMatch(new RegExp(`^https://api\\.atlassian\\.com/ex/jira/${CLOUD}/rest/api/2/issue/10139/comment\\?`))
       // Jira keeps labels for the whole site, not per project.
       else if (url.includes('/label?')) expect(url).toBe(`https://api.atlassian.com/ex/jira/${CLOUD}/rest/api/3/label?maxResults=100`)
       else if (url.includes('/suggestions?'))
@@ -176,9 +192,10 @@ describe('the Jira recording script', () => {
     const result = await recordJira(EMAIL, TOKEN, jira, jiraConnector)
 
     if (!result.ok) throw new Error(result.message)
-    // The read is recorded from the start and from the cut: two searches.
-    expect(result.recordings.refusedToken.map((recording) => recording.response.status)).toEqual([200, 401, 401, 401])
-    expect(result.recordings.unknown.map((recording) => recording.response.status)).toEqual([200, 404, 200, 404, 200])
+    // The read is recorded from the start and from the cut: two searches; then the read of marked comments, which on an
+    // unknown project finds nothing, then asks for the project, as already recorded.
+    expect(result.recordings.refusedToken.map((recording) => recording.response.status)).toEqual([200, 401, 401, 401, 401])
+    expect(result.recordings.unknown.map((recording) => recording.response.status)).toEqual([200, 404, 200, 404, 200, 200])
   })
 
   test('says plainly when the recording token is refused, and records nothing', async () => {

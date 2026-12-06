@@ -7,6 +7,8 @@ import { openKeychainSecrets } from '../secrets/keychainSecrets.js'
 import { openMemorySecrets } from '../secrets/memorySecrets.js'
 import type { Connecting } from '../forecast/index.js'
 import { openSqliteStorage, type SqliteStorage } from '../storage/sqliteStorage.js'
+import { systemClock } from './appContext.js'
+import { openAppCosting } from './costing.js'
 import { portFromEnv, startAppAndOpenBrowser } from './launch.js'
 
 /** The one local SQLite file, in `data/` at the repo root (beside `dist/`). */
@@ -58,8 +60,11 @@ const connecting: Connecting = demo
   : { connections: storage, queries: storage, setup: storage, secrets: openKeychainSecrets(), connector: trackerConnector }
 if (demo) console.log('Demo mode: tickets come from the canned connector and its synthetic fixture.')
 
+/** Costing, unless launched with `FORECASTER_COST=off`: then no screen shows cost, and the cost store is never opened. */
+const costing = process.env.FORECASTER_COST === 'off' ? undefined : openAppCosting(storage, fetch, systemClock())
+
 try {
-  const app = await startAppAndOpenBrowser({ port, openBrowser: browserOpener, storage, connecting })
+  const app = await startAppAndOpenBrowser({ port, openBrowser: browserOpener, storage, connecting, ...(costing && { costing }) })
   console.log(`Forecaster running at ${app.url} (Ctrl+C to stop)`)
   const stop = (): void =>
     void app.close().then(() => {

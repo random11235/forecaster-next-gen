@@ -10,10 +10,12 @@ import {
   type PatternAction,
   type PeriodName,
 } from '../forecast/index.js'
-import { escapeHtml, formatDate, htmlPage, percentText, type PageHeader } from './html.js'
+import { escapeHtml, formatDate, htmlPage, percentText, type PageHeader, type Sidebar } from './html.js'
 import { INPUT_LABELS } from './inputsScreen.js'
 import { renderPaceTrend } from './paceTrendGraph.js'
 import { capacitySentence, renderCapacity } from './lib/capacitySection.js'
+import { costWarningLines } from './agentSetupsScreen.js'
+import { billsAt, costLede, headlineCost, renderCostSide } from './lib/forecastCost.js'
 import { renderLaterFinishes } from './lib/laterFinishes.js'
 
 export { CAPACITY_OPEN, CAPACITY_OPEN_PATH } from './lib/capacitySection.js'
@@ -61,26 +63,27 @@ const FORECAST_SCRIPT = `
 `
 
 /** The Milestone forecast screen (EM home): the milestone's forecast from its start date, what to fix, or its empty state. */
-export function renderMilestoneForecastScreen(view: MilestoneForecastView): string {
+export function renderMilestoneForecastScreen(view: MilestoneForecastView, sidebar: Sidebar): string {
   switch (view.kind) {
     case 'empty':
-      return htmlPage('/', EMPTY_STATE_HEADER, '')
+      return htmlPage('/', EMPTY_STATE_HEADER, '', { sidebar })
     case 'problems':
       return htmlPage(
         '/',
         problemsHeader(view.name, view.problems.length),
         `${renderNotes('What to fix', view.problems)}${renderPaceApplied(view.paceApplied, '    ')}${renderRefusal(view.paceActionRefusal, '    ')}`,
+        { sidebar },
       )
     case 'forecast':
       return htmlPage(
         '/',
         forecastHeader(view),
-        `${renderNotes('Warnings', view.warnings)}
+        `${renderNotes('Warnings', view.warnings, costWarningLines(view.costWarnings))}
     <div class="forecast-layout">
       <div class="forecast-main">${renderForecast(view)}
       </div>${renderPaceSide(view)}
     </div>`,
-        FORECAST_SCRIPT,
+        { sidebar, script: FORECAST_SCRIPT },
       )
   }
 }
@@ -102,8 +105,10 @@ function problemsHeader(name: string, problems: number): PageHeader {
  * quiet line under it says whether that date includes capacity, and what capacity does to it.
  */
 function forecastHeader(view: Forecast): PageHeader {
-  const quiet = view.capacityLine === undefined ? {} : { lede: `<span class="quiet">${escapeHtml(view.capacityLine)}</span>` }
-  return { ...headline(view), ...quiet }
+  const lines = [costLede(view.cost), view.capacityLine === undefined ? '' : `<span class="quiet">${escapeHtml(view.capacityLine)}</span>`].filter(
+    (line) => line !== '',
+  )
+  return { ...headline(view), ...(lines.length > 0 && { lede: lines.join(' ') }) }
 }
 
 function headline(view: Forecast): PageHeader {
@@ -115,7 +120,7 @@ function headline(view: Forecast): PageHeader {
   }
   return {
     context,
-    heading: `${starting}: ${view.headlinePercent}% confident of finishing by <span class="good">${formatDate(headline.date)}</span>`,
+    heading: `${starting}: ${view.headlinePercent}% confident of finishing by <span class="good">${formatDate(headline.date)}</span>${headlineCost(view.cost, view.headlinePercent)}`,
   }
 }
 
@@ -132,8 +137,8 @@ function renderDates(view: Forecast): string {
   const dates = view.dates
     .map(({ percent, date }) =>
       date === null
-        ? `          <li><span class="percent">${percent}%</span> confident: later than <span class="date">${formatDate(view.horizonDate)}</span></li>`
-        : `          <li><span class="percent">${percent}%</span> confident by <span class="date">${formatDate(date)}</span></li>`,
+        ? `          <li><span class="percent">${percent}%</span> confident: later than <span class="date">${formatDate(view.horizonDate)}</span>${billsAt(view.cost, percent)}</li>`
+        : `          <li><span class="percent">${percent}%</span> confident by <span class="date">${formatDate(date)}</span>${billsAt(view.cost, percent)}</li>`,
     )
     .join('\n')
   return `      <ul class="dates">
@@ -148,7 +153,7 @@ function renderComparison(view: Forecast, comparison: readonly ComparedDate[]): 
     .map(({ percent, withCapacity, atUsual, shift }) => {
       const { periods } = shift
       const moved = periods === null ? '' : `<span class="${periods > 0 ? 'later' : periods < 0 ? 'sooner' : ''}">${shift.words}</span>`
-      return `          <tr><td><span class="percent">${percent}%</span> confident by</td><td class="date">${date(withCapacity)}</td><td>${date(atUsual)}</td><td>${moved}</td></tr>`
+      return `          <tr><td><span class="percent">${percent}%</span> confident by</td><td class="date">${date(withCapacity)}${billsAt(view.cost, percent)}</td><td>${date(atUsual)}</td><td>${moved}</td></tr>`
     })
     .join('\n')
   return `      <table class="compared">
@@ -249,7 +254,7 @@ function renderPaceSide(view: Forecast): string {
         <div class="heading"><h2>Pace</h2><a href="/inputs#pace">Change</a></div>
         <p class="note">${escapeHtml(view.paceSaid)}</p>${
           view.pace.source === 'tracker' && view.pace.lastFinished ? `\n        <p class="note">${escapeHtml(view.pace.lastFinished)}</p>` : ''
-        }${renderPaceTrend(view.paceTrend, period, '        ')}${renderPacePattern(view.pacePattern, view.paceActionRefusal, view.horizonDate)}${renderCapacity(view.capacity, period)}
+        }${renderPaceTrend(view.paceTrend, period, '        ')}${renderPacePattern(view.pacePattern, view.paceActionRefusal, view.horizonDate)}${renderCapacity(view.capacity, period)}${renderCostSide(view.cost)}
       </aside>`
 }
 
@@ -329,8 +334,8 @@ function percentOf(part: number, whole: number): number {
 }
 
 /** Notes about the inputs, each naming its input by its label on the Inputs screen, unless the note already does. */
-function renderNotes(label: string, notes: readonly InputNote[]): string {
-  if (notes.length === 0) return ''
+function renderNotes(label: string, notes: readonly InputNote[], after = ''): string {
+  if (notes.length === 0 && after === '') return ''
   const lines = notes
     .map(({ input, message }) => {
       const named = message.startsWith(INPUT_LABELS[input]) ? '' : `<strong>${INPUT_LABELS[input]}:</strong> `
@@ -338,6 +343,6 @@ function renderNotes(label: string, notes: readonly InputNote[]): string {
     })
     .join('')
   return `
-    <section class="brief" aria-label="${label}">${lines}
+    <section class="brief" aria-label="${label}">${lines}${after}
     </section>`
 }

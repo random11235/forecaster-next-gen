@@ -10,7 +10,8 @@
 // Code's session; into OUT_DIR, the PR body, and for a spec's ticket its entry in the spec's decision log
 // (`decision.md`, factory/factoryDecisionLog.ts). The other inputs are environment variables too:
 // CLAUDE_CODE_OAUTH_TOKEN, TREE, TICKET_JSON, COMMENTS_JSON, SPEC_JSON and SPEC_COMMENTS_JSON (a spec's ticket only),
-// BRANCH and RUN_URL.
+// BRANCH and RUN_URL. The run's usage is recorded on the ticket from the transcript afterwards, by
+// factory/factoryRecord.ts, in a step of its own.
 
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -67,7 +68,11 @@ async function build(logs: Logs): Promise<Ending> {
     name: `ticket-${ticket.number}`,
     cwd: tree,
     prompt: ticketPrompt(ticket, comments, config, spec),
-    agent: factoryAgent(config.model, { oauthToken: env('CLAUDE_CODE_OAUTH_TOKEN'), maxBudgetUsd: config.budgetUsd }),
+    agent: factoryAgent(config.model, {
+      oauthToken: env('CLAUDE_CODE_OAUTH_TOKEN'),
+      maxBudgetUsd: config.budgetUsd,
+      ...(config.effort && { effort: config.effort }),
+    }),
     // the test suite runs for minutes, past Claude Code's 2-minute default for a Bash command
     sandboxEnv: { BASH_DEFAULT_TIMEOUT_MS: '900000' },
     ...setup,

@@ -116,6 +116,23 @@ describe('launch smoke test', () => {
     expect(html).toMatch(/id="setup-summary"[^]*GitHub · <b>shop-team\/shop<\/b>[^]*<span class="read">read /)
   }, 15_000)
 
+  test.each([
+    ['costs by default: the sidebar links Agent setups, and it answers', {}, true],
+    ['launched with FORECASTER_COST=off, offers no Agent setups link or screen', { FORECASTER_COST: 'off' }, false],
+  ])(
+    'the built entry point %s',
+    async (_, env, costs) => {
+      const url = await printedUrl(runEntry({ PORT: '0', ...env }))
+
+      const html = await (await fetch(url)).text()
+      const agentSetups = await fetch(new URL('/agent-setups', url))
+
+      expect(html.includes('<a href="/agent-setups">Agent setups</a>')).toBe(costs)
+      expect(agentSetups.status).toBe(costs ? 200 : 404)
+    },
+    15_000,
+  )
+
   test.each(['abc', '5180.5', '-1', '65536'])(
     'refuses PORT=%j, naming the bad value',
     async (port) => {

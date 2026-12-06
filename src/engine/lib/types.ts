@@ -83,3 +83,11 @@ export interface ForecastResult {
     span: ForecastSpan
   }
 }
+
+/** One trial's outcome, kept on request and never stored: what `cost/` costs a trial by. */
+export interface KeptTrial {
+  /** The trial's remaining work after growth, summed over the epics; fractions kept. */
+  remaining: number
+  /** The period the trial finished in, as `finishCounts` counts it; null beyond the horizon. */
+  finishPeriod: number | null
+}

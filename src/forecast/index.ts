@@ -18,6 +18,48 @@ export type {
 export type { Connecting, ConnectionEdit, ConnectStep } from './lib/connection.js'
 export { DEFAULT_SETTINGS, type ForecastSettings } from './lib/settings.js'
 export { APP_VERSION } from './lib/appVersion.js'
+// The port a costing implements (Seam D), and the Agent setups screen it gives.
+export type {
+  AddSetupForm,
+  AgentSetupForm,
+  AgentSetupRow,
+  AgentSetupsOpening,
+  CostAtPercent,
+  CostedSetup,
+  CostForecast,
+  CostForecastInput,
+  CostRerun,
+  CostShown,
+  CostTrial,
+  KindShare,
+  MeteredBreakdown,
+  PlanChoice,
+  SubscriptionBreakdown,
+  SubscriptionForm,
+  OtherSetupCost,
+  AgentSetupsView,
+  CostContext,
+  CostEdit,
+  CostingPort,
+  CostSubmitted,
+  HarnessChoice,
+  SetupNeed,
+  TokenKind,
+  TypedTokenRange,
+  CatalogueChoice,
+  CostWarning,
+  PriceFetchShown,
+  PriceShown,
+  PricesShown,
+  RecordingUsageView,
+  MarkedTicket,
+  MarkedTicketsRead,
+  RecordsShown,
+  TicketLink,
+  MeasuredUsageShown,
+  UnmatchedSetup,
+  UsageSource,
+} from './costingPort.js'
 // What a logged forecast re-run comes to (the handle's `rerunForecast`).
 export type { Rerun } from './lib/forecastLedger.js'
 
