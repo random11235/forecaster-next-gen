@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from '../../src/forecast/index.js'
 import { ENGINE_VERSION, simulateCase } from '../../src/engine/index.js'
 import type { ForecastingForTest } from './forecastingForTest.js'
 import { mediumGrowth } from './forecastingForTest.js'
-import { TEAM, newTeam, edit, enter, DATES_FROM_1_SEP, DATES_FROM_15_SEP, view, inputsScreenView } from './forecastViewScenario.js'
+import { TEAM, TODAY, newTeam, edit, enter, DATES_FROM_1_SEP, DATES_FROM_15_SEP, view, inputsScreenView } from './forecastViewScenario.js'
 
 // Seam B: the Milestone forecast view from what the EM enters: its dates, finish graph and start date, and the pace
 // trend. Arranged through forecastViewScenario.ts; the pace, the Inputs screen and its forms have files beside this one.
@@ -23,10 +23,10 @@ describe('the forecast from what the EM enters', () => {
       startDate: '2026-09-01',
       headlinePercent: 85,
       dates: [
-        { percent: 50, date: '2026-09-15', alreadyPast: false },
-        { percent: 70, date: '2026-09-15', alreadyPast: false },
-        { percent: 85, date: '2026-09-15', alreadyPast: false },
-        { percent: 95, date: '2026-09-15', alreadyPast: false },
+        { percent: 50, date: '2026-09-15' },
+        { percent: 70, date: '2026-09-15' },
+        { percent: 85, date: '2026-09-15' },
+        { percent: 95, date: '2026-09-15' },
       ],
       horizonDate: '2029-08-28',
       cadenceDays: 7,
@@ -228,7 +228,7 @@ describe('the finish graph', () => {
 
     const forecast = await graph(team)
 
-    expect(forecast.dates.at(-1)).toEqual({ percent: 100, date: '2028-08-08', alreadyPast: false })
+    expect(forecast.dates.at(-1)).toEqual({ percent: 100, date: '2028-08-08' })
     expect(forecast.finishGraph.bars.at(-1)).toMatchObject({ date: '2028-08-08', finishedBy: 1 })
     expect(forecast.finishGraph.later).toBeUndefined()
   })
@@ -289,7 +289,7 @@ describe('a start date in the past', () => {
     await enter(team, { startDate: '2026-05-24', ticketsRemaining: '100' }, { low: '4', high: '8' })
 
     expect(await view(team)).toMatchObject({
-      warnings: [{ input: 'startDate', message: "Start date is 92 days before today; tickets remaining are still today's count." }],
+      warnings: [{ input: 'startDate', message: "Start date is 92 days before today; the forecast starts today, from today's tickets remaining." }],
     })
   })
 
@@ -307,7 +307,7 @@ describe('a start date in the past', () => {
     await enter(team, { startDate: '2026-08-23', ticketsRemaining: '100' }, { low: '4', high: '8' })
 
     expect(await view(team)).toMatchObject({
-      warnings: [{ input: 'startDate', message: "Start date is 1 day before today; tickets remaining are still today's count." }],
+      warnings: [{ input: 'startDate', message: "Start date is 1 day before today; the forecast starts today, from today's tickets remaining." }],
     })
   })
 })
@@ -319,36 +319,50 @@ describe('a start date in the past, on the Inputs screen', () => {
     await enter(team, { startDate: '2026-05-24', ticketsRemaining: '100' }, { low: '4', high: '8' })
 
     expect((await inputsScreenView(team)).milestone.notes).toEqual([
-      { input: 'startDate', message: "Start date is 92 days before today; tickets remaining are still today's count." },
+      { input: 'startDate', message: "Start date is 92 days before today; the forecast starts today, from today's tickets remaining." },
     ])
   })
 })
 
-describe('forecast dates before today', () => {
-  test('are marked already past, and dates on or after today are not', async () => {
+describe('a forecast from a start date in the past', () => {
+  test('starts today, from today’s tickets remaining: 10 tickets at exactly 5 a week, with no growth, finish 2 weeks after today', async () => {
     const team = await newTeam()
     mediumGrowth(team, { low: 1, high: 1 })
 
-    // 10 tickets at 1–9 a week from 3 Aug: some trials finish by 17 Aug, a week before today, others on or after it
-    await enter(team, { startDate: '2026-08-03', ticketsRemaining: '10' }, { low: '1', high: '9' })
+    // started on 3 Aug, three weeks before today; the 10 tickets are what is left today
+    await enter(team, { startDate: '2026-08-03', ticketsRemaining: '10' }, { low: '5', high: '5' })
 
     expect(await view(team)).toMatchObject({
-      dates: [
-        { percent: 50, date: '2026-08-17', alreadyPast: true },
-        { percent: 70, date: '2026-08-24', alreadyPast: false },
-        { percent: 85, date: '2026-08-24', alreadyPast: false },
-        { percent: 95, date: '2026-08-31', alreadyPast: false },
-      ],
+      startDate: TODAY,
+      dates: [50, 70, 85, 95].map((percent) => ({ percent, date: '2026-09-07' })),
+      horizonDate: '2029-08-20',
+      finishGraph: {
+        bars: [
+          { period: 0, date: TODAY, share: 0, finishedBy: 0, capacity: 100 },
+          { period: 1, date: '2026-08-31', share: 0, finishedBy: 0, capacity: 100 },
+          { period: 2, date: '2026-09-07', share: 1, finishedBy: 1, capacity: 100 },
+        ],
+      },
     })
   })
 
-  test('later than the horizon is never already past', async () => {
+  test('no date is before today', async () => {
+    const team = await newTeam()
+
+    await enter(team, { startDate: '2026-03-02', ticketsRemaining: '40' }, { low: '4', high: '8' })
+
+    const forecast = await view(team)
+    expect(forecast.kind === 'forecast' && forecast.dates.filter(({ date }) => date !== null && date < TODAY)).toEqual([])
+  })
+
+  test('never finishing, its dates are later than the horizon counted from today', async () => {
     const team = await newTeam()
 
     await enter(team, { startDate: '2026-05-24', ticketsRemaining: '10' }, { low: '0', high: '0' })
 
     expect(await view(team)).toMatchObject({
-      dates: [50, 70, 85, 95].map((percent) => ({ percent, date: null, alreadyPast: false })),
+      dates: [50, 70, 85, 95].map((percent) => ({ percent, date: null })),
+      horizonDate: '2029-08-20',
     })
   })
 })

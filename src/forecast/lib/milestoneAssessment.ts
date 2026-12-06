@@ -105,12 +105,12 @@ function forecastPace(inUse: PaceInUse): ForecastPace | undefined {
   return inUse.range && { source: 'range', ...inUse.range }
 }
 
-/** A start date before today forecasts "had we started then", from today's tickets remaining. */
+/** A start date before today: the forecast starts today instead, from today's tickets remaining (#466). */
 function startDateWarnings(inputs: MilestoneInputs, today: string): Warning[] {
   if (inputs.startDate === undefined) return []
   const daysBefore = daysBetween(inputs.startDate, today)
   if (daysBefore <= 0) return []
-  return [worded('startDate', `Start date is ${counted(daysBefore, 'day')} before today; tickets remaining are still today's count.`)]
+  return [worded('startDate', `Start date is ${counted(daysBefore, 'day')} before today; the forecast starts today, from today's tickets remaining.`)]
 }
 
 function paceWarnings(inputs: MilestoneInputs, ticketsRemaining: number | undefined, pace: ForecastPace | undefined): Warning[] {

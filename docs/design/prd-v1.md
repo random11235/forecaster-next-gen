@@ -42,7 +42,7 @@ Give an EM an honest finish range for one milestone, from what they know today, 
 
 **Goals**
 
-- Forecast from a start date the EM chooses, past or future.
+- Forecast from a start date the EM chooses, past or future; one already past forecasts from today, with today's tickets remaining (#466).
 - Need only typed inputs: no ticketing tool, connector or sample data.
 - Make the ranges right: P10–P90 misses about 1 time in 5, even from short history.
 - Give the same forecast for the same inputs every time, so any shared number can be explained.
@@ -62,7 +62,6 @@ v1 is for an EM of a single team who has to give stakeholders a finish date for 
 
 - **Before work starts:** "If we start on 1 Sep, when are we 85% sure of finishing?"
 - **During the work:** update the tickets remaining and the latest sprint's count, and re-forecast.
-- **Looking back:** set a past start date to ask when the team would have finished had it started then.
 - **With no history:** forecast from a low–high pace range, such as 4–8 tickets a week.
 - **Explaining it:** read out which pace the forecast used, and see the spread of finish dates as a graph.
 
@@ -81,7 +80,7 @@ v1 is the MVP ([#84](https://github.com/random11235/forecaster-next-gen/issues/8
 | Inputs     | Typed counts need at least 4 for a forecast, and warn until there are 8.                                                                                                                                                                        | #84, #119 |
 | Forecast   | The headline reads "Starting 2 Nov 2026: 85% confident of finishing by 25 Jan 2027", with the 50%, 70% and 95% dates below it.                                                                                                                  | #84       |
 | Forecast   | A graph shows when the trials finish, by week or sprint, with the four dates marked.                                                                                                                                                            | #84       |
-| Forecast   | Dates beyond the 156-period horizon show as "later than \<date>"; dates before today are marked "already past".                                                                                                                                 | #84       |
+| Forecast   | Dates beyond the 156-period horizon show as "later than \<date>"; a past start date forecasts from today instead (#466), so no date is before today.                                                                                            | #84       |
 | Forecast   | The same inputs always give the same forecast.                                                                                                                                                                                                  | #84       |
 | Pace trend | With 4 or more typed counts, both screens show them as bars with a best-fit line. It is for information only; the forecast is unchanged.                                                                                                        | #120      |
 | Engine     | Typed counts are drawn by the Bayesian bootstrap, so ranges from short history widen to match what is really known ([ADR-0001](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0001-bayesian-bootstrap-pace-sampler.md)). | #121      |
@@ -113,7 +112,7 @@ The calibration figures use synthetic steady teams. Once real milestones finish,
 
 **Open questions**
 
-- [ ] A past start date with today's tickets remaining can give finish dates already past. Is marking them "already past" enough?
+- [x] A past start date with today's tickets remaining can give finish dates already past. Is marking them "already past" enough? No: the forecast starts today instead (#466).
 - [ ] How will we judge whether testers find v1 useful, and who are the first testers?
 
 ## Glossary and references

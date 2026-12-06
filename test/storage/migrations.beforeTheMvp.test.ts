@@ -85,7 +85,8 @@ INSERT INTO ambiguity_ranges (team_id, low_low, low_high, medium_low, medium_hig
 
     const storage = open(file)
     expect(storage.milestoneInputs(PAY)).toEqual(CHECKOUT)
-    const view = await forecasting(storage, '2026-10-24').milestoneForecastView()
+    // on a day before its start date, so the forecast starts on it
+    const view = await forecasting(storage, '2026-08-24').milestoneForecastView()
     expect(view).toMatchObject({
       kind: 'forecast',
       name: 'Checkout v2',

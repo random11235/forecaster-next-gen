@@ -37,10 +37,8 @@ export const COMPARED_PERCENTS: readonly number[] = [50, HEADLINE_PERCENT, 95]
 /** The milestone's finish date at one confidence level. */
 export interface ForecastDate {
   percent: number
-  /** ISO calendar date, `YYYY-MM-DD`, or null: later than the horizon date. */
+  /** ISO calendar date, `YYYY-MM-DD`, or null: later than the horizon date. Never before today, as the forecast starts no earlier. */
   date: string | null
-  /** The date is before today: a past start date can give a finish that has already gone by. */
-  alreadyPast: boolean
 }
 
 /** One period's bar on the finish graph. Shares are fractions of all trials, from 0 to 1. */
@@ -95,7 +93,7 @@ export type MilestoneForecastView =
       ticketsRemaining: number
       /** The tickets remaining in words: "40 tickets". */
       ticketsRemainingSaid: string
-      /** ISO calendar date the forecast starts from. */
+      /** ISO calendar date the forecast starts from: the milestone's start date, or today once that has gone by (#466). */
       startDate: string
       headlinePercent: number
       dates: ForecastDate[]
@@ -136,7 +134,8 @@ export interface CapacityShown {
 }
 
 /**
- * Seam B: the Milestone forecast screen for the team's milestone, forecast from its start date, on `today`. Each
+ * Seam B: the Milestone forecast screen for the team's milestone, forecast from its start date, on `today`; from today
+ * once the start date has gone by, as its tickets remaining are today's (#466). Each
  * entry's effect takes a run of its own, so it is worked out only with the Capacity section open. The forecast shown is
  * logged in the team's ledger, which storage keeps (#27).
  */
@@ -154,7 +153,9 @@ export function milestoneForecastView(team: TeamContext, { capacityOpen = false 
     return { kind: 'problems', name: saved.name, problems: assessment.problems, ...(applied && { paceApplied: applied }) }
   }
 
-  const { inputs, pace } = assessment
+  const { pace } = assessment
+  // tickets remaining are today's count, so a start date gone by forecasts from today; pace still counts from the start date
+  const inputs = { ...assessment.inputs, startDate: forecastStart(assessment.inputs.startDate, today) }
   const growth = milestoneGrowth(storage, inputs)
   // with no entries the forecast uses (none past), or none touching the forecast's periods, the case is the MVP's, hash and all
   const entries = currentEntries(storage.capacityEntries(teamId), today)
@@ -190,7 +191,7 @@ export function milestoneForecastView(team: TeamContext, { capacityOpen = false 
     ticketsRemainingSaid: counted(inputs.ticketsRemaining, 'ticket'),
     startDate: inputs.startDate,
     headlinePercent: HEADLINE_PERCENT,
-    dates: percentiles.map((percent) => forecastDate(percent, result.percentileDates[percent] ?? null, today)),
+    dates: percentiles.map((percent) => ({ percent, date: result.percentileDates[percent] ?? null })),
     horizonDate: periodEndDate(inputs.startDate, periodDays, maxPeriods),
     cadenceDays: inputs.cadenceDays,
     period,
@@ -199,7 +200,7 @@ export function milestoneForecastView(team: TeamContext, { capacityOpen = false 
     ambiguity: { level: inputs.ambiguity, ...growth },
     warnings: assessment.warnings.map(({ input, message }) => ({ input, message })),
     finishGraph: finishGraph(result, simulationCase),
-    paceTrend: paceTrend(inUse, settings, inputs.startDate),
+    paceTrend: paceTrend(inUse, settings, assessment.inputs.startDate),
     pacePattern:
       inUse.source !== 'range'
         ? pacePattern(inUse, inputs.paceWindow.action, periodDays, {
@@ -238,9 +239,9 @@ function pacePeriods(pace: PaceInUse): PacePeriods {
   return pace.source === 'range' ? { source: 'range' } : { source: pace.source, starts: pace.window.starts }
 }
 
-function forecastDate(percent: number, date: string | null, today: string): ForecastDate {
-  // ISO calendar dates order as strings do
-  return { percent, date, alreadyPast: date !== null && date < today }
+/** The day the forecast starts: the start date, or today once it has gone by. ISO calendar dates order as strings do. */
+function forecastStart(startDate: string, today: string): string {
+  return startDate < today ? today : startDate
 }
 
 /**
