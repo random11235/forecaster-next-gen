@@ -102,7 +102,7 @@ export type GateChoice = { kind: 'ticket'; ticket: number; runId: string } | { k
 /**
  * The gate's step outputs, one `name=value` line each: `go`, `ticket`, `branch`, `spec` (a spec's only) and `tickets`,
  * a JSON list of every ticket it could build now, the first being `ticket`, for a build; `propose` for a spec whose
- * tickets are all in; `say` for one that stops.
+ * tickets are all in; `say` for one that stops, on one line, so a line break in it sets no other output.
  */
 export function gateOutputs(pick: GateChoice): string {
   const build = (ticket: number, branch: string, spec: number | null, tickets: readonly number[]): string =>
@@ -113,5 +113,5 @@ export function gateOutputs(pick: GateChoice): string {
   const { spec, next } = pick
   if (next.action === 'build') return build(next.tickets[0], `spec/${spec}`, spec, next.tickets)
   if (next.action === 'open-pr') return 'propose=true\n'
-  return `say=${next.why}\n`
+  return `say=${next.why.replace(/[\r\n]+/g, ' ')}\n`
 }

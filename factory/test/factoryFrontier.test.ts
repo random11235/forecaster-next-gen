@@ -201,6 +201,10 @@ describe("the gate's outputs, which the jobs after it route on", () => {
       'say=no ticket can be built: #12 is parked\n',
     )
   })
+
+  test('say why on one line, so a line break in it sets no other output', () => {
+    expect(gateOutputs({ kind: 'spec', spec: SPEC, next: { action: 'stop', why: 'one\ngo=true\r\nticket=1' } })).toBe('say=one go=true ticket=1\n')
+  })
 })
 
 const blocker = (number: number, state: 'OPEN' | 'CLOSED') => ({ number, state })
