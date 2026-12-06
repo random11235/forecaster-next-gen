@@ -53,6 +53,8 @@ interface Periods {
 
 /** Everything a metered cost is drawn from, besides the trials: what the log keeps, so it re-runs alone. */
 interface MeteredDraw extends Omit<MeteredRates, 'billing'> {
+  /** Written on every log since #458; a log from before it names none, and is metered. */
+  billing?: 'metered'
   seed: number
   percentiles: readonly number[]
 }
@@ -91,12 +93,13 @@ export function costForecast(
     setups.filter((other) => other !== costed).map(priced),
     (rates) => nearestRank(trialCosts(rates, trials, draws, periods).sort(), COMPARED_AT),
     costedPriced.rates,
+    monthsAt(trials, periods, COMPARED_AT).moreThan === true,
   )
   const others = { percent: COMPARED_AT, setups: compared }
   const rates = costedPriced.rates
   if (rates.billing === 'metered') {
     const { billing: _, ...meteredRates } = rates
-    const draw: MeteredDraw = { seed, percentiles: [...percentiles], ...meteredRates }
+    const draw: MeteredDraw = { billing: 'metered', seed, percentiles: [...percentiles], ...meteredRates }
     const shown = meteredCost(draw, trials, draws)
     const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
     return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, others }, log: JSON.stringify(log) }
@@ -123,11 +126,15 @@ export function costForecast(
 }
 
 /** Each other setup's bill at 85% less the costed setup's, `billAt` reading each on the same trials and draws; or what it needs. */
-function compareOthers(others: readonly PricedSetup[], billAt: (rates: Rates) => number, costed: Rates): OtherSetupCost[] {
+function compareOthers(others: readonly PricedSetup[], billAt: (rates: Rates) => number, costed: Rates, beyondHorizon: boolean): OtherSetupCost[] {
   if (others.length === 0) return []
   const costedAt = billAt(costed)
+  // a subscription at a level beyond the horizon bills only to the horizon, so the difference is to the horizon too
+  const toHorizon = (rates: Rates): boolean => beyondHorizon && (rates.billing === 'subscription' || costed.billing === 'subscription')
   return others.map((other) =>
-    other.ok ? { kind: 'differs', setup: other.setup, dollars: billAt(other.rates) - costedAt } : { kind: 'needs', setup: other.setup, needs: other.needs },
+    other.ok
+      ? { kind: 'differs', setup: other.setup, dollars: billAt(other.rates) - costedAt, ...(toHorizon(other.rates) && { toHorizon: true as const }) }
+      : { kind: 'needs', setup: other.setup, needs: other.needs },
   )
 }
 
@@ -162,7 +169,7 @@ export function rerunCost(logged: string, trials: readonly CostTrial[]): CostRer
   const log = readLog(logged)
   if (!log.ok) return { kind: 'otherVersion', loggedWith: log.version === undefined ? 'unknown' : String(log.version), running: String(COST_LOG_VERSION) }
   const draw = log.log
-  const costs = 'billing' in draw ? subscriptionCosts(draw, trials) : meteredCost(draw, trials, drawsFor(draw.seed, trials)).costs
+  const costs = draw.billing === 'subscription' ? subscriptionCosts(draw, trials) : meteredCost(draw, trials, drawsFor(draw.seed, trials)).costs
   return { kind: 'rerun', costs, same: JSON.stringify(costs) === JSON.stringify(draw.costs) }
 }
 
@@ -288,7 +295,7 @@ const isSubscriptionLog = (value: Record<string, unknown>): value is Record<stri
   Array.isArray(value.costs)
 
 const isCostLog = (value: Record<string, unknown>): value is Record<string, unknown> & CostLog =>
-  !('billing' in value) &&
+  (value.billing === undefined || value.billing === 'metered') &&
   isNumber(value.seed) &&
   Array.isArray(value.percentiles) &&
   value.percentiles.every(isNumber) &&

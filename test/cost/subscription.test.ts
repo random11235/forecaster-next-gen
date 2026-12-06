@@ -98,6 +98,13 @@ describe('a setup’s pricing plan', () => {
     expect((await view(costing)).setups[0]?.plan).toBe('metered')
   })
 
+  test('switched back to a subscription, its fields not shown while metered, its seats, fee and as-of date come back', async () => {
+    const costing = costingForTest()
+    await submitted(costing, add('claude-opus-5-5'), subscription(1, '4', '100'), metered(1), subscription(1, '', '', ''))
+
+    expect((await view(costing)).form).toMatchObject({ plan: 'subscription', subscription: { seats: '4', fee: '100', feeAsOf: '2026-12-01' }, needs: [] })
+  })
+
   test.each([
     ['seats that aren’t whole', subscription(1, '2.5', '100'), 'Seats must be a whole number, 0 or more.'],
     ['seats below 0', subscription(1, '-1', '100'), 'Seats must be a whole number, 0 or more.'],
@@ -256,6 +263,19 @@ describe('a subscription’s cost', () => {
 })
 
 describe('beside a metered costed setup', () => {
+  test('a subscription whose 85% finish lands beyond the horizon is compared only to the horizon', async () => {
+    const costing = await costedSubscription('4')
+    await submitted(costing, add('claude-sonnet-5-5'), subscription(2, '1', DAY_A_DOLLAR, ''))
+    const beyond = TEN_TRIALS.map((trial) => (trial.remaining > 5 ? { ...trial, finishPeriod: null } : trial))
+
+    const shown = (await costing.costForecast(input(costing, beyond)))?.shown
+
+    expect(shown?.kind === 'costed' && shown.others.setups[0]).toMatchObject({ kind: 'differs', toHorizon: true })
+    expect((await costing.costForecast(input(costing)))?.shown).toMatchObject({ others: { setups: [{ kind: 'differs' }] } })
+    const within = (await costing.costForecast(input(costing)))?.shown
+    expect(within?.kind === 'costed' && within.others.setups[0]).not.toHaveProperty('toHorizon')
+  })
+
   test('a subscription is compared at its own 85th percentile, labelled with its seats and fee, prorated', async () => {
     const costing = costingForTest()
     const range = (value: number) => ({ low: String(value), high: String(value) })

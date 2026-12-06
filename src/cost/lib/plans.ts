@@ -72,11 +72,15 @@ const isDate = (value: string): boolean => {
  */
 export function readPlan(
   typed: Extract<CostEdit, { kind: 'setPlan' }>,
-  kept: StoredSubscription,
+  saved: Pick<StoredAgentSetup, 'plan' | 'subscription'>,
   today: string,
 ): { ok: true; plan: PlanChoice; subscription: StoredSubscription } | { ok: false; error: string } {
   if (!isPlan(typed.plan)) return { ok: false, error: 'Pick the plan: metered or subscription.' }
+  const kept = saved.subscription
   if (typed.plan === 'metered') return { ok: true, plan: 'metered', subscription: kept }
+  // switched from metered, its fields not shown yet: the subscription kept while metered comes back
+  if (saved.plan === 'metered' && [typed.seats, typed.fee, typed.feeAsOf].every((field) => field.trim() === ''))
+    return { ok: true, plan: 'subscription', subscription: kept }
   const seats = numberOrBlank(typed.seats)
   if (seats !== undefined && !(Number.isSafeInteger(seats) && seats >= 0)) return { ok: false, error: 'Seats must be a whole number, 0 or more.' }
   const fee = numberOrBlank(typed.fee)

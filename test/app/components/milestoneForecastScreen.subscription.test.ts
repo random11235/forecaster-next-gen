@@ -84,4 +84,14 @@ describe('with a subscription costed', () => {
 
     expect(allByRole(others, 'listitem').map(text)).toEqual(['Claude Code · claude-opus-5-5 · medium · subscription · 4 seats × $100/mo, prorated +$1,020'])
   })
+
+  test('a difference billed only to the horizon says so', async () => {
+    const { page } = await costedForecast({
+      ...SUBSCRIPTION,
+      others: { percent: 85, setups: [{ kind: 'differs', setup: { id: 1, name: 'Codex · gpt-6 · high', plan: 'metered' }, dollars: -412, toHorizon: true }] },
+    })
+    const others = byRole(byRole(page, 'region', { name: 'Agent setup' }), 'list', { name: 'Other setups at 85%' })
+
+    expect(allByRole(others, 'listitem').map(text)).toEqual(['Codex · gpt-6 · high · metered −$412 to the horizon'])
+  })
 })

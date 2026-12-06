@@ -90,7 +90,7 @@ function renderOthers({ others: { percent, setups } }: Costed): string {
       const named = `<span class="other-name">${escapeHtml(other.setup.name)} · ${escapeHtml(other.setup.plan)}</span>`
       const said =
         other.kind === 'differs'
-          ? `<span class="difference">${signed(other.dollars)}</span>`
+          ? `<span class="difference">${signed(other.dollars)}${other.toHorizon ? ' to the horizon' : ''}</span>`
           : `<a class="warning" href="${setupPath(other.setup.id)}">needs ${needsSaid(other.needs)}</a>`
       return `<li>${named} ${said}</li>`
     })

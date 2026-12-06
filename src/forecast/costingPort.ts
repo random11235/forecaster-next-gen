@@ -174,7 +174,9 @@ export interface CostedSetup {
  * setup at the level they are compared at, each read as its own percentile over the same trials and draws; or what it
  * needs first.
  */
-export type OtherSetupCost = { kind: 'differs'; setup: CostedSetup; dollars: number } | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
+export type OtherSetupCost =
+  /** `toHorizon`: a subscription, this or the costed one, billed only to the horizon, as the level lands beyond it. */
+  { kind: 'differs'; setup: CostedSetup; dollars: number; toHorizon?: true } | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
 
 /** What a metered costed setup's cost comes from: split by token kind, and per ticket. */
 export interface MeteredBreakdown {

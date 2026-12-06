@@ -111,7 +111,7 @@ export function submitCostEdit(storage: CostStorage, context: CostContext, edit:
           form: { id: setup.id, plan: typedPlan, subscription: { ...subscriptionForm(setup), ...subscription }, refused: { section: 'plan', error } },
         })
       }
-      const read = readPlan(edit, setup.subscription, context.today)
+      const read = readPlan(edit, setup, context.today)
       if (!read.ok) return again(read.error)
       const changed: StoredAgentSetup = { ...setup, plan: read.plan, subscription: read.subscription }
       const repeated = repeatOf(setups, changed)
