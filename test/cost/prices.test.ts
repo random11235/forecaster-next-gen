@@ -276,3 +276,18 @@ describe('a model models.dev no longer lists', () => {
     expect(cost?.warnings).toEqual([{ kind: 'delisted', model: 'claude-opus-5-5', asOf: NOW }])
   })
 })
+
+describe('a model models.dev lists again', () => {
+  test('is no longer flagged; one no longer listed and stale is warned of once, as no longer listed', async () => {
+    const costing = await costedOnOpus()
+    costing.at(hoursAfter(8 * 24))
+    costing.prices.answer = listing(HAIKU)
+    await view(costing)
+
+    expect((await costing.costForecast(input(costing)))?.warnings).toEqual([{ kind: 'delisted', model: 'claude-opus-5-5', asOf: NOW }])
+
+    costing.prices.answer = listing(OPUS)
+    await submitted(costing, { kind: 'fetchPrices' })
+    expect((await priced(costing))?.delisted).toBeUndefined()
+  })
+})

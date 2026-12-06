@@ -46,7 +46,11 @@ const numberOrNone = (value: unknown): number | undefined => (value === null || 
 const textOrNone = (value: unknown): string | undefined => (value === null || value === undefined ? undefined : String(value))
 
 /** A model with no price typed or fetched. */
-const NO_PRICES: StoredModelPrices = { prices: byKind(() => ({ typed: undefined, typedAt: undefined, fetched: undefined })), fetchedAt: undefined }
+const NO_PRICES: StoredModelPrices = {
+  prices: byKind(() => ({ typed: undefined, typedAt: undefined, fetched: undefined })),
+  fetchedAt: undefined,
+  delisted: false,
+}
 
 /** `open`, called once, on the first call of the function it gives: each storage opens its one cost store only when asked. */
 export function openedOnce(open: () => CostStorage): () => CostStorage {
@@ -67,7 +71,10 @@ const subscriptionOf = ({ subscription: { seats, fee, feeAsOf } }: Omit<StoredAg
 /** The cost store in the SQLite file `db`: `agent_setups`, `model_prices`, `price_fetches` and `costed_setups` (step 23). */
 export function sqliteCostStore(db: DatabaseSync): CostStorage {
   const usageColumns = KINDS.flatMap((kind) => [`${COLUMNS[kind]}_low`, `${COLUMNS[kind]}_high`])
-  const priceColumns = KINDS.flatMap((kind) => [`${COLUMNS[kind]}_typed`, `${COLUMNS[kind]}_typed_at`, `${COLUMNS[kind]}_fetched`]).concat('fetched_at')
+  const priceColumns = KINDS.flatMap((kind) => [`${COLUMNS[kind]}_typed`, `${COLUMNS[kind]}_typed_at`, `${COLUMNS[kind]}_fetched`]).concat(
+    'fetched_at',
+    'delisted',
+  )
   const insertSetup = db.prepare(`
     INSERT INTO agent_setups (team_id, id, harness, provider, model, effort, plan, ${usageColumns.join(', ')}, seats, fee, fee_as_of)
     VALUES (${Array(10 + usageColumns.length)
@@ -147,11 +154,12 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
           fetched: numberOrNone(row[`${COLUMNS[kind]}_fetched`]),
         })),
         fetchedAt: textOrNone(row.fetched_at),
+        delisted: Number(row.delisted) === 1,
       }
     },
-    saveModelPrices(teamId, model, { prices, fetchedAt }) {
+    saveModelPrices(teamId, model, { prices, fetchedAt, delisted }) {
       const values = KINDS.flatMap((kind) => [prices[kind].typed ?? null, prices[kind].typedAt ?? null, prices[kind].fetched ?? null])
-      upsertPrices.run(teamId, model.provider, model.id, ...values, fetchedAt ?? null)
+      upsertPrices.run(teamId, model.provider, model.id, ...values, fetchedAt ?? null, delisted ? 1 : 0)
     },
     priceFetch(teamId) {
       const row = selectFetch.get(teamId)
@@ -179,7 +187,7 @@ interface StoredCost {
   agentSetups: Record<string, StoredAgentSetup[]>
   /** The last number each team gave a setup, so none is given twice. */
   lastSetupIds: Record<string, number>
-  modelPrices: Record<string, (ModelRef & { prices: Record<TokenKind, Partial<StoredPrice>>; fetchedAt?: string })[]>
+  modelPrices: Record<string, (ModelRef & { prices: Record<TokenKind, Partial<StoredPrice>>; fetchedAt?: string; delisted?: boolean })[]>
   /** Each team's last fetch of prices; JSON drops a field not set. */
   priceFetches?: Record<string, Partial<StoredPriceFetch> & { attemptedAt: string }>
   /** The setup each team costs its forecast with; none for a team that costs with none. */
@@ -206,6 +214,7 @@ const isModelPrices = (value: unknown): value is StoredCost['modelPrices'][strin
   isObject(value) &&
   isModelRef(value) &&
   optional(isString)(value.fetchedAt) &&
+  optional((each: unknown) => typeof each === 'boolean')(value.delisted) &&
   isObject(value.prices) &&
   KINDS.every((kind) => isPrice((value.prices as Record<string, unknown>)[kind]))
 const isPriceFetch = (value: unknown): value is NonNullable<StoredCost['priceFetches']>[string] =>
@@ -268,11 +277,18 @@ export function webCostStore(store: KeyValueStore | undefined): CostStorage {
           fetched: kept.prices[kind].fetched ?? undefined,
         })),
         fetchedAt: kept.fetchedAt ?? undefined,
+        delisted: kept.delisted === true,
       }
     },
-    saveModelPrices(teamId, model, { prices, fetchedAt }) {
+    saveModelPrices(teamId, model, { prices, fetchedAt, delisted }) {
       const others = (stored().modelPrices[teamId] ?? []).filter((each) => !sameModel(model)(each))
-      const kept = { provider: model.provider, id: model.id, prices: structuredClone(prices), ...(fetchedAt !== undefined && { fetchedAt }) }
+      const kept = {
+        provider: model.provider,
+        id: model.id,
+        prices: structuredClone(prices),
+        ...(fetchedAt !== undefined && { fetchedAt }),
+        ...(delisted && { delisted }),
+      }
       stored().modelPrices[teamId] = [...others, kept]
       write()
     },

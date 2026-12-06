@@ -55,10 +55,14 @@ export interface StoredPrice {
   fetched: number | undefined
 }
 
-/** A model's prices, kind by kind, and when they were last fetched successfully (the instant); none until fetched. */
+/**
+ * A model's prices, kind by kind, and when they were last fetched successfully (the instant), none until fetched; and
+ * whether the last catalogue fetched after them no longer listed the model.
+ */
 export interface StoredModelPrices {
   prices: Record<TokenKind, StoredPrice>
   fetchedAt: string | undefined
+  delisted: boolean
 }
 
 /** The team's last fetch of prices: when it was tried, when one last succeeded, and why the last one failed, if it did. */

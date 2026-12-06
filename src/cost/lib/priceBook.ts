@@ -69,8 +69,15 @@ export function openPriceBook(storage: CostStorage, source: PriceSource, now: ()
       const listed = models.find((each) => sameModel(each, model))
       const kept = storage.modelPrices(teamId, model)
       // never back to an older catalogue than the one the prices were last fetched from
-      if (!listed || (kept.fetchedAt !== undefined && kept.fetchedAt > fetchedAt)) continue
-      storage.saveModelPrices(teamId, model, { prices: byKind((kind) => ({ ...kept.prices[kind], fetched: listed.prices[kind] })), fetchedAt })
+      if (kept.fetchedAt !== undefined && kept.fetchedAt > fetchedAt) continue
+      if (listed)
+        storage.saveModelPrices(teamId, model, {
+          prices: byKind((kind) => ({ ...kept.prices[kind], fetched: listed.prices[kind] })),
+          fetchedAt,
+          delisted: false,
+        })
+      // a model fetched before, which a later catalogue no longer lists, keeps its last prices, flagged
+      else if (kept.fetchedAt !== undefined && kept.fetchedAt < fetchedAt && !kept.delisted) storage.saveModelPrices(teamId, model, { ...kept, delisted: true })
     }
   }
 
@@ -96,11 +103,6 @@ export function openPriceBook(storage: CostStorage, source: PriceSource, now: ()
     return started
   }
 
-  /** Whether the model's saved prices were fetched before the team's last successful fetch, which didn't list it. */
-  const delisted = (teamId: string, kept: StoredModelPrices): boolean => {
-    const succeededAt = storage.priceFetch(teamId)?.succeededAt
-    return kept.fetchedAt !== undefined && succeededAt !== undefined && kept.fetchedAt < succeededAt
-  }
   const stale = (kept: StoredModelPrices): boolean => kept.fetchedAt !== undefined && ago(kept.fetchedAt) >= settings.priceStaleDays * DAY
 
   function shown(teamId: string, model: ModelRef): PricesShown {
@@ -119,7 +121,7 @@ export function openPriceBook(storage: CostStorage, source: PriceSource, now: ()
       if (fetched !== undefined) return { dollars: fetched, source: 'modelsDev', fetched, readsDifferently: false, stale: stale(kept) }
       return { source: 'none', readsDifferently: false, stale: false }
     })
-    return { kinds, ...(kept.fetchedAt !== undefined && { fetchedAt: kept.fetchedAt }), ...(delisted(teamId, kept) && { delisted: true as const }) }
+    return { kinds, ...(kept.fetchedAt !== undefined && { fetchedAt: kept.fetchedAt }), ...(kept.delisted && { delisted: true as const }) }
   }
 
   return {
@@ -133,7 +135,8 @@ export function openPriceBook(storage: CostStorage, source: PriceSource, now: ()
       else await underWay.get(teamId)
     },
     startIfDue(teamId) {
-      if (due(teamId) && meteredModels(teamId).length > 0) void fetch(teamId)
+      // the forecast never waits, nor fails: a fetch that throws, as storage might, is tried again when next due
+      if (due(teamId) && meteredModels(teamId).length > 0) fetch(teamId).catch(() => {})
     },
     record,
     type(teamId, model, typed) {
@@ -173,11 +176,11 @@ export function openPriceBook(storage: CostStorage, source: PriceSource, now: ()
         const prices = shown(teamId, model)
         const followed = Object.values(prices.kinds).some(({ source }) => source === 'modelsDev')
         if (!followed || kept.fetchedAt === undefined) continue
+        const isStale = Object.values(prices.kinds).some(({ stale }) => stale)
+        anyStale ||= isStale
+        // a model no longer listed is warned of once, as that: its prices are as old as its last listing
         if (prices.delisted) warnings.push({ kind: 'delisted', model: model.id, asOf: kept.fetchedAt })
-        if (Object.values(prices.kinds).some(({ stale }) => stale)) {
-          anyStale = true
-          warnings.push({ kind: 'stale', model: model.id, asOf: kept.fetchedAt })
-        }
+        else if (isStale) warnings.push({ kind: 'stale', model: model.id, asOf: kept.fetchedAt })
       }
       const failure = storage.priceFetch(teamId)?.failure
       if (anyStale && failure !== undefined) warnings.push({ kind: 'fetchFailed', reason: failure })

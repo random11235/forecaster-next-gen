@@ -28,7 +28,7 @@ describe('step 23: a data file from schema version 22, from before cost', () => 
     expect(costs.priceFetch(TEAM)).toBeUndefined()
     costs.addAgentSetup(TEAM, setup)
     const prices = { typed: 5, typedAt: '2026-12-01T09:00:00Z', fetched: 4 }
-    costs.saveModelPrices(TEAM, opus, { prices: { input: prices, output: prices, cacheWrite: prices, cacheRead: prices }, fetchedAt: '2026-12-01T09:00:00Z' })
+    costs.saveModelPrices(TEAM, opus, { prices: { input: prices, output: prices, cacheWrite: prices, cacheRead: prices }, fetchedAt: '2026-12-01T09:00:00Z', delisted: false })
     costs.saveCostedSetup(TEAM, 1)
     expect(open(file).costStore().agentSetups(TEAM)).toEqual([{ id: 1, ...setup }])
     expect(open(file).costStore().costedSetup(TEAM)).toBe(1)

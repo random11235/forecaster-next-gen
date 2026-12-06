@@ -369,7 +369,7 @@ ALTER TABLE milestone_inputs DROP COLUMN pace_cadence_days;
   // id, an effort and a pricing plan, with its usage per ticket typed as a range per kind of token, an end NULL until
   // typed, and a subscription's seats, fee per seat a month and the date it is as of, each NULL until typed; the last number the team gave a setup, so none is given twice; and its models' prices per million tokens of
   // each kind, as typed and when, and as fetched from models.dev, each NULL until then, with when they were last
-  // fetched; the team's last fetch of prices, when it was tried, when one last succeeded and why the last failed; the setup each team costs its forecast with, a team with no row costing none;
+  // fetched and whether the last catalogue fetched since no longer listed the model (1); the team's last fetch of prices, when it was tried, when one last succeeded and why the last failed; the setup each team costs its forecast with, a team with no row costing none;
   // and each logged forecast's cost, cost/'s own JSON kept as text, NULL for a forecast logged without one. A file
   // from before has none of them.
   `
@@ -415,6 +415,7 @@ CREATE TABLE model_prices (
   cache_read_typed_at TEXT,
   cache_read_fetched REAL,
   fetched_at TEXT,
+  delisted INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (team_id, provider, model)
 );
 CREATE TABLE price_fetches (
