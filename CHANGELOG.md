@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 2.8.0 (2026-12-06)
+
+- A start date gone by forecasts from today, with today's tickets remaining (#466, PR #473)
+
 ## 2.7.0 (2026-12-02)
 
 - The pace the forecast doesn't use, the range or the typed counts, is locked on the Inputs screen until it is chosen (#432, PR #433)
