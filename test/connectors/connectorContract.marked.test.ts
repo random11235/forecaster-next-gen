@@ -5,7 +5,7 @@ import { githubSubject } from './github/githubSubject.js'
 import { jiraSubject } from './jira/jiraSubject.js'
 import { MARKED } from './scenarios.js'
 
-// Seam C: a read of marked comments (ticket #461), for every connector that reads them: the finished tickets with a
+// Seam C: a read of marked comments (tickets #461 and #462), for every connector that reads them: the finished tickets with a
 // comment opening with a marker, newest finished first, up to a cap, each with only those comments, whoever wrote them.
 // A general read: the suite's marker is the usage record's, but nothing here knows what it marks.
 

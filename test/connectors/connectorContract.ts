@@ -34,8 +34,7 @@ export interface ContractSubject {
    */
   capped?(): Connector
   /**
-   * Its connector reading marked comments, on a tracker holding them; none on a tracker whose connector reads none yet
-   * (Jira, until its own ticket).
+   * Its connector reading marked comments, on a tracker holding them; none on a tracker whose connector reads none.
    */
   marked?: MarkedSubject
   queries: Queries

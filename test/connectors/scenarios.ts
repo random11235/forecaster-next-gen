@@ -182,4 +182,6 @@ export const JIRA_CASES = cases<Extract<Connection, { tracker: 'jira' }>>(
       { kind: 'label', text: 'compar', finds: 'comparable' },
     ],
   },
+  [],
+  true,
 )

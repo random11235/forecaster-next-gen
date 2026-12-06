@@ -6,7 +6,7 @@ import { answered, failureOf, got, send, UNAVAILABLE, type Backoff, type Got, ty
 // a query's own fields: search by JQL, every page, and when finished tickets finished. jiraConnector.ts reads through it.
 
 const GATEWAY = 'https://api.atlassian.com/ex/jira'
-const PAGE = 100
+export const PAGE = 100
 /** The most ids one search by id names, so its JQL stays short. */
 const ID_BATCH = 100
 /** The most tickets one changelog bulk fetch takes. */
@@ -101,17 +101,17 @@ function searchFailure(received: Received): FailedCall {
 }
 
 /** A request body's cursor field, for every page but the first. */
-function cursor(nextPageToken: string | undefined): { nextPageToken?: string } {
+export function cursor(nextPageToken: string | undefined): { nextPageToken?: string } {
   return nextPageToken === undefined ? {} : { nextPageToken }
 }
 
 /** The site's REST API, as the connection's account with `token`, and what the connector reads through it. */
 export interface JiraApi {
   /**
-   * What the site's REST API answers at `path`, through the gateway, to `body` when given; or the failure that stopped
-   * the call reaching there, or that its answer stands for, as `failure` reads it.
+   * What the site's REST API (version 3, unless `version` says 2) answers at `path`, through the gateway, to `body`
+   * when given; or the failure that stopped the call reaching there, or that its answer stands for, as `failure` reads it.
    */
-  api<T>(path: string, body?: unknown, failure?: (received: Received) => FailedCall): Promise<Got<T>>
+  api<T>(path: string, body?: unknown, failure?: (received: Received) => FailedCall, version?: 2 | 3): Promise<Got<T>>
   /** Every page of what search finds for `jql`, with `fields`. */
   search<F>(jql: string, fields: string[]): Promise<Got<Found<F>[]>>
   /** What search finds among the tickets `ids`, a batch at a time, by `jql` naming them. */
@@ -132,11 +132,7 @@ export function jiraApi(connection: Extract<Connection, { tracker: 'jira' }>, to
   let cloudId: string | undefined
   let doneStatuses: Set<string> | undefined
 
-  /**
-   * What the site's REST API answers at `path`, through the gateway, to `body` when given; or the failure that stopped
-   * the call reaching there, or that its answer stands for, as `failure` reads it.
-   */
-  async function api<T>(path: string, body?: unknown, failure: (received: Received) => FailedCall = failureOf): Promise<Got<T>> {
+  async function api<T>(path: string, body?: unknown, failure: (received: Received) => FailedCall = failureOf, version: 2 | 3 = 3): Promise<Got<T>> {
     if (cloudId === undefined) {
       const tenant = await send(transport, `https://${connection.site}/_edge/tenant_info`, {}, backoff)
       if (!tenant) return UNAVAILABLE
@@ -146,7 +142,7 @@ export function jiraApi(connection: Extract<Connection, { tracker: 'jira' }>, to
     const headers: Record<string, string> = { authorization, accept: 'application/json' }
     const init: RequestInit =
       body === undefined ? { headers } : { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }
-    return answered(await send(transport, `${GATEWAY}/${cloudId}/rest/api/3${path}`, init, backoff), failure)
+    return answered(await send(transport, `${GATEWAY}/${cloudId}/rest/api/${version}${path}`, init, backoff), failure)
   }
 
   /** The ids of the project's statuses in the Done category, looked up once. */

@@ -2,6 +2,7 @@ import { jiraConnector } from '../../../src/connectors/jira.js'
 import manifest from '../../../scripts/synthetic/manifest-jira.json' with { type: 'json' }
 import { replayedSubject } from '../connectorContract.js'
 import { JIRA_CASES } from '../scenarios.js'
+import { jiraMarked } from './jiraMarkedStandIn.js'
 import refusedToken from './recordings/refusedToken.json' with { type: 'json' }
 import synthetic from './recordings/synthetic.json' with { type: 'json' }
 import unknown from './recordings/unknown.json' with { type: 'json' }
@@ -18,6 +19,8 @@ export const jiraSubject = replayedSubject({
   idOf: (role) => issues[role]?.id,
   ids: Object.values(issues).map((issue) => issue.id),
   batches: manifest.batches,
+  // stands in for Jira until the space SYN's marked comments are seeded and recorded
+  marked: jiraMarked,
   roles: {
     // The subtasks carry no fix version of their own: "Checkout v2" reads them as its story's, in the story's place.
     checkout: [

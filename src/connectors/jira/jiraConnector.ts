@@ -28,6 +28,7 @@ import {
   type QueryScope,
   type Wait,
 } from '../remote.js'
+import { jiraMarkedTickets } from './markedTickets.js'
 import { done, jiraApi, jqlString, TEXT_SEARCH_SPECIALS, type Found, type SearchResponse, type Status } from './jiraApi.js'
 
 /**
@@ -45,6 +46,8 @@ import { done, jiraApi, jqlString, TEXT_SEARCH_SPECIALS, type Found, type Search
  * and their subtasks, which the read reaches already; in a hierarchy with levels above epics, a ticket picked there has
  * epics beneath it, found level by level through `parent` before each read, and the ticket is read as itself or any of
  * them. The query keeps only the pick, so one added beneath it since is found on the next read.
+ *
+ * Marked tickets are found by JQL on comments, ordered by resolution date (`markedTickets.ts`).
  * See docs/research/jira-connector.md (on research/jira-connector).
  */
 
@@ -114,7 +117,8 @@ interface LabelsResponse {
 /** `wait` is how backoff on a rate limit waits: a timer, unless a test stands in for it. */
 export function jiraConnector(connection: Extract<Connection, { tracker: 'jira' }>, token: string, transport: Transport, wait: Wait = sleep): Connector {
   const key = connection.projectKey
-  const { api, search, searchByIds, finishes } = jiraApi(connection, token, transport, wait)
+  const jira = jiraApi(connection, token, transport, wait)
+  const { api, search, searchByIds, finishes } = jira
 
   /**
    * `query` with each picked epic it names read as itself or any ticket above level 0 beneath it, found level by level
@@ -213,6 +217,7 @@ export function jiraConnector(connection: Extract<Connection, { tracker: 'jira' 
   }
 
   return {
+    markedTickets: jiraMarkedTickets(connection, jira),
     searchChoices: searchChoicesIn(SEARCHES),
 
     milestoneChoices: () => milestoneChoicesOf([fixVersions, () => epics(), labels]),

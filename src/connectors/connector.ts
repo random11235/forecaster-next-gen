@@ -59,8 +59,8 @@ export interface Connector {
   read(query: string, finishedSince: string): Promise<ReadResult>
   /**
    * The connection's finished tickets with a comment opening with `marker`, newest finished first, at most `cap` of
-   * them, each with only the comments that open with it, whoever wrote them. A tracker that can't read them yet has none
-   * (Jira, until its own ticket).
+   * them, each with only the comments that open with it, whoever wrote them. Optional, so a connector that can't read
+   * them can leave it out; GitHub's and Jira's read them.
    */
   markedTickets?(marker: string, cap: number): Promise<MarkedRead>
 }

@@ -1,0 +1,164 @@
+import { jiraConnector } from '../../../src/connectors/jira.js'
+import type { Connector, Transport } from '../../../src/connectors/connector.js'
+import { noWait } from '../backoff.js'
+import type { MarkedSubject } from '../connectorContract.js'
+import { JIRA_CASES, MARKED } from '../scenarios.js'
+import { json } from '../standIn.js'
+
+// A Jira standing in for the space SYN's marked comments, which aren't seeded yet (ticket #462 needs the maintainer to
+// seed them and run `npm run record:jira`): it answers JQL search, the project's statuses, changelogs and each
+// issue's comments as Jira Cloud does, so the contract suite's marked-comments cases run on the Jira connector until
+// they are recorded.
+
+const CONNECTION = JIRA_CASES.scenarios.synthetic.connection
+const EMAIL_TOKEN = `Basic ${btoa(`${CONNECTION.email}:token`)}`
+const RECORD = `${MARKED.marker}\n\n\`\`\`json\n{}\n\`\`\`\n`
+const TO_DO = '10003'
+const DONE = '10004'
+
+interface StandInIssue {
+  id: string
+  /** When it was resolved, which JQL orders by; none while it is open. */
+  resolvedAt: string | null
+  /** When it last moved into Done, as its changelog says; none for one made in Done. */
+  movedIntoDone?: string
+  created: string
+  /** Each comment's body and author. */
+  comments: { body: string; author: string }[]
+  /** Deleted since search indexed it: its comments are not found. */
+  gone?: true
+}
+
+/** Comments that say nothing of records, `count` of them. */
+const chatter = (count: number) => Array.from({ length: count }, (_, k) => ({ body: `Comment ${k + 1}`, author: 'em' }))
+
+// Listed by id, so a search that isn't ordered by resolution date gives them in another order.
+const ISSUES: StandInIssue[] = [
+  {
+    id: '20001',
+    resolvedAt: '2026-11-01T10:00:00.000+1100',
+    movedIntoDone: '2026-11-01T10:00:00Z',
+    created: '2026-10-01T10:00:00.000+1100',
+    comments: [...chatter(1), { body: RECORD, author: 'runner-a' }],
+  },
+  // records by two commenters, and a comment between them
+  {
+    id: '20002',
+    resolvedAt: '2026-11-20T10:00:00.000+0000',
+    movedIntoDone: '2026-11-20T10:00:00Z',
+    created: '2026-10-01T10:00:00.000+0000',
+    comments: [{ body: RECORD, author: 'runner-b' }, ...chatter(1), { body: `  ${RECORD}`, author: 'runner-c' }],
+  },
+  // the marker mentioned, never opening a comment
+  {
+    id: '20003',
+    resolvedAt: '2026-11-10T10:00:00.000+0000',
+    movedIntoDone: '2026-11-10T10:00:00Z',
+    created: '2026-10-01T10:00:00.000+0000',
+    comments: [{ body: `The ${MARKED.marker} format is in the docs.`, author: 'em' }],
+  },
+  // still open
+  { id: '20004', resolvedAt: null, created: '2026-10-01T10:00:00.000+0000', comments: [{ body: RECORD, author: 'runner-a' }] },
+  // its record past the first page of comments
+  {
+    id: '20005',
+    resolvedAt: '2026-11-15T10:00:00.000+0000',
+    movedIntoDone: '2026-11-15T10:00:00Z',
+    created: '2026-10-01T10:00:00.000+0000',
+    comments: [...chatter(100), { body: RECORD, author: 'runner-a' }],
+  },
+  // deleted since search found it
+  {
+    id: '20006',
+    resolvedAt: '2026-11-25T10:00:00.000+0000',
+    movedIntoDone: '2026-11-25T10:00:00Z',
+    created: '2026-10-01T10:00:00.000+0000',
+    comments: [{ body: RECORD, author: 'runner-a' }],
+    gone: true,
+  },
+  // made in Done, never moved there: it finished when it was made
+  { id: '20007', resolvedAt: '2026-11-05T10:00:00.000+0000', created: '2026-11-05T10:00:00.000+0000', comments: [{ body: RECORD, author: 'runner-a' }] },
+]
+
+const keyOf = (id: string) => `SYN-${Number(id) - 20000}`
+const instant = (timestamp: string) => Date.parse(timestamp.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'))
+
+/** Jira on ralphhockley.atlassian.net, with only the project `project`, accepting only its account's token `token`. */
+function standIn(project: string): Transport {
+  return async (url, init) => {
+    if (url === `https://${CONNECTION.site}/_edge/tenant_info`) return json(200, { cloudId: 'cloud-syn' })
+    if (new Headers(init?.headers).get('authorization') !== EMAIL_TOKEN) {
+      return new Response('Client must be authenticated to access this resource.', { status: 401 })
+    }
+    const asked = new URL(url)
+    const path = asked.pathname.replace(/^\/ex\/jira\/cloud-syn/, '')
+    const noProject = json(404, { errorMessages: [`No project could be found with key '${CONNECTION.projectKey}'.`], errors: {} })
+    if (path === `/rest/api/3/project/${project}`) return json(200, {})
+    if (path === `/rest/api/3/project/${project}/statuses`) {
+      return json(200, [
+        {
+          statuses: [
+            { id: TO_DO, statusCategory: { key: 'new' } },
+            { id: DONE, statusCategory: { key: 'done' } },
+          ],
+        },
+      ])
+    }
+    if (path.startsWith('/rest/api/3/project/')) return noProject
+    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+    if (path === '/rest/api/3/changelog/bulkfetch') {
+      const ids = body.issueIdsOrKeys as string[]
+      const issueChangeLogs = ISSUES.filter(({ id, movedIntoDone }) => ids.includes(id) && movedIntoDone !== undefined).map(({ id, movedIntoDone }) => ({
+        issueId: id,
+        changeHistories: [{ created: Date.parse(movedIntoDone ?? ''), items: [{ fieldId: 'status', from: TO_DO, to: DONE }] }],
+      }))
+      return json(200, { issueChangeLogs })
+    }
+    if (path === '/rest/api/3/search/jql') return search(project, body)
+    const comments = /^\/rest\/api\/2\/issue\/(\d+)\/comment$/.exec(path)
+    const issue = comments && ISSUES.find(({ id }) => id === comments[1])
+    if (!issue || issue.gone) return json(404, { errorMessages: ['Issue does not exist or you do not have permission to see it.'], errors: {} })
+    const startAt = Number(asked.searchParams.get('startAt') ?? '0')
+    const maxResults = Number(asked.searchParams.get('maxResults') ?? '50')
+    const page = issue.comments.slice(startAt, startAt + maxResults).map(({ body, author }) => ({ body, author: { displayName: author } }))
+    return json(200, { comments: page, startAt, maxResults, total: issue.comments.length })
+  }
+}
+
+/** Enhanced JQL search: by comment text in finished tickets, ordered as asked, a page by cursor; or by ids, when made. */
+function search(project: string, { jql, maxResults, nextPageToken }: Record<string, unknown>): Response {
+  const query = String(jql)
+  // Search matches nothing, rather than failing, on a project that doesn't exist or can't be seen.
+  if (!query.startsWith(`project = "${project}" AND `)) return json(200, { issues: [], isLast: true })
+  const byIds = /\bid in \(([^)]*)\)/.exec(query)
+  if (byIds) {
+    const ids = (byIds[1] ?? '').split(/,\s*/)
+    return json(200, { issues: ISSUES.filter(({ id }) => ids.includes(id)).map(({ id, created }) => ({ id, fields: { created } })), isLast: true })
+  }
+  const phrase = /comment ~ "\\"([^\\]*)\\""/.exec(query)?.[1]
+  if (phrase === undefined || !query.includes('statusCategory = Done')) throw new Error(`The stand-in Jira can't answer ${query}`)
+  const found = ISSUES.filter(({ resolvedAt, comments }) => resolvedAt !== null && comments.some(({ body }) => body.includes(phrase)))
+  if (/ORDER BY resolutiondate DESC$/i.test(query)) found.sort((a, b) => instant(b.resolvedAt ?? '') - instant(a.resolvedAt ?? ''))
+  const per = Number(maxResults ?? 50)
+  const from = nextPageToken === undefined ? 0 : Number(nextPageToken)
+  const issues = found.slice(from, from + per).map(({ id }) => ({ id, key: keyOf(id), fields: {} }))
+  const isLast = from + per >= found.length
+  return json(200, isLast ? { issues, isLast } : { issues, isLast, nextPageToken: String(from + per) })
+}
+
+const connect = (transport: Transport, token = 'token'): Connector => jiraConnector(CONNECTION, token, transport, noWait)
+
+export const jiraMarked: MarkedSubject = {
+  synthetic: () => connect(standIn(CONNECTION.projectKey)),
+  refusedToken: () => connect(standIn(CONNECTION.projectKey), 'refused'),
+  unknown: () => jiraConnector({ ...CONNECTION, projectKey: 'SYNUNKNOWN' }, 'token', standIn(CONNECTION.projectKey), noWait),
+  unreachable: () =>
+    connect(async () => {
+      throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })
+    }),
+  newestFirst: ['20002', '20005', '20007', '20001'],
+  mentionedOnly: '20003',
+  gone: '20006',
+  open: '20004',
+  comments: { '20001': [RECORD], '20002': [RECORD, `  ${RECORD}`], '20005': [RECORD], '20007': [RECORD] },
+}

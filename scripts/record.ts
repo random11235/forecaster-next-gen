@@ -195,8 +195,8 @@ const JIRA: Tracker<JiraConnection> = {
       // Each search asks for its own fields: a read's, a subtask's parent, when a ticket was made, or an epic's summary.
       const { jql, fields: askedFields } = JSON.parse(requestBody ?? '{}') as { jql?: string; fields?: string[] }
       const asked = new Set(askedFields ?? [])
-      // A picked epic, looked up by its key, is known by its key.
-      const byKey = jql?.includes(' key in (') === true
+      // A picked epic, looked up by its key, is known by its key; and a ticket with marked comments, linked by its key.
+      const byKey = jql?.includes(' key in (') === true || jql?.includes(' comment ~ ') === true
       found.issues = (found.issues as Body[]).map((issue) => {
         const fields = pick(issue.fields, [...asked])
         const kept: Body = {}
@@ -213,6 +213,12 @@ const JIRA: Tracker<JiraConnection> = {
         return { id: issue.id, fields: kept }
       })
       return found
+    }
+    // A marked ticket's comments keep their bodies only, never their authors.
+    if (/\/issue\/\d+\/comment\?/.test(url)) {
+      const page = pick(body, ['comments', 'startAt', 'total'])
+      page.comments = (page.comments as Body[]).map((comment) => pick(comment, ['body']))
+      return page
     }
     if (url.endsWith('/changelog/bulkfetch')) {
       const fetched = pick(body, ['issueChangeLogs', 'nextPageToken'])
