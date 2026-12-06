@@ -30,6 +30,8 @@ export type FactoryAgentOptions = {
   oauthToken: string
   /** Claude Code stops once a run's cost, as it reckons it after each turn, passes this many dollars. */
   maxBudgetUsd: number
+  /** Claude Code's `--effort`; left out, it runs at its own default. */
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 }
 
 const STDIN_PROMPT = ' -p -'
@@ -60,8 +62,8 @@ export function withPromptArgument(command: string, prompt: string, maxBudgetUsd
 
 type PromptOn = (command: string, prompt: string, maxBudgetUsd: number) => { command: string; stdin: string }
 
-function agentWith(model: string, { oauthToken, maxBudgetUsd }: FactoryAgentOptions, promptOn: PromptOn, permissionMode?: 'dontAsk'): FactoryAgent {
-  const agent = claudeCode(model, { env: { CLAUDE_CODE_OAUTH_TOKEN: oauthToken }, ...(permissionMode && { permissionMode }) })
+function agentWith(model: string, { oauthToken, maxBudgetUsd, effort }: FactoryAgentOptions, promptOn: PromptOn, permissionMode?: 'dontAsk'): FactoryAgent {
+  const agent = claudeCode(model, { env: { CLAUDE_CODE_OAUTH_TOKEN: oauthToken }, ...(effort && { effort }), ...(permissionMode && { permissionMode }) })
   return {
     ...agent,
     buildPrintCommand(options) {
