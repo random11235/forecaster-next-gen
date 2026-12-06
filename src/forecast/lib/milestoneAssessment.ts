@@ -40,7 +40,14 @@ export type ForecastableInputs = MilestoneInputs & { startDate: string; ticketsR
  */
 export type MilestoneAssessment =
   | { forecastable: false; problems: InputNote[]; warnings: Warning[] }
-  | { forecastable: true; inputs: ForecastableInputs; pace: ForecastPace; warnings: Warning[] }
+  | {
+      forecastable: true
+      inputs: ForecastableInputs
+      pace: ForecastPace
+      /** The day the forecast starts: the start date, or today once it has gone by, as tickets remaining are today's (#466). */
+      startsOn: string
+      warnings: Warning[]
+    }
 
 /**
  * Seam B, behind both views: assesses the milestone's inputs on `today`, with its pace (`paceOf`: the pace in use, and
@@ -66,7 +73,9 @@ export function assessMilestone(
   if (problems.length > 0 || pace === undefined || startDate === undefined || ticketsRemaining === undefined) {
     return { forecastable: false, problems, warnings }
   }
-  return { forecastable: true, inputs: { ...inputs, startDate, ticketsRemaining }, pace, warnings }
+  // ISO calendar dates order as strings do
+  const startsOn = startDate < today ? today : startDate
+  return { forecastable: true, inputs: { ...inputs, startDate, ticketsRemaining }, pace, startsOn, warnings }
 }
 
 /**

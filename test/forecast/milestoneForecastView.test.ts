@@ -325,7 +325,7 @@ describe('a start date in the past, on the Inputs screen', () => {
 })
 
 describe('a forecast from a start date in the past', () => {
-  test('starts today, from today’s tickets remaining: 10 tickets at exactly 5 a week, with no growth, finish 2 weeks after today', async () => {
+  test('starts today, from today’s tickets remaining: 10 tickets at exactly 5 a week finish 2 weeks after it', async () => {
     const team = await newTeam()
     mediumGrowth(team, { low: 1, high: 1 })
 

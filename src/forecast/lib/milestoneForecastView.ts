@@ -154,21 +154,21 @@ export function milestoneForecastView(team: TeamContext, { capacityOpen = false 
   }
 
   const { pace } = assessment
-  // tickets remaining are today's count, so a start date gone by forecasts from today; pace still counts from the start date
-  const inputs = { ...assessment.inputs, startDate: forecastStart(assessment.inputs.startDate, today) }
-  const growth = milestoneGrowth(storage, inputs)
+  // the case, dates and capacity count from the forecast's start; the pace trend, from the start date
+  const forecastInputs = { ...assessment.inputs, startDate: assessment.startsOn }
+  const growth = milestoneGrowth(storage, forecastInputs)
   // with no entries the forecast uses (none past), or none touching the forecast's periods, the case is the MVP's, hash and all
   const entries = currentEntries(storage.capacityEntries(teamId), today)
-  const factorsOf = (some: readonly CapacityEntry[]) => capacityFactors(some, inputs.startDate, inputs.cadenceDays, settings.maxPeriods)
+  const factorsOf = (some: readonly CapacityEntry[]) => capacityFactors(some, forecastInputs.startDate, forecastInputs.cadenceDays, settings.maxPeriods)
   const factors = factorsOf(entries)
   const on = storage.capacityOn(teamId)
-  const simulationCase = milestoneCase(inputs, pace, growth, settings, on ? factors : undefined)
+  const simulationCase = milestoneCase(forecastInputs, pace, growth, settings, on ? factors : undefined)
   const result = simulateCase(simulationCase)
   // the forecast shown, logged; the runs it is compared with below are not shown, so not logged
-  logForecast(storage, { teamId, milestoneName: inputs.name, simulationCase, result })
+  logForecast(storage, { teamId, milestoneName: forecastInputs.name, simulationCase, result })
   const { periodDays, maxPeriods, percentiles } = simulationCase
   // at usual capacity from the same seed, so the two differ by capacity alone
-  const atUsual = on && factors ? simulateCase(milestoneCase(inputs, pace, growth, settings, undefined)) : undefined
+  const atUsual = on && factors ? simulateCase(milestoneCase(forecastInputs, pace, growth, settings, undefined)) : undefined
   const comparison = atUsual && COMPARED_PERCENTS.map((percent) => comparedDate(percent, result, atUsual, periodDays))
   // the headline is one of the compared levels, so its shift is the comparison's
   const headline = comparison?.find(({ percent }) => percent === HEADLINE_PERCENT)
@@ -179,38 +179,37 @@ export function milestoneForecastView(team: TeamContext, { capacityOpen = false 
     capacityOpen && on && entries.length > 0
       ? new Map<number, Shift>(
           entries.map((entry) => {
-            const without = simulateCase(milestoneCase(inputs, pace, growth, settings, factorsOf(entries.filter((other) => other !== entry))))
+            const without = simulateCase(milestoneCase(forecastInputs, pace, growth, settings, factorsOf(entries.filter((other) => other !== entry))))
             return [entry.id, entryEffect(comparedDate(HEADLINE_PERCENT, result, without, periodDays), period)]
           }),
         )
       : undefined
   return {
     kind: 'forecast',
-    name: inputs.name,
-    ticketsRemaining: inputs.ticketsRemaining,
-    ticketsRemainingSaid: counted(inputs.ticketsRemaining, 'ticket'),
-    startDate: inputs.startDate,
+    name: forecastInputs.name,
+    ticketsRemaining: forecastInputs.ticketsRemaining,
+    ticketsRemainingSaid: counted(forecastInputs.ticketsRemaining, 'ticket'),
+    startDate: forecastInputs.startDate,
     headlinePercent: HEADLINE_PERCENT,
     dates: percentiles.map((percent) => ({ percent, date: result.percentileDates[percent] ?? null })),
-    horizonDate: periodEndDate(inputs.startDate, periodDays, maxPeriods),
-    cadenceDays: inputs.cadenceDays,
+    horizonDate: periodEndDate(forecastInputs.startDate, periodDays, maxPeriods),
+    cadenceDays: forecastInputs.cadenceDays,
     period,
     pace,
     paceSaid: paceSaid(pace, period),
-    ambiguity: { level: inputs.ambiguity, ...growth },
+    ambiguity: { level: forecastInputs.ambiguity, ...growth },
     warnings: assessment.warnings.map(({ input, message }) => ({ input, message })),
     finishGraph: finishGraph(result, simulationCase),
     paceTrend: paceTrend(inUse, settings, assessment.inputs.startDate),
     pacePattern:
       inUse.source !== 'range'
-        ? pacePattern(inUse, inputs.paceWindow.action, periodDays, {
+        ? pacePattern(inUse, forecastInputs.paceWindow.action, periodDays, {
             percent: HEADLINE_PERCENT,
             now: result.percentileDates[HEADLINE_PERCENT] ?? null,
             // from the same seed and capacity, so the two differ by the action alone
             from: (counts) =>
-              simulateCase(milestoneCase(inputs, { source: 'counts', counts: [...counts] }, growth, settings, on ? factors : undefined)).percentileDates[
-                HEADLINE_PERCENT
-              ] ?? null,
+              simulateCase(milestoneCase(forecastInputs, { source: 'counts', counts: [...counts] }, growth, settings, on ? factors : undefined))
+                .percentileDates[HEADLINE_PERCENT] ?? null,
           })
         : undefined,
     capacity: capacityView(storage, teamId, today, use, period, { open: capacityOpen, ...(effects && { effects }), pace: pacePeriods(inUse) }),
@@ -237,11 +236,6 @@ function paceSaid(pace: ForecastPace, period: PeriodName): string {
 /** The periods the pace comes from, for the new-usual rule: each in the pace window, dated back from today's period. */
 function pacePeriods(pace: PaceInUse): PacePeriods {
   return pace.source === 'range' ? { source: 'range' } : { source: pace.source, starts: pace.window.starts }
-}
-
-/** The day the forecast starts: the start date, or today once it has gone by. ISO calendar dates order as strings do. */
-function forecastStart(startDate: string, today: string): string {
-  return startDate < today ? today : startDate
 }
 
 /**
