@@ -45,6 +45,17 @@ describe('with a costed setup', () => {
     )
   })
 
+  test('a date beyond the horizon still says what the setup bills there, as metered cost counts every trial', async () => {
+    const { view } = await costedForecast()
+    const beyond = { ...view, dates: view.dates.map((date) => (date.percent === 95 ? { ...date, date: null } : date)), cost: COSTED }
+
+    expect(
+      all(byRole(drawn(beyond), 'region', { name: 'Forecast' }), 'li')
+        .map(text)
+        .at(-1),
+    ).toBe(`95% confident: later than ${dateSaid(view.horizonDate)} and bills no more than $1,204`)
+  })
+
   test('the Agent setup section changes it on Agent setups, and shows its split by token kind, every kind named, and its cost per ticket', async () => {
     const { page } = await costedForecast(COSTED)
     const section = byRole(page, 'region', { name: 'Agent setup' })

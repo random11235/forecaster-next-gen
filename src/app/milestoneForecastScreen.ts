@@ -137,7 +137,7 @@ function renderDates(view: Forecast): string {
   const dates = view.dates
     .map(({ percent, date, alreadyPast }) =>
       date === null
-        ? `          <li><span class="percent">${percent}%</span> confident: later than <span class="date">${formatDate(view.horizonDate)}</span></li>`
+        ? `          <li><span class="percent">${percent}%</span> confident: later than <span class="date">${formatDate(view.horizonDate)}</span>${billsAt(view.cost, percent)}</li>`
         : `          <li><span class="percent">${percent}%</span> confident by <span class="date">${formatDate(date)}</span>${pastMark({ alreadyPast })}${billsAt(view.cost, percent)}</li>`,
     )
     .join('\n')
