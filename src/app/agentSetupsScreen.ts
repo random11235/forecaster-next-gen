@@ -36,7 +36,14 @@ export const AGENT_SETUP_FORMS: ReadonlyMap<string, (body: URLSearchParams) => C
       model: body.get('model') ?? '',
     }),
   ],
-  [PATHS.usage, (body) => ({ kind: 'setUsage', setup: setupOf(body), usage: byKind((kind) => ({ low: body.get(`${kind}-low`) ?? '', high: body.get(`${kind}-high`) ?? '' })) })],
+  [
+    PATHS.usage,
+    (body) => ({
+      kind: 'setUsage',
+      setup: setupOf(body),
+      usage: byKind((kind) => ({ low: body.get(`${kind}-low`) ?? '', high: body.get(`${kind}-high`) ?? '' })),
+    }),
+  ],
   [PATHS.prices, (body) => ({ kind: 'setPrices', setup: setupOf(body), prices: byKind((kind) => body.get(kind) ?? '') })],
   [PATHS.remove, (body) => ({ kind: 'removeSetup', setup: setupOf(body) })],
 ])
@@ -51,6 +58,12 @@ export function agentSetupsOpening(searchParams: URLSearchParams): AgentSetupsOp
 export function agentSetupsPath({ setup, adding }: AgentSetupsOpening): string {
   if (adding) return `${AGENT_SETUPS_PATH}?add`
   return setup === undefined ? AGENT_SETUPS_PATH : `${AGENT_SETUPS_PATH}?setup=${setup}`
+}
+
+/** How the screen `view` shows is opened, so a reload finds it again: at its setup's form, or adding one beside setups. */
+export function agentSetupsShown({ form, adding, setups }: AgentSetupsView): AgentSetupsOpening {
+  if (form) return { setup: form.id }
+  return adding && setups.length > 0 ? { adding: true } : {}
 }
 
 /** The Agent setups screen: the team's agent setups and the picked one's form, or, until the EM adds one, its empty state and Add a setup. */
@@ -70,7 +83,8 @@ ${right}
 
 function setupList({ setups }: AgentSetupsView): string {
   const rows = setups.map(({ id, name, plan, picked, needs }) => {
-    const line = [plan, 'usage typed', ...needs.map((need) => NEEDS[need])].join(' · ')
+    // usage is typed only once all four ranges are, else the setup needs it
+    const line = [plan, ...(needs.includes('usage') ? [] : ['usage typed']), ...needs.map((need) => NEEDS[need])].join(' · ')
     return `          <li><a href="${agentSetupsPath({ setup: id })}"${picked ? ' aria-current="true"' : ''}>${escapeHtml(name)}</a> <span class="plan">${escapeHtml(line)}</span></li>`
   })
   const list = rows.length === 0 ? '' : `\n        <ul>\n${rows.join('\n')}\n        </ul>`
@@ -88,7 +102,10 @@ function addForm(adding: AddSetupForm, { harnesses }: AgentSetupsView): string {
   const harnessOptions = harnesses.map(({ harness, name }) => option(harness, name, adding.harness)).join('')
   // each harness's own levels, grouped by it: one the harness hasn't is refused
   const effortGroups = harnesses
-    .map(({ harness, name, efforts }) => `<optgroup label="${escapeHtml(name)}">${efforts.map((effort) => option(effort, effort, adding.harness === harness ? adding.effort : '')).join('')}</optgroup>`)
+    .map(
+      ({ harness, name, efforts }) =>
+        `<optgroup label="${escapeHtml(name)}">${efforts.map((effort) => option(effort, effort, adding.harness === harness ? adding.effort : '')).join('')}</optgroup>`,
+    )
     .join('')
   const text = (name: string, label: string, value: string, placeholder: string): string =>
     `<label>${label} <input type="text" name="${name}" value="${escapeHtml(value)}" placeholder="${placeholder}" required></label>`

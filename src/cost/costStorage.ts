@@ -26,7 +26,7 @@ export interface StoredTokenRange {
   high: number | undefined
 }
 
-/** One of the team's agent setups, numbered from 1 in the order added. */
+/** One of the team's agent setups, numbered from 1 in the order added: a number is never given again, once removed. */
 export interface StoredAgentSetup {
   id: number
   harness: Harness
@@ -44,7 +44,9 @@ export type ModelPrices = Record<TokenKind, number | undefined>
 export interface CostStorage {
   /** The team's agent setups, in the order added. */
   agentSetups(teamId: string): StoredAgentSetup[]
-  /** Adds the setup, or replaces the team's one with its id. */
+  /** Adds the setup, numbered after every setup the team has added, removed or not, and gives it back numbered. */
+  addAgentSetup(teamId: string, setup: Omit<StoredAgentSetup, 'id'>): StoredAgentSetup
+  /** Replaces the team's setup with the same id; one it hasn't, removed, stays removed. */
   saveAgentSetup(teamId: string, setup: StoredAgentSetup): void
   /** Removes the team's setup `id`, if it has it. */
   removeAgentSetup(teamId: string, id: number): void

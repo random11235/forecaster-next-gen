@@ -6,7 +6,7 @@ import { isPaceCounts, isStoredPaceWindow, isStoredSeenReads } from './lib/miles
 import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional } from './lib/storedJson.js'
 import { webLedger } from './lib/webLedger.js'
 import { held, readKey, writeKey, type KeyValueStore } from './lib/webStore.js'
-import { webCostStore } from './lib/costStore.js'
+import { openedOnce, webCostStore } from './lib/costStore.js'
 import type { CostStoring, Storage } from './storage.js'
 
 export type { KeyValueStore } from './lib/webStore.js'
@@ -113,7 +113,7 @@ export function openWebStorage(store: KeyValueStore | undefined): Storage & Cost
     },
 
     // kept apart from the rest, as the ledger is, and read only when asked: a build without cost never asks
-    costStore: () => webCostStore(store),
+    costStore: openedOnce(() => webCostStore(store)),
 
     close() {},
   }

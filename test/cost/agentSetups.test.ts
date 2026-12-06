@@ -84,7 +84,13 @@ describe('adding a setup', () => {
     const refused = await submitted(costing, edit)
 
     expect(refused).toEqual({ saved: false, view: expect.objectContaining({ setups: [] }) })
-    expect(refused?.saved === false && refused.view.adding).toEqual({ harness: edit.harness, effort: edit.effort, provider: edit.provider, model: edit.model, error })
+    expect(refused?.saved === false && refused.view.adding).toEqual({
+      harness: edit.harness,
+      effort: edit.effort,
+      provider: edit.provider,
+      model: edit.model,
+      error,
+    })
   })
 
   test('identical to one already there, is refused, naming the one it repeats', async () => {
@@ -140,6 +146,17 @@ describe('usage per ticket', () => {
   })
 })
 
+describe('a change refused on a setup other than the first', () => {
+  test('shows that setup’s form again, as typed', async () => {
+    const costing = costingForTest()
+    const usage = { ...USAGE, input: { low: '5', high: '1' } }
+
+    const refused = await submitted(costing, OPUS_MEDIUM, { ...OPUS_MEDIUM, effort: 'high' }, { kind: 'setUsage', setup: 2, usage })
+
+    expect(refused?.saved === false && refused.view.form).toMatchObject({ id: 2, usage, refused: { section: 'usage' } })
+  })
+})
+
 describe('prices', () => {
   test('are saved for the model, so every setup on it shares them, and none needs prices', async () => {
     const costing = costingForTest()
@@ -185,5 +202,12 @@ describe('removing a setup', () => {
     expect(await submitted(costing, { kind: 'removeSetup', setup: 1 })).toEqual({ saved: true, opening: {} })
 
     expect((await view(costing)).setups.map(({ name }) => name)).toEqual(['Claude Code · claude-opus-5-5 · high'])
+  })
+
+  test('never gives its number to a setup added after it', async () => {
+    const costing = costingForTest()
+    await submitted(costing, OPUS_MEDIUM, { ...OPUS_MEDIUM, effort: 'high' }, { kind: 'removeSetup', setup: 2 })
+
+    expect(await submitted(costing, { ...OPUS_MEDIUM, effort: 'max' })).toEqual({ saved: true, opening: { setup: 3 } })
   })
 })

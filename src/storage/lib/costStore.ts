@@ -31,16 +31,31 @@ function known<T>(values: readonly T[], value: unknown, column: string): T {
 
 const numberOrNone = (value: unknown): number | undefined => (value === null || value === undefined ? undefined : Number(value))
 
+/** `open`, called once, on the first call of the function it gives: each storage opens its one cost store only when asked. */
+export function openedOnce(open: () => CostStorage): () => CostStorage {
+  let opened: CostStorage | undefined
+  return () => (opened ??= open())
+}
+
+/** A setup's usage as the SQLite file keeps it: each kind's low and high, NULL until typed. */
+const endsOf = (usage: StoredAgentSetup['usage']): (number | null)[] => KINDS.flatMap((kind) => [usage[kind].low ?? null, usage[kind].high ?? null])
+
 /** The cost store in the SQLite file `db`: `agent_setups` and `model_prices` (step 23). */
 export function sqliteCostStore(db: DatabaseSync): CostStorage {
   const usageColumns = KINDS.flatMap((kind) => [`${COLUMNS[kind]}_low`, `${COLUMNS[kind]}_high`])
   const priceColumns = KINDS.map((kind) => COLUMNS[kind])
-  const upsertSetup = db.prepare(`
+  const insertSetup = db.prepare(`
     INSERT INTO agent_setups (team_id, id, harness, provider, model, effort, plan, ${usageColumns.join(', ')})
-    VALUES (${Array(7 + usageColumns.length).fill('?').join(', ')})
-    ON CONFLICT (team_id, id) DO UPDATE SET harness = excluded.harness, provider = excluded.provider, model = excluded.model,
-      effort = excluded.effort, plan = excluded.plan, ${usageColumns.map((column) => `${column} = excluded.${column}`).join(', ')}`)
+    VALUES (${Array(7 + usageColumns.length)
+      .fill('?')
+      .join(', ')})`)
   const selectSetups = db.prepare('SELECT * FROM agent_setups WHERE team_id = ? ORDER BY id')
+  const nextNumber = db.prepare(`
+    INSERT INTO agent_setup_numbers (team_id, last_id) VALUES (?, 1)
+    ON CONFLICT (team_id) DO UPDATE SET last_id = last_id + 1 RETURNING last_id`)
+  const updateSetup = db.prepare(`
+    UPDATE agent_setups SET harness = ?, provider = ?, model = ?, effort = ?, plan = ?, ${usageColumns.map((column) => `${column} = ?`).join(', ')}
+    WHERE team_id = ? AND id = ?`)
   const deleteSetup = db.prepare('DELETE FROM agent_setups WHERE team_id = ? AND id = ?')
   const upsertPrices = db.prepare(`
     INSERT INTO model_prices (team_id, provider, model, ${priceColumns.join(', ')}) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -61,9 +76,13 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
         }
       })
     },
+    addAgentSetup(teamId, setup) {
+      const id = Number(nextNumber.get(teamId)?.last_id)
+      insertSetup.run(teamId, id, setup.harness, setup.model.provider, setup.model.id, setup.effort, setup.plan, ...endsOf(setup.usage))
+      return { id, ...setup }
+    },
     saveAgentSetup(teamId, { id, harness, model, effort, plan, usage }) {
-      const ends = KINDS.flatMap((kind) => [usage[kind].low ?? null, usage[kind].high ?? null])
-      upsertSetup.run(teamId, id, harness, model.provider, model.id, effort, plan, ...ends)
+      updateSetup.run(harness, model.provider, model.id, effort, plan, ...endsOf(usage), teamId, id)
     },
     removeAgentSetup(teamId, id) {
       deleteSetup.run(teamId, id)
@@ -84,6 +103,8 @@ const KEY = 'forecaster-cost'
 /** Each team's setups and its models' prices, by team ID; JSON drops a range's end or a price not typed. */
 interface StoredCost {
   agentSetups: Record<string, StoredAgentSetup[]>
+  /** The last number each team gave a setup, so none is given twice. */
+  lastSetupIds: Record<string, number>
   modelPrices: Record<string, (ModelRef & { prices: Partial<ModelPrices> })[]>
 }
 
@@ -101,14 +122,17 @@ const isAgentSetup = (value: unknown): value is StoredAgentSetup =>
 const isModelPrices = (value: unknown): value is StoredCost['modelPrices'][string][number] =>
   isObject(value) && isModelRef(value) && isObject(value.prices) && KINDS.every((kind) => optional(isNumber)((value.prices as Record<string, unknown>)[kind]))
 const isStoredCost: ShapeCheck<Partial<StoredCost>> = (value): value is Partial<StoredCost> =>
-  isObject(value) && optional(isRecordOf(isListOf(isAgentSetup)))(value.agentSetups) && optional(isRecordOf(isListOf(isModelPrices)))(value.modelPrices)
+  isObject(value) &&
+  optional(isRecordOf(isListOf(isAgentSetup)))(value.agentSetups) &&
+  optional(isRecordOf(isNumber))(value.lastSetupIds) &&
+  optional(isRecordOf(isListOf(isModelPrices)))(value.modelPrices)
 
 /**
  * The cost store in the browser's `store`, as the rest of the web build's storage keeps its own: read once as it opens,
  * written back whole on each save, refusing every call on data this version can't read.
  */
 export function webCostStore(store: KeyValueStore | undefined): CostStorage {
-  const kept = readKey<StoredCost>(store, KEY, isStoredCost, { empty: { agentSetups: {}, modelPrices: {} } })
+  const kept = readKey<StoredCost>(store, KEY, isStoredCost, { empty: { agentSetups: {}, lastSetupIds: {}, modelPrices: {} } })
   const stored = (): StoredCost => held(kept)
   const write = (): void => writeKey(store, KEY, JSON.stringify(stored()))
   const sameModel = (model: ModelRef) => (each: ModelRef) => each.provider === model.provider && each.id === model.id
@@ -121,9 +145,17 @@ export function webCostStore(store: KeyValueStore | undefined): CostStorage {
         usage: byKind((kind) => ({ low: setup.usage[kind].low ?? undefined, high: setup.usage[kind].high ?? undefined })),
       }))
     },
+    addAgentSetup(teamId, setup) {
+      const data = stored()
+      const added = { id: (data.lastSetupIds[teamId] ?? 0) + 1, ...structuredClone(setup) }
+      data.lastSetupIds[teamId] = added.id
+      data.agentSetups[teamId] = [...(data.agentSetups[teamId] ?? []), added]
+      write()
+      return structuredClone(added)
+    },
     saveAgentSetup(teamId, setup) {
       const setups = stored().agentSetups[teamId] ?? []
-      stored().agentSetups[teamId] = [...setups.filter(({ id }) => id !== setup.id), structuredClone(setup)].sort((a, b) => a.id - b.id)
+      stored().agentSetups[teamId] = setups.map((each) => (each.id === setup.id ? structuredClone(setup) : each))
       write()
     },
     removeAgentSetup(teamId, id) {

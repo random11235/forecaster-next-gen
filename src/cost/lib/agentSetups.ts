@@ -51,14 +51,17 @@ export function agentSetupsView(storage: CostStorage, { teamId }: CostContext, o
 /** A change on the Agent setups screen, saved, or refused with the screen as typed. */
 export function submitCostEdit(storage: CostStorage, context: CostContext, edit: CostEdit): CostSubmitted {
   const { teamId } = context
-  const refused = (again: ShownAgain): CostSubmitted => ({ saved: false, view: agentSetupsView(storage, context, {}, again) })
+  // shown again at the setup refused, or adding
+  const refused = (again: ShownAgain): CostSubmitted => {
+    const opening = 'form' in again ? { setup: again.form.id } : { adding: true }
+    return { saved: false, view: agentSetupsView(storage, context, opening, again) }
+  }
   const setups = storage.agentSetups(teamId)
   switch (edit.kind) {
     case 'addSetup': {
       const added = addedSetup(setups, edit)
       if (!added.ok) return refused({ adding: { harness: edit.harness, effort: edit.effort, provider: edit.provider, model: edit.model, error: added.error } })
-      storage.saveAgentSetup(teamId, added.setup)
-      return { saved: true, opening: { setup: added.setup.id } }
+      return { saved: true, opening: { setup: storage.addAgentSetup(teamId, added.setup).id } }
     }
     case 'setUsage': {
       const setup = setups.find(({ id }) => id === edit.setup)
@@ -82,8 +85,11 @@ export function submitCostEdit(storage: CostStorage, context: CostContext, edit:
   }
 }
 
-/** The setup Add a setup's form adds, numbered after the last; or why it can't. */
-function addedSetup(setups: readonly StoredAgentSetup[], typed: Extract<CostEdit, { kind: 'addSetup' }>): { ok: true; setup: StoredAgentSetup } | { ok: false; error: string } {
+/** The setup Add a setup's form adds, which storage numbers; or why it can't. */
+function addedSetup(
+  setups: readonly StoredAgentSetup[],
+  typed: Extract<CostEdit, { kind: 'addSetup' }>,
+): { ok: true; setup: Omit<StoredAgentSetup, 'id'> } | { ok: false; error: string } {
   if (setups.length >= MAX_SETUPS) return { ok: false, error: `The team has ${MAX_SETUPS} agent setups, the most it can have: remove one to add another.` }
   const harness = typed.harness
   if (!isHarness(harness)) return { ok: false, error: `Pick the harness: ${either(Object.values(HARNESSES).map(({ name }) => name))}.` }
@@ -93,8 +99,7 @@ function addedSetup(setups: readonly StoredAgentSetup[], typed: Extract<CostEdit
   const model = { provider: typed.provider.trim(), id: typed.model.trim() }
   if (model.provider === '' || model.id === '') return { ok: false, error: 'Type the model’s provider and id, such as anthropic and claude-opus-5-5.' }
   const blank = { low: undefined, high: undefined }
-  const setup: StoredAgentSetup = {
-    id: Math.max(0, ...setups.map(({ id }) => id)) + 1,
+  const setup: Omit<StoredAgentSetup, 'id'> = {
     harness,
     model,
     effort,
@@ -107,6 +112,6 @@ function addedSetup(setups: readonly StoredAgentSetup[], typed: Extract<CostEdit
 }
 
 /** A setup's name: harness · model · effort. */
-const nameOf = ({ harness, model, effort }: StoredAgentSetup): string => `${HARNESSES[harness].name} · ${model.id} · ${effort}`
+const nameOf = ({ harness, model, effort }: Omit<StoredAgentSetup, 'id'>): string => `${HARNESSES[harness].name} · ${model.id} · ${effort}`
 
 const sameModel = (a: ModelRef, b: ModelRef): boolean => a.provider === b.provider && a.id === b.id

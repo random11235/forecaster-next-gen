@@ -43,7 +43,11 @@ export function readUsage(typed: Record<TokenKind, TypedTokenRange>): { ok: true
 export function readPrices(typed: Record<TokenKind, string>): { ok: true; prices: ModelPrices } | { ok: false; error: string } {
   const prices = byKind<number | undefined>(() => undefined)
   for (const kind of KINDS) {
-    const price = readField(typed[kind], (value) => Number.isFinite(value) && value >= 0, `${TOKEN_KINDS[kind]}’s price must be a number of dollars, 0 or more.`)
+    const price = readField(
+      typed[kind],
+      (value) => Number.isFinite(value) && value >= 0,
+      `${TOKEN_KINDS[kind]}’s price must be a number of dollars, 0 or more.`,
+    )
     if (!price.ok) return price
     prices[kind] = price.value
   }
@@ -54,7 +58,8 @@ export function readPrices(typed: Record<TokenKind, string>): { ok: true; prices
 export const shown = (value: number | undefined): string => (value === undefined ? '' : String(value))
 
 /** Whether every range has both ends typed. */
-export const usageWhole = (usage: Record<TokenKind, StoredTokenRange>): boolean => KINDS.every((kind) => usage[kind].low !== undefined && usage[kind].high !== undefined)
+export const usageWhole = (usage: Record<TokenKind, StoredTokenRange>): boolean =>
+  KINDS.every((kind) => usage[kind].low !== undefined && usage[kind].high !== undefined)
 
 /** Whether every kind has its price. */
 export const pricesWhole = (prices: ModelPrices): boolean => KINDS.every((kind) => prices[kind] !== undefined)

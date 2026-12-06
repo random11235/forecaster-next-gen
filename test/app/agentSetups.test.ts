@@ -57,8 +57,8 @@ describe('the local server’s Agent setups forms', () => {
     const saved = await route(post('/agent-setups/usage', { setup: '1', 'input-low': '10', 'input-high': '20' }, true), team)
     const refused = await route(post('/agent-setups/usage', { setup: '1', 'input-low': '30', 'input-high': '20' }, true), team)
 
-    expect(saved).toMatchObject({ kind: 'html', status: 200, path: '/agent-setups' })
-    expect(refused).toMatchObject({ kind: 'html', status: 400 })
+    expect(saved).toMatchObject({ kind: 'html', status: 200, path: '/agent-setups?setup=1' })
+    expect(refused).toMatchObject({ kind: 'html', status: 400, path: '/agent-setups?setup=1' })
     expect(text(byRole(render(refused.kind === 'html' ? refused.html : ''), 'alert'))).toBe('Input’s low is above its high.')
   })
 
@@ -84,7 +84,7 @@ describe('the web build’s Agent setups', () => {
 
     const page = render((await open().show({ method: 'GET', path: '/agent-setups' })).html)
 
-    expect(text(byRole(page, 'region', { name: 'Agent setups' }))).toContain('Claude Code · claude-opus-5-5 · medium metered · usage typed · Needs usage per ticket')
+    expect(text(byRole(page, 'region', { name: 'Agent setups' }))).toContain('Claude Code · claude-opus-5-5 · medium metered · Needs usage per ticket')
     expect(text(byRole(page, 'region', { name: 'Agent setups' }))).not.toContain('Needs prices')
   })
 })

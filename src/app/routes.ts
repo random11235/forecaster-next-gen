@@ -1,7 +1,7 @@
 import { choiceKindOf } from '../model/choice.js'
 import type { Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
 import { CONNECT_FORMS } from './connectSection.js'
-import { AGENT_SETUP_FORMS, agentSetupsOpening, agentSetupsPath, renderAgentSetupsScreen } from './agentSetupsScreen.js'
+import { AGENT_SETUP_FORMS, agentSetupsOpening, agentSetupsPath, agentSetupsShown, renderAgentSetupsScreen } from './agentSetupsScreen.js'
 import { AGENT_SETUPS_PATH, type Sidebar } from './html.js'
 import { renderHowItWorksScreen } from './howItWorksScreen.js'
 import { INPUTS_FORMS, PACE_TRACKER_PATH, renderInputsScreen, SKIP_FORMS } from './inputsScreen.js'
@@ -119,9 +119,9 @@ function outcomeReply(request: Request, outcome: Outcome, { capacityOpen, sideba
       return { kind: 'html', status: 400, html: renderMilestoneForecastScreen(outcome.view, sidebar), path }
     }
     case 'savedOnAgentSetups':
-      return { kind: 'html', status: 200, html: renderAgentSetupsScreen(outcome.view), path: AGENT_SETUPS_PATH }
+      return { kind: 'html', status: 200, html: renderAgentSetupsScreen(outcome.view), path: agentSetupsPath(agentSetupsShown(outcome.view)) }
     case 'refusedOnAgentSetups':
-      return { kind: 'html', status: 400, html: renderAgentSetupsScreen(outcome.view), path: AGENT_SETUPS_PATH }
+      return { kind: 'html', status: 400, html: renderAgentSetupsScreen(outcome.view), path: agentSetupsPath(agentSetupsShown(outcome.view)) }
   }
 }
 

@@ -9,7 +9,13 @@ describe('step 23: a data file from schema version 22, from before cost', () => 
     const file = writeFile('v22.db', VERSION_22_SCHEMA, 22)
     const opus = { provider: 'anthropic', id: 'claude-opus-5-5' }
     const none = { low: undefined, high: undefined }
-    const setup = { id: 1, harness: 'claudeCode', model: opus, effort: 'medium', plan: 'metered', usage: { input: none, output: none, cacheWrite: none, cacheRead: none } } as const
+    const setup = {
+      harness: 'claudeCode',
+      model: opus,
+      effort: 'medium',
+      plan: 'metered',
+      usage: { input: none, output: none, cacheWrite: none, cacheRead: none },
+    } as const
 
     const opened = open(file)
     const costs = opened.costStore()
@@ -17,9 +23,9 @@ describe('step 23: a data file from schema version 22, from before cost', () => 
     expect(opened.milestoneInputs(TEAM)).toMatchObject({ name: 'Launch' })
     expect(costs.agentSetups(TEAM)).toEqual([])
     expect(costs.modelPrices(TEAM, opus)).toEqual({ input: undefined, output: undefined, cacheWrite: undefined, cacheRead: undefined })
-    costs.saveAgentSetup(TEAM, setup)
+    costs.addAgentSetup(TEAM, setup)
     costs.saveModelPrices(TEAM, opus, { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 })
-    expect(open(file).costStore().agentSetups(TEAM)).toEqual([setup])
+    expect(open(file).costStore().agentSetups(TEAM)).toEqual([{ id: 1, ...setup }])
     expect(versionOf(file)).toBe(23)
   })
 })

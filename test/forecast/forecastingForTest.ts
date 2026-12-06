@@ -87,7 +87,9 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
   const fails: Fails = {}
   const connecting = options.browser ? undefined : failing(cannedConnecting(storage, secrets, fixture, calls), fails)
   const moving = movingClock(clock)
-  const costing: CostingPort | undefined = options.costing ? openCosting({ storage: storage.costStore(), prices: listingNothing, clock: moving.clock }) : undefined
+  const costing: CostingPort | undefined = options.costing
+    ? openCosting({ storage: storage.costStore(), prices: listingNothing, clock: moving.clock })
+    : undefined
   const open = (with_: ForecastSettings, using: Connecting | undefined) =>
     openForecasting({ storage, ...(using && { connecting: using }), clock: moving.clock, settings: with_, ...(costing && { costing }) })
   const team: ForecastingForTest = Object.assign(open(settings, connecting), {

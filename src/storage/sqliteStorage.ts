@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { connectionTable } from './lib/connectionTable.js'
-import { sqliteCostStore } from './lib/costStore.js'
+import { openedOnce, sqliteCostStore } from './lib/costStore.js'
 import { forecastLogTable } from './lib/forecastLogTable.js'
 import { milestoneQueryTables } from './lib/milestoneQueryTables.js'
 import { savedReadTables } from './lib/savedReadTables.js'
@@ -367,7 +367,8 @@ ALTER TABLE milestone_inputs DROP COLUMN pace_cadence_days;
 `,
   // 23: cost (spec #451): the team's agent setups, numbered in the order added, each a harness, a model by its provider and
   // id, an effort and a pricing plan, with its usage per ticket typed as a range per kind of token, an end NULL until
-  // typed; and its models' prices per million tokens of each kind, typed, NULL until typed. A file from before has none.
+  // typed; the last number the team gave a setup, so none is given twice; and its models' prices per million tokens of
+  // each kind, typed, NULL until typed. A file from before has none.
   `
 CREATE TABLE agent_setups (
   team_id TEXT NOT NULL REFERENCES teams(id),
@@ -386,6 +387,10 @@ CREATE TABLE agent_setups (
   cache_read_low INTEGER,
   cache_read_high INTEGER,
   PRIMARY KEY (team_id, id)
+);
+CREATE TABLE agent_setup_numbers (
+  team_id TEXT PRIMARY KEY REFERENCES teams(id),
+  last_id INTEGER NOT NULL
 );
 CREATE TABLE model_prices (
   team_id TEXT NOT NULL REFERENCES teams(id),
@@ -434,7 +439,7 @@ export function openSqliteStorage(file: string): SqliteStorage {
     saveDraftPickFailures: (teamId, pickFailures) => saveDraftPickFailures(kept, teamId, pickFailures),
     teamQueries: (target) => draftedQueries(withDraft, target),
     applySetupDraft: (teamId) => applySetupDraft(withDraft, teamId),
-    costStore: () => sqliteCostStore(db),
+    costStore: openedOnce(() => sqliteCostStore(db)),
   }
 }
 

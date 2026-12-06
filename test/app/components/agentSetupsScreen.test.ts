@@ -48,7 +48,13 @@ describe('the Agent setups screen', () => {
   })
 
   test('adding refused, keeps what was typed and says why', () => {
-    const adding = { harness: 'codex', effort: 'max', provider: 'openai', model: 'gpt-6', error: 'Codex’s effort is one of minimal, low, medium, high or xhigh.' }
+    const adding = {
+      harness: 'codex',
+      effort: 'max',
+      provider: 'openai',
+      model: 'gpt-6',
+      error: 'Codex’s effort is one of minimal, low, medium, high or xhigh.',
+    }
     const add = byRole(render(renderAgentSetupsScreen({ setups: [], adding, harnesses: HARNESSES })), 'region', { name: 'Add a setup' })
 
     expect(text(byRole(add, 'alert'))).toBe(adding.error)
@@ -60,7 +66,7 @@ describe('the Agent setups screen', () => {
     const list = byRole(render(renderAgentSetupsScreen(WITH_SETUPS)), 'region', { name: 'Agent setups' })
 
     expect(allByRole(list, 'listitem').map(text)).toEqual([
-      'Claude Code · claude-opus-5-5 · medium metered · usage typed · Needs usage per ticket · Needs prices',
+      'Claude Code · claude-opus-5-5 · medium metered · Needs usage per ticket · Needs prices',
       'Claude Code · claude-opus-5-5 · high metered · usage typed',
     ])
     expect(one(list, '[aria-current]').getAttribute('href')).toBe('/agent-setups?setup=1')
@@ -89,7 +95,11 @@ describe('the Agent setups screen', () => {
   })
 
   test('a change refused shows why in its section, keeping what was typed', () => {
-    const form = { ...OPUS, usage: { ...OPUS.usage, input: { low: '9', high: '2' } }, refused: { section: 'usage', error: 'Input’s low is above its high.' } } as const
+    const form = {
+      ...OPUS,
+      usage: { ...OPUS.usage, input: { low: '9', high: '2' } },
+      refused: { section: 'usage', error: 'Input’s low is above its high.' },
+    } as const
     const usage = byRole(render(renderAgentSetupsScreen({ ...WITH_SETUPS, form })), 'region', { name: 'Usage per ticket' })
 
     expect(text(byRole(usage, 'alert'))).toBe('Input’s low is above its high.')

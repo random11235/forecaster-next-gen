@@ -1,5 +1,13 @@
 import type { Choice, Ticket } from '../src/connectors/connector.js'
-import type { ConnectionStorage, CostStoring, MilestoneQueryStorage, SavedReadStorage, SetupStorage, Storage, TeamQueryStorage } from '../src/storage/storage.js'
+import type {
+  ConnectionStorage,
+  CostStoring,
+  MilestoneQueryStorage,
+  SavedReadStorage,
+  SetupStorage,
+  Storage,
+  TeamQueryStorage,
+} from '../src/storage/storage.js'
 
 // A team on a tracker, as the tests of what the tracker reads (#211–#215) arrange it: the team, today, the milestone
 // the tracker lists, and the tickets it answers with. forecast/'s tests open the team's handle on them through

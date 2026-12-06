@@ -171,6 +171,6 @@ export interface TeamQueryStorage {
  * or launch without cost never opens it, and its tables stay empty.
  */
 export interface CostStoring {
-  /** The cost store, on the same file or browser storage. */
+  /** The cost store, on the same file or browser storage: opened on the first call, the same one on every call after. */
   costStore(): CostStorage
 }

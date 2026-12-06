@@ -42,25 +42,28 @@ const kinds: [string, () => { store: CostStorage; reopen: () => CostStorage }][]
 ]
 
 describe.each(kinds)('%s storage’s cost store', (_, opened) => {
-  test('keeps the team’s agent setups in the order added, each replaced by its id, through a reopen', () => {
+  test('keeps the team’s agent setups, numbered in the order added, each replaced by its id, through a reopen', () => {
     const { store, reopen } = opened()
+    const { id: _, ...setup } = SETUP
 
-    store.saveAgentSetup(TEAM.id, CODEX)
-    store.saveAgentSetup(TEAM.id, { ...SETUP, usage: { ...SETUP.usage, cacheWrite: { low: 1, high: 2 } } })
+    expect(store.addAgentSetup(TEAM.id, { ...setup, usage: { ...SETUP.usage, cacheWrite: { low: 1, high: 2 } } })).toMatchObject({ id: 1 })
+    expect(store.addAgentSetup(TEAM.id, { ...setup, harness: 'codex', model: CODEX.model, effort: 'minimal' })).toStrictEqual(CODEX)
     store.saveAgentSetup(TEAM.id, SETUP)
 
     expect(reopen().agentSetups(TEAM.id)).toStrictEqual([SETUP, CODEX])
     expect(reopen().agentSetups('another team')).toStrictEqual([])
   })
 
-  test('removes a setup', () => {
+  test('removes a setup, whose number no setup added later is given, through a reopen', () => {
     const { store, reopen } = opened()
-    store.saveAgentSetup(TEAM.id, SETUP)
-    store.saveAgentSetup(TEAM.id, CODEX)
+    const { id: _, ...setup } = SETUP
+    store.addAgentSetup(TEAM.id, setup)
+    store.addAgentSetup(TEAM.id, setup)
 
-    store.removeAgentSetup(TEAM.id, 1)
+    store.removeAgentSetup(TEAM.id, 2)
 
-    expect(reopen().agentSetups(TEAM.id)).toStrictEqual([CODEX])
+    expect(reopen().addAgentSetup(TEAM.id, setup).id).toBe(3)
+    expect(reopen().agentSetups(TEAM.id).map(({ id }) => id)).toStrictEqual([1, 3])
   })
 
   test('keeps a model’s prices, none typed until saved, replaced whole, through a reopen', () => {
