@@ -1,7 +1,7 @@
 import { periodEndDate, wholePeriodsUntil } from './dates.js'
 import { hashJson } from './hash.js'
 import { bayesianBootstrap, createRandom, drawFrom, drawWholeNumberIn, type PaceSampler, type Random, uniformWholeNumbers } from '../random.js'
-import type { ForecastResult, ForecastSpan, GrowthRange, NumberRange, ScopeEntry, SimulationCase } from './types.js'
+import type { ForecastResult, ForecastSpan, GrowthRange, KeptTrial, NumberRange, ScopeEntry, SimulationCase } from './types.js'
 import { assertValidCase } from './validate.js'
 
 /** Marks a trial that hit `maxPeriods` without finishing; sorts after every real period. */
@@ -10,28 +10,39 @@ const BEYOND_HORIZON = Number.POSITIVE_INFINITY
 type QuestionResult = Pick<ForecastResult, 'quantiles' | 'finishCounts' | 'finishedFraction' | 'percentileDates' | 'percentileCounts' | 'perEpic'> & {
   trialsHittingHorizon: number
   span: ForecastSpan
+  trials?: KeptTrial[]
 }
 
-export function simulateCase(simulationCase: SimulationCase): ForecastResult {
+/**
+ * Runs a case. With `keepTrials`, it also gives each trial's outcome, in memory only, beside a result that
+ * is the same as without it; a 'howMany' case refuses it, as its trials don't finish.
+ */
+export function simulateCase(simulationCase: SimulationCase): ForecastResult
+export function simulateCase(simulationCase: SimulationCase, options: { keepTrials: true }): { result: ForecastResult; trials: KeptTrial[] }
+export function simulateCase(simulationCase: SimulationCase, options?: { keepTrials: true }): ForecastResult | { result: ForecastResult; trials: KeptTrial[] } {
   assertValidCase(simulationCase)
   const { question, scope, throughputSamples } = simulationCase
+  const keepTrials = options?.keepTrials === true
+  if (keepTrials && question.kind !== 'when') throw new RangeError(`keepTrials needs a 'when' question, got '${question.kind}'`)
   const ranked = [...scope].sort((a, b) => a.rank - b.rank)
   const random = createRandom(simulationCase.seed)
-  const questionResult = question.kind === 'when' ? simulateWhen(simulationCase, ranked, random) : simulateHowMany(simulationCase, question.byDate, random)
+  const questionResult =
+    question.kind === 'when' ? simulateWhen(simulationCase, ranked, random, keepTrials) : simulateHowMany(simulationCase, question.byDate, random)
 
-  const { trialsHittingHorizon, span, ...result } = questionResult
+  const { trialsHittingHorizon, span, trials, ...questionFigures } = questionResult
   const paceVariationDiagnostic =
     !isRange(throughputSamples) && throughputSamples.length >= 2 ? { paceVariation: relativeStandardError(throughputSamples) } : {}
 
-  return {
+  const result: ForecastResult = {
     caseHash: hashJson(simulationCase),
-    ...result,
+    ...questionFigures,
     diagnostics: {
       ...paceVariationDiagnostic,
       trialsHittingHorizon,
       span,
     },
   }
+  return trials === undefined ? result : { result, trials }
 }
 
 /** How much the mean of the samples could move with different weeks: sample sd / mean / √n. */
@@ -47,7 +58,7 @@ function relativeStandardError(samples: readonly number[]): number {
 }
 
 /** `ranked` is the case's scope in rank order: work burns down the first unfinished epic. */
-function simulateWhen(simulationCase: SimulationCase, ranked: readonly ScopeEntry[], random: Random): QuestionResult {
+function simulateWhen(simulationCase: SimulationCase, ranked: readonly ScopeEntry[], random: Random, keepTrials: boolean): QuestionResult {
   const { trials, maxPeriods, throughputSamples, epicSizeSamples } = simulationCase
   const capacityAt = capacityFactors(simulationCase.capacity)
   const growthAt = ranked.map((epic) => growthRatioAt(epic.growth))
@@ -99,6 +110,8 @@ function simulateWhen(simulationCase: SimulationCase, ranked: readonly ScopeEntr
     }
   }
 
+  // Read before finishQuantiles and the span sort these arrays in place
+  const kept = keepTrials ? keptTrials(remainingTotals, finishPeriods) : undefined
   const quantiles = finishQuantiles(finishPeriods)
   const percentileDates = Object.fromEntries(
     simulationCase.percentiles.map((p) => {
@@ -116,7 +129,16 @@ function simulateWhen(simulationCase: SimulationCase, ranked: readonly ScopeEntr
     perEpic: ranked.map((epic, i) => ({ epicId: epic.epicId, quantiles: finishQuantiles(epicFinishPeriods[i]!) })),
     trialsHittingHorizon: trials - finishedTrials,
     span: { periods: quantiles[50]!, tickets: nearestRankPercentile(remainingTotals.sort(), 50) },
+    ...(kept === undefined ? {} : { trials: kept }),
   }
+}
+
+/** Each trial's grown remaining work and its finish period, null beyond the horizon, in trial order. */
+function keptTrials(remainingTotals: Float64Array, finishPeriods: Float64Array): KeptTrial[] {
+  return Array.from(remainingTotals, (remaining, trial) => {
+    const period = finishPeriods[trial]!
+    return { remaining, finishPeriod: period === BEYOND_HORIZON ? null : period }
+  })
 }
 
 /**

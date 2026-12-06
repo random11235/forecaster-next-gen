@@ -110,7 +110,7 @@ Collect the totals and compute 101 quantiles. Confidence runs the other way from
 
 ### Kept trials
 
-**Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** `simulateCase(case, { keepTrials: true })` also gives each trial's outcome, in memory and never stored: its grown remaining work (fractions kept) and its finish period, or none beyond the horizon. The result and `caseHash` are the same with or without it, and a 'howMany' case refuses it. `cost/` draws cost over these trials ([`cost.md`](cost.md#drawing-cost)), so the engine itself keeps no cost.
+`simulateCase(case, { keepTrials: true })` gives `{ result, trials }`: the result, and each trial's outcome (`KeptTrial`), in memory and never stored: its grown remaining work (fractions kept) and its finish period, null beyond the horizon. The result and `caseHash` are the same with or without it, and a 'howMany' case refuses it. `cost/` draws cost over these trials ([`cost.md`](cost.md#drawing-cost)), so the engine itself keeps no cost.
 
 ### Swappable samplers
 
