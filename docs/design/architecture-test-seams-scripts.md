@@ -19,6 +19,7 @@ None of `test/scripts/` is a forecasting seam. Each test file tests one script, 
 ## Build and release
 
 - **`feedbackRepo.test.ts`** tests `scripts/feedbackRepo.ts`, which `npm run build` runs to record the GitHub repo the build sends Feedback to (#370), on `GITHUB_REPOSITORY` and origin's URL.
+- **`recordUsage.test.ts`** tests `recordUsage` in `scripts/recordUsage.ts`, the usage recorder, on recorded Claude Code `result` events (`test/scripts/fixtures/`) and its arguments, posting through an injected runner for `gh` and a transport for Jira; and runs the built app's copy, `dist/recordUsage.js`, once with Node.
 - `scripts/buildWeb.ts`'s `webPage` is tested by the web build smoke test, in [`architecture-test-seams-app.md`](architecture-test-seams-app.md).
 - **The release** ([`architecture.md`](architecture.md#release)), `scripts/release.ts`, is tested in git repos of its own, never the real repo's, each with the tags, branches and merges its case needs (`test/scripts/releaseRepo.ts`). `release.test.ts` calls it on such a repo; `release.run.test.ts` runs the script as the release job does, from a clone of a bare repo standing in for GitHub. The job itself is checked by a real merge.
 

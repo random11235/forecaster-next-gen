@@ -1,7 +1,15 @@
 import { choiceKindOf } from '../model/choice.js'
 import type { Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
 import { CONNECT_FORMS } from './connectSection.js'
-import { AGENT_SETUP_FORMS, agentSetupsOpening, agentSetupsPath, agentSetupsShown, renderAgentSetupsScreen } from './agentSetupsScreen.js'
+import {
+  AGENT_SETUP_FORMS,
+  agentSetupsOpening,
+  agentSetupsPath,
+  agentSetupsShown,
+  RECORDING_USAGE_PATH,
+  renderAgentSetupsScreen,
+  renderRecordingUsageScreen,
+} from './agentSetupsScreen.js'
 import { AGENT_SETUPS_PATH, type Sidebar } from './html.js'
 import { renderHowItWorksScreen } from './howItWorksScreen.js'
 import { INPUTS_FORMS, PACE_TRACKER_PATH, renderInputsScreen, SKIP_FORMS } from './inputsScreen.js'
@@ -24,8 +32,8 @@ import type { Reply, Request } from './appContext.js'
 /**
  * The Milestone forecast screen at `/`, the Inputs screen at `/inputs` and How it works at `/how-it-works`, and the
  * forms they post; not found for everything else. The setup steps' requests are answered only where the handle
- * connects a tracker (the local server build), and Agent setups at `/agent-setups` only where it costs, its sidebar
- * linking it on every screen. Each request makes one call of the handle.
+ * connects a tracker (the local server build), and Agent setups at `/agent-setups`, with its Recording usage page, only
+ * where it costs, its sidebar linking Agent setups on every screen. Each request makes one call of the handle.
  */
 export async function route(request: Request, forecasting: Forecasting): Promise<Reply> {
   const { pathname, searchParams } = new URL(request.path, 'http://app')
@@ -39,6 +47,9 @@ export async function route(request: Request, forecasting: Forecasting): Promise
   }
   if (request.method === 'GET' && pathname === AGENT_SETUPS_PATH && forecasting.costs) {
     return { kind: 'html', status: 200, html: renderAgentSetupsScreen(await forecasting.agentSetupsView(agentSetupsOpening(searchParams))) }
+  }
+  if (request.method === 'GET' && pathname === RECORDING_USAGE_PATH && forecasting.costs) {
+    return { kind: 'html', status: 200, html: renderRecordingUsageScreen(await forecasting.recordingUsageView()) }
   }
   if (request.method === 'GET' && pathname === SCREEN_PATHS.inputs) return inputsReply(request, 200, await forecasting.inputsScreen(opening), sidebar)
   if (request.method === 'GET' && forecasting.connects) {

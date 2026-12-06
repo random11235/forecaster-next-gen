@@ -1,6 +1,6 @@
 import type { ChoiceKind } from '../../model/choice.js'
 import type { ForecastLog } from '../../ledger/ledger.js'
-import type { AgentSetupsOpening, AgentSetupsView, CostContext, CostEdit, CostingPort } from '../costingPort.js'
+import type { AgentSetupsOpening, AgentSetupsView, CostContext, CostEdit, CostingPort, RecordingUsageView } from '../costingPort.js'
 import { openCandidates, type CandidateOpening } from './candidates.js'
 import { rerunForecast, type Rerun } from './forecastLedger.js'
 import { howItWorksView, type HowItWorksView } from './howItWorksView.js'
@@ -36,6 +36,8 @@ export interface Forecasting {
   openCandidates(): Promise<CandidateOpening>
   /** The Agent setups screen, the costing's own, as `opening` asks, passed on with the team and today; without a costing, refused by throwing. */
   agentSetupsView(opening?: AgentSetupsOpening): Promise<AgentSetupsView>
+  /** The Recording usage page, the costing's own, passed on; without a costing, refused by throwing. */
+  recordingUsageView(): Promise<RecordingUsageView>
   /** A logged forecast re-run from its case alone, to check it gives the result the EM was shown; or why it isn't. */
   rerunForecast(log: ForecastLog): Promise<Rerun>
 }
@@ -66,6 +68,7 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
     },
     rerunForecast: async (log) => rerunForecast(log, options.costing),
     agentSetupsView: async (opening) => costing(options.costing).agentSetupsView(costContext(call()), opening),
+    recordingUsageView: async () => costing(options.costing).recordingUsageView(),
   }
 }
 

@@ -273,10 +273,22 @@ export interface CostForecast {
 /** A logged cost re-run on the same trials: what it comes to now, and whether that is what was logged; or a log of a version this costing can't read. */
 export type CostRerun = { kind: 'rerun'; costs: CostAtPercent[]; same: boolean } | { kind: 'otherVersion'; loggedWith: string; running: string }
 
+/** The Recording usage page: how a headless Claude Code run records its usage on its ticket, for measured usage. */
+export interface RecordingUsageView {
+  /** The line every record opens with, which the tracker is searched for. */
+  marker: string
+  /** The harness the recorder records, by the value `--harness` takes, with the effort levels `--effort` takes. */
+  harness: HarnessChoice
+  /** A record as the recorder posts it, a comment on the ticket. */
+  example: string
+}
+
 /** What the team's handle asks of a costing: each a call passed on to it, with the context added. */
 export interface CostingPort {
   /** The Agent setups screen, as `opening` asks. */
   agentSetupsView(context: CostContext, opening?: AgentSetupsOpening): Promise<AgentSetupsView>
+  /** The Recording usage page, the same for every team. */
+  recordingUsageView(): Promise<RecordingUsageView>
   /** A change on the Agent setups screen, saved as it is made, or refused. */
   submit(context: CostContext, edit: CostEdit): Promise<CostSubmitted>
   /** The cost of the forecast shown, over its trials; none with no costed setup. */

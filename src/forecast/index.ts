@@ -51,6 +51,7 @@ export type {
   PriceFetchShown,
   PriceShown,
   PricesShown,
+  RecordingUsageView,
 } from './costingPort.js'
 // What a logged forecast re-run comes to (the handle's `rerunForecast`).
 export type { Rerun } from './lib/forecastLedger.js'

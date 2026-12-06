@@ -16,6 +16,12 @@ describe('a handle with a costing', () => {
     expect(await team.agentSetupsView()).toMatchObject({ setups: [] })
   })
 
+  test('gives the costing’s Recording usage page', async () => {
+    const team = await forecastingForTest({ costing: true })
+
+    expect(await team.recordingUsageView()).toMatchObject({ marker: 'Forecaster usage record v1', harness: { harness: 'claudeCode' } })
+  })
+
   test('a cost edit saved goes to the Agent setups screen at the setup, the team’s', async () => {
     const team = await forecastingForTest({ costing: true })
 
@@ -38,11 +44,12 @@ describe('a handle with a costing', () => {
 })
 
 describe('a handle without a costing', () => {
-  test('costs nothing, and refuses the Agent setups screen and a cost edit by throwing', async () => {
+  test('costs nothing, and refuses the Agent setups screen, Recording usage and a cost edit by throwing', async () => {
     const team = await forecastingForTest()
 
     expect(team.costs).toBe(false)
     await expect(team.agentSetupsView()).rejects.toThrow('This build or launch costs nothing.')
+    await expect(team.recordingUsageView()).rejects.toThrow('This build or launch costs nothing.')
     await expect(team.submit({ form: 'cost', edit: ADD })).rejects.toThrow('This build or launch costs nothing.')
   })
 })

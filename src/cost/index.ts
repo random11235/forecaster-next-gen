@@ -6,6 +6,7 @@ import type { CostStorage } from './costStorage.js'
 import { agentSetupsView, submitCostEdit } from './lib/agentSetups.js'
 import { costForecast, rerunCost } from './lib/costForecast.js'
 import { openPriceBook } from './lib/priceBook.js'
+import { recordingUsageView } from './lib/recordingUsage.js'
 import type { PriceSource } from './lib/prices.js'
 import { DEFAULT_COST_SETTINGS, type CostSettings } from './lib/settings.js'
 
@@ -43,6 +44,7 @@ export function openCosting({ storage, prices, clock, settings = DEFAULT_COST_SE
       await book.fetchForPicker(context.teamId)
       return agentSetupsView(kept, context, opening)
     },
+    recordingUsageView: async () => recordingUsageView(),
     submit: async (context, edit) => submitCostEdit(kept, context, edit),
     async costForecast(input) {
       book.startIfDue(input.context.teamId)

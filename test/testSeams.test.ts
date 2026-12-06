@@ -35,7 +35,7 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   connectors: ['connectors/connector.js', 'connectors/canned.js', 'connectors/github.js', 'connectors/jira.js', 'connectors/remote.js', 'model/connection.js'],
   // Seam D: the costing, through its entry points: opening it, what it stores in, and models.dev's prices; opened on
   // storage/'s own cost store, in an in-memory SQLite file.
-  cost: ['cost/index.js', 'cost/costStorage.js', 'cost/modelsDev.js', 'storage/sqliteStorage.js'],
+  cost: ['cost/index.js', 'cost/costStorage.js', 'cost/modelsDev.js', 'cost/usageRecord.js', 'storage/sqliteStorage.js'],
   // The Storage contract and the migration tests, through each storage's opening, and the types it keeps: the ledger's
   // and cost's.
   storage: ['storage/storage.js', 'storage/sqliteStorage.js', 'storage/webStorage.js', 'ledger/ledger.js', 'cost/costStorage.js', 'model/'],

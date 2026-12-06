@@ -85,6 +85,7 @@ describe('the web build’s costing (spec #451)', () => {
     expect(await page.get('/agent-setups')).toContain('Not found.')
     expect(built).not.toContain('No agent setups yet')
     expect(built).not.toContain('models.dev')
+    expect(built).not.toContain('recordUsage.js')
   })
 })
 

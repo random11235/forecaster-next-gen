@@ -25,10 +25,14 @@ export interface Sidebar {
 /** The sidebar of a build or launch without cost: no Agent setups. */
 export const WITHOUT_COST: Sidebar = { agentSetups: false }
 
-/** What a screen puts around its own part: the sidebar it shows, and its script, if any, inlined at the end. */
+/**
+ * What a screen puts around its own part: the sidebar it shows, and its script, if any, inlined at the end; and, for a
+ * page reached from a screen rather than the sidebar, its own title, the sidebar showing that screen as current.
+ */
 export interface PageShell {
   sidebar: Sidebar
   script?: string
+  title?: string
 }
 
 /** The top of a screen: a context line, the headline and an optional lede. `heading` and `lede` are HTML. */
@@ -51,8 +55,7 @@ const FAVICON = `data:image/svg+xml,${encodeURIComponent(
  * sidebar links Agent setups only where `sidebar` says the team's handle costs: every screen is told which, so none
  * can leave it out.
  */
-export function htmlPage(path: ScreenPath, header: PageHeader, main: string, { sidebar, script }: PageShell): string {
-  const title = SCREENS[path]
+export function htmlPage(path: ScreenPath, header: PageHeader, main: string, { sidebar, script, title = SCREENS[path] }: PageShell): string {
   const links = Object.entries(SCREENS)
     .filter(([screenPath]) => screenPath !== AGENT_SETUPS_PATH || sidebar.agentSetups)
     .map(([screenPath, name]) => `      <a href="${screenPath}"${screenPath === path ? ' aria-current="page"' : ''}>${name}</a>`)

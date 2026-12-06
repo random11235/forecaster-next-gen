@@ -4,9 +4,12 @@ import { INPUTS_SCRIPT } from './inputsScript.js'
 import { FOLLOW_PATH, KIND_NAMES, placeholderOf, priceFetchLine, pricesShown } from './lib/agentSetupsPrices.js'
 
 import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
+import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
 
-// the forecast's Warnings lines about prices: through this file, so a build without cost, which swaps it, holds none
+// the forecast's Warnings lines about prices, and the Recording usage page: through this file, so a build without
+// cost, which swaps it, holds none
 export { costWarningLines } from './lib/agentSetupsPrices.js'
+export { RECORDING_USAGE_PATH, renderRecordingUsageScreen } from './lib/recordingUsage.js'
 
 // The Agent setups screen (spec #451): the team's setups listed on the left, the picked one's form on the right in
 // numbered sections, as Inputs has, each saving as it changes (inputsScript.ts); and the forms it posts. A build without
@@ -233,7 +236,8 @@ ${usageRows}
             </tbody>
           </table>
           <div class="actions"><button type="submit">Save usage</button></div>
-        </form>`,
+        </form>
+        <p class="hint">Runs can record what they use on their tickets: see <a href="${RECORDING_USAGE_PATH}">Recording usage</a>.</p>`,
     { id: 'usage' },
   ),
   ...(form.plan === 'subscription'
