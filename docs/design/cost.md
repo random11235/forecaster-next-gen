@@ -16,6 +16,7 @@ Costing is optional: not every team wants it. So everything that knows about cos
   The context gives today and, in the local server build, a reader of the tracker's marked comments, which `forecast/` makes through its connection.
 
 - **Wiring.** `openForecasting({ …, costing? })` takes the costing as it takes `connecting`, and `Forecasting.costs` says whether it has one. Only `app/`'s wiring builds one. The local server leaves it out when launched with `FORECASTER_COST=off`, the web build with `npm run build:web -- --no-cost`. Without one, the handle offers no cost views, a cost edit throws, the sidebar has no Agent setups, and the forecast has no cost.
+- **Pass-throughs only.** `forecast/`'s cost methods only pass calls on to the costing, adding the context; the Milestone forecast view only runs the engine keeping its trials, gathers the port's input and places what `costForecast` gives, unchanged. No cost logic lives in `forecast/`, so a later module above `forecast/` and `cost/` could call `cost/` directly with the port unchanged (fog on the map [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/435): a screens module).
 - **The engine keeps no cost.** It keeps its trials on request ([`engine.md`](engine.md#kept-trials)), and `cost/` draws over them, so the engine's stored shapes and version don't change.
 - **The ledger.** A logged forecast's cost is `cost/`'s own versioned JSON (`costLog`), kept beside the case as text ([`forecast-model-ledger.md`](forecast-model-ledger.md)).
 
