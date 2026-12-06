@@ -6,6 +6,8 @@ Part of the forecast model design; the index is [`forecast-model.md`](forecast-m
 
 (Layer 4 is the engine contract, in [`engine.md`](engine.md#engine-contract).)
 
+A costed forecast's case carries its own cost inputs, the prices used and the measured tickets' tokens, so it re-runs to the same cost without the tracker or models.dev (not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451)). The `cost` fields are optional, so logs kept before them read as they are.
+
 ```ts
 ForecastLog   { id /* from 1, in the order the team's are logged */, createdAt /* UTC instant, stamped by storage */,
                 teamId, milestoneName /* the MVP has one milestone per team, with no ID */,

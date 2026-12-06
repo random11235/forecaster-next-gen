@@ -24,7 +24,7 @@ _Avoid_: velocity, throughput
 
 **Typed counts** (of a milestone): the tickets the team finished in each of its past periods, oldest first, as the EM types them.
 
-**Source** (of a value): where tickets remaining or pace comes from: the tracker, which the value follows, updated on each read; or the EM, typed (for pace, typed counts or a range). Each source's value is kept while another is used. Nothing the tracker reads is accepted into a typed value: a typed value it reads differently carries a chip offering to follow it.
+**Source** (of a value): where tickets remaining, pace or an agent setup's usage per ticket comes from: the tracker, which the value follows, updated on each read (for usage, measured from usage records); or the EM, typed (for pace, typed counts or a range; for usage, four ranges). Each source's value is kept while another is used. Nothing the tracker reads is accepted into a typed value: a typed value it reads differently carries a chip offering to follow it.
 _Avoid_: accepted value, measured copy
 
 **Capacity** (of a period): how much of the team's usual capacity it has, as a percentage: 100% is a usual period. It belongs to the team, not the milestone.
@@ -54,16 +54,22 @@ _Avoid_: history, audit log
 **Cost** (of a milestone): what AI agents would bill to build every ticket in a trial, drawn in each trial beside its date and read at the same confidence. It never changes the date.
 _Avoid_: budget, people cost
 
-**Agent setup** (of a team): a harness, a model and an effort level the team's tickets could be built with, such as Claude Code · Opus 5.5 · medium. It belongs to the team, and a milestone's cost is shown for each of the team's setups side by side.
+**Agent setup** (of a team): a harness, a model and an effort level the team's tickets could be built with, such as Claude Code · Opus 5.5 · medium. It belongs to the team. A milestone is costed with one of them, the costed setup, and each other setup is shown as how much more or less it would bill.
 _Avoid_: combination, config, agent (alone)
+
+**Costed setup** (of a team): the one agent setup, picked by the EM, that the Milestone forecast's cost uses. There may be none, and then the forecast shows no cost.
+_Avoid_: default setup, active setup
 
 **Usage per ticket** (of an agent setup): the tokens of each kind (input, output, cache write, cache read) a milestone's tickets take on average to build with it, given as a range for each kind. It is an average, not any one ticket's usage: a heavy ticket and a light one even out, but the average itself is uncertain. It belongs to the setup, not the ticket, since harness, model and effort each change it.
 _Avoid_: cost per ticket (that is usage priced)
 
+**Usage record**: a comment on a ticket, posted by the recorder script after an agent run, giving the tokens of each kind the run used per model, with its harness, model, effort and run id. A finished ticket's records, summed, are its measured usage, counted toward the setup they match exactly; a finished ticket with none is unmeasured, never zero.
+_Avoid_: usage log, telemetry
+
 **Pricing plan** (of an agent setup): how it is billed, one way per setup: metered, per token at its model's prices; or subscription, a fee per seat per month for a fixed number of seats, costed over the months from the start date to the finish, part months by their days, whatever the team's capacity.
 _Avoid_: tier, billing mode
 
-**Spent so far** (of a milestone): an estimate of what its finished tickets cost: their count times what each ticket left costs in the forecast, for either pricing plan. Known only when the tracker gives the milestone's finished tickets.
+**Spent so far** (of a milestone): what it has cost so far, labelled estimated. Metered: its finished tickets with usage records priced from them at today's prices, and the rest counted times what each ticket left costs in the forecast; known only when the tracker gives the milestone's finished tickets. Subscription: seats × fee × the months from the start date to today.
 _Avoid_: actual spend, burn
 
 **Price** (of a model): what one million tokens of each kind (input, output, cache write, cache read) cost with it, in the team's chosen currency, US dollars by default. It belongs to the model, so every setup using the model shares it. Each follows the published price, with the date it was last seen, or is typed by the EM.

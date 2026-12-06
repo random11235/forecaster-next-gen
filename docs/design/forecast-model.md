@@ -24,7 +24,9 @@ ForecastSettings { teamId, trials /* 10_000 */,
                    periodDays /* 7 */,
                    maxPeriods /* horizon cap in periods, e.g. 156 when periodDays is 7 */,
                    warnAboveWeeks /* 26, provisional: tune from the calibration ledger */,
-                   typedCounts: { forForecast /* 4 */, reliable /* 8 */ } /* MVP: typed counts the pace needs */ }
+                   typedCounts: { forForecast /* 4 */, reliable /* 8 */ } /* MVP: typed counts the pace needs */,
+                   measuredUsage: { offeredFrom /* 5 */, tickets /* 20 */ } /* not built yet, spec #451 */,
+                   priceStaleDays /* 7 */, priceFetchHours /* 24 */ /* not built yet, spec #451 */ }
 
 PaceSetting      { teamId, milestoneId, mode: 'manual'|'measured',
                    manualLow, manualHigh,           // tickets per period; kept when mode is 'measured'
@@ -73,6 +75,10 @@ With a pace range there is no proposal, since the tool doesn't guess what a rang
 #### Growth
 
 _Follows the MVP: the milestone grows by the range of its one ambiguity level, with no measured growth._ Each epic's growth range comes from its ambiguity level. Once at least `minGrowthSamples` growth samples exist, the tool suggests the measured distribution for `medium`. If the EM adopts it, epics marked medium draw from the pooled samples; low and high keep their ranges. Only medium, because the pool describes the team's typical epic, which is what medium means; low and high stay the EM's judgement. The EM can go back to the range at any time. Adopted measured growth is paused while there are fewer than `minGrowthSamples` growth samples, so medium epics grow by the range, and resumes once there are enough again.
+
+#### Cost
+
+_Not built yet._ Agent setups, prices, measured usage and spent so far are in [`cost.md`](cost.md#the-forecast).
 
 ### Layer 5: calibration ledger
 
