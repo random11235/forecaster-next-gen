@@ -6,10 +6,15 @@
  */
 import { openWebStorage } from '../storage/webStorage.js'
 import { SAVE_IN_PLACE } from './inputsScript.js'
-import type { Request } from './appContext.js'
+import { systemClock, type Request } from './appContext.js'
+import { openAppCosting } from './costing.js'
 import { openWebApp, type Page } from './webApp.js'
 
-const app = openWebApp({ storage: openWebStorage(browserStorage()) })
+const storage = openWebStorage(browserStorage())
+// costing fetches prices from the page, with the browser's own fetch, before the app answers its own paths with it below;
+// a build without cost opens none
+const costing = openAppCosting(storage, window.fetch.bind(window), systemClock())
+const app = openWebApp({ storage, ...(costing && { costing }) })
 /** The path of the screen on show. */
 let shownPath = ''
 

@@ -1,6 +1,7 @@
 import type { Connector } from '../../connectors/connector.js'
 import type { Team } from '../../model/team.js'
 import type { Storage } from '../../storage/storage.js'
+import type { CostingPort } from '../costingPort.js'
 import type { Connecting } from './connection.js'
 import { calendarDayIn, type ReadClock } from './pace.js'
 import { DEFAULT_SETTINGS, type ForecastSettings } from './settings.js'
@@ -18,13 +19,14 @@ export interface Clock {
 /**
  * What the team's handle is opened on: where everything is stored, the clock, the settings (`DEFAULT_SETTINGS` unless
  * given), and, in the local server build, what it connects a tracker with; the browser build connects nothing, so its
- * views have no Connect or query step.
+ * views have no Connect or query step. Either build costs with `costing`, unless built or launched without cost.
  */
 export interface ForecastingOptions {
   storage: Storage
   connecting?: Connecting
   clock: Clock
   settings?: ForecastSettings
+  costing?: CostingPort
 }
 
 /**

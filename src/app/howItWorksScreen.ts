@@ -1,12 +1,12 @@
 import type { HowItWorksView } from '../forecast/index.js'
-import { htmlPage } from './html.js'
+import { htmlPage, WITHOUT_COST, type Sidebar } from './html.js'
 import { renderLaterFinishes } from './lib/laterFinishes.js'
 
 /**
  * The How it works screen: why a single date misleads, how the Forecaster plays the work out, and how the EM makes the
  * forecast better, each in pictures with a line under them. The pictures are inline SVG drawn from the example's forecast.
  */
-export function renderHowItWorksScreen(view: HowItWorksView): string {
+export function renderHowItWorksScreen(view: HowItWorksView, sidebar: Sidebar = WITHOUT_COST): string {
   const { ticketsRemaining, growth, pace } = view.example
   return htmlPage(
     '/how-it-works',
@@ -18,6 +18,8 @@ export function renderHowItWorksScreen(view: HowItWorksView): string {
     `${renderProblem(view)}
 ${renderHowItWorks(view, growth)}
 ${renderBetter()}`,
+    undefined,
+    sidebar,
   )
 }
 

@@ -33,6 +33,8 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // Seam C: the interface, each connector's entry point (the canned one, GitHub's, Jira's), connectors/remote.js that the
   // network connectors share, and the connection a connector is built from (model/connection.js).
   connectors: ['connectors/connector.js', 'connectors/canned.js', 'connectors/github.js', 'connectors/jira.js', 'connectors/remote.js', 'model/connection.js'],
+  // Seam D: the costing, through its entry points: opening it, what it stores in, and models.dev's prices.
+  cost: ['cost/index.js', 'cost/costStorage.js', 'cost/modelsDev.js'],
   // The Storage contract and the migration tests, through each storage's opening, and the ledger's types it keeps.
   storage: ['storage/storage.js', 'storage/sqliteStorage.js', 'storage/webStorage.js', 'ledger/ledger.js', 'model/'],
   secrets: ['secrets/secrets.js', 'secrets/memorySecrets.js', 'secrets/keychainSecrets.js'],
@@ -41,10 +43,12 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // in-process (#237); and each screen's render function, which its component test calls with a view (#236).
   app: [
     'app/launch.js',
+    'app/costing.js',
     'app/routes.js',
     'app/webApp.js',
     'app/webMain.js',
     'app/inputsScreen.js',
+    'app/agentSetupsScreen.js',
     'app/milestoneForecastScreen.js',
     'app/howItWorksScreen.js',
     'app/queryStepSection.js',
@@ -72,6 +76,11 @@ const ALLOWED_BEYOND_SEAM: Exception[] = [
     file: 'test/forecast/milestoneForecastView.test.ts',
     imported: 'engine/index.js',
     why: 'the pace trend case expects the dates Seam A gives for the typed counts, an independent check of what Seam B shows',
+  },
+  {
+    file: 'test/forecast/forecastingForTest.ts',
+    imported: 'cost/index.js',
+    why: "Seam B's handle costs with the real costing, as app/'s wiring opens it, to check it passes its cost calls on",
   },
   ...['test/storage/migrations.beforeTheMvp.test.ts', 'test/storage/migrations.v6to9.test.ts', 'test/storage/migrations.v21.test.ts'].map((file) => ({
     file,

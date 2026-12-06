@@ -39,7 +39,7 @@ These docs name each seam and how its tests drive it: the entry point, the harne
   - `followRenamedMilestone`: the milestone query moved to the renamed milestone's, after an Inputs form saves a new name.
   - In v1, `teamFacts`; the MVP has no team facts.
 
-- **Seam D** is `cost/`'s `Costing`, opened with `openCosting` and driven through the port `forecast/` defines, on hand-written trials; not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451). How it is tested is in [`architecture-test-seams-cost.md`](architecture-test-seams-cost.md).
+- **Seam D** is `cost/`'s `Costing`, opened with `openCosting` and driven through the port `forecast/` defines, on hand-written trials; being built: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451). How it is tested is in [`architecture-test-seams-cost.md`](architecture-test-seams-cost.md).
 - **Seam C** is the connector interface (`connectors/connector.ts`): a connector built from a connection, a token and a transport goes in, and its milestone choices and reads come out. How each connector is tested there is in [`architecture-test-seams-connectors.md`](architecture-test-seams-connectors.md).
 
 Warning text and provenance are tested at Seam B, not Seam A. These cases moved from the engine tests. Each is owed, in `test/forecast/`, by the ticket that adds its warning or diagnostic. Since the MVP, only the first two can arise: the last four name epics, commits or measured pace, which return after it.

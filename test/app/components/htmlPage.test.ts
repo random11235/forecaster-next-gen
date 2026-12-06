@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { APP_VERSION } from '../../../src/forecast/index.js'
 import { allByRole, byRole, hasRole, one, render, text } from '../dom.js'
+import { renderHowItWorksScreen } from '../../../src/app/howItWorksScreen.js'
+import { forecastingForTest } from '../../forecast/forecastingForTest.js'
 import { SCREENS } from './htmlPageHarness.js'
 
 // What every screen carries around its own (#236): the sidebar, its own screen marked current, and the head with the
@@ -29,5 +31,13 @@ describe('every screen', () => {
 
     expect(text(one(page, 'footer'))).toBe(`Forecaster ${APP_VERSION}`)
     expect(hasRole(page, 'link', { name: 'Send feedback' })).toBe(false)
+  })
+})
+
+describe('a screen of a handle without cost', () => {
+  test('its sidebar links every screen but Agent setups', async () => {
+    const page = render(renderHowItWorksScreen(await (await forecastingForTest()).howItWorksView()))
+
+    expect(allByRole(byRole(page, 'navigation'), 'link').map(text)).toEqual(['Milestone forecast', 'Inputs', 'How it works'])
   })
 })

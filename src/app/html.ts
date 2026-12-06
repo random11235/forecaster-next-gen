@@ -6,10 +6,18 @@ import { HOW_IT_WORKS_STYLE } from './lib/howItWorksStyle.js'
 import { APP_VERSION, dayMonth } from '../forecast/index.js'
 import { FEEDBACK_REPO } from './feedbackRepo.js'
 
-/** The screens in the sidebar, by path. */
-const SCREENS = { '/': 'Milestone forecast', '/inputs': 'Inputs', '/how-it-works': 'How it works' } as const
+/** The screens in the sidebar, by path, in its order. */
+const SCREENS = { '/': 'Milestone forecast', '/inputs': 'Inputs', '/agent-setups': 'Agent setups', '/how-it-works': 'How it works' } as const
 
 export type ScreenPath = keyof typeof SCREENS
+
+/** What the sidebar offers beyond the screens every build has: Agent setups, where the team's handle costs. */
+export interface Sidebar {
+  agentSetups: boolean
+}
+
+/** The sidebar of a build or launch without cost: no Agent setups. */
+export const WITHOUT_COST: Sidebar = { agentSetups: false }
 
 /** The top of a screen: a context line, the headline and an optional lede. `heading` and `lede` are HTML. */
 export interface PageHeader {
@@ -27,11 +35,13 @@ const FAVICON = `data:image/svg+xml,${encodeURIComponent(
 
 /**
  * A whole screen: the shared head and sidebar around `main`, in the 1b "Weekly brief" look
- * (`docs/design/redesign-1b/`). The browser tab shows the screen's name; `script`, if given, is inlined at the end.
+ * (`docs/design/redesign-1b/`). The browser tab shows the screen's name; `script`, if given, is inlined at the end. The
+ * sidebar links Agent setups only where `sidebar` says the team's handle costs.
  */
-export function htmlPage(path: ScreenPath, header: PageHeader, main: string, script?: string): string {
+export function htmlPage(path: ScreenPath, header: PageHeader, main: string, script?: string, sidebar: Sidebar = WITHOUT_COST): string {
   const title = SCREENS[path]
   const links = Object.entries(SCREENS)
+    .filter(([screenPath]) => screenPath !== '/agent-setups' || sidebar.agentSetups)
     .map(([screenPath, name]) => `      <a href="${screenPath}"${screenPath === path ? ' aria-current="page"' : ''}>${name}</a>`)
     .join('\n')
   const context = header.context ? `\n      <p class="context">${escapeHtml(header.context)}</p>` : ''

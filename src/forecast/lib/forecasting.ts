@@ -1,5 +1,6 @@
 import type { ChoiceKind } from '../../model/choice.js'
 import type { ForecastLog } from '../../ledger/ledger.js'
+import type { AgentSetupsView, CostingPort } from '../costingPort.js'
 import { openCandidates, type CandidateOpening } from './candidates.js'
 import { rerunForecast, type Rerun } from './forecastLedger.js'
 import { howItWorksView, type HowItWorksView } from './howItWorksView.js'
@@ -7,7 +8,7 @@ import { inputsScreen, STEP_QUERIES, type InputsOpening, type InputsScreen, type
 import { milestoneForecastView, type CapacityShown, type MilestoneForecastView } from './milestoneForecastView.js'
 import { searchedChoiceList, type ChoiceList } from './queryStep.js'
 import { submit, type Edit, type Outcome, type SubmitOpening } from './submit.js'
-import { connected, openTeamCalls, type ForecastingOptions } from './teamCall.js'
+import { connected, openTeamCalls, type ForecastingOptions, type TeamCall } from './teamCall.js'
 
 export type { Clock, ForecastingOptions } from './teamCall.js'
 export type { CapacityShown } from './milestoneForecastView.js'
@@ -22,6 +23,8 @@ export type { Edit, Outcome, Place, SubmitOpening } from './submit.js'
 export interface Forecasting {
   /** Whether it connects a tracker: the local server build, which alone has the setup steps. */
   readonly connects: boolean
+  /** Whether it costs: a costing was handed in, as either build does unless built or launched without cost. */
+  readonly costs: boolean
   milestoneForecastView(shown?: CapacityShown): Promise<MilestoneForecastView>
   howItWorksView(): Promise<HowItWorksView>
   /** The Inputs screen, whole, as its URL asks; only the query step shown is built. */
@@ -31,6 +34,8 @@ export interface Forecasting {
   /** One kind of the query step `step`'s choices, searched in the tracker for `find`, as the step's script asks. */
   searchedChoiceList(kind: ChoiceKind, find: string, step: QuerySetupStep): Promise<ChoiceList | undefined>
   openCandidates(): Promise<CandidateOpening>
+  /** The Agent setups screen, the costing's own, passed on with today; without a costing, refused by throwing. */
+  agentSetupsView(): Promise<AgentSetupsView>
   /** A logged forecast re-run from its case alone, to check it gives the result the EM was shown; or why it isn't. */
   rerunForecast(log: ForecastLog): Promise<Rerun>
 }
@@ -44,6 +49,7 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
   const call = openTeamCalls(options)
   return {
     connects: options.connecting !== undefined,
+    costs: options.costing !== undefined,
     milestoneForecastView: async ({ capacityOpen = false } = {}) => {
       return milestoneForecastView(call(), { capacityOpen })
     },
@@ -59,5 +65,18 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
       return openCandidates(connected(team), team.storage, team.teamId, team.at)
     },
     rerunForecast: async (log) => rerunForecast(log),
+    agentSetupsView: async () => costing(options.costing).agentSetupsView(costContext(call())),
   }
 }
+
+/**
+ * The costing each cost call is passed on to: one without it, which no screen of a build without cost sends, throws, as
+ * a setup step's submit does in the browser build.
+ */
+function costing(handed: CostingPort | undefined): CostingPort {
+  if (!handed) throw new Error('This build or launch costs nothing.')
+  return handed
+}
+
+/** What a cost call is made with: today. */
+const costContext = ({ at }: TeamCall) => ({ today: at.today })

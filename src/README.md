@@ -1,10 +1,10 @@
 # src/
 
-Each folder here is a **module**: `app/`, `connectors/`, `engine/`, `forecast/`, `ledger/`, `model/`, `secrets/`, `storage/`. What each one may import from the others is in [`docs/design/architecture-dependency-rules.md`](../docs/design/architecture-dependency-rules.md).
+Each folder here is a **module**: `app/`, `connectors/`, `cost/`, `engine/`, `forecast/`, `ledger/`, `model/`, `secrets/`, `storage/`. What each one may import from the others is in [`docs/design/architecture-dependency-rules.md`](../docs/design/architecture-dependency-rules.md).
 
 ## Layout
 
-- A module's **entry points** are the files at its root, such as `connectors/github.ts` or `storage/sqliteStorage.ts`. `engine/` and `forecast/` each have one, `index.ts`, which says all the module offers (`engine/` has a second, `random.ts`, for its reference vectors' test).
+- A module's **entry points** are the files at its root, such as `connectors/github.ts` or `storage/sqliteStorage.ts`. `engine/` and `forecast/` each have one, `index.ts`, which says all the module offers (`engine/` has a second, `random.ts`, for its reference vectors' test, and `forecast/` a second, `costingPort.ts`, the types-only port `cost/` implements).
 - Its implementation lives in **subfolders**, such as `forecast/lib/`, `storage/lib/` or a connector's own folder (`connectors/github/`). A subfolder is private to its module.
 
 The factory, which builds tickets with an agent, is not part of the app: it is its own module, `factory/` at the repo's root ([`docs/agents/factory.md`](../docs/agents/factory.md#the-module)). It imports nothing from `src/`, `scripts/` or `test/`, and none of them imports it.

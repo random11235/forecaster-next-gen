@@ -1,6 +1,8 @@
 import { choiceKindOf } from '../model/choice.js'
 import type { Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
 import { CONNECT_FORMS } from './connectSection.js'
+import { renderAgentSetupsScreen } from './agentSetupsScreen.js'
+import type { Sidebar } from './html.js'
 import { renderHowItWorksScreen } from './howItWorksScreen.js'
 import { INPUTS_FORMS, PACE_TRACKER_PATH, renderInputsScreen, SKIP_FORMS } from './inputsScreen.js'
 import { CAPACITY_OPEN, CAPACITY_OPEN_PATH, FORECAST_FORMS, renderMilestoneForecastScreen } from './milestoneForecastScreen.js'
@@ -22,18 +24,23 @@ import type { Reply, Request } from './appContext.js'
 /**
  * The Milestone forecast screen at `/`, the Inputs screen at `/inputs` and How it works at `/how-it-works`, and the
  * forms they post; not found for everything else. The setup steps' requests are answered only where the handle
- * connects a tracker (the local server build). Each request makes one call of the handle.
+ * connects a tracker (the local server build), and Agent setups at `/agent-setups` only where it costs, its sidebar
+ * linking it on every screen. Each request makes one call of the handle.
  */
 export async function route(request: Request, forecasting: Forecasting): Promise<Reply> {
   const { pathname, searchParams } = new URL(request.path, 'http://app')
   const opening = openingOf(searchParams)
+  const sidebar: Sidebar = { agentSetups: forecasting.costs }
   if (request.method === 'GET' && pathname === '/') {
-    return { kind: 'html', status: 200, html: renderMilestoneForecastScreen(await forecasting.milestoneForecastView(opening)) }
+    return { kind: 'html', status: 200, html: renderMilestoneForecastScreen(await forecasting.milestoneForecastView(opening), sidebar) }
   }
   if (request.method === 'GET' && pathname === '/how-it-works') {
-    return { kind: 'html', status: 200, html: renderHowItWorksScreen(await forecasting.howItWorksView()) }
+    return { kind: 'html', status: 200, html: renderHowItWorksScreen(await forecasting.howItWorksView(), sidebar) }
   }
-  if (request.method === 'GET' && pathname === SCREEN_PATHS.inputs) return inputsReply(request, 200, await forecasting.inputsScreen(opening))
+  if (request.method === 'GET' && pathname === AGENT_SETUPS_PATH && forecasting.costs) {
+    return { kind: 'html', status: 200, html: renderAgentSetupsScreen(await forecasting.agentSetupsView()) }
+  }
+  if (request.method === 'GET' && pathname === SCREEN_PATHS.inputs) return inputsReply(request, 200, await forecasting.inputsScreen(opening), sidebar)
   if (request.method === 'GET' && forecasting.connects) {
     const searchedFor = STEP_SECTIONS.find((section) => section.searchedChoicesPath === pathname)
     if (searchedFor) return searchedChoices(forecasting, searchParams, searchedFor)
@@ -42,8 +49,11 @@ export async function route(request: Request, forecasting: Forecasting): Promise
   const posted = request.method === 'POST' ? postedForm(pathname, request.form ?? new URLSearchParams(), forecasting.connects) : undefined
   if (!posted) return { kind: 'notFound' }
   const outcome = await forecasting.submit(posted, { ...opening, inPlace: request.saveInPlace === true })
-  return outcomeReply(request, outcome, opening.capacityOpen === true)
+  return outcomeReply(request, outcome, { capacityOpen: opening.capacityOpen === true, sidebar })
 }
+
+/** Where the Agent setups screen is served, where the handle costs. */
+const AGENT_SETUPS_PATH = '/agent-setups'
 
 /** How the Inputs screen, or the Milestone forecast screen, opens, as its URL asks. */
 function openingOf(searchParams: URLSearchParams): InputsOpening {
@@ -95,26 +105,26 @@ function postedForm(pathname: string, form: URLSearchParams, connects: boolean):
  * there; or to the step asking to confirm going back to finding clears its query; saved in place, the Inputs screen;
  * or the screen to show again, refused.
  */
-function outcomeReply(request: Request, outcome: Outcome, capacityOpen: boolean): Reply {
+function outcomeReply(request: Request, outcome: Outcome, { capacityOpen, sidebar }: { capacityOpen: boolean; sidebar: Sidebar }): Reply {
   switch (outcome.kind) {
     case 'saved':
     case 'refusedThere':
     case 'confirmClear':
       return { kind: 'redirect', location: placePath(outcome.next, capacityOpen) }
     case 'savedInPlace':
-      return inputsReply(request, 200, outcome.view)
+      return inputsReply(request, 200, outcome.view, sidebar)
     case 'refused':
-      return inputsReply(request, 400, outcome.view)
+      return inputsReply(request, 400, outcome.view, sidebar)
     case 'refusedOnForecast': {
       const path = capacityOpen ? CAPACITY_OPEN_PATH : SCREEN_PATHS.forecast
-      return { kind: 'html', status: 400, html: renderMilestoneForecastScreen(outcome.view), path }
+      return { kind: 'html', status: 400, html: renderMilestoneForecastScreen(outcome.view, sidebar), path }
     }
   }
 }
 
 /** The Inputs screen, served at `/inputs` with `status`; its candidates' opening kept for the page's script to read more in. */
-function inputsReply(request: Request, status: number, screen: InputsScreen): Reply {
-  const html = renderInputsScreen(screen, keepOpening)
+function inputsReply(request: Request, status: number, screen: InputsScreen, sidebar: Sidebar): Reply {
+  const html = renderInputsScreen(screen, keepOpening, sidebar)
   return { kind: 'html', status, html, ...(request.method === 'POST' && { path: SCREEN_PATHS.inputs }) }
 }
 

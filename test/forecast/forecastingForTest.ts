@@ -1,9 +1,11 @@
 import { cannedConnector, type CannedFixture } from '../../src/connectors/canned.js'
 import type { Choice, ChoiceKind, Ticket } from '../../src/connectors/connector.js'
+import { openCosting } from '../../src/cost/index.js'
 import {
   DEFAULT_SETTINGS,
   openForecasting,
   type Connecting,
+  type CostingPort,
   type Forecasting,
   type ForecastSettings,
   type InputsEdit,
@@ -20,7 +22,8 @@ import { CHECKOUT, TEAM, type TeamStorage } from '../trackerScenario.js'
 // Seam B's one arrangement (#233): the team's handle itself, opened as either build opens it, on an in-memory SQLite
 // storage, the canned connector answering from a fixture the test can change between reads, `openMemorySecrets` in
 // place of the keychain, and a fixed clock the test can move; or, for the forecast ledger's tests, the browser build's
-// handle on a storage of the test's own, opened again on each restart. Seam B's tests build their handle here.
+// handle on a storage of the test's own, opened again on each restart. With `costing`, the handle costs with the real
+// costing on a price source that lists nothing, as either build's handle does unless built or launched without cost. Seam B's tests build their handle here.
 
 export { CHECKOUT, TEAM, type TeamStorage }
 /** The instant the clock reads unless given: a Thursday, 09:00 UTC, on trackerScenario.ts's `TODAY`. */
@@ -53,6 +56,8 @@ export interface ForecastingForTestOptions {
   settings?: ForecastSettings
   /** The browser build, which connects nothing. */
   browser?: boolean
+  /** Costing, with the real costing on a price source that lists nothing; none unless given, as a build without cost. */
+  costing?: boolean
 }
 
 /** The team's handle itself, and what the test arranges, reads and moves it with. */
@@ -82,8 +87,9 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
   const fails: Fails = {}
   const connecting = options.browser ? undefined : failing(cannedConnecting(storage, secrets, fixture, calls), fails)
   const moving = movingClock(clock)
+  const costing: CostingPort | undefined = options.costing ? openCosting({ storage: {}, prices: listingNothing, clock: moving.clock }) : undefined
   const open = (with_: ForecastSettings, using: Connecting | undefined) =>
-    openForecasting({ storage, ...(using && { connecting: using }), clock: moving.clock, settings: with_ })
+    openForecasting({ storage, ...(using && { connecting: using }), clock: moving.clock, settings: with_, ...(costing && { costing }) })
   const team: ForecastingForTest = Object.assign(open(settings, connecting), {
     storage,
     fixture,
@@ -137,6 +143,9 @@ export function storedForecasting({
   })
   return team
 }
+
+/** A price source that lists no models. */
+const listingNothing = { read: async () => ({ ok: true as const, models: [] }) }
 
 /** A clock at `now` (`NOW` unless given) in `timeZone` (UTC unless given), and the means to move it. */
 function movingClock({ now = NOW, timeZone = 'UTC' }: NonNullable<ForecastingForTestOptions['clock']>) {

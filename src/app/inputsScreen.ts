@@ -13,7 +13,7 @@ import {
 import { AMBIGUITIES, type Ambiguity } from '../model/ambiguity.js'
 import { CONNECT_HINT, connectSection } from './connectSection.js'
 import { CHECK_SCRIPT, CHECK_STEP, checkStepHtml, noSetupHtml, setupSkippedHtml, setupStepHtml, setupSummaryHtml } from './setupSection.js'
-import { escapeHtml, htmlPage } from './html.js'
+import { escapeHtml, htmlPage, WITHOUT_COST, type Sidebar } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
 import { candidatesHtml, candidatesScript } from './candidatesSection.js'
 import { COMPARABLE_WORK_STEP, MILESTONE_STEP, queryStepScript, queryStepSection, type StepSection } from './queryStepSection.js'
@@ -83,7 +83,7 @@ export const SKIP_FORMS: ReadonlyMap<string, (body: URLSearchParams) => SkipEdit
  * summary; in the browser build, a note that the Forecaster also integrates with GitHub and Jira. Then the milestone,
  * its pace and the team's growth.
  */
-export function renderInputsScreen(view: InputsScreen, keep: KeepOpening): string {
+export function renderInputsScreen(view: InputsScreen, keep: KeepOpening, sidebar: Sidebar = WITHOUT_COST): string {
   const { inputs: screen, setup, step } = view
   const { milestone, forms } = screen
   const picker = step && shownStep(step, keep)
@@ -104,7 +104,7 @@ export function renderInputsScreen(view: InputsScreen, keep: KeepOpening): strin
   // each script is a call, so one following another would be taken to call its result: `;` ends each (#275)
   const script = [INPUTS_SCRIPT, ...(setup?.kind === 'steps' && setup.step === 'check' ? [CHECK_SCRIPT] : []), ...(picker?.scripts ?? [])].join(';')
   const closed = setup?.kind === 'summary' ? setupSummaryHtml(setup) : setup?.kind === 'skipped' ? setupSkippedHtml() : setup === undefined ? noSetupHtml() : ''
-  return htmlPage('/inputs', header, closed + sections.map((section, index) => section(index + 1)).join('\n'), script)
+  return htmlPage('/inputs', header, closed + sections.map((section, index) => section(index + 1)).join('\n'), script, sidebar)
 }
 
 /**

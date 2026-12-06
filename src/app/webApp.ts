@@ -1,6 +1,6 @@
 import type { Storage } from '../storage/storage.js'
 import { escapeHtml } from './html.js'
-import { openForecasting, type Clock, type Forecasting } from '../forecast/index.js'
+import { openForecasting, type Clock, type CostingPort, type Forecasting } from '../forecast/index.js'
 import { systemClock, type Request } from './appContext.js'
 import { route } from './routes.js'
 
@@ -22,6 +22,8 @@ export interface WebApp {
 export interface WebAppOptions {
   /** On first open, when it is empty, the default team is added to it. */
   storage: Storage
+  /** What the forecast costs with, unless built without cost (`--no-cost`): then no screen shows cost. */
+  costing?: CostingPort
   /** The UTC instant now, and the EM's time zone, which today is the date in; the browser's clock unless given. */
   clock?: Clock
 }
@@ -50,7 +52,8 @@ function failed(request: Request, error: unknown): Page {
 export function openWebApp(options: WebAppOptions): WebApp {
   let opened: { forecasting: Forecasting } | { error: unknown }
   try {
-    opened = { forecasting: openForecasting({ storage: options.storage, clock: options.clock ?? systemClock() }) }
+    const { storage, costing, clock = systemClock() } = options
+    opened = { forecasting: openForecasting({ storage, clock, ...(costing && { costing }) }) }
   } catch (error) {
     opened = { error }
   }

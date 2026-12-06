@@ -1,7 +1,8 @@
 // The web build (#114): the whole app in one self-contained HTML file, fonts included, shared by sending the file
 // (#57). Run with `npm run build:web`, which builds the app first; the file lands at dist/web/forecaster.html.
 // The page is the Milestone forecast screen in its empty state, as a first open shows it, with the app's script
-// inline at the end: once it runs, it shows the screen and data the EM's browser has kept.
+// inline at the end: once it runs, it shows the screen and data the EM's browser has kept. `npm run build:web --
+// --no-cost` builds it without cost: no Agent setups, and no cost code in the file.
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -20,17 +21,23 @@ const { FEEDBACK_REPO }: typeof import('../src/app/feedbackRepo.js') = await imp
  * the faces it read. `src/forecast/lib/appVersion.ts` imports `package.json`, which the page is shared without (#57): the
  * bundle gets its version alone, none of its scripts or dependencies. `src/app/feedbackRepo.ts` records no repo, which
  * `npm run build` records in dist/ alone (#370): the bundle gets `feedbackRepo`, the one recorded unless told another.
+ * Without `cost`, `src/app/costing.ts`, app/'s one importer of cost/, opens no costing, and the Agent setups screen,
+ * which only a costing reaches, draws nothing: the bundle holds no cost code.
  */
-function inline(feedbackRepo: string | undefined): Plugin {
+function inline(feedbackRepo: string | undefined, cost: boolean): Plugin {
   const inlined: Record<string, string> = {
     [fileURLToPath(new URL('../src/app/fonts.js', import.meta.url))]: `export const FONT_FACES = ${JSON.stringify(FONT_FACES)}`,
     [fileURLToPath(new URL('../package.json', import.meta.url))]: `export default { version: ${JSON.stringify(APP_VERSION)} }`,
     [fileURLToPath(new URL('../src/app/feedbackRepo.js', import.meta.url))]: `export const FEEDBACK_REPO = ${JSON.stringify(feedbackRepo)}`,
+    ...(!cost && {
+      [fileURLToPath(new URL('../src/app/costing.js', import.meta.url))]: 'export const openAppCosting = () => undefined',
+      [fileURLToPath(new URL('../src/app/agentSetupsScreen.js', import.meta.url))]: "export const renderAgentSetupsScreen = () => ''",
+    }),
   }
   return {
     name: 'inline',
     setup(build) {
-      build.onResolve({ filter: /\/(fonts\.js|feedbackRepo\.js|package\.json)$/ }, (args) => {
+      build.onResolve({ filter: /\/(fonts\.js|feedbackRepo\.js|costing\.js|agentSetupsScreen\.js|package\.json)$/ }, (args) => {
         const file = resolve(args.resolveDir, args.path)
         return file in inlined ? { path: file, namespace: 'inline' } : undefined
       })
@@ -43,13 +50,13 @@ function inline(feedbackRepo: string | undefined): Plugin {
 }
 
 /**
- * The web build's page, sending Feedback to `feedbackRepo`, or with no Send feedback link for none (#371). The first
- * page is rendered from a bundle of the app made as the page's script is, so it carries the same repo as the screens
- * the script goes on to show.
+ * The web build's page, sending Feedback to `feedbackRepo`, or with no Send feedback link for none (#371), and costing
+ * unless `cost` is false. The first page is rendered from a bundle of the app made as the page's script is, so it
+ * carries the same repo, and the same sidebar, as the screens the script goes on to show.
  */
-export async function webPage(feedbackRepo: string | undefined): Promise<string> {
+export async function webPage(feedbackRepo: string | undefined, { cost = true }: { cost?: boolean } = {}): Promise<string> {
   const options = {
-    plugins: [inline(feedbackRepo)],
+    plugins: [inline(feedbackRepo, cost)],
     absWorkingDir: root,
     bundle: true,
     target: 'es2022',
@@ -61,7 +68,13 @@ export async function webPage(feedbackRepo: string | undefined): Promise<string>
     build({
       ...options,
       stdin: {
-        contents: "export { openWebApp } from './src/app/webApp.ts'\nexport { openWebStorage } from './src/storage/webStorage.ts'",
+        contents: [
+          "export { openWebApp } from './src/app/webApp.ts'",
+          "export { openWebStorage } from './src/storage/webStorage.ts'",
+          // `.js`, as the page script imports it, so a build without cost swaps it here too
+          "export { openAppCosting } from './src/app/costing.js'",
+          "export { systemClock } from './src/app/appContext.ts'",
+        ].join('\n'),
         resolveDir: root,
         loader: 'ts',
       },
@@ -72,15 +85,22 @@ export async function webPage(feedbackRepo: string | undefined): Promise<string>
   const script = browser.outputFiles[0]!.text
   if (script.includes('</script')) throw new Error('The bundled script would close its <script> tag early.')
 
-  const { openWebApp, openWebStorage }: typeof import('../src/app/webApp.js') & typeof import('../src/storage/webStorage.js') = await import(
+  type Renderer = typeof import('../src/app/webApp.js') &
+    typeof import('../src/storage/webStorage.js') &
+    typeof import('../src/app/costing.js') &
+    typeof import('../src/app/appContext.js')
+  const { openWebApp, openWebStorage, openAppCosting, systemClock }: Renderer = await import(
     `data:text/javascript;base64,${Buffer.from(renderer.outputFiles[0]!.text).toString('base64')}`
   )
-  const firstOpen = await openWebApp({ storage: openWebStorage(undefined) }).show({ method: 'GET', path: '/' })
+  const storage = openWebStorage(undefined)
+  // the first page fetches nothing: an empty storage has no setup to price
+  const costing = openAppCosting(storage, () => Promise.reject(new Error('The first page fetches nothing.')), systemClock())
+  const firstOpen = await openWebApp({ storage, ...(costing && { costing }) }).show({ method: 'GET', path: '/' })
   return firstOpen.html.replace('</body>', () => `<script>${script}</script>\n</body>`)
 }
 
 if (import.meta.main) {
-  const page = await webPage(FEEDBACK_REPO)
+  const page = await webPage(FEEDBACK_REPO, { cost: !process.argv.includes('--no-cost') })
   mkdirSync(new URL('.', out), { recursive: true })
   writeFileSync(out, page)
   console.log(`Wrote ${fileURLToPath(out)} (${Math.round(page.length / 1024)} KB)`)

@@ -1,6 +1,6 @@
 # Cost forecasting
 
-**Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** This is the design of `cost/`, the module the spec adds, and the screens it gives. The terms are in the [glossary](../../GLOSSARY.md#costing-a-milestone). How `cost/` is tested, Seam D, is in [`architecture-test-seams-cost.md`](architecture-test-seams-cost.md).
+**Being built: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** The module's frame is built (#453): the port with `agentSetupsView`, `openCosting`, the models.dev source, the wiring in both builds, leaving cost out, and its dependency rules; the Agent setups screen lists no setups yet. The rest is not built yet. This is the design of `cost/`, the module the spec adds, and the screens it gives. The terms are in the [glossary](../../GLOSSARY.md#costing-a-milestone). How `cost/` is tested, Seam D, is in [`architecture-test-seams-cost.md`](architecture-test-seams-cost.md).
 
 ## A module of its own
 
@@ -15,7 +15,7 @@ Costing is optional: not every team wants it. So everything that knows about cos
 
   The context gives today and, in the local server build, a reader of the tracker's marked comments, which `forecast/` makes through its connection.
 
-- **Wiring.** `openForecasting({ …, costing? })` takes the costing as it takes `connecting`, and `Forecasting.costs` says whether it has one. Only `app/`'s wiring builds one. The local server leaves it out when launched with `FORECASTER_COST=off`, the web build with `npm run build:web -- --no-cost`. Without one, the handle offers no cost views, a cost edit throws, the sidebar has no Agent setups, and the forecast has no cost.
+- **Wiring.** `openForecasting({ …, costing? })` takes the costing as it takes `connecting`, and `Forecasting.costs` says whether it has one. Only `app/`'s wiring builds one, in `app/costing.ts`, the one file of `app/` that imports `cost/`. The local server leaves it out when launched with `FORECASTER_COST=off`, the web build with `npm run build:web -- --no-cost`, which swaps `app/costing.ts` and the Agent setups screen for files holding no cost code. Without one, the handle offers no cost views, a cost edit throws, the sidebar has no Agent setups, and the forecast has no cost.
 - **The engine keeps no cost.** It keeps its trials on request ([`engine.md`](engine.md#kept-trials)), and `cost/` draws over them, so the engine's stored shapes and version don't change.
 - **The ledger.** A logged forecast's cost is `cost/`'s own versioned JSON (`costLog`), kept beside the case as text ([`forecast-model-ledger.md`](forecast-model-ledger.md)).
 
