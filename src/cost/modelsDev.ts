@@ -41,9 +41,10 @@ function catalogueOf(body: unknown): CatalogueRead {
 }
 
 function pricesOf(cost: unknown): Record<TokenKind, number | undefined> {
-  const price = (kind: TokenKind): number | undefined => {
-    const value = isRecord(cost) ? cost[PRICE_FIELDS[kind]] : undefined
+  const price = (field: string): number | undefined => {
+    const value = isRecord(cost) ? cost[field] : undefined
     return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
   }
-  return { input: price('input'), output: price('output'), cacheWrite: price('cacheWrite'), cacheRead: price('cacheRead') }
+  // Object.fromEntries can't know its keys are each kind once, so the cast says so
+  return Object.fromEntries(Object.entries(PRICE_FIELDS).map(([kind, field]) => [kind, price(field)])) as Record<TokenKind, number | undefined>
 }

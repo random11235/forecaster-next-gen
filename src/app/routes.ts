@@ -2,7 +2,7 @@ import { choiceKindOf } from '../model/choice.js'
 import type { Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
 import { CONNECT_FORMS } from './connectSection.js'
 import { renderAgentSetupsScreen } from './agentSetupsScreen.js'
-import type { Sidebar } from './html.js'
+import { AGENT_SETUPS_PATH, type Sidebar } from './html.js'
 import { renderHowItWorksScreen } from './howItWorksScreen.js'
 import { INPUTS_FORMS, PACE_TRACKER_PATH, renderInputsScreen, SKIP_FORMS } from './inputsScreen.js'
 import { CAPACITY_OPEN, CAPACITY_OPEN_PATH, FORECAST_FORMS, renderMilestoneForecastScreen } from './milestoneForecastScreen.js'
@@ -51,9 +51,6 @@ export async function route(request: Request, forecasting: Forecasting): Promise
   const outcome = await forecasting.submit(posted, { ...opening, inPlace: request.saveInPlace === true })
   return outcomeReply(request, outcome, { capacityOpen: opening.capacityOpen === true, sidebar })
 }
-
-/** Where the Agent setups screen is served, where the handle costs. */
-const AGENT_SETUPS_PATH = '/agent-setups'
 
 /** How the Inputs screen, or the Milestone forecast screen, opens, as its URL asks. */
 function openingOf(searchParams: URLSearchParams): InputsOpening {

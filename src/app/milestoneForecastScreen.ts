@@ -11,7 +11,7 @@ import {
   type PatternAction,
   type PeriodName,
 } from '../forecast/index.js'
-import { escapeHtml, formatDate, htmlPage, percentText, WITHOUT_COST, type PageHeader, type Sidebar } from './html.js'
+import { escapeHtml, formatDate, htmlPage, percentText, type PageHeader, type Sidebar } from './html.js'
 import { INPUT_LABELS } from './inputsScreen.js'
 import { renderPaceTrend } from './paceTrendGraph.js'
 import { capacitySentence, renderCapacity } from './lib/capacitySection.js'
@@ -62,17 +62,16 @@ const FORECAST_SCRIPT = `
 `
 
 /** The Milestone forecast screen (EM home): the milestone's forecast from its start date, what to fix, or its empty state. */
-export function renderMilestoneForecastScreen(view: MilestoneForecastView, sidebar: Sidebar = WITHOUT_COST): string {
+export function renderMilestoneForecastScreen(view: MilestoneForecastView, sidebar: Sidebar): string {
   switch (view.kind) {
     case 'empty':
-      return htmlPage('/', EMPTY_STATE_HEADER, '', undefined, sidebar)
+      return htmlPage('/', EMPTY_STATE_HEADER, '', { sidebar })
     case 'problems':
       return htmlPage(
         '/',
         problemsHeader(view.name, view.problems.length),
         `${renderNotes('What to fix', view.problems)}${renderPaceApplied(view.paceApplied, '    ')}${renderRefusal(view.paceActionRefusal, '    ')}`,
-        undefined,
-        sidebar,
+        { sidebar },
       )
     case 'forecast':
       return htmlPage(
@@ -83,8 +82,7 @@ export function renderMilestoneForecastScreen(view: MilestoneForecastView, sideb
       <div class="forecast-main">${renderForecast(view)}
       </div>${renderPaceSide(view)}
     </div>`,
-        FORECAST_SCRIPT,
-        sidebar,
+        { sidebar, script: FORECAST_SCRIPT },
       )
   }
 }

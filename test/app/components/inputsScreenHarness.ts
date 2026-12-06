@@ -15,7 +15,7 @@ export const WEEKS = ['2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12', '2
 export const TICKETS = [...open(34), ...finishedInWeeks(WEEKS, [5, 6, 4, 7, 5, 6, 8])]
 
 /** The screen as `renderInputsScreen` draws `view`, its candidates' opening, if it has one, kept as `opening-1`. */
-export const drawn = (view: InputsScreen) => render(renderInputsScreen(view, () => 'opening-1'))
+export const drawn = (view: InputsScreen) => render(renderInputsScreen(view, () => 'opening-1', { agentSetups: false }))
 export const screen = async (team: Forecasting, opening?: InputsOpening) => drawn(await team.inputsScreen(opening))
 export const section = (page: ReturnType<typeof render>, name: string) => byRole(page, 'region', { name })
 /** What `form` posts, with nothing for the EM to type: where to, and its hidden fields; failing if it has a field to type. */

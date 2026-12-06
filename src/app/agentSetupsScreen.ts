@@ -1,17 +1,17 @@
 import type { AgentSetupsView } from '../forecast/index.js'
-import { escapeHtml, htmlPage, type PageHeader } from './html.js'
+import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from './html.js'
 
 /** The Agent setups screen: the team's agent setups, or, until the EM adds one, its empty state. */
 export function renderAgentSetupsScreen(view: AgentSetupsView): string {
-  const sidebar = { agentSetups: true }
-  if (view.setups.length === 0) return htmlPage('/agent-setups', EMPTY_STATE_HEADER, '', undefined, sidebar)
+  const shell = { sidebar: { agentSetups: true } }
+  if (view.setups.length === 0) return htmlPage(AGENT_SETUPS_PATH, EMPTY_STATE_HEADER, '', shell)
   const setups = view.setups.map(({ name }) => `        <li>${escapeHtml(name)}</li>`).join('\n')
   const list = `    <section aria-label="Agent setups">
       <ul class="agent-setups">
 ${setups}
       </ul>
     </section>`
-  return htmlPage('/agent-setups', HEADER, list, undefined, sidebar)
+  return htmlPage(AGENT_SETUPS_PATH, HEADER, list, shell)
 }
 
 const HEADER: PageHeader = {

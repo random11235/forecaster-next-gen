@@ -17,7 +17,7 @@ export interface CannedPrices extends PriceSource {
 /** The costing itself, and what the test arranges and moves it with. */
 export interface CostingForTest extends Costing {
   prices: CannedPrices
-  /** What the team's handle calls the costing with: today, the clock's date. */
+  /** What the team's handle calls the costing with: today, the clock's date in UTC, the zone the test's clock is in. */
   readonly context: CostContext
   /** Moves the clock to `now`. */
   at(now: string): void

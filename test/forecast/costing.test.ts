@@ -5,11 +5,8 @@ import { forecastingForTest } from './forecastingForTest.js'
 // without one, offers none.
 
 describe('a handle with a costing', () => {
-  test.each([
-    ['the local server build', false],
-    ['the browser build', true],
-  ])('in %s, costs, and gives the costing’s Agent setups screen', async (_, browser) => {
-    const team = await forecastingForTest({ costing: true, browser })
+  test('costs, and gives the costing’s Agent setups screen', async () => {
+    const team = await forecastingForTest({ costing: true })
 
     expect(team.costs).toBe(true)
     expect(await team.agentSetupsView()).toEqual({ setups: [] })

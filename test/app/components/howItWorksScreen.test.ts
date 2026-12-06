@@ -14,7 +14,7 @@ describe('the How it works screen', () => {
   let page: ReturnType<typeof render>
   beforeAll(async () => {
     view = await (await forecastingForTest()).howItWorksView()
-    page = render(renderHowItWorksScreen(view))
+    page = render(renderHowItWorksScreen(view, { agentSetups: false }))
   })
 
   test('headed by the example, in three numbered parts', () => {

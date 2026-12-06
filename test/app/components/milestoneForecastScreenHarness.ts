@@ -9,7 +9,7 @@ import { byRole, render } from '../dom.js'
 // figures a view gives as the screen says them, and the milestone they enter as Seam B's tests do
 // (test/forecast/forecastViewScenario.ts).
 
-export const drawn = (view: MilestoneForecastView) => render(renderMilestoneForecastScreen(view))
+export const drawn = (view: MilestoneForecastView) => render(renderMilestoneForecastScreen(view, { agentSetups: false }))
 export const finishGraph = (view: MilestoneForecastView) => byRole(drawn(view), 'figure', { name: /^When the simulations finish/ })
 
 type Forecast = Extract<MilestoneForecastView, { kind: 'forecast' }>
