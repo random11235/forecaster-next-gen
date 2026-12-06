@@ -117,8 +117,10 @@ export function costForecast(
     const draw: MeteredDraw = { billing: 'metered', seed, percentiles: [...percentiles], ...meteredRates }
     const { shown, perTrial } = meteredCost(draw, trials, draws)
     const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
-    // the milestone's finished tickets only where it is connected, its read whole and reaching the start date
-    const spent = finished && spentSoFar(finished, measuredById(storage.usageRecords(teamId), costed), rates.prices, perTrial, percentiles)
+    // the milestone's finished tickets only where it is connected, its read whole and reaching the start date; none
+    // without finished tickets
+    const spent =
+      finished && finished.length > 0 && spentSoFar(finished, measuredById(storage.usageRecords(teamId), costed), rates.prices, perTrial, percentiles)
     return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, ...(spent && { spent }), others }, ...warned, log: JSON.stringify(log) }
   }
   const draw: SubscriptionDraw = { billing: 'subscription', seats: rates.seats, fee: rates.fee, ...periods, percentiles: [...percentiles] }
@@ -272,11 +274,11 @@ function spentSoFar(
   percentiles: readonly number[],
 ): MeteredSpent {
   const recorded = new Map(measured.map(({ id, tokens }) => [id, tokens]))
-  const own = finished.flatMap(({ id }) => recorded.get(id) ?? [])
-  const priced = own.reduce((total, tokens) => total + sum(billedByKind(prices, tokens)), 0)
-  const estimated = finished.length - own.length
-  const costs = percentiles.map((percent) => ({ percent, dollars: priced + (estimated === 0 ? 0 : estimated * nearestRank(perTrial, percent)) }))
-  return { costs, finished: finished.length, measured: own.length }
+  const measuredTokens = finished.flatMap(({ id }) => recorded.get(id) ?? [])
+  const priced = measuredTokens.reduce((total, tokens) => total + sum(billedByKind(prices, tokens)), 0)
+  const estimated = finished.length - measuredTokens.length
+  const costs = percentiles.map((percent) => ({ percent, dollars: priced + estimated * nearestRank(perTrial, percent) }))
+  return { costs, finished: finished.length, measured: measuredTokens.length }
 }
 
 /** What a metered cost shows, besides the setup, the others and spent so far. */

@@ -333,7 +333,7 @@ export interface MeteredBreakdown {
   perTicket: { typical: number; low: number; high: number }
   /** Usage per ticket measured: from how many tickets; none where typed. */
   measured?: { tickets: number }
-  /** What the milestone's finished tickets have cost so far, estimated; none where the forecast is given no finished tickets. */
+  /** What the milestone's finished tickets have cost so far, estimated; none where the forecast is given no finished tickets, or none are finished yet. */
   spent?: MeteredSpent
 }
 

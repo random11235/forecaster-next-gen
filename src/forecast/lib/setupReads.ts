@@ -2,7 +2,7 @@ import type { FailedRead, FailedReads, ReadFailures } from '../../model/readFail
 import type { SavedRead } from '../../model/savedRead.js'
 import type { SetupStorage } from '../../storage/storage.js'
 import { teamConnection, withTeamQueries } from './connection.js'
-import { milestoneReachFor, paceReachFor, readQuery, type QueryRead } from './queryRead.js'
+import { paceReachFor, queryReachesFor, readQuery, type QueryRead } from './queryRead.js'
 import type { StepReading } from './queryStep.js'
 import { rejectionOf } from './readSaid.js'
 import { chipsShow } from './stepQueryEdit.js'
@@ -80,7 +80,7 @@ export type ReadAgainSubmitted = { kind: 'read' | 'unchanged' | 'failed' }
 
 /**
  * Seam B: reads the milestone query again, and comparable work's when it has one, as at `readAt`, as far back as the
- * milestone's inputs and comparable work's read need (`paceReachFor`), and with a costing, the milestone query's from its start date (`milestoneReachFor`); values following the tracker take each new read, typed ones stay as
+ * milestone's inputs and comparable work's read need (`paceReachFor`), and with a costing, the milestone query's from its start date (`queryReachesFor`); values following the tracker take each new read, typed ones stay as
  * typed. Each of several picks is read at Check alone (`readPicks`), so its count is from then, its read now older
  * than its query's. Read only once setup is closed done, never while its steps are open, as the summary is shown only
  * then. A read that fails saves nothing, so its saved read stays in use, and why is kept, so the summary says it until
@@ -98,11 +98,7 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
     return (keepFailed(reading.setup, teamId, { whole: { failure: 'keychainFailed', at: readAt }, queries: {} }), { kind: 'failed' })
   const saved = withTeamQueries(reading, 'saved')
   const { milestoneQueries, reads } = saved
-  const inputs = reading.milestoneInputs.milestoneInputs(teamId)
-  const reach = {
-    milestoneQuery: milestoneReachFor(saved, teamId, readAt, inputs, reading.reachesStart === true),
-    comparableWork: paceReachFor(saved, teamId, readAt, inputs),
-  }
+  const reach = queryReachesFor(saved, teamId, readAt, reading.milestoneInputs.milestoneInputs(teamId), reading)
   // a read made forgets why the last one failed; one failing whole stops there, the queries left as they were
   const queries: Record<string, FailedRead | undefined> = {}
   for (const stepQuery of [MILESTONE_QUERY, COMPARABLE_WORK]) {

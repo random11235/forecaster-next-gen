@@ -116,7 +116,7 @@ function renderSubscription({ seats, fee, feeAsOf, months, spent }: Subscription
  * finished tickets, and how many of them are measured; nothing where the costing gives none.
  */
 function renderMeteredSpent({ spent, others }: Costed & MeteredBreakdown): string {
-  const at = spent?.costs.find(({ percent }) => percent === others.percent) ?? spent?.costs.at(-1)
+  const at = spent?.costs.find(({ percent }) => percent === others.percent)
   if (!spent || !at) return ''
   const tickets = `${spent.finished} finished ${spent.finished === 1 ? 'ticket' : 'tickets'}`
   return `

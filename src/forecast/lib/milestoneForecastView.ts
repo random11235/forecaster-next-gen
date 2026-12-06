@@ -233,7 +233,10 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
  * the milestone's tickets finished since its start date, where it is connected; the result is the same either way, as
  * cost draws on a stream of its own.
  */
-async function costedRun({ costing, teamId, at, tracker }: TeamContext, simulationCase: SimulationCase): Promise<{ result: ForecastResult; cost?: CostForecast }> {
+async function costedRun(
+  { costing, teamId, at, tracker }: TeamContext,
+  simulationCase: SimulationCase,
+): Promise<{ result: ForecastResult; cost?: CostForecast }> {
   if (!costing) return { result: simulateCase(simulationCase) }
   const { result, trials } = simulateCase(simulationCase, { keepTrials: true })
   const { seed, startDate, periodDays, maxPeriods, percentiles } = simulationCase

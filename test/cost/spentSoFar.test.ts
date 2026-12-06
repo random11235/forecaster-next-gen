@@ -122,10 +122,10 @@ describe('a metered setup’s spent so far', () => {
     expect(spent).toMatchObject({ measured: 1, costs: [{ dollars: 4 }, { dollars: 4 }, { dollars: 4 }] })
   })
 
-  test('is $0 with no tickets finished yet', async () => {
+  test('is none with no tickets finished yet', async () => {
     const costing = await costedWith(inputs(1_000_000))
 
-    expect((await shown(costing, [])).spent).toEqual({ finished: 0, measured: 0, costs: [50, 85, 95].map((percent) => ({ percent, dollars: 0 })) })
+    expect((await shown(costing, [])).spent).toBeUndefined()
   })
 
   test('is none for a milestone that isn’t connected, which gives no finished tickets', async () => {

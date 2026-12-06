@@ -1,6 +1,6 @@
 import type { FinishedTicket } from '../costingPort.js'
 import { calendarDayIn } from './pace.js'
-import { completeRead, startReach } from './queryRead.js'
+import { completeRead, reachesFurther, startReach } from './queryRead.js'
 import type { TrackerReads } from './trackerReads.js'
 
 /**
@@ -14,7 +14,7 @@ export function finishedSinceStart(tracker: TrackerReads | undefined, teamId: st
   const { milestoneQueries, reads } = tracker.queries.teamQueries('saved')
   const query = milestoneQueries.milestoneQuery(teamId)?.query
   const read = query ? completeRead(reads.savedRead({ teamId, query })) : undefined
-  if (!read || Date.parse(read.finishedSince) > Date.parse(startReach(startDate))) return undefined
+  if (!read || reachesFurther(startReach(startDate), read.finishedSince)) return undefined
   const dayOf = calendarDayIn(tracker.timeZone)
   // ISO calendar dates order as strings do
   return read.tickets.flatMap(({ id, finishedAt }) => (finishedAt !== undefined && dayOf(finishedAt) >= startDate ? [{ id, finishedAt }] : []))

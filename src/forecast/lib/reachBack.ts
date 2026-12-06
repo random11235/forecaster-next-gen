@@ -1,15 +1,15 @@
 import type { MilestoneInputs } from '../../model/milestoneInputs.js'
 import type { TeamQueries } from '../../storage/storage.js'
 import { teamConnection, withTeamQueries } from './connection.js'
-import { finishedSinceFor, milestoneReachFor, paceReachFor, readQuery } from './queryRead.js'
+import { finishedSinceFor, queryReachesFor, reachesFurther, readQuery, type QueryReaches } from './queryRead.js'
 import type { StepReading } from './queryStep.js'
 
 // Reading the pace's queries again, further back, where a change to the milestone's inputs needs their reads to reach further.
 
 /**
  * Reads the pace's queries again, as at `readAt`, the milestone query and comparable work's, where their reads reach
- * less far back than the milestone's `inputs` need (`paceReachFor`; with a costing, the milestone query's from its start
- * date, `milestoneReachFor`), as after a skip, a longer cadence or comparable
+ * less far back than the milestone's `inputs` need (`queryReachesFor`; with a costing, the milestone query's from its start
+ * date), as after a skip, a longer cadence or comparable
  * work's read ending before the reach from `readAt` (#424): the
  * saved ones, into what's saved; then the steps' (`current`) whose reads still fall short, which while setup is open
  * are the draft's own, into it. A read that fails leaves the last one in use, and a query the saved pass failed to read
@@ -26,11 +26,10 @@ export async function reachBack(
   const saved = withTeamQueries(reading, 'saved')
   const current = withTeamQueries(reading, 'current')
   const fromToday = finishedSinceFor(readAt, inputs)
-  const short = (queries: TeamQueries): Short[] => {
-    const pace = paceReachFor(queries, teamId, readAt, inputs)
-    if (ended && pace === fromToday) return []
+  const short = (queries: TeamQueries): ShortRead[] => {
     // with a costing, the milestone query reaches its start date too, for spent so far
-    return shortOf(queries, teamId, { milestone: milestoneReachFor(queries, teamId, readAt, inputs, reading.reachesStart === true), pace })
+    const reaches = queryReachesFor(queries, teamId, readAt, inputs, reading)
+    return ended && reaches.comparableWork === fromToday ? [] : shortOf(queries, teamId, reaches)
   }
   if (short(saved).length === 0 && short(current).length === 0) return
   const connected = await teamConnection(reading, teamId)
@@ -44,20 +43,17 @@ export async function reachBack(
 }
 
 /** A query whose read falls short, and how far back it is to be read. */
-type Short = { query: string; finishedSince: string }
+type ShortRead = { query: string; finishedSince: string }
 
-/**
- * The team's queries in `queries` whose reads reach less far back than they need, or that have none: the milestone
- * query's `milestone`, comparable work's `pace`.
- */
-function shortOf({ milestoneQueries, reads }: TeamQueries, teamId: string, reach: { milestone: string; pace: string }): Short[] {
+/** The team's queries in `queries` whose reads reach less far back than `reaches` says each needs, or that have none. */
+function shortOf({ milestoneQueries, reads }: TeamQueries, teamId: string, reaches: QueryReaches): ShortRead[] {
   const wanted = [
-    { query: milestoneQueries.milestoneQuery(teamId)?.query, finishedSince: reach.milestone },
-    { query: milestoneQueries.comparableWorkQuery(teamId)?.query, finishedSince: reach.pace },
+    { query: milestoneQueries.milestoneQuery(teamId)?.query, finishedSince: reaches.milestoneQuery },
+    { query: milestoneQueries.comparableWorkQuery(teamId)?.query, finishedSince: reaches.comparableWork },
   ]
-  return wanted.filter((each): each is Short => {
+  return wanted.filter((each): each is ShortRead => {
     if (!each.query) return false
     const read = reads.savedRead({ teamId, query: each.query })
-    return read === undefined || Date.parse(read.finishedSince) > Date.parse(each.finishedSince)
+    return read === undefined || reachesFurther(each.finishedSince, read.finishedSince)
   })
 }

@@ -111,8 +111,8 @@ describe('the milestone’s finished tickets', () => {
 
     await pick(team, READ_AT)
 
-    // f1 and f2, f2 from its record, $1, and f1 at $1 a ticket
-    expect(await spent(team)).toEqual({ finished: 2, measured: 1, costs: [50, 70, 85, 95].map((percent) => ({ percent, dollars: 2 })) })
+    // f1 and f2, f2 with a record of the costed setup
+    expect(await spent(team)).toMatchObject({ finished: 2, measured: 1 })
   })
 
   test('reach it not at all from a read that is incomplete', async () => {

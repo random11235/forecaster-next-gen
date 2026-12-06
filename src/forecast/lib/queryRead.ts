@@ -45,22 +45,28 @@ export function paceReachFor(
   return finishedSinceFor(last !== undefined && inputs && endsBefore(last, readAt, inputs) ? last : readAt, inputs)
 }
 
+/** How far back each of the team's queries is read, by which it is: the milestone query's, comparable work's. */
+export type QueryReaches = Record<'milestoneQuery' | 'comparableWork', string>
+
 /**
- * How far back the milestone query is read, as at `readAt`: as the pace needs (`paceReachFor`), or, where the read
- * reaches its start date (`toStart`, with a costing, for spent so far), from the start date (`startReach`) when that is
- * earlier.
+ * How far back each of the team's queries is read, as at `readAt`: both as the pace needs (`paceReachFor`); the
+ * milestone query's, where its read reaches its start date (`reachesStart`, with a costing, for spent so far), from the
+ * start date (`startReach`) when that is earlier. Every read of the milestone query or comparable work's reaches as this says.
  */
-export function milestoneReachFor(
+export function queryReachesFor(
   queries: TeamQueries,
   teamId: string,
   readAt: string,
   inputs: Pick<MilestoneInputs, 'cadenceDays' | 'paceWindow' | 'startDate'> | undefined,
-  toStart: boolean,
-): string {
+  { reachesStart = false }: { reachesStart?: boolean | undefined },
+): QueryReaches {
   const pace = paceReachFor(queries, teamId, readAt, inputs)
-  const start = toStart && inputs?.startDate !== undefined ? startReach(inputs.startDate) : undefined
-  return start !== undefined && Date.parse(start) < Date.parse(pace) ? start : pace
+  const start = reachesStart && inputs?.startDate !== undefined ? startReach(inputs.startDate) : undefined
+  return { milestoneQuery: start !== undefined && reachesFurther(start, pace) ? start : pace, comparableWork: pace }
 }
+
+/** Whether a read from `finishedSince` reaches further back than one from `than`. */
+export const reachesFurther = (finishedSince: string, than: string): boolean => Date.parse(finishedSince) < Date.parse(than)
 
 /**
  * The UTC instant a read reaching the start date `startDate` reads from: midnight UTC the day before, so a ticket

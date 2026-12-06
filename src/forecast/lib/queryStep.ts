@@ -3,7 +3,7 @@ import type { Storage, TeamQueries } from '../../storage/storage.js'
 import { narrowedToAFew, openCandidates, type CandidateOpening, type Candidates } from './candidates.js'
 import { comparableWorkPace, type ComparableWorkPace } from './comparableWorkPace.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
-import { milestoneReachFor, paceReachFor, readQuery, type QueryRead } from './queryRead.js'
+import { paceReachFor, queryReachesFor, readQuery, type QueryRead } from './queryRead.js'
 import { MILESTONE_QUERY, type QueryName, type StepQuery } from './stepQuery.js'
 import type { ReadClock } from './pace.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
@@ -143,7 +143,7 @@ export interface QueryStepOpening {
 /**
  * What a query step reads with, in the local server build: what it connects with, and the milestone's inputs, whose
  * cadence and skipped periods set how far back a read reaches (`finishedSinceFor`), and, with a costing
- * (`reachesStart`), whose start date the milestone query's read reaches back to, for spent so far (`milestoneReachFor`).
+ * (`reachesStart`), whose start date the milestone query's read reaches back to, for spent so far (`queryReachesFor`).
  */
 export interface StepReading extends Connecting {
   milestoneInputs: Pick<Storage, 'milestoneInputs'>
@@ -329,10 +329,7 @@ export async function changeStepQuery(
     return { kind: 'saved' }
   }
   const inputs = connecting.milestoneInputs.milestoneInputs(teamId)
-  const finishedSince =
-    stepQuery.kind === 'milestoneQuery'
-      ? milestoneReachFor(connecting, teamId, readAt, inputs, connecting.reachesStart === true)
-      : paceReachFor(connecting, teamId, readAt, inputs)
+  const finishedSince = queryReachesFor(connecting, teamId, readAt, inputs, connecting)[stepQuery.kind]
   const read = await readQuery(connector, connecting.reads, { teamId, query: after.query, finishedSince, readAt })
   const rejection = read.ok ? undefined : rejectionOf(connection, read)
   if (rejection) return { kind: 'refused', query: after.query, refusal: rejection, ...(edit.kind !== 'editQuery' && { fromPicks: true as const }) }
