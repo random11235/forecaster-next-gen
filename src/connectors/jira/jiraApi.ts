@@ -101,7 +101,7 @@ function searchFailure(received: Received): FailedCall {
 }
 
 /** A request body's cursor field, for every page but the first. */
-export function cursor(nextPageToken: string | undefined): { nextPageToken?: string } {
+function cursor(nextPageToken: string | undefined): { nextPageToken?: string } {
   return nextPageToken === undefined ? {} : { nextPageToken }
 }
 

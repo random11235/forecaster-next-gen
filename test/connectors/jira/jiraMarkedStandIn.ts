@@ -76,6 +76,14 @@ const ISSUES: StandInIssue[] = [
     comments: [{ body: RECORD, author: 'runner-a' }],
     gone: true,
   },
+  // reopened and finished again, its resolution kept from its first finish: the newest finished, though resolved long ago
+  {
+    id: '20008',
+    resolvedAt: '2026-10-01T10:00:00.000+0000',
+    movedIntoDone: '2026-11-30T10:00:00Z',
+    created: '2026-09-01T10:00:00.000+0000',
+    comments: [{ body: RECORD, author: 'runner-b' }],
+  },
   // made in Done, never moved there: it finished when it was made
   { id: '20007', resolvedAt: '2026-11-05T10:00:00.000+0000', created: '2026-11-05T10:00:00.000+0000', comments: [{ body: RECORD, author: 'runner-a' }] },
 ]
@@ -156,9 +164,9 @@ export const jiraMarked: MarkedSubject = {
     connect(async () => {
       throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })
     }),
-  newestFirst: ['20002', '20005', '20007', '20001'],
+  newestFirst: ['20008', '20002', '20005', '20007', '20001'],
   mentionedOnly: '20003',
   gone: '20006',
   open: '20004',
-  comments: { '20001': [RECORD], '20002': [RECORD, `  ${RECORD}`], '20005': [RECORD], '20007': [RECORD] },
+  comments: { '20008': [RECORD], '20001': [RECORD], '20002': [RECORD, `  ${RECORD}`], '20005': [RECORD], '20007': [RECORD] },
 }
