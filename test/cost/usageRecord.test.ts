@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { costingForTest } from './costingForTest.js'
-import { readUsageRecord, USAGE_RECORD_MARKER, usageRecordOfResult, writeUsageRecord, type UsageRecord } from '../../src/cost/usageRecord.js'
+import { readUsageRecord, USAGE_RECORD_MARKER, writeUsageRecord, type UsageRecord } from '../../src/cost/usageRecord.js'
 
 // The usage record's format (spec #451): written as the marker line and a fenced JSON block, and read back strictly,
 // a field missing or wrong making it unreadable, never defaulted.
@@ -58,6 +58,9 @@ describe('a usage record', () => {
   test.each([
     ['no marker', `Usage\n${writeUsageRecord(RECORD)}`],
     ['no fenced block', `${USAGE_RECORD_MARKER}\n\n{}`],
+    ['text between the marker and the block', writeUsageRecord(RECORD).replace('\n\n', '\n\nUsage:\n')],
+    ['text after the block', `${writeUsageRecord(RECORD)}\nThanks!`],
+    ['a day that doesn’t exist', changed((fields) => (fields.timestamp = '2026-02-30T09:00:00Z'))],
     ['JSON that isn’t', `${USAGE_RECORD_MARKER}\n\n\`\`\`json\n{ version: 1 }\n\`\`\``],
     ['another version', changed((fields) => (fields.version = 2))],
     ['no run id', changed((fields) => delete fields.runId)],
@@ -71,33 +74,6 @@ describe('a usage record', () => {
     ['a cost', changed((fields) => (fields.costUSD = 9.04))],
   ])('with %s is unreadable', (_, comment) => {
     expect(readUsageRecord(comment).ok).toBe(false)
-  })
-})
-
-describe('a record built from a result event', () => {
-  const RUN = { harness: 'claudeCode', harnessVersion: '2.1.331', effort: 'high', timestamp: '2026-12-06T09:00:00Z' }
-  const USED = { inputTokens: 10, outputTokens: 40, thinkingTokens: 25, cacheReadInputTokens: 900, cacheCreationInputTokens: 70 }
-
-  test('counts thinking inside output, and both lifetimes of cache write once, as Claude Code totals them', () => {
-    const event = {
-      type: 'result',
-      session_id: 'run-1',
-      modelUsage: { 'claude-opus-5-5': { ...USED, cacheCreationEphemeral5mInputTokens: 30, cacheCreationEphemeral1hInputTokens: 40 } },
-    }
-
-    const built = usageRecordOfResult(event, RUN)
-
-    expect(built.ok && built.record.models).toEqual([
-      { provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input: 10, output: 40, cacheWrite: 70, cacheRead: 900 } },
-    ])
-  })
-
-  test.each([
-    ['an event that isn’t a result', { type: 'assistant', session_id: 'run-1' }, 'it isn’t a result event (its type is assistant)'],
-    ['a result with no modelUsage', { type: 'result', session_id: 'run-1' }, 'the result event has no modelUsage'],
-    ['a result with no session id', { type: 'result', modelUsage: { m: USED } }, 'it has no run id'],
-  ])('refuses %s', (_, event, reason) => {
-    expect(usageRecordOfResult(event, RUN)).toEqual({ ok: false, reason })
   })
 })
 

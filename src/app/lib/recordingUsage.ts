@@ -12,7 +12,7 @@ export const RECORDING_USAGE_PATH = `${AGENT_SETUPS_PATH}/recording-usage`
 const HEADER: PageHeader = {
   context: 'Agent setups',
   heading: 'Recording usage',
-  lede: 'Each headless Claude Code run can leave what it used on its ticket, as a comment. Once 5 of a setup’s finished tickets have records, Agent setups can measure its usage per ticket from them.',
+  lede: 'Each headless Claude Code run can leave what it used on its ticket, as a comment, so usage per ticket can be measured from the team’s own runs.',
 }
 
 /** The page, for the harness and record `view` gives. */
@@ -27,7 +27,7 @@ export function renderRecordingUsageScreen({ marker, harness, example }: Recordi
       '--ticket',
       'The run’s ticket: on GitHub its number (<code>123</code>, the repo you run it in), <code>owner/repo#123</code> or its URL; on Jira its key (<code>SHOP-123</code>).',
     ],
-    ['--harness', `${code(harness.harness)}, for ${escapeHtml(harness.name)}.`],
+    ['--harness', `${code(harness.harness)}, for ${escapeHtml(harness.name)}, the one harness it records.`],
     ['--harness-version', `The version of ${escapeHtml(harness.name)} the run used, as <code>claude --version</code> gives it. The result doesn’t record it.`],
     ['--effort', `The effort the run used, one of ${efforts}. The result doesn’t record it, and a record counts toward a setup only on its exact effort.`],
     ['--timestamp', 'Optional: when the run was recorded, a UTC instant such as <code>2026-12-06T09:00:00Z</code>; now, unless given.'],
@@ -50,7 +50,7 @@ ${rows}
     </section>
     <section class="recording" aria-labelledby="recording-record">
       <h2 id="recording-record">What it posts</h2>
-      <p>A comment opening with ${code(marker)}, then the run’s tokens of each kind per model, the harness and its version, the effort, the run’s id and when it was recorded. Thinking counts as output, and 5-minute and 1-hour cache writes are summed as cache writes. It holds no cost: tokens are priced when they’re read. The same result gives the same record, and a run is counted once, however often it’s posted.</p>
+      <p>A comment opening with ${code(marker)}, then the run’s tokens of each kind per model, the harness and its version, the effort, the run’s id and when it was recorded. Thinking counts as output, and 5-minute and 1-hour cache writes are summed as cache writes. It holds no cost: tokens are priced when they’re read. The same result, with the same <code>--timestamp</code>, gives the same record, byte for byte, and each record names its run, so a run posted twice can be told apart from two runs.</p>
       <pre aria-label="An example record"><code>${escapeHtml(example)}</code></pre>
     </section>
     <p><a href="${AGENT_SETUPS_PATH}">Back to Agent setups</a></p>

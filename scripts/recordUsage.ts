@@ -139,7 +139,7 @@ async function postOnGithub(issue: readonly string[], comment: string, io: Recor
 async function postOnJira(key: string, comment: string, io: RecorderIo): Promise<Recorded | undefined> {
   const [site, email, token] = [io.env[JIRA_ENV.site], io.env[JIRA_ENV.email], io.env[JIRA_ENV.token]]
   if (!site || !email || !token) return refused(`Not posted: set ${Object.values(JIRA_ENV).join(', ')} to post on Jira.`)
-  const base = (site.startsWith('https://') ? site : `https://${site}`).replace(/\/+$/, '')
+  const base = (/^https?:\/\//.test(site) ? site : `https://${site}`).replace(/\/+$/, '')
   const url = `${base}/rest/api/2/issue/${encodeURIComponent(key)}/comment`
   const headers = { authorization: `Basic ${btoa(`${email}:${token}`)}`, accept: 'application/json', 'content-type': 'application/json' }
   let response: Response

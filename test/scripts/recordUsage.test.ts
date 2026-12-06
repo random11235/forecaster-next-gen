@@ -83,6 +83,7 @@ describe('it refuses, posting nothing', () => {
     ['nothing on stdin', '', LABELS, 'Not recorded: nothing came on stdin.'],
     ['no effort', ONE_MODEL, LABELS.slice(0, 4), 'Give --effort.'],
     ['an effort Claude Code hasn’t', ONE_MODEL, [...LABELS.slice(0, 4), '--effort', 'minimal'], 'Not recorded: its effort isn’t one of Claude Code’s'],
+    ['a harness other than Claude Code', ONE_MODEL, ['--harness', 'codex', '--harness-version', '1', '--effort', 'high'], 'Claude Code runs only'],
     ['no ticket, unprinted', ONE_MODEL, LABELS, 'Give the ticket to post on'],
     ['a ticket on neither tracker', ONE_MODEL, ['--ticket', 'issue twelve', ...LABELS], 'isn’t a GitHub issue'],
   ])('%s', async (_, stdin, args, said) => {

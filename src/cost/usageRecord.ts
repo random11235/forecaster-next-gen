@@ -71,9 +71,12 @@ export function writeUsageRecord(record: UsageRecord): string {
 export function readUsageRecord(comment: string): UsageRecordRead {
   const lines = comment.replace(/\r\n/g, '\n').trim().split('\n')
   if (lines[0]?.trim() !== USAGE_RECORD_MARKER) return refused(`it doesn't open with “${USAGE_RECORD_MARKER}”`)
-  const open = lines.findIndex((line) => /^```json\s*$/.test(line))
-  const close = open < 0 ? -1 : lines.findIndex((line, index) => index > open && /^```\s*$/.test(line))
-  if (close < 0) return refused('it holds no fenced JSON block')
+  // only blank lines between the marker and the block, and nothing after it
+  const open = lines.findIndex((line, index) => index > 0 && line.trim() !== '')
+  const close = lines.length - 1
+  if (open < 0 || !/^```json\s*$/.test(lines[open] ?? '') || close <= open || !/^```\s*$/.test(lines[close] ?? '')) {
+    return refused('it isn’t the marker line, then one fenced JSON block and nothing else')
+  }
   let fields: unknown
   try {
     fields = JSON.parse(lines.slice(open + 1, close).join('\n'))
@@ -104,7 +107,8 @@ export function usageRecordOfResult(event: unknown, run: RunLabels): UsageRecord
       tokens: { input: used.inputTokens, output: used.outputTokens, cacheWrite: used.cacheCreationInputTokens, cacheRead: used.cacheReadInputTokens },
     })
   }
-  return checked({ version: 1, runId: event.session_id, ...run, models: sortedModels(models) })
+  if (run.harness !== 'claudeCode') return refused('the recorder records Claude Code runs only: give --harness claudeCode')
+  return checked({ version: 1, runId: event.session_id, ...run, models })
 }
 
 /**
@@ -113,7 +117,8 @@ export function usageRecordOfResult(event: unknown, run: RunLabels): UsageRecord
  */
 function providerOf(provider: unknown): unknown {
   if (provider === undefined || provider === 'firstParty') return 'anthropic'
-  return { bedrock: 'amazon-bedrock', vertex: 'google-vertex-anthropic' }[String(provider)] ?? provider
+  const modelsDev: Record<string, string> = { bedrock: 'amazon-bedrock', vertex: 'google-vertex-anthropic' }
+  return typeof provider === 'string' && Object.hasOwn(modelsDev, provider) ? modelsDev[provider] : provider
 }
 
 const FIELDS = ['version', 'runId', 'timestamp', 'harness', 'harnessVersion', 'effort', 'models'] as const
@@ -127,7 +132,8 @@ function checked(fields: unknown): UsageRecordRead {
   const { version, runId, timestamp, harness, harnessVersion, effort, models } = fields
   if (version !== 1) return refused('its version isn’t 1')
   if (!isText(runId)) return refused('it has no run id')
-  if (typeof timestamp !== 'string' || !INSTANT.test(timestamp) || Number.isNaN(Date.parse(timestamp))) {
+  // a calendar date that doesn't exist, such as 30 February, reads back as another day
+  if (typeof timestamp !== 'string' || !INSTANT.test(timestamp) || !isRealInstant(timestamp)) {
     return refused('its timestamp isn’t a UTC instant, such as 2026-12-06T09:00:00Z')
   }
   if (typeof harness !== 'string' || !isHarness(harness)) return refused(`its harness isn’t one of ${Object.keys(HARNESSES).join(', ')}`)
@@ -162,6 +168,12 @@ function modelOf(model: unknown): UsageRecordModel | string {
 }
 
 /** Why a record can't be read, or built: `why`, in a clause, such as `it has no run id`. */
+/** Whether `instant` names a real moment: one that reads back as the same date and time. */
+function isRealInstant(instant: string): boolean {
+  const time = Date.parse(instant)
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 19) === instant.slice(0, 19)
+}
+
 const refused = (why: string): UsageRecordRead => ({ ok: false, reason: why })
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
