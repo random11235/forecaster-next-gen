@@ -143,6 +143,13 @@ export interface CostedSetup {
   plan: string
 }
 
+/**
+ * Another of the team's setups, beside the costed one: how much more (or, negative, less) it would bill than the costed
+ * setup at the level they are compared at, each read as its own percentile over the same trials and draws; or what it
+ * needs first.
+ */
+export type OtherSetupCost = { kind: 'differs'; setup: CostedSetup; dollars: number } | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
+
 /** The cost beside the forecast: what the costed setup bills at each level, split by token kind, and per ticket; or what it needs first. */
 export type CostShown =
   | {
@@ -153,6 +160,8 @@ export type CostShown =
       split: KindShare[]
       /** In US dollars: the middle trial's, and the typed ranges' low and high, priced. */
       perTicket: { typical: number; low: number; high: number }
+      /** Every other setup of the team's, in the list's order, against the costed one at `percent`%: 85%. */
+      others: { percent: number; setups: OtherSetupCost[] }
     }
   | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
 

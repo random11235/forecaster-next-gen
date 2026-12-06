@@ -188,3 +188,99 @@ describe('a logged cost', () => {
     expect(await costing.rerunCost('not JSON', TEN_TRIALS)).toEqual({ kind: 'otherVersion', loggedWith: 'unknown', running: '1' })
   })
 })
+
+describe('the other setups, beside the costed one (ticket #457)', () => {
+  const othersOf = async (costing: CostingForTest) => {
+    const cost = await costing.costForecast(input(costing))
+    return cost?.shown.kind === 'costed' ? cost.shown.others.setups : undefined
+  }
+
+  test('none but the costed setup: none listed', async () => {
+    const costing = await withSetup()
+    await submitted(costing, { kind: 'costWith', setup: 1 })
+
+    expect(await othersOf(costing)).toEqual([])
+    expect((await costing.costForecast(input(costing)))?.shown).toMatchObject({ others: { percent: 85 } })
+  })
+
+  test('each is how much more or less it bills at 85% than the costed setup, with its plan', async () => {
+    const costing = await withSetup()
+    const halved = { input: '2.5', output: '12.5', cacheWrite: '3.125', cacheRead: '0.25' }
+    const doubled = { input: '10', output: '50', cacheWrite: '12.5', cacheRead: '1' }
+    await submitted(
+      costing,
+      add('claude-sonnet-5-5'),
+      { kind: 'setUsage', setup: 2, usage: FIXED_USAGE },
+      { kind: 'setPrices', setup: 2, prices: halved },
+      add('claude-fable-5-2'),
+      { kind: 'setUsage', setup: 3, usage: FIXED_USAGE },
+      { kind: 'setPrices', setup: 3, prices: doubled },
+      { kind: 'costWith', setup: 1 },
+    )
+
+    // the costed setup bills $13.50 at 85%: half as dear bills $6.75 less, twice as dear $13.50 more
+    expect(await othersOf(costing)).toEqual([
+      { kind: 'differs', setup: { id: 2, name: 'Claude Code · claude-sonnet-5-5 · medium', plan: 'metered' }, dollars: -6.75 },
+      { kind: 'differs', setup: { id: 3, name: 'Claude Code · claude-fable-5-2 · medium', plan: 'metered' }, dollars: 13.5 },
+    ])
+  })
+
+  test('drawn on the costed setup’s draws: prices a factor apart bill that factor apart, however wide the ranges', async () => {
+    const costing = await withSetup(RANGED_USAGE)
+    const tripled = { input: '15', output: '75', cacheWrite: '18.75', cacheRead: '1.5' }
+    await submitted(
+      costing,
+      add('claude-sonnet-5-5'),
+      { kind: 'setUsage', setup: 2, usage: RANGED_USAGE },
+      { kind: 'setPrices', setup: 2, prices: tripled },
+      { kind: 'costWith', setup: 1 },
+    )
+    const cost = await costing.costForecast(input(costing))
+    const at85 = cost?.shown.kind === 'costed' ? cost.shown.costs.find(({ percent }) => percent === 85)?.dollars : undefined
+
+    expect(at85).toBeGreaterThan(0)
+    expect(await othersOf(costing)).toEqual([expect.objectContaining({ kind: 'differs', dollars: expect.closeTo(2 * (at85 ?? 0), 9) })])
+  })
+
+  test('compared at 85% even when the forecast gives no 85% level', async () => {
+    const costing = await withSetup()
+    await submitted(
+      costing,
+      add('claude-sonnet-5-5'),
+      { kind: 'setUsage', setup: 2, usage: FIXED_USAGE },
+      { kind: 'setPrices', setup: 2, prices: { input: '10', output: '50', cacheWrite: '12.5', cacheRead: '1' } },
+      { kind: 'costWith', setup: 1 },
+    )
+    const cost = await costing.costForecast({ ...input(costing), percentiles: [50] })
+
+    expect(cost?.shown.kind === 'costed' && cost.shown.others).toEqual({ percent: 85, setups: [expect.objectContaining({ dollars: 13.5 })] })
+  })
+
+  test('one needing prices or usage is listed with what it needs instead of a difference', async () => {
+    const costing = await withSetup()
+    await submitted(
+      costing,
+      add('claude-sonnet-5-5'),
+      add('claude-fable-5-2'),
+      { kind: 'setUsage', setup: 3, usage: FIXED_USAGE },
+      { kind: 'costWith', setup: 1 },
+    )
+
+    expect(await othersOf(costing)).toEqual([
+      { kind: 'needs', setup: { id: 2, name: 'Claude Code · claude-sonnet-5-5 · medium', plan: 'metered' }, needs: ['usage', 'prices'] },
+      { kind: 'needs', setup: { id: 3, name: 'Claude Code · claude-fable-5-2 · medium', plan: 'metered' }, needs: ['prices'] },
+    ])
+  })
+
+  test('change nothing the costed setup bills, nor its log', async () => {
+    const costing = await withSetup(RANGED_USAGE)
+    await submitted(costing, { kind: 'costWith', setup: 1 })
+    const alone = await costing.costForecast(input(costing))
+    await submitted(costing, add('claude-sonnet-5-5'), { kind: 'setUsage', setup: 2, usage: RANGED_USAGE }, { kind: 'setPrices', setup: 2, prices: PRICES })
+
+    const beside = await costing.costForecast(input(costing))
+
+    expect(beside?.log).toBe(alone?.log)
+    expect(beside?.shown).toEqual({ ...alone?.shown, others: { percent: 85, setups: [expect.objectContaining({ kind: 'differs', dollars: 0 })] } })
+  })
+})

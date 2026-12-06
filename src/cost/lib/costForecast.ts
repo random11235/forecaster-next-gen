@@ -1,6 +1,16 @@
 import { createRandom } from '../../engine/random.js'
-import type { CostAtPercent, CostedSetup, CostForecast, CostForecastInput, CostRerun, CostShown, CostTrial, KindShare } from '../../forecast/costingPort.js'
-import type { CostStorage, TokenKind } from '../costStorage.js'
+import type {
+  CostAtPercent,
+  CostedSetup,
+  CostForecast,
+  CostForecastInput,
+  CostRerun,
+  CostShown,
+  CostTrial,
+  KindShare,
+  OtherSetupCost,
+} from '../../forecast/costingPort.js'
+import type { CostStorage, StoredAgentSetup, TokenKind } from '../costStorage.js'
 import { nameOf, needsOf } from './agentSetups.js'
 import { byKind, TOKEN_KINDS } from './typed.js'
 
@@ -15,14 +25,19 @@ const COST_STREAM = 0x636f7374
 
 type Range = { low: number; high: number }
 
+/** The confidence level every other setup is compared with the costed one at. */
+const COMPARED_AT = 85
+
+/** What a metered setup bills from: usage per ticket, a whole range per kind of token, and the price per million tokens of each kind, in US dollars. */
+interface MeteredRates {
+  usage: Record<TokenKind, Range>
+  prices: Record<TokenKind, number>
+}
+
 /** Everything a metered cost is drawn from, besides the trials: what the log keeps, so it re-runs alone. */
-interface MeteredDraw {
+interface MeteredDraw extends MeteredRates {
   seed: number
   percentiles: readonly number[]
-  /** Usage per ticket, a whole range per kind of token. */
-  usage: Record<TokenKind, Range>
-  /** Price per million tokens of each kind, in US dollars. */
-  prices: Record<TokenKind, number>
 }
 
 /** A logged cost: the setup it costed, what it drew from, and what it came to. */
@@ -34,64 +49,111 @@ interface CostLog extends MeteredDraw {
 
 const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
 
-/** The cost of the forecast shown, the costed setup's; what that setup needs first; or none with no costed setup. */
+/**
+ * The cost of the forecast shown, the costed setup's, with every other setup against it at 85%; what that setup needs
+ * first; or none with no costed setup.
+ */
 export function costForecast(storage: CostStorage, { context, trials, seed, percentiles }: CostForecastInput): CostForecast | undefined {
   const { teamId } = context
   const costedId = storage.costedSetup(teamId)
-  const costed = storage.agentSetups(teamId).find(({ id }) => id === costedId)
+  const setups = storage.agentSetups(teamId)
+  const costed = setups.find(({ id }) => id === costedId)
   if (!costed) return undefined
-  const setup: CostedSetup = { id: costed.id, name: nameOf(costed), plan: costed.plan }
-  const typedPrices = storage.modelPrices(teamId, costed.model)
-  const needs = needsOf(costed, typedPrices)
-  if (needs.length > 0) return { shown: { kind: 'needs', setup, needs } }
-  // whole, as `needsOf` found them
-  const draw: MeteredDraw = {
-    seed,
-    percentiles: [...percentiles],
-    usage: byKind((kind) => ({ low: costed.usage[kind].low ?? 0, high: costed.usage[kind].high ?? 0 })),
-    prices: byKind((kind) => typedPrices[kind] ?? 0),
-  }
-  const shown = meteredCost(draw, trials)
+  const priced = (setup: StoredAgentSetup) => pricedSetup(storage, teamId, setup)
+  const costedPriced = priced(costed)
+  const { setup } = costedPriced
+  if (!costedPriced.ok) return { shown: { kind: 'needs', setup, needs: costedPriced.needs } }
+  const draw: MeteredDraw = { seed, percentiles: [...percentiles], ...costedPriced.rates }
+  const draws = drawsFor(seed, trials)
+  const shown = meteredCost(draw, trials, draws)
+  const costedAt = nearestRank(trialCosts(costedPriced.rates, trials, draws).sort(), COMPARED_AT)
+  const compared = setups
+    .filter((other) => other !== costed)
+    .map(priced)
+    .map((other): OtherSetupCost => {
+      if (!other.ok) return { kind: 'needs', setup: other.setup, needs: other.needs }
+      const otherAt = nearestRank(trialCosts(other.rates, trials, draws).sort(), COMPARED_AT)
+      return { kind: 'differs', setup: other.setup, dollars: otherAt - costedAt }
+    })
+  const others = { percent: COMPARED_AT, setups: compared }
   const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
-  return { shown: { kind: 'costed', setup, ...shown }, log: JSON.stringify(log) }
+  return { shown: { kind: 'costed', setup, ...shown, others }, log: JSON.stringify(log) }
+}
+
+/** A setup as the forecast names it, and what it bills from, whole; or what it needs first. */
+function pricedSetup(
+  storage: CostStorage,
+  teamId: string,
+  stored: StoredAgentSetup,
+): { ok: true; setup: CostedSetup; rates: MeteredRates } | { ok: false; setup: CostedSetup; needs: ReturnType<typeof needsOf> } {
+  const setup: CostedSetup = { id: stored.id, name: nameOf(stored), plan: stored.plan }
+  const typedPrices = storage.modelPrices(teamId, stored.model)
+  const needs = needsOf(stored, typedPrices)
+  if (needs.length > 0) return { ok: false, setup, needs }
+  // whole, as `needsOf` found them
+  return {
+    ok: true,
+    setup,
+    rates: {
+      usage: byKind((kind) => ({ low: stored.usage[kind].low ?? 0, high: stored.usage[kind].high ?? 0 })),
+      prices: byKind((kind) => typedPrices[kind] ?? 0),
+    },
+  }
 }
 
 /** A logged cost re-run on `trials`, the trials of its case re-run; refused for a log this version didn't write. */
 export function rerunCost(logged: string, trials: readonly CostTrial[]): CostRerun {
   const log = readLog(logged)
   if (!log.ok) return { kind: 'otherVersion', loggedWith: log.version === undefined ? 'unknown' : String(log.version), running: String(COST_LOG_VERSION) }
-  const { costs } = meteredCost(log.log, trials)
+  const { costs } = meteredCost(log.log, trials, drawsFor(log.log.seed, trials))
   return { kind: 'rerun', costs, same: JSON.stringify(costs) === JSON.stringify(log.log.costs) }
 }
 
 /**
- * A metered setup's cost over the trials: each trial draws one `u`, which every kind's range shares, and bills its grown
- * remaining work × the usage drawn × the price, summed over the kinds; every trial counted, those beyond the horizon
- * too. Each confidence level is the cost's own nearest-rank percentile, as the engine reads a date's.
+ * Each trial's one draw, `u`, on cost's own stream seeded from the case's seed: shared by every kind's range and by
+ * every setup costed in the trial, so the setups differ by what they are, not by chance.
+ */
+function drawsFor(seed: number, trials: readonly CostTrial[]): Float64Array {
+  const random = createRandom(seed + COST_STREAM)
+  return Float64Array.from(trials, () => random())
+}
+
+/** What a metered setup bills per ticket in a trial whose draw is `u`, by kind of token. */
+const perTicketByKind = ({ usage, prices }: MeteredRates, u: number): Record<TokenKind, number> =>
+  byKind((kind) => ((usage[kind].low + u * (usage[kind].high - usage[kind].low)) * prices[kind]) / 1_000_000)
+
+const sum = (byKindCost: Record<TokenKind, number>): number => KINDS.reduce((total, kind) => total + byKindCost[kind], 0)
+
+/** Each trial's bill: its grown remaining work × what a ticket bills on its draw; every trial, those beyond the horizon too. */
+const trialCosts = (rates: MeteredRates, trials: readonly CostTrial[], draws: Float64Array): Float64Array =>
+  Float64Array.from(trials, ({ remaining }, trial) => remaining * sum(perTicketByKind(rates, draws[trial]!)))
+
+/**
+ * A metered setup's cost over the trials: each trial bills its grown remaining work × the usage its draw gives × the
+ * price, summed over the kinds; every trial counted, those beyond the horizon too. Each confidence level is the cost's
+ * own nearest-rank percentile, as the engine reads a date's.
  */
 function meteredCost(
-  { seed, percentiles, usage, prices }: MeteredDraw,
+  { percentiles, usage, prices }: MeteredDraw,
   trials: readonly CostTrial[],
-): Omit<Extract<CostShown, { kind: 'costed' }>, 'kind' | 'setup'> {
-  const random = createRandom(seed + COST_STREAM)
-  const costs = new Float64Array(trials.length)
+  draws: Float64Array,
+): Omit<Extract<CostShown, { kind: 'costed' }>, 'kind' | 'setup' | 'others'> {
+  const rates = { usage, prices }
+  const costs = trialCosts(rates, trials, draws).sort()
   const perTicket = new Float64Array(trials.length)
   const shares = byKind(() => 0)
   let billed = 0
-  trials.forEach(({ remaining }, trial) => {
-    const u = random()
-    const byKindCost = byKind((kind) => ((usage[kind].low + u * (usage[kind].high - usage[kind].low)) * prices[kind]) / 1_000_000)
-    const ticket = KINDS.reduce((sum, kind) => sum + byKindCost[kind], 0)
+  draws.forEach((u, trial) => {
+    const byKindCost = perTicketByKind(rates, u)
+    const ticket = sum(byKindCost)
     perTicket[trial] = ticket
-    costs[trial] = remaining * ticket
     if (ticket > 0) {
       billed += 1
       for (const kind of KINDS) shares[kind] += byKindCost[kind] / ticket
     }
   })
-  costs.sort()
   perTicket.sort()
-  const priced = (end: 'low' | 'high'): number => KINDS.reduce((sum, kind) => sum + (usage[kind][end] * prices[kind]) / 1_000_000, 0)
+  const priced = (end: 'low' | 'high'): number => KINDS.reduce((total, kind) => total + (usage[kind][end] * prices[kind]) / 1_000_000, 0)
   return {
     costs: percentiles.map((percent) => ({ percent, dollars: nearestRank(costs, percent) })),
     split: KINDS.map((kind): KindShare => ({ kind, name: TOKEN_KINDS[kind], share: billed === 0 ? 0 : shares[kind] / billed })),

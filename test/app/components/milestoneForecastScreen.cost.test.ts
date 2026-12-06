@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { CostShown } from '../../../src/forecast/index.js'
-import { all, byRole, hasRole, one, text } from '../dom.js'
+import { all, allByRole, byRole, hasRole, one, text } from '../dom.js'
 import { dateSaid, drawn, entered, forecast, headline } from './milestoneForecastScreenHarness.js'
 
 // The Milestone forecast screen's cost (spec #451, ticket #456, variant B): the costed setup's bill in the headline and
@@ -21,6 +21,20 @@ const COSTED: CostShown = {
     { kind: 'cacheRead', name: 'Cache read', share: 0.5 },
   ],
   perTicket: { typical: 2.1, low: 1.2, high: 3.4 },
+  others: { percent: 85, setups: [] },
+}
+/** The team's other setups, as the costing compares them with the costed one at 85%. */
+const OTHERS: CostShown = {
+  ...COSTED,
+  others: {
+    percent: 85,
+    setups: [
+      { kind: 'differs', setup: { id: 1, name: 'Claude Code · claude-sonnet-5-5 · medium', plan: 'metered' }, dollars: -231.6 },
+      { kind: 'differs', setup: { id: 3, name: 'Codex · gpt-5 · high', plan: 'metered' }, dollars: 1_020.4 },
+      { kind: 'differs', setup: { id: 4, name: 'Claude Code · claude-opus-5-5 · high', plan: 'metered' }, dollars: 0 },
+      { kind: 'needs', setup: { id: 5, name: 'Claude Code · claude-haiku-5-5 · low', plan: 'metered' }, needs: ['usage', 'prices'] },
+    ],
+  },
 }
 
 /** Checkout v2's forecast, 100 tickets at 4–8 a week from 1 Sep 2026, with `cost` as the costing gave it. */
@@ -62,8 +76,36 @@ describe('with a costed setup', () => {
 
     expect(byRole(section, 'link', { name: 'Change' }).getAttribute('href')).toBe('/agent-setups?setup=2')
     expect(byRole(section, 'img').getAttribute('aria-label')).toBe('Cost by token kind: Input 20%, Output 30%, Cache write 0%, Cache read 50%')
-    expect(all(section, 'li').map(text)).toEqual(['Input 20%', 'Output 30%', 'Cache write 0%', 'Cache read 50%'])
+    expect(all(one(section, '.split-legend'), 'li').map(text)).toEqual(['Input 20%', 'Output 30%', 'Cache write 0%', 'Cache read 50%'])
     expect(text(section)).toContain('$2.10 a ticket, typically; $1.20–$3.40')
+  })
+})
+
+describe('the other setups, beside the costed one', () => {
+  test('each says how much more or less it would bill at 85%, with its plan', async () => {
+    const { page } = await costedForecast(OTHERS)
+    const others = byRole(byRole(page, 'region', { name: 'Agent setup' }), 'list', { name: 'Other setups at 85%' })
+
+    expect(allByRole(others, 'listitem').map(text)).toEqual([
+      'Claude Code · claude-sonnet-5-5 · medium · metered −$232',
+      'Codex · gpt-5 · high · metered +$1,020',
+      'Claude Code · claude-opus-5-5 · high · metered ±$0.00',
+      'Claude Code · claude-haiku-5-5 · low · metered needs usage per ticket and prices',
+    ])
+    expect(text(byRole(page, 'region', { name: 'Agent setup' }))).toContain('Other setups at 85%, against the costed one')
+  })
+
+  test('a setup that needs prices or usage links to its form on Agent setups', async () => {
+    const { page } = await costedForecast(OTHERS)
+    const others = byRole(byRole(page, 'region', { name: 'Agent setup' }), 'list', { name: 'Other setups at 85%' })
+
+    expect(byRole(others, 'link', { name: 'needs usage per ticket and prices' }).getAttribute('href')).toBe('/agent-setups?setup=5')
+  })
+
+  test('with no other setup, none are listed', async () => {
+    const { page } = await costedForecast(COSTED)
+
+    expect(hasRole(page, 'list', { name: 'Other setups at 85%' })).toBe(false)
   })
 })
 

@@ -32,6 +32,7 @@ export type {
   CostShown,
   CostTrial,
   KindShare,
+  OtherSetupCost,
   AgentSetupsView,
   CostContext,
   CostEdit,

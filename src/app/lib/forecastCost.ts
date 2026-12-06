@@ -1,4 +1,4 @@
-import type { CostShown, SetupNeed } from '../../forecast/index.js'
+import type { CostShown, OtherSetupCost, SetupNeed } from '../../forecast/index.js'
 import { AGENT_SETUPS_PATH, escapeHtml } from '../html.js'
 
 // The cost on the Milestone forecast screen (spec #451, variant B): the costed setup's bill beside each date, its
@@ -53,7 +53,7 @@ export function renderCostSide(cost: CostShown | undefined): string {
     cost.kind === 'needs'
       ? `        <p class="note">Needs ${cost.needs.map((need) => NEEDS[need]).join(' and ')} to be costed.</p>`
       : `${renderSplit(cost)}
-        <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}</p>`
+        <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}</p>${renderOthers(cost)}`
   return `
         <section class="agent-setup" aria-label="Agent setup">
           <div class="heading"><h2>Agent setup</h2><a href="${setupPath(cost.setup.id)}">Change</a></div>
@@ -61,6 +61,30 @@ export function renderCostSide(cost: CostShown | undefined): string {
 ${body}
         </section>
         <style>${STYLE}</style>`
+}
+
+/** A difference in US dollars, signed: +$120 more, −$85 less, ±$0.00 the same. */
+const signed = (difference: number): string => `${difference > 0 ? '+' : difference < 0 ? '−' : '±'}${dollars(Math.abs(difference))}`
+
+/**
+ * Every other setup of the team's, beside the costed one: how much more or less it would bill at 85%, with its plan;
+ * or what it needs, linking to its form. Nothing with no other setup.
+ */
+function renderOthers({ others: { percent, setups } }: Costed): string {
+  if (setups.length === 0) return ''
+  const items = setups
+    .map((other: OtherSetupCost) => {
+      const named = `<span class="other-name">${escapeHtml(other.setup.name)} · ${escapeHtml(other.setup.plan)}</span>`
+      const said =
+        other.kind === 'differs'
+          ? `<span class="difference">${signed(other.dollars)}</span>`
+          : `<a class="warning" href="${setupPath(other.setup.id)}">needs ${other.needs.map((need) => NEEDS[need]).join(' and ')}</a>`
+      return `<li>${named} ${said}</li>`
+    })
+    .join('')
+  return `
+        <p class="note">Other setups at ${percent}%, against the costed one:</p>
+        <ul class="others" aria-label="Other setups at ${percent}%">${items}</ul>`
 }
 
 /** Each kind's shade in the split, by its place in it: the screen's bar colours, darkest last. */
@@ -90,5 +114,8 @@ const STYLE = `
     .agent-setup p { margin: 0; }
     .agent-setup .split { display: flex; height: 12px; border-radius: 3px; overflow: hidden; background: var(--hairline); margin: 8px 0 6px; }
     .agent-setup .split-legend { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+    .agent-setup .others { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+    .agent-setup .others li { display: flex; justify-content: space-between; gap: 8px; }
+    .agent-setup .others .difference { font-variant-numeric: tabular-nums; white-space: nowrap; }
     .agent-setup .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
 `
