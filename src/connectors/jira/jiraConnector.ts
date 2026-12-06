@@ -4,7 +4,6 @@ import {
   type Choice,
   type ChoicesOfKind,
   type Connector,
-  type FailedCall,
   type ReadResult,
   type SearchedChoices,
   type Ticket,
@@ -12,8 +11,6 @@ import {
 } from '../connector.js'
 import { DAY_MS } from '../../model/time.js'
 import {
-  answered,
-  failureOf,
   finishedSince,
   got,
   milestoneChoicesOf,
@@ -21,20 +18,17 @@ import {
   pickedEpicsPattern,
   searchChoicesIn,
   searchedIn,
-  send,
   sleep,
   staysInScope,
-  UNAVAILABLE,
   withPickedEpics,
-  type Backoff,
   type ChoiceSearches,
   type Expanded,
   type Got,
   type PickedEpics,
   type QueryScope,
-  type Received,
   type Wait,
 } from '../remote.js'
+import { done, jiraApi, jqlString, TEXT_SEARCH_SPECIALS, type Found, type SearchResponse, type Status } from './jiraApi.js'
 
 /**
  * The Jira Cloud connector. A read is the project's open leaf tickets the query matches, plus those finished since
@@ -54,12 +48,6 @@ import {
  * See docs/research/jira-connector.md (on research/jira-connector).
  */
 
-const GATEWAY = 'https://api.atlassian.com/ex/jira'
-const PAGE = 100
-/** The most ids one search by id names, so its JQL stays short. */
-const ID_BATCH = 100
-/** The most tickets one changelog bulk fetch takes. */
-const CHANGELOG_BATCH = 1000
 /** What a read needs of each ticket besides its id. */
 const FIELDS = ['issuetype', 'status', 'subtasks']
 
@@ -77,14 +65,6 @@ const SCOPE: QueryScope = {
  * quotes. A quoted value is matched too, with no key, so a term inside quotes is kept as written.
  */
 const PICKED: PickedEpics = pickedEpicsPattern(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?<!\bnot\s+)(?<=^|[\s(])parent\s*=\s*([a-z][a-z0-9_]*-\d+)(?=$|[\s)])/i)
-
-/** The characters JQL's text search (`~`) reads as its own syntax, and quotes. */
-const TEXT_SEARCH_SPECIALS = /[+\-&|!(){}[\]^"'~*?:\\/]/g
-
-/** `value` as a JQL string: in double quotes, any quote or backslash in it escaped. */
-function jqlString(value: string): string {
-  return `"${value.replace(/["\\]/g, '\\$&')}"`
-}
 
 // Each kind's choice is built here and nowhere else, so a choice listed and the same one searched for read alike.
 
@@ -112,33 +92,11 @@ function jqlBefore(since: string): string {
   return new Date(Date.parse(since) - DAY_MS).toISOString().slice(0, 16).replace('T', ' ')
 }
 
-/** A Jira timestamp (`2026-03-01T10:00:00.000+1100`) as an instant `Date.parse` takes: its offset with a colon. */
-function jiraInstant(timestamp: string): number {
-  return Date.parse(timestamp.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'))
-}
-
 interface Version {
   id: string
   name: string
   released: boolean
   archived: boolean
-}
-
-interface Status {
-  statusCategory: { key: string }
-}
-
-/** The project's statuses for one issue type, as its status list gives them. */
-interface IssueTypeStatuses {
-  statuses: (Status & { id: string })[]
-}
-
-/** A ticket as search returns it, with the fields asked for. */
-interface Found<F> {
-  id: string
-  /** Changes when the ticket moves project, so only an epic's choice is read by it, for the EM to recognise. */
-  key: string
-  fields: F
 }
 
 /** What finding the tickets beneath a picked epic needs of each. */
@@ -147,166 +105,16 @@ type LevelFields = { issuetype: { hierarchyLevel: number }; parent?: { id: strin
 /** What a read needs of each ticket its query finds. */
 type ReadFields = { issuetype: { hierarchyLevel: number }; status: Status; subtasks?: { id: string; fields: { status: Status } }[] }
 
-interface SearchResponse<F> {
-  issues: Found<F>[]
-  isLast?: boolean
-  nextPageToken?: string
-}
-
-/** One field's change in a changelog: for a status, the ids of the statuses it moved from and to. */
-interface ChangeItem {
-  fieldId?: string
-  from?: string | null
-  to?: string | null
-}
-
-interface ChangelogResponse {
-  /** Each ticket's status changes, `created` in milliseconds since the epoch, in no promised order. */
-  issueChangeLogs: { issueId: string; changeHistories: { created: number; items: ChangeItem[] }[] }[]
-  nextPageToken?: string
-}
-
 /** A page of the site's labels. */
 interface LabelsResponse {
   values: string[]
   isLast?: boolean
 }
 
-interface ErrorResponse {
-  errorMessages?: string[]
-  errors?: Record<string, string>
-}
-
-/** Jira answers a rate limit with a 429. */
-function rateLimited({ status }: Received): boolean {
-  return status === 429
-}
-
-function done(status: Status): boolean {
-  return status.statusCategory.key === 'done'
-}
-
-/** One page of a call Jira pages by cursor: its items, and the cursor to the next page, if there is one. */
-interface Page<T> {
-  items: T[]
-  nextPageToken: string | undefined
-}
-
-/** Every page's items, each page asked for by the cursor the last gave; or the failure that stopped one. */
-async function everyPage<T>(pageAt: (nextPageToken: string | undefined) => Promise<Got<Page<T>>>): Promise<Got<T[]>> {
-  const items: T[] = []
-  let nextPageToken: string | undefined
-  do {
-    const page = await pageAt(nextPageToken)
-    if (!page.ok) return page
-    items.push(...page.value.items)
-    nextPageToken = page.value.nextPageToken
-  } while (nextPageToken !== undefined)
-  return got(items)
-}
-
-/** The failure an unsuccessful search stands for: a JQL error, Jira's message with it, is invalidQuery. */
-function searchFailure(received: Received): FailedCall {
-  if (received.status !== 400) return failureOf(received)
-  return { ok: false, failure: 'invalidQuery', message: (received.body as ErrorResponse).errorMessages?.join(' ') ?? '' }
-}
-
-/** A request body's cursor field, for every page but the first. */
-function cursor(nextPageToken: string | undefined): { nextPageToken?: string } {
-  return nextPageToken === undefined ? {} : { nextPageToken }
-}
-
 /** `wait` is how backoff on a rate limit waits: a timer, unless a test stands in for it. */
 export function jiraConnector(connection: Extract<Connection, { tracker: 'jira' }>, token: string, transport: Transport, wait: Wait = sleep): Connector {
   const key = connection.projectKey
-  const backoff: Backoff = { rateLimited, wait }
-  const authorization = `Basic ${btoa(`${connection.email}:${token}`)}`
-
-  let cloudId: string | undefined
-  let doneStatuses: Set<string> | undefined
-
-  /**
-   * What the site's REST API answers at `path`, through the gateway, to `body` when given; or the failure that stopped
-   * the call reaching there, or that its answer stands for, as `failure` reads it.
-   */
-  async function api<T>(path: string, body?: unknown, failure: (received: Received) => FailedCall = failureOf): Promise<Got<T>> {
-    if (cloudId === undefined) {
-      const tenant = await send(transport, `https://${connection.site}/_edge/tenant_info`, {}, backoff)
-      if (!tenant) return UNAVAILABLE
-      if (tenant.status !== 200) return failureOf(tenant)
-      cloudId = (tenant.body as { cloudId: string }).cloudId
-    }
-    const headers: Record<string, string> = { authorization, accept: 'application/json' }
-    const init: RequestInit =
-      body === undefined ? { headers } : { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }
-    return answered(await send(transport, `${GATEWAY}/${cloudId}/rest/api/3${path}`, init, backoff), failure)
-  }
-
-  /** The ids of the project's statuses in the Done category, looked up once. */
-  async function doneStatusIds(): Promise<Got<Set<string>>> {
-    if (doneStatuses === undefined) {
-      const issueTypes = await api<IssueTypeStatuses[]>(`/project/${encodeURIComponent(key)}/statuses`)
-      if (!issueTypes.ok) return issueTypes
-      const statuses = issueTypes.value.flatMap((issueType) => issueType.statuses)
-      doneStatuses = new Set(statuses.filter(done).map((status) => status.id))
-    }
-    return got(doneStatuses)
-  }
-
-  /**
-   * Each ticket's last move into the Done category, as a UTC instant, from its changelog, fetched in bulk: a status
-   * change from a status outside Done to one in it. A move between two Done statuses (Done to Won't Do) isn't a
-   * finish. Bulk fetch promises no order, so the latest is found, not taken from the end.
-   */
-  async function lastMovesIntoDone(ids: string[]): Promise<Got<Map<string, string>>> {
-    if (ids.length === 0) return got(new Map())
-    const doneIds = await doneStatusIds()
-    if (!doneIds.ok) return doneIds
-    const intoDone = (item: ChangeItem) => item.fieldId === 'status' && doneIds.value.has(item.to ?? '') && !doneIds.value.has(item.from ?? '')
-    /** In milliseconds since the epoch, as bulk fetch gives them. */
-    const lastMs = new Map<string, number>()
-    for (let start = 0; start < ids.length; start += CHANGELOG_BATCH) {
-      const issueIdsOrKeys = ids.slice(start, start + CHANGELOG_BATCH)
-      const changelogs = await everyPage(async (nextPageToken) => {
-        const page = await api<ChangelogResponse>('/changelog/bulkfetch', { issueIdsOrKeys, fieldIds: ['status'], ...cursor(nextPageToken) })
-        return page.ok ? got({ items: page.value.issueChangeLogs, nextPageToken: page.value.nextPageToken }) : page
-      })
-      if (!changelogs.ok) return changelogs
-      for (const { issueId, changeHistories } of changelogs.value) {
-        for (const { created, items } of changeHistories) {
-          if (items.some(intoDone)) lastMs.set(issueId, Math.max(lastMs.get(issueId) ?? -Infinity, created))
-        }
-      }
-    }
-    return got(new Map([...lastMs].map(([id, ms]) => [id, new Date(ms).toISOString()])))
-  }
-
-  /** Every page of what search finds for `jql`, with `fields`. */
-  function search<F>(jql: string, fields: string[]): Promise<Got<Found<F>[]>> {
-    return everyPage(async (nextPageToken) => {
-      const page = await api<SearchResponse<F>>('/search/jql', { jql, fields, maxResults: PAGE, ...cursor(nextPageToken) }, searchFailure)
-      if (!page.ok) return page
-      return got({ items: page.value.issues, nextPageToken: page.value.isLast === true ? undefined : page.value.nextPageToken })
-    })
-  }
-
-  /** What search finds among the tickets `ids`, a batch at a time, by `jql` naming them. */
-  async function searchByIds<F>(ids: string[], jql: (idList: string) => string, fields: string[]): Promise<Got<Found<F>[]>> {
-    const found: Found<F>[] = []
-    for (let start = 0; start < ids.length; start += ID_BATCH) {
-      const batch = await search<F>(jql(`id in (${ids.slice(start, start + ID_BATCH).join(', ')})`), fields)
-      if (!batch.ok) return batch
-      found.push(...batch.value)
-    }
-    return got(found)
-  }
-
-  /** When each of the tickets `ids` was made, as a UTC instant. */
-  async function createdAt(ids: string[]): Promise<Got<Map<string, string>>> {
-    const found = await searchByIds<{ created: string }>(ids, (idList) => `project = "${key}" AND ${idList}`, ['created'])
-    if (!found.ok) return found
-    return got(new Map(found.value.map(({ id, fields }) => [id, new Date(jiraInstant(fields.created)).toISOString()])))
-  }
+  const { api, search, searchByIds, finishes } = jiraApi(connection, token, transport, wait)
 
   /**
    * `query` with each picked epic it names read as itself or any ticket above level 0 beneath it, found level by level
@@ -446,16 +254,13 @@ export function jiraConnector(connection: Extract<Connection, { tracker: 'jira' 
       }
       const finishedIds = [...isFinished].filter(([, finished]) => finished).map(([id]) => id)
 
-      const movedIntoDone = await lastMovesIntoDone(finishedIds)
-      if (!movedIntoDone.ok) return movedIntoDone
-      // In Done with no move into it, a ticket was made there: it finished when it was made.
-      const madeAt = await createdAt(finishedIds.filter((id) => !movedIntoDone.value.has(id)))
-      if (!madeAt.ok) return madeAt
+      const finishedAt = await finishes(finishedIds)
+      if (!finishedAt.ok) return finishedAt
       const tickets: Ticket[] = []
       for (const [id, finished] of isFinished) {
-        const finishedAt = finished ? (movedIntoDone.value.get(id) ?? madeAt.value.get(id)) : undefined
+        const at = finished ? finishedAt.value.get(id) : undefined
         if (!finished) tickets.push({ id })
-        else if (finishedAt !== undefined) tickets.push({ id, finishedAt })
+        else if (at !== undefined) tickets.push({ id, finishedAt: at })
       }
       // The JQL's lower bound is a day early; this keeps the window exact.
       return { ok: true, tickets: finishedSince(tickets, since), incomplete: withEpicsBeneath.incomplete }
