@@ -2,6 +2,21 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 3.0.0 (2026-12-06)
+
+- An Agent setups screen in the sidebar, empty for now, where costing will live; launch with `FORECASTER_COST=off`, or build the web page with `npm run build:web -- --no-cost`, to leave cost out (#453, PR #469)
+- The engine keeps each trial's remaining work and finish period on request, for costing, with no change to the app (#454, PR #469)
+- Add the team's agent setups on the Agent setups screen: each a harness, model and effort, with its usage per ticket and its model's prices typed, kept in a new migration step; nothing is costed yet (#455, PR #469)
+- Cost the Milestone forecast with a setup picked on Agent setups: the headline and each date row add what it bills, drawn over the forecast's own trials, with its split by token kind and its cost per ticket beside them, and its cost logged with the forecast (#456, PR #469)
+- Beside the costed setup, the Milestone forecast's Agent setup section lists every other setup as how much more or less it would bill at 85%, with its plan, drawn on the same trials and draws; or what it needs first (#457, PR #469)
+- Bill an agent setup by subscription: seats × a fee per seat a month, prorated over the months from the start date to each trial's finish, "more than" beyond the horizon, with its seats, fee and months beside the forecast and spent so far, estimated (#458, PR #469)
+- Pick a metered setup's model from models.dev's catalogue and follow its prices, fetched live: as of their fetch, stale after 7 days, kept when a fetch fails or models.dev stops listing the model, and warned of on the forecast; a price typed behind "Override prices" outlasts every fetch, with a "reads differently" chip offering "Follow models.dev" (#459, PR #469)
+- Record a headless Claude Code run's usage on its ticket with the recorder Forecaster ships, `node dist/recordUsage.js`: it reads the run's `result` event and posts a usage record, tokens by kind per model with no cost, through `gh issue comment` or Jira's REST API; a Recording usage page, linked from Agent setups' Usage per ticket, says how to run it (#460, PR #469)
+- Read usage records from the team's GitHub connection: with the milestone's reads, and with "Read records again", the app reads the comments that open with "Forecaster usage record v1" on finished issues, newest first, up to 200, keeping only each record's fields, and Agent setups says when records were last read, how many match no setup, and how many couldn't be read, linking their tickets (#461, PR #469)
+- Read usage records from the team's Jira connection, as from GitHub's: the app finds finished tickets with comments opening with "Forecaster usage record v1" by JQL on comments, newest finished first, up to 200, keeps only each record's fields, and Agent setups says what they come to (#462, PR #469)
+- Use measured usage per ticket: once a setup has 5 finished tickets whose usage records match its harness, model and effort, 03 Usage per ticket offers Measured beside Typed, drawn from the 20 most recently finished by a Bayesian bootstrap, with a "reads differently" chip on typed ranges the records disagree with, a note such as "3 of 5 tickets measured" until then, and records matching no setup offered as new setups (#463, PR #469)
+- Show what a connected milestone's finished tickets have cost so far for a metered costed setup, estimated: those with usage records priced from their own tokens at today's prices, the rest at each trial's cost per ticket, with the milestone query's read reaching back to the start date (#464, PR #469)
+
 ## 2.8.0 (2026-12-06)
 
 - A start date gone by forecasts from today, with today's tickets remaining (#466, PR #473)
