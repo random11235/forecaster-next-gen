@@ -1,7 +1,7 @@
 import { periodEndDate, simulateCase, ENGINE_VERSION, type ForecastResult, type SimulationCase } from '../../engine/index.js'
 import type { Ambiguity, GrowthRange } from '../../model/ambiguity.js'
 import type { CapacityEntry } from '../../model/capacity.js'
-import type { CostForecast, CostShown } from '../costingPort.js'
+import type { CostForecast, CostShown, CostWarning } from '../costingPort.js'
 import {
   capacityFactors,
   capacityLine,
@@ -126,6 +126,8 @@ export type MilestoneForecastView =
       capacityLine: string | undefined
       /** What the costed setup bills, as the costing gives it, or what it needs first; none with no costing or no costed setup. */
       cost?: CostShown
+      /** What the Warnings section warns of about the prices the cost is read at, as the costing gives it; none without. */
+      costWarnings?: CostWarning[]
     } & PaceActionRefused)
 
 /** A pace action the EM just submitted, refused: why, shown under the pace pattern, or alone with none to show. */
@@ -221,6 +223,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     comparison,
     capacityLine: capacityLine(use),
     ...(cost && { cost: cost.shown }),
+    ...(cost?.warnings && { costWarnings: cost.warnings }),
   }
 }
 

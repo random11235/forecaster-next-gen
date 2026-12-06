@@ -1,6 +1,6 @@
 // Where cost/ keeps what it stores, which storage/ implements: types only, so storage/ imports it with `import type`
 // and nothing else of cost/ (docs/design/cost.md). It keeps the team's agent setups, the costed setup and its models'
-// typed prices, and each setup's plan; fetched prices join it with the ticket that fetches them (spec #451).
+// prices, each fetched from models.dev or typed, the last fetch of them, and each setup's plan (spec #451).
 import type { TokenKind } from '../forecast/costingPort.js'
 
 export type { TokenKind }
@@ -45,8 +45,28 @@ export interface StoredSubscription {
   feeAsOf: string | undefined
 }
 
-/** A model's price per million tokens of each kind, in US dollars, typed; not typed yet where undefined. */
+/** A model's price per million tokens of each kind, in US dollars; none yet where undefined. */
 export type ModelPrices = Record<TokenKind, number | undefined>
+
+/** One kind's price for a model, per million tokens in US dollars: as typed and when (the instant), and as last fetched; each none until then. */
+export interface StoredPrice {
+  typed: number | undefined
+  typedAt: string | undefined
+  fetched: number | undefined
+}
+
+/** A model's prices, kind by kind, and when they were last fetched successfully (the instant); none until fetched. */
+export interface StoredModelPrices {
+  prices: Record<TokenKind, StoredPrice>
+  fetchedAt: string | undefined
+}
+
+/** The team's last fetch of prices: when it was tried, when one last succeeded, and why the last one failed, if it did. */
+export interface StoredPriceFetch {
+  attemptedAt: string
+  succeededAt: string | undefined
+  failure: string | undefined
+}
 
 /** What cost/ stores, by team. */
 export interface CostStorage {
@@ -58,10 +78,14 @@ export interface CostStorage {
   saveAgentSetup(teamId: string, setup: StoredAgentSetup): void
   /** Removes the team's setup `id`, if it has it. */
   removeAgentSetup(teamId: string, id: number): void
-  /** The model's prices, as the team typed them: none typed until it types one. */
-  modelPrices(teamId: string, model: ModelRef): ModelPrices
+  /** The model's prices, typed and fetched, for the team: none of either until saved. */
+  modelPrices(teamId: string, model: ModelRef): StoredModelPrices
   /** Replaces the model's prices, for the team. */
-  saveModelPrices(teamId: string, model: ModelRef, prices: ModelPrices): void
+  saveModelPrices(teamId: string, model: ModelRef, prices: StoredModelPrices): void
+  /** The team's last fetch of prices; none until it first fetches. */
+  priceFetch(teamId: string): StoredPriceFetch | undefined
+  /** Replaces the team's last fetch of prices. */
+  savePriceFetch(teamId: string, fetch: StoredPriceFetch): void
   /** The number of the setup the team costs its forecast with, as last saved: none until it picks one. */
   costedSetup(teamId: string): number | undefined
   /** Saves the setup the team costs its forecast with, or none. */

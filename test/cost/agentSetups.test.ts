@@ -15,6 +15,9 @@ const USAGE = {
   cacheRead: { low: '600000', high: '1500000' },
 }
 const PRICES = { input: '5', output: '25', cacheWrite: '6.25', cacheRead: '0.5' }
+const NO_PRICES = { input: undefined, output: undefined, cacheWrite: undefined, cacheRead: undefined }
+/** A kind's price, neither typed nor fetched. */
+const NONE = { source: 'none', readsDifferently: false, stale: false }
 
 async function submitted(costing: CostingForTest, ...edits: CostEdit[]) {
   let last
@@ -25,8 +28,9 @@ async function submitted(costing: CostingForTest, ...edits: CostEdit[]) {
 const view = (costing: CostingForTest, opening = {}) => costing.agentSetupsView(costing.context, opening)
 
 describe('with no setups', () => {
-  test('lists none, offers Add a setup with each harness’s own efforts, and fetches no prices', async () => {
+  test('lists none, and offers Add a setup with each harness’s own efforts and models.dev’s catalogue, fetched for its picker', async () => {
     const costing = costingForTest()
+    costing.prices.answer = { ok: true, models: [{ provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5', prices: NO_PRICES }] }
 
     expect(await view(costing)).toEqual({
       setups: [],
@@ -35,8 +39,10 @@ describe('with no setups', () => {
         { harness: 'claudeCode', name: 'Claude Code', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
         { harness: 'codex', name: 'Codex', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh'] },
       ],
+      catalogue: [{ provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5' }],
+      priceFetch: { attemptedAt: '2026-12-06T09:00:00Z', succeededAt: '2026-12-06T09:00:00Z' },
     })
-    expect(costing.prices.reads).toBe(0)
+    expect(costing.prices.reads).toBe(1)
   })
 })
 
@@ -61,6 +67,7 @@ describe('adding a setup', () => {
       subscription: { seats: '', fee: '', feeAsOf: '', planPage: 'https://claude.com/pricing' },
       usage: BLANK_USAGE,
       prices: { input: '', output: '', cacheWrite: '', cacheRead: '' },
+      pricesShown: { kinds: { input: NONE, output: NONE, cacheWrite: NONE, cacheRead: NONE } },
       sharingPrices: [],
       costed: false,
       needs: ['usage', 'prices'],

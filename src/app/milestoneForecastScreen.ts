@@ -15,6 +15,7 @@ import { escapeHtml, formatDate, htmlPage, percentText, type PageHeader, type Si
 import { INPUT_LABELS } from './inputsScreen.js'
 import { renderPaceTrend } from './paceTrendGraph.js'
 import { capacitySentence, renderCapacity } from './lib/capacitySection.js'
+import { costWarningLines } from './agentSetupsScreen.js'
 import { billsAt, costLede, headlineCost, renderCostSide } from './lib/forecastCost.js'
 import { renderLaterFinishes } from './lib/laterFinishes.js'
 
@@ -78,7 +79,7 @@ export function renderMilestoneForecastScreen(view: MilestoneForecastView, sideb
       return htmlPage(
         '/',
         forecastHeader(view),
-        `${renderNotes('Warnings', view.warnings)}
+        `${renderNotes('Warnings', view.warnings, costWarningLines(view.costWarnings))}
     <div class="forecast-layout">
       <div class="forecast-main">${renderForecast(view)}
       </div>${renderPaceSide(view)}
@@ -339,8 +340,8 @@ function pastMark({ alreadyPast }: Pick<ForecastDate, 'alreadyPast'>): string {
 }
 
 /** Notes about the inputs, each naming its input by its label on the Inputs screen, unless the note already does. */
-function renderNotes(label: string, notes: readonly InputNote[]): string {
-  if (notes.length === 0) return ''
+function renderNotes(label: string, notes: readonly InputNote[], after = ''): string {
+  if (notes.length === 0 && after === '') return ''
   const lines = notes
     .map(({ input, message }) => {
       const named = message.startsWith(INPUT_LABELS[input]) ? '' : `<strong>${INPUT_LABELS[input]}:</strong> `
@@ -348,6 +349,6 @@ function renderNotes(label: string, notes: readonly InputNote[]): string {
     })
     .join('')
   return `
-    <section class="brief" aria-label="${label}">${lines}
+    <section class="brief" aria-label="${label}">${lines}${after}
     </section>`
 }

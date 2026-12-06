@@ -9,6 +9,9 @@ import { FEEDBACK_REPO } from './feedbackRepo.js'
 /** Where the Agent setups screen is served, and linked from the sidebar, where the team's handle costs. */
 export const AGENT_SETUPS_PATH = '/agent-setups'
 
+/** Where "Fetch prices again" posts, from the Agent setups screen and from the forecast's warnings. */
+export const FETCH_PRICES_PATH = `${AGENT_SETUPS_PATH}/fetch-prices`
+
 /** The screens in the sidebar, by path, in its order. */
 const SCREENS = { '/': 'Milestone forecast', '/inputs': 'Inputs', [AGENT_SETUPS_PATH]: 'Agent setups', '/how-it-works': 'How it works' } as const
 

@@ -5,6 +5,7 @@ import type { AgentSetupsView, CostContext, CostEdit, CostForecastInput, Costing
 import type { CostStorage } from './costStorage.js'
 import { agentSetupsView, submitCostEdit } from './lib/agentSetups.js'
 import { costForecast, rerunCost } from './lib/costForecast.js'
+import { openPriceBook } from './lib/priceBook.js'
 import type { PriceSource } from './lib/prices.js'
 import { DEFAULT_COST_SETTINGS, type CostSettings } from './lib/settings.js'
 
@@ -29,15 +30,24 @@ export interface CostingOptions {
 export type Costing = CostingPort
 
 /**
- * The team's costing: its agent setups, the one it costs with, and its models' typed prices, kept in `storage`, and the
- * forecast's cost drawn over its trials. It reads neither its prices' source nor the clock yet: nothing is fetched
- * until a later ticket of spec #451.
+ * The team's costing: its agent setups, the one it costs with, and its models' prices, kept in `storage`, those
+ * fetched read from `prices` (models.dev's catalogue, held in memory only); and the forecast's cost drawn over its
+ * trials. The Agent setups screen waits for a fetch that is due, since its model picker needs the catalogue; the
+ * forecast only starts one, and costs at the prices last saved.
  */
-export function openCosting({ storage }: CostingOptions): Costing {
+export function openCosting({ storage, prices, clock, settings = DEFAULT_COST_SETTINGS }: CostingOptions): Costing {
+  const book = openPriceBook(storage, prices, () => clock.now(), settings)
+  const kept = { storage, book }
   return {
-    agentSetupsView: async (context, opening) => agentSetupsView(storage, context, opening),
-    submit: async (context, edit) => submitCostEdit(storage, context, edit),
-    costForecast: async (input) => costForecast(storage, input),
+    async agentSetupsView(context, opening) {
+      await book.fetchForPicker(context.teamId)
+      return agentSetupsView(kept, context, opening)
+    },
+    submit: async (context, edit) => submitCostEdit(kept, context, edit),
+    async costForecast(input) {
+      book.startIfDue(input.context.teamId)
+      return costForecast(kept, input)
+    },
     rerunCost: async (log, trials) => rerunCost(log, trials),
   }
 }

@@ -1,6 +1,6 @@
 import { cannedConnector, type CannedFixture } from '../../src/connectors/canned.js'
 import type { Choice, ChoiceKind, Ticket } from '../../src/connectors/connector.js'
-import { openCosting } from '../../src/cost/index.js'
+import { openCosting, type PriceSource } from '../../src/cost/index.js'
 import {
   DEFAULT_SETTINGS,
   openForecasting,
@@ -56,8 +56,8 @@ export interface ForecastingForTestOptions {
   settings?: ForecastSettings
   /** The browser build, which connects nothing. */
   browser?: boolean
-  /** Costing, with the real costing on a price source that lists nothing; none unless given, as a build without cost. */
-  costing?: boolean
+  /** Costing, with the real costing on a price source that lists nothing, or on the one given; none unless given, as a build without cost. */
+  costing?: boolean | PriceSource
 }
 
 /** The team's handle itself, and what the test arranges, reads and moves it with. */
@@ -88,7 +88,7 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
   const connecting = options.browser ? undefined : failing(cannedConnecting(storage, secrets, fixture, calls), fails)
   const moving = movingClock(clock)
   const costing: CostingPort | undefined = options.costing
-    ? openCosting({ storage: storage.costStore(), prices: listingNothing, clock: moving.clock })
+    ? openCosting({ storage: storage.costStore(), prices: options.costing === true ? listingNothing : options.costing, clock: moving.clock })
     : undefined
   const open = (with_: ForecastSettings, using: Connecting | undefined) =>
     openForecasting({ storage, ...(using && { connecting: using }), clock: moving.clock, settings: with_, ...(costing && { costing }) })

@@ -89,17 +89,39 @@ describe.each(kinds)('%s storage’s cost store', (_, opened) => {
     ).toStrictEqual([1, 3])
   })
 
-  test('keeps a model’s prices, none typed until saved, replaced whole, through a reopen', () => {
+  test('keeps a model’s prices, typed and fetched, none until saved, replaced whole, through a reopen', () => {
     const { store, reopen } = opened()
-    const none = { input: undefined, output: undefined, cacheWrite: undefined, cacheRead: undefined }
+    const blank = { typed: undefined, typedAt: undefined, fetched: undefined }
+    const none = { prices: { input: blank, output: blank, cacheWrite: blank, cacheRead: blank }, fetchedAt: undefined }
     expect(store.modelPrices(TEAM.id, OPUS)).toStrictEqual(none)
+    const fetched = (price: number) => ({ typed: undefined, typedAt: undefined, fetched: price })
 
-    store.saveModelPrices(TEAM.id, OPUS, { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 })
-    store.saveModelPrices(TEAM.id, OPUS, { input: 5, output: 25, cacheWrite: undefined, cacheRead: 0 })
+    store.saveModelPrices(TEAM.id, OPUS, {
+      prices: { input: fetched(5), output: fetched(25), cacheWrite: fetched(6.25), cacheRead: fetched(0.5) },
+      fetchedAt: '2026-12-01T09:00:00Z',
+    })
+    const saved = {
+      prices: { input: { typed: 4, typedAt: '2026-12-02T10:00:00Z', fetched: 5 }, output: fetched(25), cacheWrite: blank, cacheRead: fetched(0) },
+      fetchedAt: '2026-12-03T09:00:00Z',
+    }
+    store.saveModelPrices(TEAM.id, OPUS, saved)
 
-    expect(reopen().modelPrices(TEAM.id, OPUS)).toStrictEqual({ input: 5, output: 25, cacheWrite: undefined, cacheRead: 0 })
+    expect(reopen().modelPrices(TEAM.id, OPUS)).toStrictEqual(saved)
     expect(reopen().modelPrices(TEAM.id, { provider: 'openai', id: 'claude-opus-5-5' })).toStrictEqual(none)
   })
+
+  test('keeps the team’s last fetch of prices, none until saved, replaced whole, through a reopen', () => {
+    const { store, reopen } = opened()
+    expect(store.priceFetch(TEAM.id)).toBeUndefined()
+
+    store.savePriceFetch(TEAM.id, { attemptedAt: '2026-12-01T09:00:00Z', succeededAt: '2026-12-01T09:00:00Z', failure: undefined })
+    const failed = { attemptedAt: '2026-12-02T09:00:00Z', succeededAt: '2026-12-01T09:00:00Z', failure: 'models.dev answered 503' }
+    store.savePriceFetch(TEAM.id, failed)
+
+    expect(reopen().priceFetch(TEAM.id)).toStrictEqual(failed)
+    expect(reopen().priceFetch('another team')).toBeUndefined()
+  })
+
   test('keeps the setup the team costs with, none until saved and none once cleared, through a reopen', () => {
     const { store, reopen } = opened()
     expect(store.costedSetup(TEAM.id)).toBeUndefined()

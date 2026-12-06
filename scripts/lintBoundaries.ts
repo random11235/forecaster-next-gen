@@ -12,7 +12,8 @@ const depcruise = (outputType: string) =>
   spawnSync(
     process.execPath,
     [`${root}node_modules/dependency-cruiser/bin/dependency-cruiser.mjs`, '--config', `${root}.dependency-cruiser.cjs`, '--output-type', outputType, ...paths],
-    { encoding: 'utf8' },
+    // the JSON report outgrows spawnSync's 1 MB default as the repo grows
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   )
 
 const run = depcruise('json')

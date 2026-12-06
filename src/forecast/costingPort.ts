@@ -68,14 +68,51 @@ export interface AgentSetupForm {
   subscription: SubscriptionForm
   /** Usage per ticket, a range per kind of token. */
   usage: Record<TokenKind, TypedTokenRange>
-  /** The model's price per million tokens of each kind, in US dollars, shared by every setup on the model. */
+  /** The model's price per million tokens of each kind, in US dollars, shared by every setup on the model, as typed to override models.dev's: blank where it follows models.dev. */
   prices: Record<TokenKind, string>
+  /** The model's prices in use, each kind's source, and when they were fetched. */
+  pricesShown: PricesShown
   /** The other setups on the same model, which share its prices, by name. */
   sharingPrices: readonly string[]
   /** Whether it is the costed setup: its form offers to stop costing with it, or else to cost with it. */
   costed: boolean
   needs: readonly SetupNeed[]
   refused?: { section: 'plan' | 'usage' | 'prices'; error: string }
+}
+
+/** One kind's price in use, per million tokens in US dollars: typed, as models.dev lists it, or none yet. */
+export interface PriceShown {
+  dollars?: number
+  source: 'typed' | 'modelsDev' | 'none'
+  /** Typed: when, the instant. */
+  typedAt?: string
+  /** models.dev's price, as last fetched. */
+  fetched?: number
+  /** Typed, and models.dev's price differs: the form offers to follow models.dev again. */
+  readsDifferently: boolean
+  /** As models.dev lists it, and its last successful fetch is too old to trust; a typed price is never stale. */
+  stale: boolean
+}
+
+/** A model's prices as the form shows them: kind by kind, when they were last fetched, and whether models.dev no longer lists the model. */
+export interface PricesShown {
+  kinds: Record<TokenKind, PriceShown>
+  fetchedAt?: string
+  delisted?: true
+}
+
+/** The team's last fetch of prices from models.dev: when tried, when one last succeeded, and why the last failed, if it did. */
+export interface PriceFetchShown {
+  attemptedAt: string
+  succeededAt?: string
+  failure?: string
+}
+
+/** A model models.dev's catalogue lists, for the model picker: its provider's id, its own id and name. */
+export interface CatalogueChoice {
+  provider: string
+  id: string
+  name: string
 }
 
 /** A subscription's fields, as saved or as typed when refused, blank where nothing is typed; and its provider's plan page, if known. */
@@ -93,6 +130,8 @@ export interface AddSetupForm {
   effort: string
   provider: string
   model: string
+  /** The model picked from the catalogue, `provider/id`; blank where it is added by name. */
+  pick?: string
   /** The plan it is added on: metered unless chosen. */
   plan?: string
   error?: string
@@ -107,17 +146,24 @@ export interface AgentSetupsView {
   form?: AgentSetupForm
   adding?: AddSetupForm
   harnesses: readonly HarnessChoice[]
+  /** models.dev's catalogue, by name, for the model picker; empty with none fetched, when only adding by name is offered. */
+  catalogue: readonly CatalogueChoice[]
+  /** The team's last fetch of prices; none before the first. */
+  priceFetch?: PriceFetchShown
 }
 
 /**
- * A change on the Agent setups screen, as typed: a setup added by its harness, effort and model (provider and id); its
- * usage per ticket, its four ranges; its model's four prices; or the setup removed.
+ * A change on the Agent setups screen, as typed: a setup added by its harness, effort and model (picked, or by provider
+ * and id); its usage per ticket, its four ranges; its model's four prices, typed, or one kind following models.dev
+ * again; prices fetched again; or the setup removed.
  */
 export type CostEdit =
-  | { kind: 'addSetup'; harness: string; effort: string; provider: string; model: string; plan?: string }
+  | { kind: 'addSetup'; harness: string; effort: string; provider: string; model: string; pick?: string; plan?: string }
   | { kind: 'setUsage'; setup: number; usage: Record<TokenKind, TypedTokenRange> }
   | { kind: 'setPrices'; setup: number; prices: Record<TokenKind, string> }
   | { kind: 'setPlan'; setup: number; plan: string; seats: string; fee: string; feeAsOf: string }
+  | { kind: 'followModelsDev'; setup: number; tokenKind: TokenKind }
+  | { kind: 'fetchPrices'; setup?: number }
   | { kind: 'removeSetup'; setup: number }
   | { kind: 'costWith'; setup: number }
   | { kind: 'stopCosting'; setup: number }
@@ -211,9 +257,16 @@ export type CostShown =
     } & (MeteredBreakdown | SubscriptionBreakdown))
   | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
 
-/** What a costing gives for the forecast shown: the cost to show, and, costed, its log for the ledger, cost/'s own versioned JSON. */
+/**
+ * What the forecast warns of about the prices it is costed at, as of when they were last fetched (the instant): a
+ * model's prices stale, a model models.dev no longer lists, and a failed fetch while any is stale.
+ */
+export type CostWarning = { kind: 'stale' | 'delisted'; model: string; asOf: string } | { kind: 'fetchFailed'; reason: string }
+
+/** What a costing gives for the forecast shown: the cost to show, what to warn of, and, costed, its log for the ledger, cost/'s own versioned JSON. */
 export interface CostForecast {
   shown: CostShown
+  warnings?: CostWarning[]
   log?: string
 }
 

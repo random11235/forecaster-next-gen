@@ -46,6 +46,11 @@ export type {
   SetupNeed,
   TokenKind,
   TypedTokenRange,
+  CatalogueChoice,
+  CostWarning,
+  PriceFetchShown,
+  PriceShown,
+  PricesShown,
 } from './costingPort.js'
 // What a logged forecast re-run comes to (the handle's `rerunForecast`).
 export type { Rerun } from './lib/forecastLedger.js'

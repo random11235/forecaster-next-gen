@@ -368,7 +368,8 @@ ALTER TABLE milestone_inputs DROP COLUMN pace_cadence_days;
   // 23: cost (spec #451): the team's agent setups, numbered in the order added, each a harness, a model by its provider and
   // id, an effort and a pricing plan, with its usage per ticket typed as a range per kind of token, an end NULL until
   // typed, and a subscription's seats, fee per seat a month and the date it is as of, each NULL until typed; the last number the team gave a setup, so none is given twice; and its models' prices per million tokens of
-  // each kind, typed, NULL until typed; the setup each team costs its forecast with, a team with no row costing none;
+  // each kind, as typed and when, and as fetched from models.dev, each NULL until then, with when they were last
+  // fetched; the team's last fetch of prices, when it was tried, when one last succeeded and why the last failed; the setup each team costs its forecast with, a team with no row costing none;
   // and each logged forecast's cost, cost/'s own JSON kept as text, NULL for a forecast logged without one. A file
   // from before has none of them.
   `
@@ -401,11 +402,26 @@ CREATE TABLE model_prices (
   team_id TEXT NOT NULL REFERENCES teams(id),
   provider TEXT NOT NULL,
   model TEXT NOT NULL,
-  input REAL,
-  output REAL,
-  cache_write REAL,
-  cache_read REAL,
+  input_typed REAL,
+  input_typed_at TEXT,
+  input_fetched REAL,
+  output_typed REAL,
+  output_typed_at TEXT,
+  output_fetched REAL,
+  cache_write_typed REAL,
+  cache_write_typed_at TEXT,
+  cache_write_fetched REAL,
+  cache_read_typed REAL,
+  cache_read_typed_at TEXT,
+  cache_read_fetched REAL,
+  fetched_at TEXT,
   PRIMARY KEY (team_id, provider, model)
+);
+CREATE TABLE price_fetches (
+  team_id TEXT PRIMARY KEY REFERENCES teams(id),
+  attempted_at TEXT NOT NULL,
+  succeeded_at TEXT,
+  failure TEXT
 );
 CREATE TABLE costed_setups (
   team_id TEXT PRIMARY KEY REFERENCES teams(id),

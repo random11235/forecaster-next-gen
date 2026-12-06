@@ -131,3 +131,33 @@ describe('with no cost', () => {
     expect(hasRole(page, 'region', { name: 'Agent setup' })).toBe(false)
   })
 })
+
+describe('warnings about prices', () => {
+  test('stale prices, a model models.dev no longer lists, and a failed fetch show in Warnings, with “Fetch prices again”', async () => {
+    const view = forecast(await (await entered('100', ['4', '8'])).milestoneForecastView())
+    const page = drawn({
+      ...view,
+      cost: COSTED,
+      costWarnings: [
+        { kind: 'stale', model: 'claude-opus-5-5', asOf: '2026-11-20T09:00:00Z' },
+        { kind: 'delisted', model: 'claude-opus-5-5', asOf: '2026-11-20T09:00:00Z' },
+        { kind: 'fetchFailed', reason: 'models.dev answered 503' },
+      ],
+    })
+    const warnings = byRole(page, 'region', { name: 'Warnings' })
+
+    expect(all(warnings, 'p.warning').map(text)).toEqual([
+      '⚠ Prices: claude-opus-5-5’s prices are stale, last fetched from models.dev on 20 Nov 2026.',
+      '⚠ Prices: models.dev no longer lists claude-opus-5-5; prices as of 20 Nov 2026.',
+      '⚠ Prices: they couldn’t be fetched again: models.dev answered 503.',
+    ])
+    expect(one(warnings, 'form').getAttribute('action')).toBe('/agent-setups/fetch-prices')
+    expect(text(byRole(warnings, 'button'))).toBe('Fetch prices again')
+  })
+
+  test('none, with prices fresh', async () => {
+    const { page } = await costedForecast(COSTED)
+
+    expect(all(page, 'form[action="/agent-setups/fetch-prices"]')).toEqual([])
+  })
+})

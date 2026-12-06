@@ -11,8 +11,8 @@ import type {
   OtherSetupCost,
   SetupNeed,
 } from '../../forecast/costingPort.js'
-import type { CostStorage, StoredAgentSetup, TokenKind } from '../costStorage.js'
-import { nameOf, needsOf } from './agentSetups.js'
+import type { ModelPrices, StoredAgentSetup, TokenKind } from '../costStorage.js'
+import { nameOf, needsOf, type Kept } from './agentSetups.js'
 import { billedOver, DAYS_A_MONTH, daysBetween, planSaid, wholeSubscription, type Subscription } from './plans.js'
 import { byKind, TOKEN_KINDS } from './typed.js'
 
@@ -75,7 +75,7 @@ const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
  * first; or none with no costed setup.
  */
 export function costForecast(
-  storage: CostStorage,
+  { storage, book }: Kept,
   { context, trials, seed, percentiles, startDate, periodDays, maxPeriods }: CostForecastInput,
 ): CostForecast | undefined {
   const { teamId } = context
@@ -83,10 +83,14 @@ export function costForecast(
   const setups = storage.agentSetups(teamId)
   const costed = setups.find(({ id }) => id === costedId)
   if (!costed) return undefined
-  const priced = (setup: StoredAgentSetup) => pricedSetup(storage, teamId, setup)
+  const priced = (setup: StoredAgentSetup) => pricedSetup(book.inUse(teamId, setup.model), setup)
   const costedPriced = priced(costed)
   const { setup } = costedPriced
   if (!costedPriced.ok) return { shown: { kind: 'needs', setup, needs: costedPriced.needs } }
+  // the prices the cost shown is read at: the metered setups' it bills or compares
+  const pricedModels = setups.filter((each) => each.plan === 'metered' && (each === costed || priced(each).ok)).map(({ model }) => model)
+  const warnings = book.warnings(teamId, pricedModels)
+  const warned = warnings.length > 0 ? { warnings } : {}
   const periods: Periods = { periodDays, maxPeriods }
   const draws = drawsFor(seed, trials)
   const compared = compareOthers(
@@ -102,7 +106,7 @@ export function costForecast(
     const draw: MeteredDraw = { billing: 'metered', seed, percentiles: [...percentiles], ...meteredRates }
     const shown = meteredCost(draw, trials, draws)
     const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
-    return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, others }, log: JSON.stringify(log) }
+    return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, others }, ...warned, log: JSON.stringify(log) }
   }
   const draw: SubscriptionDraw = { billing: 'subscription', seats: rates.seats, fee: rates.fee, ...periods, percentiles: [...percentiles] }
   const costs = subscriptionCosts(draw, trials)
@@ -121,6 +125,7 @@ export function costForecast(
       spent: billedOver(rates, daysBetween(startDate, context.today)),
       others,
     },
+    ...warned,
     log: JSON.stringify(log),
   }
 }
@@ -142,10 +147,9 @@ function compareOthers(others: readonly PricedSetup[], billAt: (rates: Rates) =>
 type PricedSetup = { ok: true; setup: CostedSetup; rates: Rates } | { ok: false; setup: CostedSetup; needs: readonly SetupNeed[] }
 
 /** A setup as the forecast names it, and what it bills from, whole; or what it needs first. */
-function pricedSetup(storage: CostStorage, teamId: string, stored: StoredAgentSetup): PricedSetup {
+function pricedSetup(prices: ModelPrices, stored: StoredAgentSetup): PricedSetup {
   const setup: CostedSetup = { id: stored.id, name: nameOf(stored), plan: planSaid(stored) }
-  const typedPrices = storage.modelPrices(teamId, stored.model)
-  const needs = needsOf(stored, typedPrices)
+  const needs = needsOf(stored, prices)
   const subscription = wholeSubscription(stored.subscription)
   if (needs.length > 0) return { ok: false, setup, needs }
   if (stored.plan === 'subscription' && subscription) {
@@ -159,7 +163,7 @@ function pricedSetup(storage: CostStorage, teamId: string, stored: StoredAgentSe
     rates: {
       billing: 'metered',
       usage: byKind((kind) => ({ low: stored.usage[kind].low ?? 0, high: stored.usage[kind].high ?? 0 })),
-      prices: byKind((kind) => typedPrices[kind] ?? 0),
+      prices: byKind((kind) => prices[kind] ?? 0),
     },
   }
 }

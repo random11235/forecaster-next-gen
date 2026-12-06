@@ -12,6 +12,8 @@ const HARNESSES = [
   { harness: 'codex', name: 'Codex', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh'] },
 ]
 const BLANK = { low: '', high: '' }
+const fetched = (dollars: number) => ({ dollars, source: 'modelsDev', fetched: dollars, readsDifferently: false, stale: false }) as const
+const NONE = { source: 'none', readsDifferently: false, stale: false } as const
 const OPUS: AgentSetupForm = {
   id: 1,
   name: 'Claude Code · claude-opus-5-5 · medium',
@@ -21,7 +23,16 @@ const OPUS: AgentSetupForm = {
   plan: 'metered',
   subscription: { seats: '', fee: '', feeAsOf: '', planPage: 'https://claude.com/pricing' },
   usage: { input: { low: '20000', high: '60000' }, output: BLANK, cacheWrite: BLANK, cacheRead: BLANK },
-  prices: { input: '5', output: '25', cacheWrite: '', cacheRead: '0.5' },
+  prices: { input: '4', output: '', cacheWrite: '', cacheRead: '' },
+  pricesShown: {
+    kinds: {
+      input: { dollars: 4, source: 'typed', typedAt: '2026-12-03T10:00:00Z', fetched: 5, readsDifferently: true, stale: false },
+      output: { ...fetched(25), stale: true },
+      cacheWrite: NONE,
+      cacheRead: fetched(0.5),
+    },
+    fetchedAt: '2026-11-20T09:00:00Z',
+  },
   sharingPrices: ['Claude Code · claude-opus-5-5 · high'],
   costed: false,
   needs: ['usage', 'prices'],
@@ -33,11 +44,14 @@ const WITH_SETUPS: AgentSetupsView = {
   ],
   form: OPUS,
   harnesses: HARNESSES,
+  catalogue: [],
+  priceFetch: { attemptedAt: '2026-12-06T09:00:00Z', succeededAt: '2026-11-20T09:00:00Z', failure: 'models.dev answered 503' },
 }
+const NO_SETUPS: AgentSetupsView = { setups: [], adding: { harness: '', effort: '', provider: '', model: '' }, harnesses: HARNESSES, catalogue: [] }
 
 describe('the Agent setups screen', () => {
   test('with no setups, says so, and offers Add a setup: the harnesses, and each one’s own efforts', () => {
-    const page = render(renderAgentSetupsScreen({ setups: [], adding: { harness: '', effort: '', provider: '', model: '' }, harnesses: HARNESSES }))
+    const page = render(renderAgentSetupsScreen(NO_SETUPS))
 
     expect(text(one(page, 'h1'))).toBe('No agent setups yet.')
     const add = byRole(page, 'region', { name: 'Add a setup' })
@@ -57,7 +71,7 @@ describe('the Agent setups screen', () => {
       model: 'gpt-6',
       error: 'Codex’s effort is one of minimal, low, medium, high or xhigh.',
     }
-    const add = byRole(render(renderAgentSetupsScreen({ setups: [], adding, harnesses: HARNESSES })), 'region', { name: 'Add a setup' })
+    const add = byRole(render(renderAgentSetupsScreen({ ...NO_SETUPS, adding })), 'region', { name: 'Add a setup' })
 
     expect(text(byRole(add, 'alert'))).toBe(adding.error)
     expect(all(add, 'option[selected]').map(text)).toEqual(['Codex'])
@@ -92,7 +106,7 @@ describe('the Agent setups screen', () => {
     const prices = byRole(page, 'region', { name: 'Prices' })
     expect(text(prices)).toContain('in US dollars')
     expect(text(prices)).toContain('Shared with Claude Code · claude-opus-5-5 · high.')
-    expect(values(prices, 'input[type=number]')).toEqual(['5', '25', '', '0.5'])
+    expect(values(prices, 'input[type=number]')).toEqual(['4', '', '', ''])
     expect(postsTo(around(byRole(page, 'button', { name: `Remove ${OPUS.name}` }), 'form'))).toBe('/agent-setups/remove')
   })
 
@@ -167,11 +181,87 @@ describe('a setup’s pricing plan', () => {
   })
 
   test('Add a setup offers either plan, metered unless chosen', () => {
-    const page = render(renderAgentSetupsScreen({ setups: [], adding: { harness: '', effort: '', provider: '', model: '' }, harnesses: HARNESSES }))
+    const page = render(renderAgentSetupsScreen(NO_SETUPS))
 
     expect(all(page, 'input[name=plan]').map((radio) => [radio.getAttribute('value'), radio.hasAttribute('checked')])).toEqual([
       ['metered', true],
       ['subscription', false],
     ])
+  })
+})
+
+describe('prices following models.dev', () => {
+  const CATALOGUE = [
+    { provider: 'anthropic', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+    { provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
+    { provider: 'openai', id: 'gpt-6', name: 'GPT-6' },
+  ]
+
+  test('Add a setup’s model picker lists the catalogue by name, provider and id, by provider, with adding by name beside it', () => {
+    const add = byRole(render(renderAgentSetupsScreen({ ...NO_SETUPS, catalogue: CATALOGUE })), 'region', { name: 'Add a setup' })
+
+    expect(all(add, 'select[name=pick] optgroup').map((group) => [group.getAttribute('label'), all(group, 'option').map(text)])).toEqual([
+      ['anthropic', ['Claude Haiku 5.5 · anthropic · claude-haiku-5-5', 'Claude Opus 5.5 · anthropic · claude-opus-5-5']],
+      ['openai', ['GPT-6 · openai · gpt-6']],
+    ])
+    expect(all(add, 'option[value="anthropic/claude-opus-5-5"]')).toHaveLength(1)
+    expect(all(add, 'input[name=provider], input[name=model]').map((field) => field.hasAttribute('required'))).toEqual([false, false])
+  })
+
+  test('with no catalogue, only adding by name is offered', () => {
+    const add = byRole(render(renderAgentSetupsScreen(NO_SETUPS)), 'region', { name: 'Add a setup' })
+
+    expect(all(add, 'select[name=pick]')).toEqual([])
+    expect(all(add, 'input[name=provider], input[name=model]').map((field) => field.hasAttribute('required'))).toEqual([true, true])
+  })
+
+  test('says when prices were last fetched, why the last fetch failed, and offers “Fetch prices again”', () => {
+    const page = render(renderAgentSetupsScreen(WITH_SETUPS))
+    const fetch = around(byRole(page, 'button', { name: 'Fetch prices again' }), 'form')
+
+    expect(postsTo(fetch)).toBe('/agent-setups/fetch-prices')
+    expect(text(fetch)).toContain('Prices last fetched from models.dev on 20 Nov 2026.')
+    expect(text(fetch)).toContain('The fetch on 6 Dec 2026 failed: models.dev answered 503. Saved prices are kept.')
+  })
+
+  test('shows the prices read-only, each from models.dev or typed, stale flagged, with “Override prices” holding the typed fields', () => {
+    const prices = byRole(render(renderAgentSetupsScreen({ ...WITH_SETUPS, form: { ...OPUS, needs: [] } })), 'region', { name: 'Prices' })
+
+    expect(
+      all(prices, 'table.prices tbody tr').map((row) =>
+        all(row, 'td')
+          .slice(0, 2)
+          .map(text)
+          .concat(text(all(row, 'td')[2]!).split(' models.dev reads')[0]!),
+      ),
+    ).toEqual([
+      ['Input', '$4.00', 'typed 3 Dec 2026'],
+      ['Output', '$25.00', 'models.dev, fetched 20 Nov 2026 stale'],
+      ['Cache write', '—', 'no price yet'],
+      ['Cache read', '$0.50', 'models.dev, fetched 20 Nov 2026'],
+    ])
+    const override = one(prices, 'details.override')
+    expect(text(one(override, 'summary'))).toBe('Override prices')
+    expect(override.hasAttribute('open')).toBe(false)
+    expect(postsTo(one(override, 'form'))).toBe('/agent-setups/prices')
+  })
+
+  test('a typed price models.dev reads differently carries the chip, whose “Follow models.dev” posts that kind', () => {
+    const page = render(renderAgentSetupsScreen(WITH_SETUPS))
+    const chip = one(byRole(page, 'region', { name: 'Prices' }), 'details.reads-differently')
+
+    expect(text(one(chip, 'summary'))).toBe('models.dev reads differently')
+    expect(text(chip)).toContain('models.dev lists $5.00 per million tokens.')
+    expect(text(one(chip, 'button[form]'))).toBe('Follow models.dev')
+    const follow = page.querySelector(`#${one(chip, 'button[form]').getAttribute('form')}`) as unknown as Element
+    expect(postsTo(follow)).toBe('/agent-setups/follow-models-dev')
+    expect(values(follow, 'input[type=hidden]')).toEqual(['1', 'input'])
+  })
+
+  test('a model models.dev no longer lists is flagged, with the date its prices are as of', () => {
+    const form = { ...OPUS, pricesShown: { ...OPUS.pricesShown, delisted: true as const } }
+    const prices = byRole(render(renderAgentSetupsScreen({ ...WITH_SETUPS, form })), 'region', { name: 'Prices' })
+
+    expect(text(prices)).toContain('models.dev no longer lists claude-opus-5-5; prices as of 20 Nov 2026.')
   })
 })

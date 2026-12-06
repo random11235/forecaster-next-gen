@@ -150,3 +150,27 @@ describe('where it costs nothing', () => {
     expect(await route(post('/agent-setups/add', ADD), team)).toEqual({ kind: 'notFound' })
   })
 })
+
+describe('prices following models.dev (ticket #459)', () => {
+  const OPUS = { provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5', prices: { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 } }
+
+  test('a model picked from the catalogue is added; a typed price follows models.dev again; “Fetch prices again” goes to the setup', async () => {
+    let models = [OPUS]
+    const team = await forecastingForTest({ costing: { read: async () => ({ ok: true, models }) } })
+    await route({ method: 'GET', path: '/agent-setups' }, team)
+
+    expect(await route(post('/agent-setups/add', { harness: 'claudeCode', effort: 'medium', pick: 'anthropic/claude-opus-5-5' }), team)).toEqual({
+      kind: 'redirect',
+      location: '/agent-setups?setup=1',
+    })
+    await route(post('/agent-setups/prices', { setup: '1', input: '4' }), team)
+    expect(await route(post('/agent-setups/follow-models-dev', { setup: '1', kind: 'input' }), team)).toEqual({
+      kind: 'redirect',
+      location: '/agent-setups?setup=1',
+    })
+    models = [{ ...OPUS, prices: { ...OPUS.prices, input: 6 } }]
+    expect(await route(post('/agent-setups/fetch-prices', { setup: '1' }), team)).toEqual({ kind: 'redirect', location: '/agent-setups?setup=1' })
+
+    expect((await team.agentSetupsView({ setup: 1 })).form?.pricesShown.kinds.input).toMatchObject({ dollars: 6, source: 'modelsDev' })
+  })
+})
