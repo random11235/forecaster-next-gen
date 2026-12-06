@@ -42,8 +42,10 @@ export function agentSetupsView(kept: Kept, context: CostContext, opening: Agent
   const { storage, book, settings } = kept
   const { teamId } = context
   const setups = storage.agentSetups(teamId)
-  const measured = new Map(setups.map((setup) => [setup, measuredOf(kept, teamId, setup)]))
-  const inUse = (setup: StoredAgentSetup) => measuredInUse(setup, measured.get(setup) ?? [], settings)
+  // the records read once, each setup's measured tickets drawn from them as asked for
+  const usageRecords = storage.usageRecords(teamId)
+  const measured = (setup: StoredAgentSetup) => measuredTickets(usageRecords, setup, settings.measuredUsage.tickets)
+  const inUse = (setup: StoredAgentSetup) => measuredInUse(setup, measured(setup), settings)
   const harnesses = Object.entries(HARNESSES).map(([harness, { name, efforts }]) => ({ harness, name, efforts }))
   const addingAgain = again && 'adding' in again ? again.adding : undefined
   const picked = addingAgain || opening.adding ? undefined : (setups.find(({ id }) => id === opening.setup) ?? setups[0])
@@ -81,7 +83,7 @@ export function agentSetupsView(kept: Kept, context: CostContext, opening: Agent
     usage: byKind((kind) => ({ low: shown(picked.usage[kind].low), high: shown(picked.usage[kind].high) })),
     usageSource: picked.usageSource,
     // the browser build reads no tracker, so offers no Measured
-    ...(context.readMarked && { measured: measuredShown(picked, measured.get(picked) ?? [], settings) }),
+    ...(context.readMarked && { measured: measuredShown(picked, measured(picked), settings) }),
     prices: byKind((kind) => shown(prices[kind].typed)),
     pricesShown: book.shown(teamId, picked.model),
     sharingPrices: setups.filter((other) => other !== picked && sameModel(other.model, picked.model)).map(nameOf),

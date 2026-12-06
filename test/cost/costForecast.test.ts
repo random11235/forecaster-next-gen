@@ -53,11 +53,12 @@ describe('the costed setup', () => {
     expect((await costing.agentSetupsView(costing.context)).setups.map(({ costed }) => costed)).toEqual([false])
   })
 
-  test('“Cost the forecast with this setup” picks it, marked in the list and on its form; stopping unpicks it', async () => {
+  test('“Cost the forecast with this setup” picks it, marked in the list and on its form; stopping it, not another, unpicks it', async () => {
     const costing = await withSetup()
     await submitted(costing, add('claude-sonnet-5-5'))
 
     expect(await submitted(costing, { kind: 'costWith', setup: 2 })).toEqual({ saved: true, opening: { setup: 2 } })
+    expect(await submitted(costing, { kind: 'stopCosting', setup: 1 })).toEqual({ saved: true, opening: { setup: 1 } })
     const view = await costing.agentSetupsView(costing.context, { setup: 2 })
     expect(view.setups.map(({ costed }) => costed)).toEqual([false, true])
     expect(view.form?.costed).toBe(true)
@@ -185,7 +186,26 @@ describe('a logged cost', () => {
     const later = JSON.stringify({ ...JSON.parse(logged?.log ?? '{}'), version: 2 })
 
     expect(await costing.rerunCost(later, TEN_TRIALS)).toEqual({ kind: 'otherVersion', loggedWith: '2', running: '1' })
-    expect(await costing.rerunCost('not JSON', TEN_TRIALS)).toEqual({ kind: 'otherVersion', loggedWith: 'unknown', running: '1' })
+  })
+
+  test.each([
+    ['not JSON', 'not JSON'],
+    ['JSON that isn’t an object', '5'],
+    ['a version-1 log of another shape', '{"version":1,"seed":"one"}'],
+  ])('%s is refused as of an unknown version', async (_, logged) => {
+    expect(await costingForTest().rerunCost(logged, TEN_TRIALS)).toEqual({ kind: 'otherVersion', loggedWith: 'unknown', running: '1' })
+  })
+
+  test('re-run on no trials, costs nothing at every level', async () => {
+    const costing = await withSetup()
+    await submitted(costing, { kind: 'costWith', setup: 1 })
+    const logged = await costing.costForecast(input(costing))
+
+    expect(await costing.rerunCost(logged?.log ?? '', [])).toEqual({
+      kind: 'rerun',
+      costs: [50, 85, 95].map((percent) => ({ percent, dollars: 0 })),
+      same: false,
+    })
   })
 })
 

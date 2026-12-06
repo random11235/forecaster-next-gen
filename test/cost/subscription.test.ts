@@ -86,6 +86,13 @@ describe('a setup’s pricing plan', () => {
     expect((await view(costing)).form?.subscription).toMatchObject({ fee: '25.5', feeAsOf: '2026-12-06' })
   })
 
+  test('seats typed with no fee have no as-of date, and need the fee', async () => {
+    const costing = costingForTest()
+    await submitted(costing, add('claude-opus-5-5'), subscription(1, '2', '', ''))
+
+    expect((await view(costing)).form).toMatchObject({ subscription: { seats: '2', fee: '', feeAsOf: '' }, needs: ['seatsAndFee'] })
+  })
+
   test('back to metered, it needs usage and prices again, its subscription kept for switching back', async () => {
     const costing = costingForTest()
     await submitted(costing, add('claude-opus-5-5'), subscription(1, '4', '100'), metered(1))
@@ -111,6 +118,7 @@ describe('a setup’s pricing plan', () => {
     ['a fee that isn’t a number', subscription(1, '4', 'lots'), 'The fee must be a number of dollars, 0 or more.'],
     ['a fee below 0', subscription(1, '4', '-5'), 'The fee must be a number of dollars, 0 or more.'],
     ['an as-of date that isn’t one', subscription(1, '4', '100', '2026-13-45'), 'The fee’s as-of date must be a date.'],
+    ['an as-of month with no day', subscription(1, '4', '100', '2026-12'), 'The fee’s as-of date must be a date.'],
     [
       'a plan that isn’t one',
       { kind: 'setPlan', setup: 1, plan: 'barter', seats: '', fee: '', feeAsOf: '' } as const,
@@ -179,6 +187,25 @@ describe('a subscription’s cost', () => {
       { percent: 50, dollars: 4 * 35, moreThan: undefined },
       { percent: 85, dollars: 4 * 63, moreThan: undefined },
       { percent: 95, dollars: 4 * 63, moreThan: true },
+    ])
+  })
+
+  test('a metered setup beside it, its 85% finish beyond the horizon, is compared only to the horizon', async () => {
+    const costing = await costedSubscription('4')
+    const usage = {
+      input: { low: '1000', high: '1000' },
+      output: { low: '0', high: '0' },
+      cacheWrite: { low: '0', high: '0' },
+      cacheRead: { low: '0', high: '0' },
+    }
+    const prices = { input: '1', output: '1', cacheWrite: '1', cacheRead: '1' }
+    await submitted(costing, add('claude-sonnet-5-5'), { kind: 'setUsage', setup: 2, usage }, { kind: 'setPrices', setup: 2, prices })
+    const beyond = TEN_TRIALS.map((trial) => (trial.remaining > 5 ? { ...trial, finishPeriod: null } : trial))
+
+    const shown = (await costing.costForecast(input(costing, beyond)))?.shown
+
+    expect(shown?.kind === 'costed' && shown.others.setups).toEqual([
+      { kind: 'differs', setup: expect.objectContaining({ id: 2, plan: 'metered' }), dollars: expect.any(Number), toHorizon: true },
     ])
   })
 

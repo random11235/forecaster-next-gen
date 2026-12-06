@@ -88,6 +88,20 @@ describe('reading records', () => {
     })
   })
 
+  test('a failed first read says why, with none read', async () => {
+    const costing = costingForTest()
+    costing.marked = { ok: false, failure: 'notConnected' }
+
+    await costing.readRecords(costing.context)
+
+    expect(await records(costing)).toEqual({
+      failed: { at: '2026-12-06T09:00:00Z', reason: 'no tracker is connected' },
+      unmatched: 0,
+      unmatchedSetups: [],
+      unreadable: { count: 0, tickets: [] },
+    })
+  })
+
   test('in the browser build, which reads no tracker, reads none and shows none', async () => {
     const costing = costingForTest()
 
@@ -130,12 +144,13 @@ describe('records matching no setup', () => {
 })
 
 describe('records that couldn’t be read', () => {
-  test('are counted, linking the tickets they are on, and fill nothing in', async () => {
+  test('are counted, linking the tickets they are on by issue number or key, and fill nothing in', async () => {
     const costing = costingForTest()
     const noRunId = record('run-1').replace('"runId": "run-1",\n', '')
+    const jira = { ...ticket(12, [`${USAGE_RECORD_MARKER}\n\nnot a record`]), url: 'https://acme.atlassian.net/browse/SHOP-12/' }
     costing.marked = {
       ok: true,
-      tickets: [ticket(3, [noRunId, record('run-2')]), ticket(12, [`${USAGE_RECORD_MARKER}\n\nnot a record`]), ticket(4, [record('run-3')])],
+      tickets: [ticket(3, [noRunId, record('run-2')]), jira, ticket(4, [record('run-3')])],
       incomplete: false,
     }
     await costing.readRecords(costing.context)
@@ -150,7 +165,7 @@ describe('records that couldn’t be read', () => {
         count: 2,
         tickets: [
           { url: 'https://github.com/shop-team/shop/issues/3', name: '#3' },
-          { url: 'https://github.com/shop-team/shop/issues/12', name: '#12' },
+          { url: 'https://acme.atlassian.net/browse/SHOP-12/', name: 'SHOP-12' },
         ],
       },
     })

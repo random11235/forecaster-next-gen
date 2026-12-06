@@ -17,7 +17,7 @@ import type { ModelPrices, StoredAgentSetup, TokenKind } from '../costStorage.js
 import { measuredOf, nameOf, needsOf, type Kept } from './agentSetups.js'
 import { bootstrapAverages, measuredById, measuredInUse, type TicketTokens } from './measuredUsage.js'
 import { billedOver, DAYS_A_MONTH, daysBetween, planSaid, wholeSubscription, type Subscription } from './plans.js'
-import { byKind, TOKEN_KINDS } from './typed.js'
+import { byKind, pricesWhole, TOKEN_KINDS, usageWhole } from './typed.js'
 
 // The forecast's cost (docs/design/cost.md, "Drawing cost"): the costed setup's, drawn over the engine's kept trials,
 // on a stream of its own, and logged as cost/'s own versioned JSON, which re-runs on the same trials to the same cost.
@@ -164,18 +164,22 @@ type PricedSetup = { ok: true; setup: CostedSetup; rates: Rates } | { ok: false;
 /** A setup as the forecast names it, and what it bills from, whole; or what it needs first. */
 function pricedSetup(prices: ModelPrices, stored: StoredAgentSetup, measured: readonly TicketTokens[] | undefined): PricedSetup {
   const setup: CostedSetup = { id: stored.id, name: nameOf(stored), plan: planSaid(stored) }
-  const needs = needsOf(stored, prices, measured !== undefined)
-  const subscription = wholeSubscription(stored.subscription)
-  if (needs.length > 0) return { ok: false, setup, needs }
-  if (stored.plan === 'subscription' && subscription) {
+  // what it needs, as `needsOf` says it, when it isn't whole
+  const needs = (): PricedSetup => ({ ok: false, setup, needs: needsOf(stored, prices, measured !== undefined) })
+  if (stored.plan === 'subscription') {
+    const subscription = wholeSubscription(stored.subscription)
+    if (!subscription) return needs()
     const { feeAsOf } = stored.subscription
     return { ok: true, setup, rates: { billing: 'subscription', ...subscription, ...(feeAsOf !== undefined && { feeAsOf }) } }
   }
-  // whole, as `needsOf` found them
-  const usage: MeteredUsage = measured
+  const typed = stored.usage
+  const usage: MeteredUsage | undefined = measured
     ? { measured: measured.map((ticket) => ({ ...ticket })) }
-    : { usage: byKind((kind) => ({ low: stored.usage[kind].low ?? 0, high: stored.usage[kind].high ?? 0 })) }
-  return { ok: true, setup, rates: { billing: 'metered', prices: byKind((kind) => prices[kind] ?? 0), ...usage } }
+    : usageWhole(typed)
+      ? { usage: byKind((kind) => ({ low: typed[kind].low, high: typed[kind].high })) }
+      : undefined
+  if (!usage || !pricesWhole(prices)) return needs()
+  return { ok: true, setup, rates: { billing: 'metered', prices: byKind((kind) => prices[kind]), ...usage } }
 }
 
 /** A logged cost re-run on `trials`, the trials of its case re-run; refused for a log this version didn't write. */

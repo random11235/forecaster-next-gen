@@ -58,8 +58,8 @@ export function readPrices(typed: Record<TokenKind, string>): { ok: true; prices
 export const shown = (value: number | undefined): string => (value === undefined ? '' : String(value))
 
 /** Whether every range has both ends typed. */
-export const usageWhole = (usage: Record<TokenKind, StoredTokenRange>): boolean =>
+export const usageWhole = (usage: Record<TokenKind, StoredTokenRange>): usage is Record<TokenKind, { low: number; high: number }> =>
   KINDS.every((kind) => usage[kind].low !== undefined && usage[kind].high !== undefined)
 
 /** Whether every kind has its price. */
-export const pricesWhole = (prices: ModelPrices): boolean => KINDS.every((kind) => prices[kind] !== undefined)
+export const pricesWhole = (prices: ModelPrices): prices is Record<TokenKind, number> => KINDS.every((kind) => prices[kind] !== undefined)

@@ -103,13 +103,22 @@ describe('a setup’s measured tickets', () => {
   })
 
   test('count a run of several models toward the setup of the one it used most', async () => {
-    const mostlySonnet = [
-      { ...OPUS, tokens: tokens(10) },
-      { provider: 'anthropic', id: 'claude-sonnet-5-5', tokens: tokens(9000) },
-    ]
-    const costing = await withRecords([ticket(1, [record('run-1', tokens(1000))]), ticket(2, [record('run-2', tokens(1), { models: mostlySonnet })])])
+    const sonnet = (used: number) => ({ provider: 'anthropic', id: 'claude-sonnet-5-5', tokens: tokens(used) })
+    const mostlySonnet = [{ ...OPUS, tokens: tokens(10) }, sonnet(9000)]
+    const mostlyOpus = [{ ...OPUS, tokens: tokens(9000) }, sonnet(10)]
+    const costing = await withRecords([
+      ticket(1, [record('run-1', tokens(1000))]),
+      ticket(2, [record('run-2', tokens(1), { models: mostlySonnet })]),
+      ticket(3, [record('run-3', tokens(1), { models: mostlyOpus })]),
+    ])
 
-    expect((await form(costing))?.measured).toMatchObject({ tickets: 1, average: tokens(1000) })
+    expect((await form(costing))?.measured).toMatchObject({ tickets: 2, average: tokens((1000 + 9010) / 2) })
+  })
+
+  test('count each of two tickets finished at the same instant', async () => {
+    const costing = await withRecords([ticket(1, [record('run-1', tokens(1000))]), { ...ticket(1, [record('run-2', tokens(3000))]), id: 'I_1b' }])
+
+    expect((await form(costing))?.measured).toMatchObject({ tickets: 2, average: tokens(2000) })
   })
 
   test('leave out a ticket with no matching records, never counting it as zero', async () => {

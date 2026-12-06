@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { CostEdit } from '../../src/cost/index.js'
+import type { CostEdit, TokenKind } from '../../src/cost/index.js'
 import { costingForTest, type CostingForTest } from './costingForTest.js'
 
 // The Agent setups screen and its edits (spec #451, ticket #455): setups added, their usage per ticket and their
@@ -100,20 +100,15 @@ describe('adding a setup', () => {
     ['an unknown harness', { harness: 'cursor' }, 'Pick the harness: Claude Code or Codex.'],
     ['an effort the harness hasn’t', { harness: 'codex', effort: 'max' }, 'Codex’s effort is one of minimal, low, medium, high or xhigh.'],
     ['no model id', { model: ' ' }, 'Type the model’s provider and id, such as anthropic and claude-opus-5-5.'],
+    ['a plan that isn’t one, the model picked', { pick: 'anthropic/claude-opus-5-5', plan: 'barter' }, 'Pick the plan: metered or subscription.'],
   ])('with %s, is refused, keeping what was typed and saying why', async (_, typed, error) => {
     const costing = costingForTest()
-    const edit = { ...OPUS_MEDIUM, ...typed }
+    const { kind: _kind, ...edit } = { ...OPUS_MEDIUM, ...typed }
 
-    const refused = await submitted(costing, edit)
+    const refused = await submitted(costing, { kind: 'addSetup', ...edit })
 
     expect(refused).toEqual({ saved: false, view: expect.objectContaining({ setups: [] }) })
-    expect(refused?.saved === false && refused.view.adding).toEqual({
-      harness: edit.harness,
-      effort: edit.effort,
-      provider: edit.provider,
-      model: edit.model,
-      error,
-    })
+    expect(refused?.saved === false && refused.view.adding).toEqual({ ...edit, error })
   })
 
   test('identical to one already there, is refused, naming the one it repeats', async () => {
@@ -214,6 +209,33 @@ describe('prices', () => {
 
     expect(refused?.saved === false && refused.view.form).toMatchObject({ prices, refused: { section: 'prices', error } })
     expect((await view(costing)).form?.prices.input).toBe('')
+  })
+
+  test('following models.dev for a kind of token there isn’t keeps every price typed', async () => {
+    const costing = costingForTest()
+    const follow = { kind: 'followModelsDev', setup: 1, tokenKind: 'gas' as TokenKind } as const
+
+    expect(await submitted(costing, OPUS_MEDIUM, { kind: 'setPrices', setup: 1, prices: PRICES }, follow)).toEqual({ saved: true, opening: { setup: 1 } })
+
+    expect((await view(costing)).form?.prices).toEqual(PRICES)
+  })
+})
+
+describe('an edit of a setup the team no longer has', () => {
+  test.each<CostEdit>([
+    { kind: 'setUsage', setup: 1, usage: USAGE },
+    { kind: 'setUsageSource', setup: 1, source: 'typed' },
+    { kind: 'setPrices', setup: 1, prices: PRICES },
+    { kind: 'followModelsDev', setup: 1, tokenKind: 'input' },
+    { kind: 'setPlan', setup: 1, plan: 'metered', seats: '', fee: '', feeAsOf: '' },
+    { kind: 'costWith', setup: 1 },
+  ])('$kind saves nothing, opening the screen as it opens', async (edit) => {
+    const costing = costingForTest()
+    await submitted(costing, OPUS_MEDIUM, { kind: 'removeSetup', setup: 1 })
+
+    expect(await submitted(costing, edit)).toEqual({ saved: true, opening: {} })
+
+    expect(await view(costing)).toMatchObject({ setups: [], adding: { harness: '' } })
   })
 })
 

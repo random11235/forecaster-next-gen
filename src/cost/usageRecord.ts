@@ -51,12 +51,15 @@ export function writeUsageRecord(record: UsageRecord): string {
  * nothing else. A field missing, of the wrong kind or out of range makes the record unreadable: none is ever defaulted.
  */
 export function readUsageRecord(comment: string): UsageRecordRead {
-  const lines = comment.replace(/\r\n/g, '\n').trim().split('\n')
+  const text = comment.replace(/\r\n/g, '\n').trim()
+  const lines = text.split('\n')
   if (lines[0]?.trim() !== USAGE_RECORD_MARKER) return refused(`it doesn't open with “${USAGE_RECORD_MARKER}”`)
-  // only blank lines between the marker and the block, and nothing after it
+  // only blank lines between the marker and the block, and nothing after it; none opens it when nothing follows the marker
   const open = lines.findIndex((line, index) => index > 0 && line.trim() !== '')
+  const opening = lines[open]
   const close = lines.length - 1
-  if (open < 0 || !/^```json\s*$/.test(lines[open] ?? '') || close <= open || !/^```\s*$/.test(lines[close] ?? '')) {
+  const closing = text.slice(text.lastIndexOf('\n') + 1)
+  if (opening === undefined || !/^```json\s*$/.test(opening) || close <= open || !/^```\s*$/.test(closing)) {
     return refused('it isn’t the marker line, then one fenced JSON block and nothing else')
   }
   let fields: unknown
@@ -163,7 +166,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
 /** Models in a fixed order, by provider, then id, whatever order they came in. */
-function sortedModels<T>(models: readonly T[]): T[] {
-  const key = (model: T): string => (isRecord(model) ? `${String(model.provider)}\u0000${String(model.id)}` : '')
+function sortedModels<T extends { provider: string; id: string }>(models: readonly T[]): T[] {
+  const key = ({ provider, id }: T): string => `${provider}\u0000${id}`
   return [...models].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
 }

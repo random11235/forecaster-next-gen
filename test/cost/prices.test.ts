@@ -58,11 +58,12 @@ async function costedOnOpus() {
 const fetched = (price: number) => ({ dollars: price, source: 'modelsDev', fetched: price, readsDifferently: false, stale: false })
 
 describe('the model picker', () => {
-  test('lists models.dev’s catalogue by name, each with its provider and id, and adds the model picked', async () => {
+  test('lists models.dev’s catalogue by name then provider, each with its provider and id, and adds the model picked', async () => {
     const costing = costingForTest()
-    costing.prices.answer = listing(OPUS, HAIKU)
+    costing.prices.answer = listing(OPUS, HAIKU, { ...HAIKU, provider: 'amazon-bedrock' })
 
     expect((await view(costing)).catalogue).toEqual([
+      { provider: 'amazon-bedrock', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
       { provider: 'anthropic', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
       { provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
     ])
@@ -70,7 +71,7 @@ describe('the model picker', () => {
     expect((await view(costing)).form?.model).toEqual({ provider: 'anthropic', id: 'claude-opus-5-5' })
   })
 
-  test('with no catalogue, as when models.dev fails, lists none, so only adding by name is offered', async () => {
+  test('with no catalogue, as when models.dev fails, lists none, and fetches again only when due', async () => {
     const costing = costingForTest()
     costing.prices.answer = { ok: false, reason: 'models.dev answered 503' }
 
@@ -78,6 +79,8 @@ describe('the model picker', () => {
 
     expect(shown.catalogue).toEqual([])
     expect(shown.priceFetch).toEqual({ attemptedAt: NOW, failure: 'models.dev answered 503' })
+    await view(costing)
+    expect(costing.prices.reads).toBe(1)
   })
 })
 
@@ -141,6 +144,44 @@ describe('fetching', () => {
     await costing.costForecast(input(costing))
 
     expect(costing.prices.reads).toBe(0)
+  })
+
+  test('a fetch whose read rejects fails, saying why', async () => {
+    const costing = costingForTest()
+    costing.prices.read = async () => {
+      throw new Error('offline')
+    }
+
+    expect((await view(costing)).priceFetch).toEqual({ attemptedAt: NOW, failure: 'Error: offline' })
+  })
+
+  test('the forecast costs at the prices saved when its fetch throws, and tries again at the next', async () => {
+    const costing = await costedOnOpus()
+    costing.at(hoursAfter(25))
+    let tries = 0
+    costing.prices.read = () => {
+      tries += 1
+      throw new Error('storage is locked')
+    }
+
+    const cost = await costing.costForecast(input(costing))
+    await costing.costForecast(input(costing))
+
+    expect(cost?.shown.kind === 'costed' && cost.shown.costs).toEqual([{ percent: 85, dollars: 15 }])
+    expect(tries).toBe(2)
+  })
+
+  test('a fetch begun on a clock set back never replaces prices fetched later', async () => {
+    const costing = await costedOnOpus()
+    costing.at(hoursAfter(30))
+    costing.prices.answer = listing({ ...OPUS, prices: { ...OPUS.prices, input: 6 } })
+    await submitted(costing, { kind: 'fetchPrices', setup: 1 })
+    costing.at(hoursAfter(1))
+    costing.prices.answer = listing({ ...OPUS, prices: { ...OPUS.prices, input: 7 } })
+
+    await submitted(costing, { kind: 'fetchPrices', setup: 1 })
+
+    expect(await priced(costing)).toMatchObject({ kinds: { input: fetched(6) }, fetchedAt: hoursAfter(30) })
   })
 
   test('“Fetch prices again” fetches, however recent the last, and waits for it', async () => {
@@ -247,6 +288,14 @@ describe('a typed price', () => {
     expect(cost?.shown.kind === 'costed' && cost.shown.costs).toEqual([{ percent: 85, dollars: 14 }])
 
     expect(await submitted(costing, { kind: 'followModelsDev', setup: 1, tokenKind: 'input' })).toEqual({ saved: true, opening: { setup: 1 } })
+    expect((await priced(costing))?.kinds.input).toEqual(fetched(5))
+  })
+
+  test('blanked, follows models.dev again', async () => {
+    const costing = await costedOnOpus()
+
+    await submitted(costing, { kind: 'setPrices', setup: 1, prices: { ...BLANK, input: '4' } }, { kind: 'setPrices', setup: 1, prices: BLANK })
+
     expect((await priced(costing))?.kinds.input).toEqual(fetched(5))
   })
 

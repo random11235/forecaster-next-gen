@@ -95,14 +95,14 @@ export function bootstrapAverages(tickets: readonly TicketTokens[], seed: number
   for (let trial = 0; trial < trials; trial++) {
     let total = 0
     for (let ticket = 0; ticket < tickets.length; ticket++) {
-      // an Exp(1) draw: 1 − u lies in (0, 1], so its log is finite
-      weights[ticket] = -Math.log(1 - random())
+      // an Exp(1) draw: 1 − u lies in (0, 1], so its log is finite; held above 0, so the total never is, and a trial
+      // whose every draw is exactly 0 weighs the tickets evenly
+      weights[ticket] = Math.max(-Math.log(1 - random()), Number.MIN_VALUE)
       total += weights[ticket]!
     }
     KINDS.forEach((kind, k) => {
       let sum = 0
-      // a total of 0 (every draw exactly 0) weighs the tickets evenly
-      for (let ticket = 0; ticket < tickets.length; ticket++) sum += (total > 0 ? weights[ticket]! / total : 1 / tickets.length) * tickets[ticket]![kind]
+      for (let ticket = 0; ticket < tickets.length; ticket++) sum += (weights[ticket]! / total) * tickets[ticket]![kind]
       averages[trial * KINDS.length + k] = sum
     })
   }

@@ -11,5 +11,5 @@ export const isHarness = (value: string): value is Harness => Object.hasOwn(HARN
 /** `value` as one of `harness`'s effort levels, or undefined if it isn't one. */
 export const effortOf = (harness: Harness, value: string): Effort | undefined => HARNESSES[harness].efforts.find((effort) => effort === value)
 
-/** A list said as words: `a, b or c`. */
-export const either = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`)
+/** A list of two or more said as words: `a, b or c`. Its callers' lists, the harnesses and a harness's efforts, are each two or more. */
+export const either = (items: readonly string[]): string => `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`
