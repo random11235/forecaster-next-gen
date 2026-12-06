@@ -134,10 +134,10 @@ async function saved(kept: Kept, context: CostContext, edit: CostEdit): Promise<
     }
     case 'fetchPrices':
       await book.fetch(teamId)
-      return { saved: true, opening: edit.setup === undefined || !setups.some(({ id }) => id === edit.setup) ? {} : { setup: edit.setup } }
+      return { saved: true, opening: openingAt(setups, edit.setup) }
     case 'readRecords':
       await readRecords(storage, context, kept.now())
-      return { saved: true, opening: edit.setup === undefined || !setups.some(({ id }) => id === edit.setup) ? {} : { setup: edit.setup } }
+      return { saved: true, opening: openingAt(setups, edit.setup) }
     case 'setPlan': {
       const setup = setups.find(({ id }) => id === edit.setup)
       if (!setup) return { saved: true, opening: {} }
@@ -173,6 +173,10 @@ async function saved(kept: Kept, context: CostContext, edit: CostEdit): Promise<
       return { saved: true, opening: { setup: edit.setup } }
   }
 }
+
+/** The screen opened at `setup`, after an edit of no one setup's own: at it while the team has it, else as it opens. */
+const openingAt = (setups: readonly StoredAgentSetup[], setup: number | undefined): AgentSetupsOpening =>
+  setup !== undefined && setups.some(({ id }) => id === setup) ? { setup } : {}
 
 /** The setup Add a setup's form adds, which storage numbers; or why it can't. */
 function addedSetup(

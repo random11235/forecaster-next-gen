@@ -78,6 +78,8 @@ export interface MarkedSubject {
   mentionedOnly: string
   /** An open ticket with a comment opening with the marker. */
   open: string
+  /** A finished ticket with one, deleted since the tracker's search indexed it. */
+  gone: string
   /** The comments opening with the marker, by ticket id, oldest first. */
   comments: Record<string, string[]>
 }

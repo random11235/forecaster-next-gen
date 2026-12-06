@@ -103,17 +103,13 @@ export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' 
       return { kind: saved ? 'saved' : 'refusedThere', next: inputsAt(next) }
     }
     case 'readAgain':
-      if ((await submitReadAgain(connected(team), teamId, at.readAt)).kind === 'read') await paceReachedBack(team, { ended: true })
-      await recordsReadWithMilestone(team)
+      if ((await submitReadAgain(connected(team), teamId, at.readAt)).kind === 'read') await milestoneRead(team)
       return { kind: 'saved', next: { kind: 'screen', screen: 'inputs' } }
     case 'stepQuery': {
       const submitted = await submitStepQuery(connected(team), teamId, edit.edit, at.readAt, STEP_QUERIES[edit.step])
       if (submitted.kind === 'refused') return again({ refused: { step: edit.step, query: submitted } })
       if (submitted.kind === 'confirmClear') return { kind: 'confirmClear', next: { kind: 'confirmingBack', step: edit.step } }
-      if (submitted.kind === 'saved' && submitted.read?.ok) {
-        await paceReachedBack(team, { ended: true })
-        await recordsReadWithMilestone(team)
-      }
+      if (submitted.kind === 'saved' && submitted.read?.ok) await milestoneRead(team)
       // a query edited by hand stays open for editing; every other change goes back to finding
       return { kind: 'saved', next: { kind: edit.edit.kind === 'editQuery' ? 'editing' : 'step', step: edit.step } }
     }
@@ -148,6 +144,12 @@ async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: Su
  */
 async function cadenceReachedBack(team: TeamCall, edit: InputsEdit): Promise<void> {
   if (edit.kind === 'setCadence') await paceReachedBack(team, { ended: false })
+}
+
+/** After the milestone's query is read: the pace's queries read again as far back as they need, and the costing's usage records read. */
+async function milestoneRead(team: TeamCall): Promise<void> {
+  await paceReachedBack(team, { ended: true })
+  await recordsReadWithMilestone(team)
 }
 
 /**

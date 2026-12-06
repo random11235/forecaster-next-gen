@@ -1,10 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type {
   CostStorage,
-  Effort,
-  Harness,
   ModelRef,
-  PricingPlan,
   StoredAgentSetup,
   StoredModelPrices,
   StoredPrice,
@@ -14,6 +11,7 @@ import type {
   TokenKind,
 } from '../../cost/costStorage.js'
 import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional, type ShapeCheck } from './storedJson.js'
+import { COLUMNS, EFFORTS, HARNESSES, KINDS, PLANS, textOrNone } from './costValues.js'
 import { isWebUsageRecords, sqliteUsageRecords, webUsageRecords, type WebUsageRecords } from './usageRecordsStore.js'
 import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
 
@@ -21,16 +19,6 @@ import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
  * What cost/ keeps (`CostStorage`), behind sqliteStorage.ts and webStorage.ts: the team's agent setups, the one it costs
  * with, its models' prices, typed and fetched, its last fetch of them, and its usage records as last read (usageRecordsStore.ts). Each storage opens it only when asked (`costStore()`), so a build or launch without cost never does.
  */
-
-/** Every value of a stored union, so a value read back that this version doesn't know is refused. */
-const valuesOf = <T extends string>(values: Record<T, true>): T[] => Object.keys(values) as T[]
-const HARNESSES = valuesOf<Harness>({ claudeCode: true, codex: true })
-const EFFORTS = valuesOf<Effort>({ minimal: true, low: true, medium: true, high: true, xhigh: true, max: true })
-const PLANS = valuesOf<PricingPlan>({ metered: true, subscription: true })
-
-/** Each kind of token, by the column prefix the SQLite file keeps it under. */
-const COLUMNS: Record<TokenKind, string> = { input: 'input', output: 'output', cacheWrite: 'cache_write', cacheRead: 'cache_read' }
-const KINDS = Object.keys(COLUMNS) as TokenKind[]
 
 const byKind = <T>(make: (kind: TokenKind) => T): Record<TokenKind, T> =>
   // Object.fromEntries can't know its keys are each kind once, so the cast says so
@@ -44,7 +32,6 @@ function known<T>(values: readonly T[], value: unknown, column: string): T {
 }
 
 const numberOrNone = (value: unknown): number | undefined => (value === null || value === undefined ? undefined : Number(value))
-const textOrNone = (value: unknown): string | undefined => (value === null || value === undefined ? undefined : String(value))
 
 /** A model with no price typed or fetched. */
 const NO_PRICES: StoredModelPrices = {

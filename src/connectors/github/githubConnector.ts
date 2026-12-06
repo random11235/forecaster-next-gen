@@ -50,12 +50,14 @@ import {
  * The query keeps only the epic, so a sub-epic added since is found on the next read.
  *
  * Marked tickets are found by issue search on comments (`in:comments`), closed issues only, every page up to the 1,000
- * search gives, newest closed first; then each one's comments are read, newest first, keeping those opening with the
- * marker, until the cap has tickets that have one.
+ * search gives, sorted newest closed first; then their comments are read, a few issues at a time, keeping those opening with the
+ * marker, until the cap has tickets that have one; each issue's comments are read oldest first.
  */
 
 const API = 'https://api.github.com'
 const PAGE = 100
+/** How many issues' comments a read of marked comments asks for at once. */
+const COMMENT_READS = 5
 /** The most results search gives for one query, however many it finds. */
 const SEARCH_CAP = 1000
 
@@ -261,13 +263,13 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
 
   /**
    * Every issue search finds for `q`, page by page, up to the 1,000 it gives: past that, or when search says it timed
-   * out, they are incomplete.
+   * out, they are incomplete. `order`, a search order's parameters ending in `&`, or none for search's own.
    */
-  async function everyIssue(q: string): Promise<{ ok: true; issues: Issue[]; incomplete: boolean } | FailedCall> {
+  async function everyIssue(q: string, order = ''): Promise<{ ok: true; issues: Issue[]; incomplete: boolean } | FailedCall> {
     const issues: Issue[] = []
     let incomplete = false
     for (let page = 1; ; page++) {
-      const found = await search(q, `per_page=${PAGE}&page=${page}`)
+      const found = await search(q, `${order}per_page=${PAGE}&page=${page}`)
       if (!found.ok) return found
       const results = found.value
       issues.push(...results.items)
@@ -309,12 +311,15 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
     return { ok: true, query: withSubEpics, incomplete }
   }
 
-  /** Every comment of issue `number` opening with `marker`, its body only, page by page, oldest first. */
+  /**
+   * Every comment of issue `number` opening with `marker`, its body only, page by page, oldest first; none for an issue
+   * gone since search found it (deleted or moved).
+   */
   async function markedComments(number: number, marker: string): Promise<Got<string[]>> {
     const bodies: string[] = []
     for (let page = 1; ; page++) {
       const comments = await get<{ body?: string | null }[]>(`/repos/${repo}/issues/${number}/comments?per_page=${PAGE}&page=${page}`)
-      if (!comments.ok) return comments
+      if (!comments.ok) return comments.failure === 'notFound' ? got([]) : comments
       for (const { body } of comments.value) if (typeof body === 'string' && body.trimStart().startsWith(marker)) bodies.push(body)
       if (comments.value.length < PAGE) return got(bodies)
     }
@@ -324,18 +329,25 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
   async function markedTickets(marker: string, cap: number): Promise<MarkedRead> {
     // search quotes in double quotes, with no escapes, so the marker is searched for without any
     const phrase = marker.replace(/"/g, ' ').trim()
-    const found = await everyIssue(`repo:${repo} is:issue is:closed in:comments "${phrase}"`)
+    // search can't order by when an issue closed: most recently updated first, the 1,000 it gives hold the newest
+    // closed, as closing or commenting updates an issue
+    const found = await everyIssue(`repo:${repo} is:issue is:closed in:comments "${phrase}"`, 'sort=updated&order=desc&')
     if (!found.ok) return found
     const closed = found.issues
       .filter((issue): issue is Issue & { closed_at: string } => issue.closed_at !== null)
       .sort((a, b) => Date.parse(b.closed_at) - Date.parse(a.closed_at) || b.number - a.number)
     const tickets: MarkedTicket[] = []
-    for (const issue of closed) {
-      if (tickets.length >= cap) break
-      const comments = await markedComments(issue.number, marker)
-      if (!comments.ok) return comments
-      // search matches the words anywhere in a comment: only one opening with the marker counts
-      if (comments.value.length > 0) tickets.push({ id: issue.node_id, url: issue.html_url, finishedAt: issue.closed_at, comments: comments.value })
+    // a few issues' comments at a time, newest closed first, until the cap has tickets
+    for (let at = 0; at < closed.length && tickets.length < cap; at += COMMENT_READS) {
+      const batch = closed.slice(at, at + COMMENT_READS)
+      const read = await Promise.all(batch.map((issue) => markedComments(issue.number, marker)))
+      for (const [index, issue] of batch.entries()) {
+        const comments = read[index]
+        if (!comments?.ok) return comments ?? { ok: false, failure: 'unavailable' }
+        // search matches the words anywhere in a comment: only one opening with the marker counts
+        if (comments.value.length > 0 && tickets.length < cap)
+          tickets.push({ id: issue.node_id, url: issue.html_url, finishedAt: issue.closed_at, comments: comments.value })
+      }
     }
     return { ok: true, tickets, incomplete: found.incomplete }
   }

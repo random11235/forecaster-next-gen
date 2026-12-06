@@ -17,6 +17,8 @@ interface StandInIssue {
   closedAt: string | null
   /** Each comment's body and author. */
   comments: { body: string; user: string }[]
+  /** Deleted since search indexed it: its comments are not found. */
+  gone?: true
 }
 
 /** Comments that say nothing of records, `count` of them. */
@@ -34,6 +36,8 @@ const ISSUES: StandInIssue[] = [
   { number: 3, closedAt: '2026-11-10T10:00:00Z', comments: [{ body: `The ${MARKED.marker} format is in the docs.`, user: 'em' }] },
   // still open
   { number: 4, closedAt: null, comments: [{ body: RECORD, user: 'runner-a' }] },
+  // deleted since search found it
+  { number: 6, closedAt: '2026-11-25T10:00:00Z', comments: [{ body: RECORD, user: 'runner-a' }], gone: true },
   // its record past the first page of comments
   { number: 5, closedAt: '2026-11-15T10:00:00Z', comments: [...chatter(100), { body: RECORD, user: 'runner-a' }] },
 ]
@@ -72,7 +76,7 @@ function standIn(repo: string): Transport {
     }
     const comments = /\/issues\/(\d+)\/comments$/.exec(asked.pathname)
     const issue = comments && ISSUES.find(({ number }) => number === Number(comments[1]))
-    if (!issue) return json(404, { message: 'Not Found' })
+    if (!issue || issue.gone) return json(404, { message: 'Not Found' })
     return json(
       200,
       paged(asked, issue.comments).map(({ body, user }) => ({ body, user: { login: user } })),
@@ -92,6 +96,7 @@ export const githubMarked: MarkedSubject = {
     }),
   newestFirst: [2, 5, 1].map(nodeId),
   mentionedOnly: nodeId(3),
+  gone: nodeId(6),
   open: nodeId(4),
   comments: { [nodeId(1)]: [RECORD], [nodeId(2)]: [RECORD, `  ${RECORD}`], [nodeId(5)]: [RECORD] },
 }

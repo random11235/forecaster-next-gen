@@ -41,12 +41,13 @@ describe.each(reading)('%s connector, a read of marked comments', (_, marked) =>
     for (const { url } of result.tickets) expect(url).toMatch(/^https:\/\//)
   })
 
-  test('leaves out a ticket only mentioning the marker, and an open one', async () => {
+  test('leaves out a ticket only mentioning the marker, an open one, and one deleted since the search found it', async () => {
     const result = await markedTickets(marked.synthetic(), MARKED.marker, MARKED.cap)
 
     if (!result.ok) throw new Error(`read failed: ${result.failure}`)
     expect(result.tickets.map(({ id }) => id)).not.toContain(marked.mentionedOnly)
     expect(result.tickets.map(({ id }) => id)).not.toContain(marked.open)
+    expect(result.tickets.map(({ id }) => id)).not.toContain(marked.gone)
   })
 
   test('stops at the cap, keeping the newest finished', async () => {

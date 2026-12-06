@@ -7,7 +7,7 @@ import { readUsageRecord, USAGE_RECORD_MARKER } from '../usageRecord.js'
 // records from any commenter count. What they come to on Agent setups: when read, those matching no setup, and those
 // that couldn't be read, with their tickets.
 
-/** Why a read of records failed, as Agent setups says it after "The last read of records failed: ". */
+/** Why a read of records failed, as Agent setups says it after "The read on 6 Dec 2026 failed: ". */
 const FAILED: Record<Extract<MarkedTicketsRead, { ok: false }>['failure'], string> = {
   unavailable: 'the tracker can’t be reached just now, or is limiting requests',
   unauthorised: 'the tracker refused the token',

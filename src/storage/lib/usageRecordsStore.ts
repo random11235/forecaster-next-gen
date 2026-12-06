@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { CostStorage, StoredRecordedTicket, UsageRecord, UsageRecordModel } from '../../cost/costStorage.js'
+import { EFFORTS, HARNESSES, KINDS, textOrNone } from './costValues.js'
 import { isListOf, isNumber, isObject, isOneOf, isString, optional, parseStored, type ShapeCheck } from './storedJson.js'
 
 /*
@@ -9,10 +10,6 @@ import { isListOf, isNumber, isObject, isOneOf, isString, optional, parseStored,
  */
 
 type Records = Pick<CostStorage, 'usageRecords' | 'saveUsageRecords'>
-
-const HARNESSES = ['claudeCode', 'codex'] as const
-const EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
-const KINDS = ['input', 'output', 'cacheWrite', 'cacheRead'] as const
 
 const isCount = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value >= 0
 const isModel = (value: unknown): value is UsageRecordModel =>
@@ -43,8 +40,6 @@ const isFailed = (value: unknown): value is { at: string; reason: string } => is
 export const isWebUsageRecords = (value: unknown): value is WebUsageRecords =>
   isObject(value) && isTickets(value.tickets) && optional(isString)(value.readAt) && optional(isFailed)(value.failed)
 
-const textOrNone = (value: unknown): string | undefined => (value === null || value === undefined ? undefined : String(value))
-
 /** The records in the SQLite file `db`, a row a team, their tickets as JSON. */
 export function sqliteUsageRecords(db: DatabaseSync): Records {
   const select = db.prepare('SELECT * FROM usage_record_reads WHERE team_id = ?')
@@ -74,7 +69,7 @@ export function webUsageRecords(records: () => Record<string, WebUsageRecords>, 
     usageRecords(teamId) {
       const kept = records()[teamId]
       if (!kept) return undefined
-      return { readAt: kept.readAt ?? undefined, tickets: structuredClone(kept.tickets), failed: kept.failed && { ...kept.failed } }
+      return { readAt: kept.readAt, tickets: structuredClone(kept.tickets), failed: kept.failed && { ...kept.failed } }
     },
     saveUsageRecords(teamId, { readAt, tickets, failed }) {
       records()[teamId] = { tickets: structuredClone(tickets), ...(readAt !== undefined && { readAt }), ...(failed && { failed: { ...failed } }) }
