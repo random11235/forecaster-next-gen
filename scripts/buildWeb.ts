@@ -31,7 +31,7 @@ function inline(feedbackRepo: string | undefined, cost: boolean): Plugin {
     [fileURLToPath(new URL('../src/app/feedbackRepo.js', import.meta.url))]: `export const FEEDBACK_REPO = ${JSON.stringify(feedbackRepo)}`,
     ...(!cost && {
       [fileURLToPath(new URL('../src/app/costing.js', import.meta.url))]: 'export const openAppCosting = () => undefined',
-      [fileURLToPath(new URL('../src/app/agentSetupsScreen.js', import.meta.url))]: "export const renderAgentSetupsScreen = () => ''",
+      [fileURLToPath(new URL('../src/app/agentSetupsScreen.js', import.meta.url))]: "export const renderAgentSetupsScreen = () => '', AGENT_SETUP_FORMS = new Map(), agentSetupsOpening = () => ({}), agentSetupsPath = () => ''",
     }),
   }
   return {

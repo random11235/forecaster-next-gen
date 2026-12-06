@@ -6,7 +6,8 @@ import { isPaceCounts, isStoredPaceWindow, isStoredSeenReads } from './lib/miles
 import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional } from './lib/storedJson.js'
 import { webLedger } from './lib/webLedger.js'
 import { held, readKey, writeKey, type KeyValueStore } from './lib/webStore.js'
-import type { Storage } from './storage.js'
+import { webCostStore } from './lib/costStore.js'
+import type { CostStoring, Storage } from './storage.js'
 
 export type { KeyValueStore } from './lib/webStore.js'
 
@@ -45,7 +46,7 @@ interface Stored {
  * file refuses a column it can't read, so what is there is kept. Data it can read keeps no field it doesn't know: the
  * next save drops it. The forecast ledger is kept apart (`webLedger`), so neither refuses or crowds out the other.
  */
-export function openWebStorage(store: KeyValueStore | undefined): Storage {
+export function openWebStorage(store: KeyValueStore | undefined): Storage & CostStoring {
   const empty: Stored = { teams: [], milestoneInputs: {}, ambiguityRanges: {}, capacityEntries: {}, capacityOff: [] }
   const kept = readKey(store, KEY, isStored, { empty })
   /** What is stored, or the refusal of data this version can't read. */
@@ -110,6 +111,9 @@ export function openWebStorage(store: KeyValueStore | undefined): Storage {
     capacityOn(teamId) {
       return !stored().capacityOff.includes(teamId)
     },
+
+    // kept apart from the rest, as the ledger is, and read only when asked: a build without cost never asks
+    costStore: () => webCostStore(store),
 
     close() {},
   }

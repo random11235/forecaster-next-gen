@@ -1,6 +1,6 @@
 # Cost forecasting
 
-**Being built: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** The module's frame is built (#453): the port with `agentSetupsView`, `openCosting`, the models.dev source, the wiring in both builds, leaving cost out, and its dependency rules; the Agent setups screen lists no setups yet. The rest is not built yet. This is the design of `cost/`, the module the spec adds, and the screens it gives. The terms are in the [glossary](../../GLOSSARY.md#costing-a-milestone). How `cost/` is tested, Seam D, is in [`architecture-test-seams-cost.md`](architecture-test-seams-cost.md).
+**Being built: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** The module's frame is built (#453): the port with `agentSetupsView`, `openCosting`, the models.dev source, the wiring in both builds, leaving cost out, and its dependency rules. So are agent setups with typed usage and typed prices (#455): the port's `agentSetupsView(context, opening?)` and `submit(context, edit)`, the Agent setups screen's list and its form's four sections, and the cost store (`CostStorage`, migration step 23). The rest is not built yet. This is the design of `cost/`, the module the spec adds, and the screens it gives. The terms are in the [glossary](../../GLOSSARY.md#costing-a-milestone). How `cost/` is tested, Seam D, is in [`architecture-test-seams-cost.md`](architecture-test-seams-cost.md).
 
 ## A module of its own
 
@@ -49,7 +49,7 @@ _Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaste
 
 ### Agent setups
 
-_Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451), from the variant B prototype ([Where are agent setups and usage entered?](https://github.com/random11235/forecaster-next-gen/issues/450))._ A screen of its own in the sidebar, between Inputs and How it works. The team's setups are listed on the left, each as harness · model · effort with its plan and usage source, the costed one badged, with Add a setup. The picked setup's form is on the right, in numbered sections saving as they change, as Inputs does:
+_Partly built (#455): the list, Add a setup (harness, its own effort levels, and the model by provider and id), the four sections with usage and prices typed, saving as they change, and Remove. The model picker, subscriptions, measured usage, fetched prices, the costed setup and the notes above the list are not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451), from the variant B prototype ([Where are agent setups and usage entered?](https://github.com/random11235/forecaster-next-gen/issues/450))._ A screen of its own in the sidebar, between Inputs and How it works. The team's setups are listed on the left, each as harness · model · effort with its plan and usage source, the costed one badged, with Add a setup. The picked setup's form is on the right, in numbered sections saving as they change, as Inputs does:
 
 - **01 Harness and model**: the model picked from models.dev's catalogue, or added by name.
 - **02 Pricing plan**: metered, or subscription with seats, fee per seat a month and its as-of date.

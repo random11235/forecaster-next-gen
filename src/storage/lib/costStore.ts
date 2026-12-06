@@ -1,0 +1,143 @@
+import type { DatabaseSync } from 'node:sqlite'
+import type { CostStorage, Effort, Harness, ModelPrices, ModelRef, PricingPlan, StoredAgentSetup, StoredTokenRange, TokenKind } from '../../cost/costStorage.js'
+import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional, type ShapeCheck } from './storedJson.js'
+import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
+
+/*
+ * What cost/ keeps (`CostStorage`), behind sqliteStorage.ts and webStorage.ts: the team's agent setups, and its models'
+ * typed prices. Each storage opens it only when asked (`costStore()`), so a build or launch without cost never does.
+ */
+
+/** Every value of a stored union, so a value read back that this version doesn't know is refused. */
+const valuesOf = <T extends string>(values: Record<T, true>): T[] => Object.keys(values) as T[]
+const HARNESSES = valuesOf<Harness>({ claudeCode: true, codex: true })
+const EFFORTS = valuesOf<Effort>({ minimal: true, low: true, medium: true, high: true, xhigh: true, max: true })
+const PLANS = valuesOf<PricingPlan>({ metered: true })
+
+/** Each kind of token, by the column prefix the SQLite file keeps it under. */
+const COLUMNS: Record<TokenKind, string> = { input: 'input', output: 'output', cacheWrite: 'cache_write', cacheRead: 'cache_read' }
+const KINDS = Object.keys(COLUMNS) as TokenKind[]
+
+const byKind = <T>(make: (kind: TokenKind) => T): Record<TokenKind, T> =>
+  // Object.fromEntries can't know its keys are each kind once, so the cast says so
+  Object.fromEntries(KINDS.map((kind) => [kind, make(kind)])) as Record<TokenKind, T>
+
+/** A value read from `column` as one of `known`, or refused, naming the column. */
+function known<T>(values: readonly T[], value: unknown, column: string): T {
+  const found = values.find((each) => each === value)
+  if (found === undefined) throw new Error(`${column} holds ${String(value)}, which this version of the Forecaster can't read.`)
+  return found
+}
+
+const numberOrNone = (value: unknown): number | undefined => (value === null || value === undefined ? undefined : Number(value))
+
+/** The cost store in the SQLite file `db`: `agent_setups` and `model_prices` (step 23). */
+export function sqliteCostStore(db: DatabaseSync): CostStorage {
+  const usageColumns = KINDS.flatMap((kind) => [`${COLUMNS[kind]}_low`, `${COLUMNS[kind]}_high`])
+  const priceColumns = KINDS.map((kind) => COLUMNS[kind])
+  const upsertSetup = db.prepare(`
+    INSERT INTO agent_setups (team_id, id, harness, provider, model, effort, plan, ${usageColumns.join(', ')})
+    VALUES (${Array(7 + usageColumns.length).fill('?').join(', ')})
+    ON CONFLICT (team_id, id) DO UPDATE SET harness = excluded.harness, provider = excluded.provider, model = excluded.model,
+      effort = excluded.effort, plan = excluded.plan, ${usageColumns.map((column) => `${column} = excluded.${column}`).join(', ')}`)
+  const selectSetups = db.prepare('SELECT * FROM agent_setups WHERE team_id = ? ORDER BY id')
+  const deleteSetup = db.prepare('DELETE FROM agent_setups WHERE team_id = ? AND id = ?')
+  const upsertPrices = db.prepare(`
+    INSERT INTO model_prices (team_id, provider, model, ${priceColumns.join(', ')}) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (team_id, provider, model) DO UPDATE SET ${priceColumns.map((column) => `${column} = excluded.${column}`).join(', ')}`)
+  const selectPrices = db.prepare('SELECT * FROM model_prices WHERE team_id = ? AND provider = ? AND model = ?')
+
+  return {
+    agentSetups(teamId) {
+      return selectSetups.all(teamId).map((row) => {
+        const harness = known(HARNESSES, row.harness, 'agent_setups.harness')
+        return {
+          id: Number(row.id),
+          harness,
+          model: { provider: String(row.provider), id: String(row.model) },
+          effort: known(EFFORTS, row.effort, 'agent_setups.effort'),
+          plan: known(PLANS, row.plan, 'agent_setups.plan'),
+          usage: byKind((kind) => ({ low: numberOrNone(row[`${COLUMNS[kind]}_low`]), high: numberOrNone(row[`${COLUMNS[kind]}_high`]) })),
+        }
+      })
+    },
+    saveAgentSetup(teamId, { id, harness, model, effort, plan, usage }) {
+      const ends = KINDS.flatMap((kind) => [usage[kind].low ?? null, usage[kind].high ?? null])
+      upsertSetup.run(teamId, id, harness, model.provider, model.id, effort, plan, ...ends)
+    },
+    removeAgentSetup(teamId, id) {
+      deleteSetup.run(teamId, id)
+    },
+    modelPrices(teamId, model) {
+      const row = selectPrices.get(teamId, model.provider, model.id)
+      return byKind((kind) => numberOrNone(row?.[COLUMNS[kind]]))
+    },
+    saveModelPrices(teamId, model, prices) {
+      upsertPrices.run(teamId, model.provider, model.id, ...KINDS.map((kind) => prices[kind] ?? null))
+    },
+  }
+}
+
+/** Where the web build keeps cost in the browser's storage, apart from the rest, as the ledger is. */
+const KEY = 'forecaster-cost'
+
+/** Each team's setups and its models' prices, by team ID; JSON drops a range's end or a price not typed. */
+interface StoredCost {
+  agentSetups: Record<string, StoredAgentSetup[]>
+  modelPrices: Record<string, (ModelRef & { prices: Partial<ModelPrices> })[]>
+}
+
+const isModelRef = (value: unknown): value is ModelRef => isObject(value) && isString(value.provider) && isString(value.id)
+const isRange = (value: unknown): value is Partial<StoredTokenRange> => isObject(value) && optional(isNumber)(value.low) && optional(isNumber)(value.high)
+const isAgentSetup = (value: unknown): value is StoredAgentSetup =>
+  isObject(value) &&
+  isNumber(value.id) &&
+  isOneOf(HARNESSES)(value.harness) &&
+  isModelRef(value.model) &&
+  isOneOf(EFFORTS)(value.effort) &&
+  isOneOf(PLANS)(value.plan) &&
+  isObject(value.usage) &&
+  KINDS.every((kind) => isRange((value.usage as Record<string, unknown>)[kind]))
+const isModelPrices = (value: unknown): value is StoredCost['modelPrices'][string][number] =>
+  isObject(value) && isModelRef(value) && isObject(value.prices) && KINDS.every((kind) => optional(isNumber)((value.prices as Record<string, unknown>)[kind]))
+const isStoredCost: ShapeCheck<Partial<StoredCost>> = (value): value is Partial<StoredCost> =>
+  isObject(value) && optional(isRecordOf(isListOf(isAgentSetup)))(value.agentSetups) && optional(isRecordOf(isListOf(isModelPrices)))(value.modelPrices)
+
+/**
+ * The cost store in the browser's `store`, as the rest of the web build's storage keeps its own: read once as it opens,
+ * written back whole on each save, refusing every call on data this version can't read.
+ */
+export function webCostStore(store: KeyValueStore | undefined): CostStorage {
+  const kept = readKey<StoredCost>(store, KEY, isStoredCost, { empty: { agentSetups: {}, modelPrices: {} } })
+  const stored = (): StoredCost => held(kept)
+  const write = (): void => writeKey(store, KEY, JSON.stringify(stored()))
+  const sameModel = (model: ModelRef) => (each: ModelRef) => each.provider === model.provider && each.id === model.id
+
+  return {
+    agentSetups(teamId) {
+      // JSON drops a range's end not typed, so it reads back undefined
+      return (stored().agentSetups[teamId] ?? []).map((setup) => ({
+        ...structuredClone(setup),
+        usage: byKind((kind) => ({ low: setup.usage[kind].low ?? undefined, high: setup.usage[kind].high ?? undefined })),
+      }))
+    },
+    saveAgentSetup(teamId, setup) {
+      const setups = stored().agentSetups[teamId] ?? []
+      stored().agentSetups[teamId] = [...setups.filter(({ id }) => id !== setup.id), structuredClone(setup)].sort((a, b) => a.id - b.id)
+      write()
+    },
+    removeAgentSetup(teamId, id) {
+      stored().agentSetups[teamId] = (stored().agentSetups[teamId] ?? []).filter((setup) => setup.id !== id)
+      write()
+    },
+    modelPrices(teamId, model) {
+      const kept = (stored().modelPrices[teamId] ?? []).find(sameModel(model))
+      return byKind((kind) => kept?.prices[kind] ?? undefined)
+    },
+    saveModelPrices(teamId, model, prices) {
+      const others = (stored().modelPrices[teamId] ?? []).filter((each) => !sameModel(model)(each))
+      stored().modelPrices[teamId] = [...others, { provider: model.provider, id: model.id, prices: { ...prices } }]
+      write()
+    },
+  }
+}

@@ -1,3 +1,4 @@
+import type { CostStorage } from '../cost/costStorage.js'
 import type { Ledger } from '../ledger/ledger.js'
 import type { AmbiguityRanges } from '../model/ambiguity.js'
 import type { CapacityEntry } from '../model/capacity.js'
@@ -163,4 +164,13 @@ export interface TeamQueryStorage {
    * theirs did, a pick read well in it failing no longer; then the draft discarded.
    */
   applySetupDraft(teamId: string): void
+}
+
+/**
+ * Where either build keeps what cost/ stores (`CostStorage`), beside its other data: opened only when asked, so a build
+ * or launch without cost never opens it, and its tables stay empty.
+ */
+export interface CostStoring {
+  /** The cost store, on the same file or browser storage. */
+  costStore(): CostStorage
 }

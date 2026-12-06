@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
+import { openAppCosting } from '../../src/app/costing.js'
 import { route } from '../../src/app/routes.js'
+import { openWebApp } from '../../src/app/webApp.js'
+import { openWebStorage } from '../../src/storage/webStorage.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
+import { memoryStore } from '../memoryStore.js'
 import { allByRole, byRole, one, render, text } from './dom.js'
 
 // The routes' Agent setups screen, at /agent-setups, and the sidebar linking it on every screen, only where the
@@ -32,11 +36,65 @@ describe('where the handle costs', () => {
   })
 })
 
+const ADD = { harness: 'claudeCode', effort: 'medium', provider: 'anthropic', model: 'claude-opus-5-5' }
+const post = (path: string, fields: Record<string, string>, saveInPlace = false) => ({ method: 'POST', path, form: new URLSearchParams(fields), saveInPlace })
+
+describe('the local server’s Agent setups forms', () => {
+  test('adding a setup goes to its form, listed by name', async () => {
+    const team = await forecastingForTest({ costing: true })
+
+    expect(await route(post('/agent-setups/add', ADD), team)).toEqual({ kind: 'redirect', location: '/agent-setups?setup=1' })
+    const reply = await route({ method: 'GET', path: '/agent-setups?setup=1' }, team)
+    const list = byRole(render(reply.kind === 'html' ? reply.html : ''), 'region', { name: 'Agent setups' })
+
+    expect(allByRole(list, 'link').map(text)).toEqual(['Claude Code · claude-opus-5-5 · medium', 'Add a setup'])
+  })
+
+  test('a range saved in place answers with the screen; one refused, with it again, 400, saying why', async () => {
+    const team = await forecastingForTest({ costing: true })
+    await route(post('/agent-setups/add', ADD), team)
+
+    const saved = await route(post('/agent-setups/usage', { setup: '1', 'input-low': '10', 'input-high': '20' }, true), team)
+    const refused = await route(post('/agent-setups/usage', { setup: '1', 'input-low': '30', 'input-high': '20' }, true), team)
+
+    expect(saved).toMatchObject({ kind: 'html', status: 200, path: '/agent-setups' })
+    expect(refused).toMatchObject({ kind: 'html', status: 400 })
+    expect(text(byRole(render(refused.kind === 'html' ? refused.html : ''), 'alert'))).toBe('Input’s low is above its high.')
+  })
+
+  test('removing a setup goes back to the list', async () => {
+    const team = await forecastingForTest({ costing: true })
+    await route(post('/agent-setups/add', ADD), team)
+
+    expect(await route(post('/agent-setups/remove', { setup: '1' }), team)).toEqual({ kind: 'redirect', location: '/agent-setups' })
+    expect((await team.agentSetupsView()).setups).toEqual([])
+  })
+})
+
+describe('the web build’s Agent setups', () => {
+  test('a setup added, and its model’s prices, are kept in the browser through a reload', async () => {
+    const items = memoryStore()
+    const open = () => {
+      const storage = openWebStorage(items)
+      const costing = openAppCosting(storage, () => Promise.reject(new Error('Nothing is fetched.')), { now: () => '2026-12-06T09:00:00Z', timeZone: 'UTC' })
+      return openWebApp({ storage, ...(costing && { costing }) })
+    }
+    await open().show(post('/agent-setups/add', ADD))
+    await open().show(post('/agent-setups/prices', { setup: '1', input: '5', output: '25', cacheWrite: '6.25', cacheRead: '0.5' }))
+
+    const page = render((await open().show({ method: 'GET', path: '/agent-setups' })).html)
+
+    expect(text(byRole(page, 'region', { name: 'Agent setups' }))).toContain('Claude Code · claude-opus-5-5 · medium metered · usage typed · Needs usage per ticket')
+    expect(text(byRole(page, 'region', { name: 'Agent setups' }))).not.toContain('Needs prices')
+  })
+})
+
 describe('where it costs nothing', () => {
   test('/agent-setups is not found, and no sidebar links it', async () => {
     const team = await forecastingForTest()
 
     expect(await route({ method: 'GET', path: '/agent-setups' }, team)).toEqual({ kind: 'notFound' })
     expect(await sidebarOf(false, '/inputs')).toEqual(['Milestone forecast', 'Inputs', 'How it works'])
+    expect(await route(post('/agent-setups/add', ADD), team)).toEqual({ kind: 'notFound' })
   })
 })

@@ -1,5 +1,6 @@
-/** The four kinds of token a model bills, each at its own price. */
-export type TokenKind = 'input' | 'output' | 'cacheWrite' | 'cacheRead'
+import type { TokenKind } from '../costStorage.js'
+
+export type { TokenKind }
 
 /** A model a price source lists: its provider's id, its own id and name, and its price per million tokens of each kind, `undefined` where it lists none. */
 export interface CatalogueModel {

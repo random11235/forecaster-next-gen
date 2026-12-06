@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { connectionTable } from './lib/connectionTable.js'
+import { sqliteCostStore } from './lib/costStore.js'
 import { forecastLogTable } from './lib/forecastLogTable.js'
 import { milestoneQueryTables } from './lib/milestoneQueryTables.js'
 import { savedReadTables } from './lib/savedReadTables.js'
@@ -7,7 +8,7 @@ import { setupTables } from './lib/setupTables.js'
 import { applySetupDraft, draftedQueries, saveDraftPickFailures, saveDraftSources, type TeamQueriesWithDraft } from './lib/setupDraft.js'
 import { openDatabase, type Transaction } from './lib/sqliteDatabase.js'
 import { teamTables } from './lib/teamTables.js'
-import type { ConnectionStorage, MilestoneQueryStorage, SavedReadStorage, SetupStorage, Storage, TeamQueryStorage } from './storage.js'
+import type { ConnectionStorage, CostStoring, MilestoneQueryStorage, SavedReadStorage, SetupStorage, Storage, TeamQueryStorage } from './storage.js'
 
 /**
  * The schema, as the steps that build it. The file records how many it has applied (`PRAGMA user_version`), and
@@ -364,10 +365,46 @@ CREATE TABLE forecast_logs (
   `
 ALTER TABLE milestone_inputs DROP COLUMN pace_cadence_days;
 `,
+  // 23: cost (spec #451): the team's agent setups, numbered in the order added, each a harness, a model by its provider and
+  // id, an effort and a pricing plan, with its usage per ticket typed as a range per kind of token, an end NULL until
+  // typed; and its models' prices per million tokens of each kind, typed, NULL until typed. A file from before has none.
+  `
+CREATE TABLE agent_setups (
+  team_id TEXT NOT NULL REFERENCES teams(id),
+  id INTEGER NOT NULL,
+  harness TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  effort TEXT NOT NULL,
+  plan TEXT NOT NULL,
+  input_low INTEGER,
+  input_high INTEGER,
+  output_low INTEGER,
+  output_high INTEGER,
+  cache_write_low INTEGER,
+  cache_write_high INTEGER,
+  cache_read_low INTEGER,
+  cache_read_high INTEGER,
+  PRIMARY KEY (team_id, id)
+);
+CREATE TABLE model_prices (
+  team_id TEXT NOT NULL REFERENCES teams(id),
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  input REAL,
+  output REAL,
+  cache_write REAL,
+  cache_read REAL,
+  PRIMARY KEY (team_id, provider, model)
+);
+`,
 ]
 
-/** The local server build's storage: everything, and the team's connection, saved reads, milestone query and comparable work's, and how its setup was closed. */
-export type SqliteStorage = Storage & ConnectionStorage & SavedReadStorage & MilestoneQueryStorage & SetupStorage & TeamQueryStorage
+/**
+ * The local server build's storage: everything, and the team's connection, saved reads, milestone query and comparable
+ * work's, and how its setup was closed; and, when asked, the cost store.
+ */
+export type SqliteStorage = Storage & CostStoring & ConnectionStorage & SavedReadStorage & MilestoneQueryStorage & SetupStorage & TeamQueryStorage
 
 /**
  * Opens (creating if needed) the SQLite file at `file`. `':memory:'` keeps everything in memory. Each part of it is
@@ -379,7 +416,7 @@ export function openSqliteStorage(file: string): SqliteStorage {
   migrate(db, file, transaction)
 
   // what each table keeps; the targets, and the draft's edits and "Use these", are made over it below
-  const kept: Omit<SqliteStorage, keyof TeamQueryStorage | 'saveDraftSources' | 'saveDraftPickFailures'> = {
+  const kept: Omit<SqliteStorage, keyof TeamQueryStorage | 'saveDraftSources' | 'saveDraftPickFailures' | 'costStore'> = {
     ...teamTables(db, transaction),
     ...connectionTable(db),
     ...savedReadTables(db, transaction),
@@ -397,6 +434,7 @@ export function openSqliteStorage(file: string): SqliteStorage {
     saveDraftPickFailures: (teamId, pickFailures) => saveDraftPickFailures(kept, teamId, pickFailures),
     teamQueries: (target) => draftedQueries(withDraft, target),
     applySetupDraft: (teamId) => applySetupDraft(withDraft, teamId),
+    costStore: () => sqliteCostStore(db),
   }
 }
 

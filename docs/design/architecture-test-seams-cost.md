@@ -2,11 +2,11 @@
 
 Part of the test seams; see [`architecture-test-seams.md`](architecture-test-seams.md), whose index is [`architecture.md`](architecture.md).
 
-**Being built: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** `test/cost/` and `costingForTest` exist, with `agentSetupsView` and `modelsDev.ts`; the rest of the seam comes with the spec's later tickets. The module is described in [`cost.md`](cost.md).
+**Being built: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** `test/cost/` and `costingForTest` exist, with `agentSetupsView`, `submit` and `modelsDev.ts`; the rest of the seam comes with the spec's later tickets. The module is described in [`cost.md`](cost.md).
 
 `test/cost/` tests `cost/` only through its entry points: `openCosting` and the port's methods (`agentSetupsView`, `recordingUsageView`, `submit`, `costForecast`, `rerunCost`), `modelsDev.ts` and `usageRecord.ts`. Each test opens its costing with `costingForTest`, which gives:
 
-- an in-memory cost store, through `storage/`'s cost store, so a test arranges only through the module;
+- an in-memory cost store: `storage/`'s own (`costStore()`), on an in-memory SQLite file holding the team, so a test arranges only through the module;
 - a canned price source the test can change, slow down or fail, counting what it was asked;
 - canned marked comments the context's reader answers with, the test changing them between reads;
 - a clock the test can move;

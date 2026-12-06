@@ -1,3 +1,4 @@
+import type { AgentSetupsOpening, AgentSetupsView, CostEdit } from '../costingPort.js'
 import { submitConnection, type ConnectionEdit } from './connection.js'
 import { submitInputs, type InputsEdit, type NextScreen } from './inputs.js'
 import { inputsScreen, STEP_QUERIES, type InputsOpening, type InputsScreen, type QuerySetupStep, type ShownAgain } from './inputsScreenView.js'
@@ -14,7 +15,8 @@ import { connected, type TeamCall } from './teamCall.js'
 /**
  * Every form the EM submits, each as typed: an Inputs form, or a Capacity or pace pattern form beside the forecast
  * (`inputs`); the tracker's periods skipped or counted again (`skip`); the Connect step's (`connection`); setup's own
- * (`setup`); a query step's (`stepQuery`, of the step it edits); and Read again on setup's summary (`readAgain`).
+ * (`setup`); a query step's (`stepQuery`, of the step it edits); Read again on setup's summary (`readAgain`); and
+ * the Agent setups screen's, passed on to the costing (`cost`).
  */
 export type Edit =
   | { form: 'inputs'; edit: InputsEdit }
@@ -23,11 +25,12 @@ export type Edit =
   | { form: 'setup'; edit: SetupEdit }
   | { form: 'stepQuery'; step: QuerySetupStep; edit: StepQueryEdit }
   | { form: 'readAgain' }
+  | { form: 'cost'; edit: CostEdit }
 
 /**
  * Where the EM goes next, told by its `kind`: a screen (`screen`); or on the Inputs screen, the setup step it opens at
  * (`step`), a query step with its query open for editing (`editing`) or asking the EM to confirm going back to finding
- * clears it (`confirmingBack`), or the tracker's pace (`paceTracker`).
+ * clears it (`confirmingBack`), or the tracker's pace (`paceTracker`); or the Agent setups screen, as it opens (`agentSetups`).
  */
 export type Place =
   | { kind: 'screen'; screen: NextScreen }
@@ -35,6 +38,7 @@ export type Place =
   | { kind: 'editing'; step: QuerySetupStep }
   | { kind: 'confirmingBack'; step: QuerySetupStep }
   | { kind: 'paceTracker' }
+  | { kind: 'agentSetups'; opening: AgentSetupsOpening }
 
 /** The Inputs screen, at the setup step it opens at, if any. */
 const inputsAt = (step: SetupStep | undefined): Place => (step ? { kind: 'step', step } : { kind: 'screen', screen: 'inputs' })
@@ -53,6 +57,7 @@ export type Followed = 'followed' | 'followedUnread' | 'refused'
  * beside the forecast, the Milestone forecast screen (`refusedOnForecast`); refused, changing nothing, and the place to
  * go to, for setup's own forms, whose steps say why there (`refusedThere`); or, going back to finding from a query it
  * clears, the EM asked to confirm that first, at the place that asks it (`confirmClear`). A query step's change the tracker reads as nothing new is done too.
+ * An Agent setups form is done in place with that screen to show (`savedOnAgentSetups`), or refused with it (`refusedOnAgentSetups`).
  */
 export type Outcome =
   | { kind: 'saved'; next: Place; followed?: Followed }
@@ -61,6 +66,8 @@ export type Outcome =
   | { kind: 'refusedOnForecast'; view: MilestoneForecastView }
   | { kind: 'refusedThere'; next: Place }
   | { kind: 'confirmClear'; next: Place }
+  | { kind: 'savedOnAgentSetups'; view: AgentSetupsView }
+  | { kind: 'refusedOnAgentSetups'; view: AgentSetupsView }
 
 /**
  * How a submit's reply opens: as its URL asks (`InputsOpening`), and, for an Inputs form saved as it changes
@@ -71,10 +78,10 @@ export interface SubmitOpening extends InputsOpening {
 }
 
 /**
- * Seam B: one submit, which owns what follows from it. A save that renames the milestone moves the milestone query to
+ * Seam B: one submit, which owns what follows from it, but for a cost edit, which the handle passes on to its costing. A save that renames the milestone moves the milestone query to
  * the new name, where it is just the tracker's milestone of the old one (`followRenamedMilestone`).
  */
-export async function submit(team: TeamCall, edit: Edit, opening: SubmitOpening = {}): Promise<Outcome> {
+export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' }>, opening: SubmitOpening = {}): Promise<Outcome> {
   const { teamId, at } = team
   const again = (shown: ShownAgain): Promise<Outcome> => refused(team, opening, shown)
   switch (edit.form) {

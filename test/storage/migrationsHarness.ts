@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect } from 'vitest'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
-import type { MilestoneQueryStorage, SavedReadStorage, SetupStorage, Storage } from '../../src/storage/storage.js'
+import type { CostStoring, MilestoneQueryStorage, SavedReadStorage, SetupStorage, Storage } from '../../src/storage/storage.js'
 import { stepWriteProblems, topLevelDescribe } from './migrationStep.js'
 import { TEAM } from './pastSchemas.js'
 
@@ -14,7 +14,7 @@ import { TEAM } from './pastSchemas.js'
 // migrationStep.ts).
 
 /** What these tests read back from a migrated file: its inputs, and the milestone's query and saved reads. */
-export type Opened = Storage & MilestoneQueryStorage & SavedReadStorage & SetupStorage
+export type Opened = Storage & CostStoring & MilestoneQueryStorage & SavedReadStorage & SetupStorage
 
 export const AN_ISO_TIMESTAMP = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/)
 

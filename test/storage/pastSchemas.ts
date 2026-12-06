@@ -302,3 +302,8 @@ CREATE TABLE forecast_logs (
   PRIMARY KEY (team_id, id)
 );
 `
+
+/** Version 22's tables: version 21's, with the pace's own cadence dropped as #409 shipped it. Kept verbatim: it is a past release. */
+export const VERSION_22_SCHEMA = `${VERSION_21_SCHEMA}
+ALTER TABLE milestone_inputs DROP COLUMN pace_cadence_days;
+`
