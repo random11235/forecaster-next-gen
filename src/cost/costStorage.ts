@@ -2,9 +2,9 @@
 // and nothing else of cost/ (docs/design/cost.md). It keeps the team's agent setups, the costed setup and its models'
 // prices, each fetched from models.dev or typed, the last fetch of them, each setup's plan, and the usage records last
 // read from the tracker (spec #451).
-import type { TokenKind } from '../forecast/costingPort.js'
+import type { TokenKind, UsageSource } from '../forecast/costingPort.js'
 
-export type { TokenKind }
+export type { TokenKind, UsageSource }
 
 /** The harnesses a setup is built with: Claude Code or Codex. */
 export type Harness = 'claudeCode' | 'codex'
@@ -34,8 +34,10 @@ export interface StoredAgentSetup {
   model: ModelRef
   effort: Effort
   plan: PricingPlan
-  /** Usage per ticket, typed: a range per kind of token. */
+  /** Usage per ticket, typed: a range per kind of token, kept while measured usage is used. */
   usage: Record<TokenKind, StoredTokenRange>
+  /** Where usage per ticket comes from: the typed ranges, or the setup's measured tickets once it has enough. */
+  usageSource: UsageSource
   /** A subscription's seats, a whole number 0 or more, and its fee per seat a month in US dollars, as of `feeAsOf` (`YYYY-MM-DD`); each none until typed, and kept while metered. */
   subscription: StoredSubscription
 }

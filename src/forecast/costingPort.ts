@@ -56,6 +56,8 @@ export interface AgentSetupRow {
   plan: string
   /** Whether all four of its usage ranges are typed. */
   usageTyped: boolean
+  /** Where its usage per ticket comes from now: measured only when chosen and it has enough measured tickets. */
+  usageSource: UsageSource
   /** Whether its form is the one shown. */
   picked: boolean
   /** Whether it is the costed setup, the one the forecast is costed with. */
@@ -68,6 +70,27 @@ export interface HarnessChoice {
   harness: string
   name: string
   efforts: readonly string[]
+}
+
+/** Where a setup's usage per ticket comes from: the ranges typed, or the records of its measured tickets. */
+export type UsageSource = 'typed' | 'measured'
+
+/**
+ * A setup's measured usage, as its form shows it beside the typed ranges: its measured tickets (finished, with
+ * records matching its harness, model and effort), up to the most it uses, the newest finished; how many Measured is
+ * offered from; their average per ticket; and whether the typed ranges read differently.
+ */
+export interface MeasuredUsageShown {
+  /** How many of its finished tickets are measured, up to the most used (20). */
+  tickets: number
+  /** How many measured tickets Measured is offered from (5); below that, a note such as "3 of 5 tickets measured". */
+  offeredFrom: number
+  /** The average tokens per ticket of each kind, over the tickets used; none with none measured. */
+  average?: Record<TokenKind, number>
+  /** Measured is chosen but has too few tickets: the typed ranges are used instead. */
+  fallsBack: boolean
+  /** Measured is offered and its average for some kind falls outside that kind's typed range: the form offers to follow the records. */
+  readsDifferently: boolean
 }
 
 /** A usage range as its fields show it: as saved, or as typed when refused; blank where nothing is typed. */
@@ -88,6 +111,10 @@ export interface AgentSetupForm {
   subscription: SubscriptionForm
   /** Usage per ticket, a range per kind of token. */
   usage: Record<TokenKind, TypedTokenRange>
+  /** The source chosen for usage per ticket; the typed ranges are kept while measured is used, and the reverse. */
+  usageSource: UsageSource
+  /** Its measured usage; none in the browser build, which reads no tracker and offers no Measured. */
+  measured?: MeasuredUsageShown
   /** The model's price per million tokens of each kind, in US dollars, shared by every setup on the model, as typed to override models.dev's: blank where it follows models.dev. */
   prices: Record<TokenKind, string>
   /** The model's prices in use, each kind's source, and when they were fetched. */
@@ -190,17 +217,33 @@ export interface RecordsShown {
   failed?: { at: string; reason: string }
   /** Runs, each counted once by its run id, whose harness, model and effort match no setup's. */
   unmatched: number
+  /** Those runs grouped by harness, model and effort, each offered as a new setup, the most runs first. */
+  unmatchedSetups: readonly UnmatchedSetup[]
   unreadable: { count: number; tickets: readonly TicketLink[] }
 }
 
 /**
+ * Runs' records that match no setup, sharing a harness, model and effort: offered as a setup, by the fields Add a
+ * setup posts, and how many runs they are. A record of several models is grouped under the one it used most tokens of.
+ */
+export interface UnmatchedSetup {
+  name: string
+  harness: string
+  effort: string
+  provider: string
+  model: string
+  runs: number
+}
+
+/**
  * A change on the Agent setups screen, as typed: a setup added by its harness, effort and model (picked, or by provider
- * and id); its usage per ticket, its four ranges; its model's four prices, typed, or one kind following models.dev
+ * and id); its usage per ticket, its four ranges, or where it comes from (typed or measured); its model's four prices, typed, or one kind following models.dev
  * again; prices fetched again; usage records read again; or the setup removed.
  */
 export type CostEdit =
   | { kind: 'addSetup'; harness: string; effort: string; provider: string; model: string; pick?: string; plan?: string }
   | { kind: 'setUsage'; setup: number; usage: Record<TokenKind, TypedTokenRange> }
+  | { kind: 'setUsageSource'; setup: number; source: string }
   | { kind: 'setPrices'; setup: number; prices: Record<TokenKind, string> }
   | { kind: 'setPlan'; setup: number; plan: string; seats: string; fee: string; feeAsOf: string }
   | { kind: 'followModelsDev'; setup: number; tokenKind: TokenKind }
@@ -271,8 +314,13 @@ export interface MeteredBreakdown {
   billing: 'metered'
   /** Each kind's share of the cost, averaged across the trials; they sum to 1, or are all 0 when nothing bills. */
   split: KindShare[]
-  /** In US dollars: the middle trial's, and the typed ranges' low and high, priced. */
+  /**
+   * In US dollars: the middle trial's; and the typed ranges' low and high, priced, or, measured, the 5th to 95th
+   * percentile of the trials' averages.
+   */
   perTicket: { typical: number; low: number; high: number }
+  /** Usage per ticket measured: from how many tickets; none where typed. */
+  measured?: { tickets: number }
 }
 
 /** What a subscription's cost comes from: seats × fee per seat a month × the months to the finish at `months.percent`%, prorated. */

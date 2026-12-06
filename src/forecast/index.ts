@@ -56,6 +56,9 @@ export type {
   MarkedTicketsRead,
   RecordsShown,
   TicketLink,
+  MeasuredUsageShown,
+  UnmatchedSetup,
+  UsageSource,
 } from './costingPort.js'
 // What a logged forecast re-run comes to (the handle's `rerunForecast`).
 export type { Rerun } from './lib/forecastLedger.js'

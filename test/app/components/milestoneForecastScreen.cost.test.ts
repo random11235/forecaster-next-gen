@@ -80,6 +80,12 @@ describe('with a costed setup', () => {
     expect(all(one(section, '.split-legend'), 'li').map(text)).toEqual(['Input 20%', 'Output 30%', 'Cache write 0%', 'Cache read 50%'])
     expect(text(section)).toContain('$2.10 a ticket, typically; $1.20–$3.40')
   })
+
+  test('measured usage says how many tickets its cost per ticket is measured from', async () => {
+    const { page } = await costedForecast({ ...COSTED, measured: { tickets: 12 } } as CostShown)
+
+    expect(text(byRole(page, 'region', { name: 'Agent setup' }))).toContain('$2.10 a ticket, typically; $1.20–$3.40, measured from 12 tickets')
+  })
 })
 
 describe('the other setups, beside the costed one', () => {

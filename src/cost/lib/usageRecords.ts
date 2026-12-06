@@ -1,6 +1,8 @@
-import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, TicketLink } from '../../forecast/costingPort.js'
+import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, TicketLink, UnmatchedSetup } from '../../forecast/costingPort.js'
 import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, UsageRecord } from '../costStorage.js'
 import { readUsageRecord, USAGE_RECORD_MARKER } from '../usageRecord.js'
+import { HARNESSES } from './harnesses.js'
+import { recordMatches } from './measuredUsage.js'
 
 // Usage records read from the tracker (spec #451, "Reading records"): through the context's reader, with the marker
 // cost/ names; each marked comment parsed strictly, keeping only the record's fields, never its text or author, so
@@ -46,15 +48,6 @@ function recordedTicket({ id, url, finishedAt, comments }: MarkedTicket): Stored
   return { id, url, finishedAt, records, unreadable }
 }
 
-/** Whether the record is the setup's: the same harness and effort, the harness version aside, and the setup's model among its models. */
-export function recordMatches(record: UsageRecord, setup: Pick<StoredAgentSetup, 'harness' | 'model' | 'effort'>): boolean {
-  return (
-    record.harness === setup.harness &&
-    record.effort === setup.effort &&
-    record.models.some(({ provider, id }) => provider === setup.model.provider && id === setup.model.id)
-  )
-}
-
 /** A ticket as a screen names it: `#12` for an issue numbered 12, else the last part of where it is shown (`ABC-12`). */
 function ticketLink(url: string): TicketLink {
   const last = url.replace(/\/+$/, '').split('/').at(-1) ?? url
@@ -70,15 +63,38 @@ export function recordsShown(storage: CostStorage, { teamId, readMarked }: CostC
   const stored = storage.usageRecords(teamId)
   const runs = new Map<string, UsageRecord>()
   for (const { records } of stored?.tickets ?? []) for (const record of records) if (!runs.has(record.runId)) runs.set(record.runId, record)
-  const unmatched = [...runs.values()].filter((record) => !setups.some((setup) => recordMatches(record, setup))).length
+  const unmatched = [...runs.values()].filter((record) => !setups.some((setup) => recordMatches(record, setup)))
   const withUnreadable = (stored?.tickets ?? []).filter(({ unreadable }) => unreadable > 0)
   return {
     ...(stored?.readAt !== undefined && { readAt: stored.readAt }),
     ...(stored?.failed && { failed: stored.failed }),
-    unmatched,
+    unmatched: unmatched.length,
+    unmatchedSetups: unmatchedSetups(unmatched),
     unreadable: {
       count: withUnreadable.reduce((sum, { unreadable }) => sum + unreadable, 0),
       tickets: withUnreadable.map(({ url }) => ticketLink(url)),
     },
   }
+}
+
+/** Runs matching no setup, grouped by harness, model and effort, each group as a setup to add; the most runs first, then by name. */
+function unmatchedSetups(runs: readonly UsageRecord[]): UnmatchedSetup[] {
+  const groups = new Map<string, UnmatchedSetup>()
+  for (const { harness, effort, models } of runs) {
+    // a run of several models is grouped under the one it used most tokens of
+    const tokensOf = ({ tokens }: UsageRecord['models'][number]) => tokens.input + tokens.output + tokens.cacheWrite + tokens.cacheRead
+    const main = models.reduce((most, model) => (tokensOf(model) > tokensOf(most) ? model : most))
+    const key = JSON.stringify([harness, main.provider, main.id, effort])
+    const group = groups.get(key) ?? {
+      name: `${HARNESSES[harness].name} · ${main.id} · ${effort}`,
+      harness,
+      effort,
+      provider: main.provider,
+      model: main.id,
+      runs: 0,
+    }
+    group.runs += 1
+    groups.set(key, group)
+  }
+  return [...groups.values()].sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name))
 }

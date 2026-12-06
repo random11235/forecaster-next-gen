@@ -2,7 +2,8 @@ import type { AddSetupForm, AgentSetupForm, AgentSetupsOpening, AgentSetupsView,
 import { AGENT_SETUPS_PATH, escapeHtml, FETCH_PRICES_PATH, formatDate, htmlPage, type PageHeader } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
 import { FOLLOW_PATH, KIND_NAMES, placeholderOf, priceFetchLine, pricesShown } from './lib/agentSetupsPrices.js'
-import { READ_RECORDS_PATH, recordsReadLine } from './lib/agentSetupsRecords.js'
+import { ADD_SETUP_PATH, READ_RECORDS_PATH, recordsReadLine } from './lib/agentSetupsRecords.js'
+import { USAGE_SOURCE_PATH, usageSourceLines } from './lib/agentSetupsUsage.js'
 
 import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
 import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
@@ -18,9 +19,10 @@ export { RECORDING_USAGE_PATH, renderRecordingUsageScreen } from './lib/recordin
 
 /** Where each form of the screen posts. */
 const PATHS = {
-  add: `${AGENT_SETUPS_PATH}/add`,
+  add: ADD_SETUP_PATH,
   plan: `${AGENT_SETUPS_PATH}/plan`,
   usage: `${AGENT_SETUPS_PATH}/usage`,
+  usageSource: USAGE_SOURCE_PATH,
   prices: `${AGENT_SETUPS_PATH}/prices`,
   follow: FOLLOW_PATH,
   fetchPrices: FETCH_PRICES_PATH,
@@ -64,6 +66,7 @@ export const AGENT_SETUP_FORMS: ReadonlyMap<string, (body: URLSearchParams) => C
       usage: byKind((kind) => ({ low: body.get(`${kind}-low`) ?? '', high: body.get(`${kind}-high`) ?? '' })),
     }),
   ],
+  [PATHS.usageSource, (body) => ({ kind: 'setUsageSource', setup: setupOf(body), source: body.get('source') ?? '' })],
   [
     PATHS.plan,
     (body) => ({
@@ -121,9 +124,10 @@ ${right}
 }
 
 function setupList({ setups }: AgentSetupsView): string {
-  const rows = setups.map(({ id, name, plan, usageTyped, picked, costed, needs }) => {
+  const rows = setups.map(({ id, name, plan, usageTyped, usageSource, picked, costed, needs }) => {
     // usage is typed only once all four ranges are
-    const line = [plan, ...(usageTyped ? ['usage typed'] : []), ...needs.map((need) => NEEDS[need])].join(' · ')
+    const usage = usageSource === 'measured' ? ['usage measured'] : usageTyped ? ['usage typed'] : []
+    const line = [plan, ...usage, ...needs.map((need) => NEEDS[need])].join(' · ')
     const badge = costed ? ' <span class="costed">Costs the forecast</span>' : ''
     return `          <li><a href="${agentSetupsPath({ setup: id })}"${picked ? ' aria-current="true"' : ''}>${escapeHtml(name)}</a>${badge} <span class="plan">${escapeHtml(line)}</span></li>`
   })
@@ -232,7 +236,8 @@ ${radios('plan', 'Pricing plan', ['metered', 'subscription'] as const, form.plan
     'Usage per ticket',
     'Usage per ticket',
     'The tokens a ticket takes with this setup, low to high. Each range is the milestone’s average per ticket, not any one ticket’s. Thinking counts as output, and cache reads usually dominate, around a million a ticket.',
-    `        <form method="post" action="${PATHS.usage}">${error('usage')}${needs('usage')}
+    `${usageSourceLines(form)}
+        <form method="post" action="${PATHS.usage}">${error('usage')}${needs('usage')}
           ${hidden}
           <table class="usage">
             <thead><tr><th>Kind</th><th>Per ticket, on average</th></tr></thead>

@@ -41,7 +41,7 @@ describe('with no setups', () => {
       ],
       catalogue: [{ provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5' }],
       priceFetch: { attemptedAt: '2026-12-06T09:00:00Z', succeededAt: '2026-12-06T09:00:00Z' },
-      records: { unmatched: 0, unreadable: { count: 0, tickets: [] } },
+      records: { unmatched: 0, unmatchedSetups: [], unreadable: { count: 0, tickets: [] } },
     })
     expect(costing.prices.reads).toBe(1)
   })
@@ -55,7 +55,16 @@ describe('adding a setup', () => {
     const shown = await view(costing, { setup: 1 })
 
     expect(shown.setups).toEqual([
-      { id: 1, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered', usageTyped: false, picked: true, costed: false, needs: ['usage', 'prices'] },
+      {
+        id: 1,
+        name: 'Claude Code · claude-opus-5-5 · medium',
+        plan: 'metered',
+        usageTyped: false,
+        usageSource: 'typed',
+        picked: true,
+        costed: false,
+        needs: ['usage', 'prices'],
+      },
     ])
     expect(shown.adding).toBeUndefined()
     expect(shown.form).toEqual({
@@ -67,6 +76,8 @@ describe('adding a setup', () => {
       plan: 'metered',
       subscription: { seats: '', fee: '', feeAsOf: '', planPage: 'https://claude.com/pricing' },
       usage: BLANK_USAGE,
+      usageSource: 'typed',
+      measured: { tickets: 0, offeredFrom: 5, fallsBack: false, readsDifferently: false },
       prices: { input: '', output: '', cacheWrite: '', cacheRead: '' },
       pricesShown: { kinds: { input: NONE, output: NONE, cacheWrite: NONE, cacheRead: NONE } },
       sharingPrices: [],

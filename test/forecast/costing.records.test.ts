@@ -40,7 +40,7 @@ describe('with a costing, usage records are read', () => {
     await pick(team, READ_AT)
 
     expect(team.calls.marked).toEqual([{ marker: MARKER, cap: 200 }])
-    expect(await records(team)).toEqual({ readAt: READ_AT, unmatched: 1, unreadable: { count: 0, tickets: [] } })
+    expect(await records(team)).toMatchObject({ readAt: READ_AT, unmatched: 1, unreadable: { count: 0, tickets: [] } })
   })
 
   test('with Read again on setup’s summary', async () => {

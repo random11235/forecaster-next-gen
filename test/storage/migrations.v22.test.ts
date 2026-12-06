@@ -16,6 +16,7 @@ describe('step 23: a data file from schema version 22, from before cost', () => 
       plan: 'subscription',
       usage: { input: none, output: none, cacheWrite: none, cacheRead: none },
       subscription: { seats: 4, fee: 100, feeAsOf: '2026-12-01' },
+      usageSource: 'measured',
     } as const
 
     const opened = open(file)

@@ -50,7 +50,7 @@ export type Costing = CostingPort
 export function openCosting({ storage, prices, clock, settings = DEFAULT_COST_SETTINGS }: CostingOptions): Costing {
   const book = openPriceBook(storage, prices, () => clock.now(), settings)
   const now = () => clock.now()
-  const kept = { storage, book, now }
+  const kept = { storage, book, now, settings }
   return {
     async agentSetupsView(context, opening) {
       await book.fetchForPicker(context.teamId)

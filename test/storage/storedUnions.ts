@@ -1,4 +1,4 @@
-import type { CostStorage, Effort, Harness, PricingPlan } from '../../src/cost/costStorage.js'
+import type { CostStorage, Effort, Harness, PricingPlan, UsageSource } from '../../src/cost/costStorage.js'
 import type { LoggedForecast } from '../../src/ledger/ledger.js'
 import type { Ambiguity } from '../../src/model/ambiguity.js'
 import type { Connection } from '../../src/model/connection.js'
@@ -110,6 +110,11 @@ export const STORED_UNIONS = {
     web: true,
   },
   PricingPlan: { values: { metered: true, subscription: true } satisfies Values<PricingPlan>, columns: [{ table: 'agent_setups', column: 'plan' }], web: true },
+  UsageSource: {
+    values: { typed: true, measured: true } satisfies Values<UsageSource>,
+    columns: [{ table: 'agent_setups', column: 'usage_source' }],
+    web: true,
+  },
 } as const satisfies StoredUnions
 
 /** `T`'s string literals: none for `string` itself. */

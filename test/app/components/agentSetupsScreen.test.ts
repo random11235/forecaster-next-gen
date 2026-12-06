@@ -23,6 +23,7 @@ const OPUS: AgentSetupForm = {
   plan: 'metered',
   subscription: { seats: '', fee: '', feeAsOf: '', planPage: 'https://claude.com/pricing' },
   usage: { input: { low: '20000', high: '60000' }, output: BLANK, cacheWrite: BLANK, cacheRead: BLANK },
+  usageSource: 'typed',
   prices: { input: '4', output: '', cacheWrite: '', cacheRead: '' },
   pricesShown: {
     kinds: {
@@ -39,8 +40,8 @@ const OPUS: AgentSetupForm = {
 }
 const WITH_SETUPS: AgentSetupsView = {
   setups: [
-    { id: 1, name: OPUS.name, plan: 'metered', usageTyped: false, picked: true, costed: false, needs: ['usage', 'prices'] },
-    { id: 2, name: 'Claude Code · claude-opus-5-5 · high', plan: 'metered', usageTyped: true, picked: false, costed: true, needs: [] },
+    { id: 1, name: OPUS.name, plan: 'metered', usageTyped: false, usageSource: 'typed', picked: true, costed: false, needs: ['usage', 'prices'] },
+    { id: 2, name: 'Claude Code · claude-opus-5-5 · high', plan: 'metered', usageTyped: true, usageSource: 'measured', picked: false, costed: true, needs: [] },
   ],
   form: OPUS,
   harnesses: HARNESSES,
@@ -83,7 +84,7 @@ describe('the Agent setups screen', () => {
 
     expect(allByRole(list, 'listitem').map(text)).toEqual([
       'Claude Code · claude-opus-5-5 · medium metered · Needs usage per ticket · Needs prices',
-      'Claude Code · claude-opus-5-5 · high Costs the forecast metered · usage typed',
+      'Claude Code · claude-opus-5-5 · high Costs the forecast metered · usage measured',
     ])
     expect(one(list, '[aria-current]').getAttribute('href')).toBe('/agent-setups?setup=1')
     expect(byRole(list, 'link', { name: 'Add a setup' }).getAttribute('href')).toBe('/agent-setups?add')

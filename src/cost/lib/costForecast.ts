@@ -12,7 +12,8 @@ import type {
   SetupNeed,
 } from '../../forecast/costingPort.js'
 import type { ModelPrices, StoredAgentSetup, TokenKind } from '../costStorage.js'
-import { nameOf, needsOf, type Kept } from './agentSetups.js'
+import { measuredOf, nameOf, needsOf, type Kept } from './agentSetups.js'
+import { bootstrapAverages, measuredInUse, type TicketTokens } from './measuredUsage.js'
 import { billedOver, DAYS_A_MONTH, daysBetween, planSaid, wholeSubscription, type Subscription } from './plans.js'
 import { byKind, TOKEN_KINDS } from './typed.js'
 
@@ -25,17 +26,22 @@ const COST_LOG_VERSION = 1
 /** Added to the case's seed to seed cost's own stream, so its draws are never the engine's ("cost" in ASCII). */
 const COST_STREAM = 0x636f7374
 
+/** Added to the case's seed to seed measured usage's bootstrap, a stream of its own, so typed draws stay as they were ("boot"). */
+const BOOTSTRAP_STREAM = 0x626f6f74
+
 type Range = { low: number; high: number }
 
 /** The confidence level every other setup is compared with the costed one at. */
 const COMPARED_AT = 85
 
-/** What a metered setup bills from: usage per ticket, a whole range per kind of token, and the price per million tokens of each kind, in US dollars. */
-interface MeteredRates {
-  billing: 'metered'
-  usage: Record<TokenKind, Range>
-  prices: Record<TokenKind, number>
-}
+/**
+ * Usage per ticket: typed, a whole range per kind of token; or measured, the tokens of each kind each measured ticket
+ * took, the newest finished first.
+ */
+type MeteredUsage = { usage: Record<TokenKind, Range>; measured?: undefined } | { measured: TicketTokens[]; usage?: undefined }
+
+/** What a metered setup bills from: usage per ticket, and the price per million tokens of each kind, in US dollars. */
+type MeteredRates = { billing: 'metered'; prices: Record<TokenKind, number> } & MeteredUsage
 
 /** What a subscription bills from: its seats and fee per seat a month, in US dollars, as of `feeAsOf`. */
 interface SubscriptionRates extends Subscription {
@@ -51,13 +57,14 @@ interface Periods {
   maxPeriods: number
 }
 
-/** Everything a metered cost is drawn from, besides the trials: what the log keeps, so it re-runs alone. */
-interface MeteredDraw extends Omit<MeteredRates, 'billing'> {
+/** Everything a metered cost is drawn from, besides the trials: what the log keeps, so it re-runs alone, the measured tickets' tokens too. */
+type MeteredDraw = {
   /** Written on every log since #458; a log from before it names none, and is metered. */
   billing?: 'metered'
   seed: number
   percentiles: readonly number[]
-}
+  prices: Record<TokenKind, number>
+} & MeteredUsage
 
 /** Everything a subscription's cost comes from, besides the trials: what its log keeps, so it re-runs alone. */
 interface SubscriptionDraw extends Subscription, Periods {
@@ -75,15 +82,17 @@ const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
  * first; or none with no costed setup.
  */
 export function costForecast(
-  { storage, book }: Kept,
+  kept: Kept,
   { context, trials, seed, percentiles, startDate, periodDays, maxPeriods }: CostForecastInput,
 ): CostForecast | undefined {
+  const { storage, book } = kept
   const { teamId } = context
   const costedId = storage.costedSetup(teamId)
   const setups = storage.agentSetups(teamId)
   const costed = setups.find(({ id }) => id === costedId)
   if (!costed) return undefined
-  const priced = (setup: StoredAgentSetup) => pricedSetup(book.inUse(teamId, setup.model), setup)
+  const measured = (setup: StoredAgentSetup) => measuredInUse(setup, measuredOf(kept, teamId, setup), kept.settings)
+  const priced = (setup: StoredAgentSetup) => pricedSetup(book.inUse(teamId, setup.model), setup, measured(setup))
   const costedPriced = priced(costed)
   const { setup } = costedPriced
   if (!costedPriced.ok) return { shown: { kind: 'needs', setup, needs: costedPriced.needs } }
@@ -95,7 +104,7 @@ export function costForecast(
   const draws = drawsFor(seed, trials)
   const compared = compareOthers(
     setups.filter((other) => other !== costed).map(priced),
-    (rates) => nearestRank(trialCosts(rates, trials, draws, periods).sort(), COMPARED_AT),
+    (rates) => nearestRank(trialCosts(rates, trials, draws, periods, seed).sort(), COMPARED_AT),
     costedPriced.rates,
     monthsAt(trials, periods, COMPARED_AT).moreThan === true,
   )
@@ -147,9 +156,9 @@ function compareOthers(others: readonly PricedSetup[], billAt: (rates: Rates) =>
 type PricedSetup = { ok: true; setup: CostedSetup; rates: Rates } | { ok: false; setup: CostedSetup; needs: readonly SetupNeed[] }
 
 /** A setup as the forecast names it, and what it bills from, whole; or what it needs first. */
-function pricedSetup(prices: ModelPrices, stored: StoredAgentSetup): PricedSetup {
+function pricedSetup(prices: ModelPrices, stored: StoredAgentSetup, measured: readonly TicketTokens[] | undefined): PricedSetup {
   const setup: CostedSetup = { id: stored.id, name: nameOf(stored), plan: planSaid(stored) }
-  const needs = needsOf(stored, prices)
+  const needs = needsOf(stored, prices, measured !== undefined)
   const subscription = wholeSubscription(stored.subscription)
   if (needs.length > 0) return { ok: false, setup, needs }
   if (stored.plan === 'subscription' && subscription) {
@@ -157,15 +166,10 @@ function pricedSetup(prices: ModelPrices, stored: StoredAgentSetup): PricedSetup
     return { ok: true, setup, rates: { billing: 'subscription', ...subscription, ...(feeAsOf !== undefined && { feeAsOf }) } }
   }
   // whole, as `needsOf` found them
-  return {
-    ok: true,
-    setup,
-    rates: {
-      billing: 'metered',
-      usage: byKind((kind) => ({ low: stored.usage[kind].low ?? 0, high: stored.usage[kind].high ?? 0 })),
-      prices: byKind((kind) => prices[kind] ?? 0),
-    },
-  }
+  const usage: MeteredUsage = measured
+    ? { measured: measured.map((ticket) => ({ ...ticket })) }
+    : { usage: byKind((kind) => ({ low: stored.usage[kind].low ?? 0, high: stored.usage[kind].high ?? 0 })) }
+  return { ok: true, setup, rates: { billing: 'metered', prices: byKind((kind) => prices[kind] ?? 0), ...usage } }
 }
 
 /** A logged cost re-run on `trials`, the trials of its case re-run; refused for a log this version didn't write. */
@@ -186,9 +190,23 @@ function drawsFor(seed: number, trials: readonly CostTrial[]): Float64Array {
   return Float64Array.from(trials, () => random())
 }
 
-/** What a metered setup bills per ticket in a trial whose draw is `u`, by kind of token. */
-const perTicketByKind = ({ usage, prices }: Omit<MeteredRates, 'billing'>, u: number): Record<TokenKind, number> =>
-  byKind((kind) => ((usage[kind].low + u * (usage[kind].high - usage[kind].low)) * prices[kind]) / 1_000_000)
+/**
+ * Each trial's usage per ticket, by kind of token. Typed: each range at the trial's draw `u`. Measured: the trial's
+ * Bayesian bootstrap of the measured tickets' average, on a stream of its own seeded from the case's seed, so setups on
+ * the same tickets draw the same averages.
+ */
+function usageByTrial(usage: MeteredUsage, seed: number, draws: Float64Array): (trial: number) => Record<TokenKind, number> {
+  if (usage.measured) {
+    const averages = bootstrapAverages(usage.measured, seed + BOOTSTRAP_STREAM, draws.length)
+    return (trial) => byKind((kind) => averages[trial * KINDS.length + KINDS.indexOf(kind)]!)
+  }
+  const ranges = usage.usage
+  return (trial) => byKind((kind) => ranges[kind].low + draws[trial]! * (ranges[kind].high - ranges[kind].low))
+}
+
+/** What `tokens` of each kind bill at `prices` per million, by kind of token. */
+const billedByKind = (prices: Record<TokenKind, number>, tokens: Record<TokenKind, number>): Record<TokenKind, number> =>
+  byKind((kind) => (tokens[kind] * prices[kind]) / 1_000_000)
 
 const sum = (byKindCost: Record<TokenKind, number>): number => KINDS.reduce((total, kind) => total + byKindCost[kind], 0)
 
@@ -204,12 +222,13 @@ const finishDays = (trials: readonly CostTrial[], { periodDays }: Periods): Floa
  * the horizon too. A subscription: seats × fee × the months to the end of the period it finishes in, to the horizon
  * beyond it, whatever its work.
  */
-function trialCosts(rates: Rates, trials: readonly CostTrial[], draws: Float64Array, periods: Periods): Float64Array {
+function trialCosts(rates: Rates, trials: readonly CostTrial[], draws: Float64Array, periods: Periods, seed: number): Float64Array {
   if (rates.billing === 'subscription') {
     const horizon = periods.maxPeriods * periods.periodDays
     return finishDays(trials, periods).map((days) => billedOver(rates, Math.min(days, horizon)))
   }
-  return Float64Array.from(trials, ({ remaining }, trial) => remaining * sum(perTicketByKind(rates, draws[trial]!)))
+  const usageAt = usageByTrial(rates, seed, draws)
+  return Float64Array.from(trials, ({ remaining }, trial) => remaining * sum(billedByKind(rates.prices, usageAt(trial))))
 }
 
 /**
@@ -242,17 +261,17 @@ function subscriptionCosts({ percentiles, ...draw }: SubscriptionDraw, trials: r
  * own nearest-rank percentile, as the engine reads a date's.
  */
 function meteredCost(
-  { percentiles, usage, prices }: MeteredDraw,
+  draw: MeteredDraw,
   trials: readonly CostTrial[],
   draws: Float64Array,
-): { costs: CostAtPercent[]; split: KindShare[]; perTicket: MeteredBreakdown['perTicket'] } {
-  const rates = { usage, prices }
-  const costs = Float64Array.from(trials, ({ remaining }, trial) => remaining * sum(perTicketByKind(rates, draws[trial]!))).sort()
+): { costs: CostAtPercent[]; split: KindShare[]; perTicket: MeteredBreakdown['perTicket']; measured?: { tickets: number } } {
+  const { percentiles, prices, seed } = draw
+  const usageAt = usageByTrial(draw, seed, draws)
   const perTicket = new Float64Array(trials.length)
   const shares = byKind(() => 0)
   let billed = 0
-  draws.forEach((u, trial) => {
-    const byKindCost = perTicketByKind(rates, u)
+  draws.forEach((_, trial) => {
+    const byKindCost = billedByKind(prices, usageAt(trial))
     const ticket = sum(byKindCost)
     perTicket[trial] = ticket
     if (ticket > 0) {
@@ -260,13 +279,19 @@ function meteredCost(
       for (const kind of KINDS) shares[kind] += byKindCost[kind] / ticket
     }
   })
+  const costs = Float64Array.from(trials, ({ remaining }, trial) => remaining * perTicket[trial]!).sort()
   perTicket.sort()
-  const priced = (end: 'low' | 'high'): number => KINDS.reduce((total, kind) => total + (usage[kind][end] * prices[kind]) / 1_000_000, 0)
-  return {
-    costs: percentiles.map((percent) => ({ percent, dollars: nearestRank(costs, percent) })),
-    split: KINDS.map((kind): KindShare => ({ kind, name: TOKEN_KINDS[kind], share: billed === 0 ? 0 : shares[kind] / billed })),
-    perTicket: { typical: nearestRank(perTicket, 50), low: priced('low'), high: priced('high') },
+  const split = KINDS.map((kind): KindShare => ({ kind, name: TOKEN_KINDS[kind], share: billed === 0 ? 0 : shares[kind] / billed }))
+  const atPercent = percentiles.map((percent) => ({ percent, dollars: nearestRank(costs, percent) }))
+  const typical = nearestRank(perTicket, 50)
+  if (draw.measured) {
+    // measured: the 5th to 95th percentile of the trials' averages, priced
+    const range = { typical, low: nearestRank(perTicket, 5), high: nearestRank(perTicket, 95) }
+    return { costs: atPercent, split, perTicket: range, measured: { tickets: draw.measured.length } }
   }
+  const usage = draw.usage
+  const priced = (end: 'low' | 'high'): number => KINDS.reduce((total, kind) => total + (usage[kind][end] * prices[kind]) / 1_000_000, 0)
+  return { costs: atPercent, split, perTicket: { typical, low: priced('low'), high: priced('high') } }
 }
 
 /** The `p`th nearest-rank percentile of `sorted`, 0 for none. */
@@ -298,15 +323,25 @@ const isSubscriptionLog = (value: Record<string, unknown>): value is Record<stri
   value.percentiles.every(isNumber) &&
   Array.isArray(value.costs)
 
+/** A log's usage: typed ranges, or the measured tickets' tokens, at least one; never both. */
+const isLoggedUsage = ({ usage, measured }: Record<string, unknown>): boolean =>
+  measured === undefined
+    ? isRecord(usage) &&
+      KINDS.every((kind) => {
+        const range = usage[kind]
+        return isRecord(range) && isNumber(range.low) && isNumber(range.high)
+      })
+    : usage === undefined &&
+      Array.isArray(measured) &&
+      measured.length > 0 &&
+      measured.every((ticket) => isRecord(ticket) && KINDS.every((kind) => isNumber(ticket[kind])))
+
 const isCostLog = (value: Record<string, unknown>): value is Record<string, unknown> & CostLog =>
   (value.billing === undefined || value.billing === 'metered') &&
   isNumber(value.seed) &&
   Array.isArray(value.percentiles) &&
   value.percentiles.every(isNumber) &&
-  isRecord(value.usage) &&
+  isLoggedUsage(value) &&
   isRecord(value.prices) &&
   Array.isArray(value.costs) &&
-  KINDS.every((kind) => {
-    const range = (value.usage as Record<string, unknown>)[kind]
-    return isRecord(range) && isNumber(range.low) && isNumber(range.high) && isNumber((value.prices as Record<string, unknown>)[kind])
-  })
+  KINDS.every((kind) => isNumber((value.prices as Record<string, unknown>)[kind]))

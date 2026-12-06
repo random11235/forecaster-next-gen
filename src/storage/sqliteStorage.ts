@@ -392,6 +392,7 @@ CREATE TABLE agent_setups (
   seats INTEGER,
   fee REAL,
   fee_as_of TEXT,
+  usage_source TEXT NOT NULL,
   PRIMARY KEY (team_id, id)
 );
 CREATE TABLE agent_setup_numbers (

@@ -11,7 +11,7 @@ import type {
   TokenKind,
 } from '../../cost/costStorage.js'
 import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional, type ShapeCheck } from './storedJson.js'
-import { COLUMNS, EFFORTS, HARNESSES, KINDS, PLANS, textOrNone } from './costValues.js'
+import { COLUMNS, EFFORTS, HARNESSES, KINDS, PLANS, textOrNone, USAGE_SOURCES } from './costValues.js'
 import { isWebUsageRecords, sqliteUsageRecords, webUsageRecords, type WebUsageRecords } from './usageRecordsStore.js'
 import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
 
@@ -64,8 +64,8 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
     'delisted',
   )
   const insertSetup = db.prepare(`
-    INSERT INTO agent_setups (team_id, id, harness, provider, model, effort, plan, ${usageColumns.join(', ')}, seats, fee, fee_as_of)
-    VALUES (${Array(10 + usageColumns.length)
+    INSERT INTO agent_setups (team_id, id, harness, provider, model, effort, plan, ${usageColumns.join(', ')}, seats, fee, fee_as_of, usage_source)
+    VALUES (${Array(11 + usageColumns.length)
       .fill('?')
       .join(', ')})`)
   const selectSetups = db.prepare('SELECT * FROM agent_setups WHERE team_id = ? ORDER BY id')
@@ -74,7 +74,7 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
     ON CONFLICT (team_id) DO UPDATE SET last_id = last_id + 1 RETURNING last_id`)
   const updateSetup = db.prepare(`
     UPDATE agent_setups SET harness = ?, provider = ?, model = ?, effort = ?, plan = ?, ${usageColumns.map((column) => `${column} = ?`).join(', ')},
-      seats = ?, fee = ?, fee_as_of = ?
+      seats = ?, fee = ?, fee_as_of = ?, usage_source = ?
     WHERE team_id = ? AND id = ?`)
   const deleteSetup = db.prepare('DELETE FROM agent_setups WHERE team_id = ? AND id = ?')
   const upsertPrices = db.prepare(`
@@ -103,6 +103,7 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
           effort: known(EFFORTS, row.effort, 'agent_setups.effort'),
           plan: known(PLANS, row.plan, 'agent_setups.plan'),
           usage: byKind((kind) => ({ low: numberOrNone(row[`${COLUMNS[kind]}_low`]), high: numberOrNone(row[`${COLUMNS[kind]}_high`]) })),
+          usageSource: known(USAGE_SOURCES, row.usage_source, 'agent_setups.usage_source'),
           subscription: {
             seats: numberOrNone(row.seats),
             fee: numberOrNone(row.fee),
@@ -123,12 +124,13 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
         setup.plan,
         ...endsOf(setup.usage),
         ...subscriptionOf(setup),
+        setup.usageSource,
       )
       return { id, ...setup }
     },
     saveAgentSetup(teamId, setup) {
       const { id, harness, model, effort, plan, usage } = setup
-      updateSetup.run(harness, model.provider, model.id, effort, plan, ...endsOf(usage), ...subscriptionOf(setup), teamId, id)
+      updateSetup.run(harness, model.provider, model.id, effort, plan, ...endsOf(usage), ...subscriptionOf(setup), setup.usageSource, teamId, id)
     },
     removeAgentSetup(teamId, id) {
       deleteSetup.run(teamId, id)
@@ -198,6 +200,7 @@ const isAgentSetup = (value: unknown): value is StoredAgentSetup =>
   isOneOf(PLANS)(value.plan) &&
   isObject(value.usage) &&
   isSubscription(value.subscription) &&
+  isOneOf(USAGE_SOURCES)(value.usageSource) &&
   KINDS.every((kind) => isRange((value.usage as Record<string, unknown>)[kind]))
 const isPrice = (value: unknown): value is Partial<StoredPrice> =>
   isObject(value) && optional(isNumber)(value.typed) && optional(isString)(value.typedAt) && optional(isNumber)(value.fetched)

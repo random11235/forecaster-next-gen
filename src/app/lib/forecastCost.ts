@@ -63,7 +63,7 @@ export function renderCostSide(cost: CostShown | undefined): string {
       : cost.billing === 'subscription'
         ? `${renderSubscription(cost)}${renderOthers(cost)}`
         : `${renderSplit(cost)}
-        <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}</p>${renderOthers(cost)}`
+        <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}${cost.measured ? `, measured from ${cost.measured.tickets} ${cost.measured.tickets === 1 ? 'ticket' : 'tickets'}` : ''}</p>${renderOthers(cost)}`
   return `
         <section class="agent-setup" aria-label="Agent setup">
           <div class="heading"><h2>Agent setup</h2><a href="${setupPath(cost.setup.id)}">Change</a></div>

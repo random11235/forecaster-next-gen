@@ -20,6 +20,7 @@ const SETUP: StoredAgentSetup = {
   plan: 'metered',
   usage: { input: { low: 20000, high: 60000 }, output: { low: 8000, high: undefined }, cacheWrite: NONE, cacheRead: { low: 0, high: 1500000 } },
   subscription: { seats: undefined, fee: undefined, feeAsOf: undefined },
+  usageSource: 'typed',
 }
 /** On a subscription, its fee typed to the cent, as of a date. */
 const CODEX: StoredAgentSetup = {
@@ -30,6 +31,7 @@ const CODEX: StoredAgentSetup = {
   effort: 'minimal',
   plan: 'subscription',
   subscription: { seats: 4, fee: 25.5, feeAsOf: '2026-12-01' },
+  usageSource: 'measured',
 }
 
 /** A cost store to test, on a storage holding the team, and a way to open it again on the same data. */
@@ -65,6 +67,7 @@ describe.each(kinds)('%s storage’s cost store', (_, opened) => {
         effort: 'minimal',
         plan: 'subscription',
         subscription: CODEX.subscription,
+        usageSource: 'measured',
       }),
     ).toStrictEqual(CODEX)
     store.saveAgentSetup(TEAM.id, SETUP)

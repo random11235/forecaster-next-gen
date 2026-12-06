@@ -14,35 +14,47 @@ import type { PriceBook } from './priceBook.js'
 import { planSaid, readPlan, subscriptionForm, wholeSubscription } from './plans.js'
 import { byKind, pricesWhole, readPrices, readUsage, shown, TOKEN_KINDS, usageWhole } from './typed.js'
 import { readRecords, recordsShown } from './usageRecords.js'
+import { measuredInUse, measuredShown, measuredTickets, type TicketTokens } from './measuredUsage.js'
+import type { CostSettings } from './settings.js'
 
 /** The most agent setups a team can have. */
 export const MAX_SETUPS = 20
 
 /** What a view shows again, as typed, when a change was refused. */
 type ShownAgain =
-  { adding: AddSetupForm } | { form: Pick<AgentSetupForm, 'id' | 'refused'> & Partial<Pick<AgentSetupForm, 'usage' | 'prices' | 'plan' | 'subscription'>> }
+  | { adding: AddSetupForm }
+  | { form: Pick<AgentSetupForm, 'id' | 'refused'> & Partial<Pick<AgentSetupForm, 'usage' | 'usageSource' | 'prices' | 'plan' | 'subscription'>> }
 
-/** Where the Agent setups screen's setups, prices and records are kept, and the clock, the UTC instant now, records are read by. */
+/** Where the Agent setups screen's setups, prices and records are kept, the clock, the UTC instant now, records are read by, and cost/'s settings. */
 export interface Kept {
   storage: CostStorage
   book: PriceBook
   now: () => string
+  settings: CostSettings
 }
 
+/** The setup's measured tickets, as the records last read give them: the newest finished, up to the most used. */
+export const measuredOf = ({ storage, settings }: Kept, teamId: string, setup: StoredAgentSetup): TicketTokens[] =>
+  measuredTickets(storage.usageRecords(teamId), setup, settings.measuredUsage.tickets)
+
 /** The Agent setups screen: the team's setups, the one `opening` asks for open, or the first; or Add a setup's form. */
-export function agentSetupsView({ storage, book }: Kept, context: CostContext, opening: AgentSetupsOpening = {}, again?: ShownAgain): AgentSetupsView {
+export function agentSetupsView(kept: Kept, context: CostContext, opening: AgentSetupsOpening = {}, again?: ShownAgain): AgentSetupsView {
+  const { storage, book, settings } = kept
   const { teamId } = context
   const setups = storage.agentSetups(teamId)
+  const measured = new Map(setups.map((setup) => [setup, measuredOf(kept, teamId, setup)]))
+  const inUse = (setup: StoredAgentSetup) => measuredInUse(setup, measured.get(setup) ?? [], settings)
   const harnesses = Object.entries(HARNESSES).map(([harness, { name, efforts }]) => ({ harness, name, efforts }))
   const addingAgain = again && 'adding' in again ? again.adding : undefined
   const picked = addingAgain || opening.adding ? undefined : (setups.find(({ id }) => id === opening.setup) ?? setups[0])
-  const needs = (setup: StoredAgentSetup): SetupNeed[] => needsOf(setup, book.inUse(teamId, setup.model))
+  const needs = (setup: StoredAgentSetup): SetupNeed[] => needsOf(setup, book.inUse(teamId, setup.model), inUse(setup) !== undefined)
   const costed = storage.costedSetup(teamId)
   const rows = setups.map((setup) => ({
     id: setup.id,
     name: nameOf(setup),
     plan: planSaid(setup),
     usageTyped: usageWhole(setup.usage),
+    usageSource: inUse(setup) ? ('measured' as const) : ('typed' as const),
     picked: setup === picked,
     costed: setup.id === costed,
     needs: needs(setup),
@@ -67,6 +79,9 @@ export function agentSetupsView({ storage, book }: Kept, context: CostContext, o
     plan: picked.plan,
     subscription: subscriptionForm(picked),
     usage: byKind((kind) => ({ low: shown(picked.usage[kind].low), high: shown(picked.usage[kind].high) })),
+    usageSource: picked.usageSource,
+    // the browser build reads no tracker, so offers no Measured
+    ...(context.readMarked && { measured: measuredShown(picked, measured.get(picked) ?? [], settings) }),
     prices: byKind((kind) => shown(prices[kind].typed)),
     pricesShown: book.shown(teamId, picked.model),
     sharingPrices: setups.filter((other) => other !== picked && sameModel(other.model, picked.model)).map(nameOf),
@@ -116,6 +131,29 @@ async function saved(kept: Kept, context: CostContext, edit: CostEdit): Promise<
       const read = readUsage(edit.usage)
       if (!read.ok) return refused({ form: { id: setup.id, usage: edit.usage, refused: { section: 'usage', error: read.error } } })
       storage.saveAgentSetup(teamId, { ...setup, usage: read.usage })
+      return { saved: true, opening: { setup: setup.id } }
+    }
+    case 'setUsageSource': {
+      const setup = setups.find(({ id }) => id === edit.setup)
+      if (!setup) return { saved: true, opening: {} }
+      const source = edit.source
+      if (source !== 'typed' && source !== 'measured')
+        return refused({ form: { id: setup.id, refused: { section: 'usage', error: 'Pick where usage comes from: typed or measured.' } } })
+      if (source === 'measured') {
+        const { offeredFrom } = kept.settings.measuredUsage
+        const tickets = context.readMarked ? measuredOf(kept, teamId, setup).length : 0
+        if (!context.readMarked || tickets < offeredFrom)
+          return refused({
+            form: {
+              id: setup.id,
+              refused: {
+                section: 'usage',
+                error: `Measured is offered once ${offeredFrom} of the setup’s tickets are measured: ${tickets} of ${offeredFrom} are.`,
+              },
+            },
+          })
+      }
+      storage.saveAgentSetup(teamId, { ...setup, usageSource: source })
       return { saved: true, opening: { setup: setup.id } }
     }
     case 'setPrices': {
@@ -200,6 +238,7 @@ function addedSetup(
     effort,
     plan,
     usage: { input: blank, output: blank, cacheWrite: blank, cacheRead: blank },
+    usageSource: 'typed',
     subscription: { seats: undefined, fee: undefined, feeAsOf: undefined },
   }
   const repeated = repeatOf(setups, setup)
@@ -229,15 +268,15 @@ const repeatOf = (setups: readonly StoredAgentSetup[], setup: Omit<StoredAgentSe
 const planOf = ({ plan }: StoredAgentSetup): string => (plan === 'metered' ? 'the metered plan' : 'a subscription')
 
 /**
- * What a setup needs before it can be costed: metered, all four usage ranges whole and its model's four prices; a
- * subscription, its seats and fee.
+ * What a setup needs before it can be costed: metered, usage per ticket, measured (`measured`) or all four typed ranges
+ * whole, and its model's four prices; a subscription, its seats and fee.
  */
-export const needsOf = (setup: StoredAgentSetup, prices: ModelPrices): SetupNeed[] =>
+export const needsOf = (setup: StoredAgentSetup, prices: ModelPrices, measured: boolean): SetupNeed[] =>
   setup.plan === 'subscription'
     ? wholeSubscription(setup.subscription)
       ? []
       : ['seatsAndFee']
-    : [...(usageWhole(setup.usage) ? [] : (['usage'] as const)), ...(pricesWhole(prices) ? [] : (['prices'] as const))]
+    : [...(measured || usageWhole(setup.usage) ? [] : (['usage'] as const)), ...(pricesWhole(prices) ? [] : (['prices'] as const))]
 
 /** A setup's name: harness · model · effort. */
 export const nameOf = ({ harness, model, effort }: Omit<StoredAgentSetup, 'id'>): string => `${HARNESSES[harness].name} · ${model.id} · ${effort}`
