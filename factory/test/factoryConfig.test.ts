@@ -12,8 +12,8 @@ test("recording usage is off until the workflow sets the recorder and the effort
   const env = workflowEnv()
 
   expect(factoryConfig(env)).toMatchObject({ recordUsage: undefined, effort: undefined })
-  expect(factoryConfig({ ...env, RECORD_USAGE: 'node dist/recordUsage.js', EFFORT: 'xhigh' })).toMatchObject({
-    recordUsage: 'node dist/recordUsage.js',
+  expect(factoryConfig({ ...env, RECORD_USAGE: 'node "$RUNNER_TEMP/recordUsage.js"', EFFORT: 'xhigh' })).toMatchObject({
+    recordUsage: 'node "$RUNNER_TEMP/recordUsage.js"',
     effort: 'xhigh',
   })
   expect(() => factoryConfig({ ...env, EFFORT: 'huge' })).toThrow('EFFORT is not one of low, medium, high, xhigh, max: huge')

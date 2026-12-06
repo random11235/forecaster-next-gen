@@ -10,8 +10,8 @@
 // Code's session; into OUT_DIR, the PR body, and for a spec's ticket its entry in the spec's decision log
 // (`decision.md`, factory/factoryDecisionLog.ts). The other inputs are environment variables too:
 // CLAUDE_CODE_OAUTH_TOKEN, TREE, TICKET_JSON, COMMENTS_JSON, SPEC_JSON and SPEC_COMMENTS_JSON (a spec's ticket only),
-// BRANCH and RUN_URL. Once the agent has run, it records the run's usage on the ticket (REPO and TICKET), through the
-// recorder RECORD_USAGE names, if the config turns it on (factory/factoryUsage.ts); a recording that fails warns.
+// BRANCH and RUN_URL. The run's usage is recorded on the ticket from the transcript afterwards, by
+// factory/factoryRecord.ts, in a step of its own.
 
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,7 +22,6 @@ import { pullRequestBody } from './factoryPullRequest.ts'
 import { factoryAgent, runInSandbox } from './factorySandcastle.ts'
 import { prepareTree } from './factoryTree.ts'
 import { ticketPrompt, type Authored, type Spec, type Ticket } from './factoryTicket.ts'
-import { recordRun } from './factoryUsage.ts'
 
 /**
  * The build's model; its budget, after whose turn Claude Code stops, so a stuck run can't spend without end; and the
@@ -101,20 +100,6 @@ try {
 }
 const lines = logs && existsSync(logs.transcript) ? readFileSync(logs.transcript, 'utf8').split('\n') : []
 const outcome = buildOutcome(ending, lines)
-// The run's usage, recorded on its ticket whatever the build came to, as a failed attempt spent tokens too; a recording
-// that fails only says so here. The recorder gets the step's env but the OAuth token, which it doesn't need.
-if (lines.length > 0) {
-  const { CLAUDE_CODE_OAUTH_TOKEN: _, ...recorderEnv } = process.env
-  console.log(
-    await recordRun({
-      recorder: config.recordUsage,
-      effort: config.effort,
-      ticket: `${process.env.REPO ?? ''}#${process.env.TICKET ?? ''}`,
-      lines,
-      env: recorderEnv,
-    }),
-  )
-}
 result(outcome.result)
 if (outcome.result !== 'built') {
   // one line, as an output and a park comment's reason

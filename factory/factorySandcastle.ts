@@ -18,6 +18,7 @@
 
 import { claudeCode, run, type AgentProvider, type AgentStreamEvent, type RunOptions } from '@ai-hero/sandcastle'
 import { bwrap } from '@ai-hero/sandcastle/sandboxes/bwrap'
+import type { ClaudeCodeEffort } from './factoryConfig.ts'
 import { MAX_PROMPT_BYTES, shellWord } from './factoryShell.ts'
 
 export { MAX_PROMPT_BYTES }
@@ -31,7 +32,7 @@ export type FactoryAgentOptions = {
   /** Claude Code stops once a run's cost, as it reckons it after each turn, passes this many dollars. */
   maxBudgetUsd: number
   /** Claude Code's `--effort`; left out, it runs at its own default. */
-  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+  effort?: ClaudeCodeEffort
 }
 
 const STDIN_PROMPT = ' -p -'
