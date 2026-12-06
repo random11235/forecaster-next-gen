@@ -45,12 +45,12 @@ describe('one-command launch', () => {
 
   test('on first launch, the EM can enter a milestone and its pace on the Inputs screen and see it forecast', async () => {
     app = await startOnFreePort()
-    await post(app, '/inputs/milestone', { name: 'Launch', startDate: '2026-11-02', ticketsRemaining: '30' })
+    await post(app, '/inputs/milestone', { name: 'Launch', startDate: '2099-11-02', ticketsRemaining: '30' })
     await post(app, '/inputs/pace', { low: '5', high: '10' })
     const home = await (await fetch(app.url)).text()
 
     expect(home).toContain('Launch · 30 tickets remaining')
-    expect(home).toMatch(/Starting 2 Nov 2026: 85% confident of finishing by/)
+    expect(home).toMatch(/Starting 2 Nov 2099: 85% confident of finishing by/)
   })
 
   test('first launch creates the default team, installed at launch, and launching again adds no other', async () => {

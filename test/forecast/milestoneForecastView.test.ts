@@ -23,10 +23,10 @@ describe('the forecast from what the EM enters', () => {
       startDate: '2026-09-01',
       headlinePercent: 85,
       dates: [
-        { percent: 50, date: '2026-09-15', alreadyPast: false },
-        { percent: 70, date: '2026-09-15', alreadyPast: false },
-        { percent: 85, date: '2026-09-15', alreadyPast: false },
-        { percent: 95, date: '2026-09-15', alreadyPast: false },
+        { percent: 50, date: '2026-09-15' },
+        { percent: 70, date: '2026-09-15' },
+        { percent: 85, date: '2026-09-15' },
+        { percent: 95, date: '2026-09-15' },
       ],
       horizonDate: '2029-08-28',
       cadenceDays: 7,
@@ -228,7 +228,7 @@ describe('the finish graph', () => {
 
     const forecast = await graph(team)
 
-    expect(forecast.dates.at(-1)).toEqual({ percent: 100, date: '2028-08-08', alreadyPast: false })
+    expect(forecast.dates.at(-1)).toEqual({ percent: 100, date: '2028-08-08' })
     expect(forecast.finishGraph.bars.at(-1)).toMatchObject({ date: '2028-08-08', finishedBy: 1 })
     expect(forecast.finishGraph.later).toBeUndefined()
   })
@@ -279,77 +279,6 @@ describe('the finish graph', () => {
       { period: 1, date: '2026-09-15', share: 0, finishedBy: 0, capacity: 100 },
       { period: 2, date: '2026-09-29', share: 1, finishedBy: 1, capacity: 100 },
     ])
-  })
-})
-
-describe('a start date in the past', () => {
-  test('is stated as such, with the exact number of days before today, naming the start date', async () => {
-    const team = await newTeam()
-
-    await enter(team, { startDate: '2026-05-24', ticketsRemaining: '100' }, { low: '4', high: '8' })
-
-    expect(await view(team)).toMatchObject({
-      warnings: [{ input: 'startDate', message: "Start date is 92 days before today; tickets remaining are still today's count." }],
-    })
-  })
-
-  test.each(['2026-08-24', '2026-08-25'])('a start date of today or later, %s, has no note', async (startDate) => {
-    const team = await newTeam()
-
-    await enter(team, { startDate, ticketsRemaining: '100' }, { low: '4', high: '8' })
-
-    expect(await view(team)).toMatchObject({ warnings: [] })
-  })
-
-  test('a start date the day before today says 1 day', async () => {
-    const team = await newTeam()
-
-    await enter(team, { startDate: '2026-08-23', ticketsRemaining: '100' }, { low: '4', high: '8' })
-
-    expect(await view(team)).toMatchObject({
-      warnings: [{ input: 'startDate', message: "Start date is 1 day before today; tickets remaining are still today's count." }],
-    })
-  })
-})
-
-describe('a start date in the past, on the Inputs screen', () => {
-  test('shows the same note beside the start date', async () => {
-    const team = await newTeam()
-
-    await enter(team, { startDate: '2026-05-24', ticketsRemaining: '100' }, { low: '4', high: '8' })
-
-    expect((await inputsScreenView(team)).milestone.notes).toEqual([
-      { input: 'startDate', message: "Start date is 92 days before today; tickets remaining are still today's count." },
-    ])
-  })
-})
-
-describe('forecast dates before today', () => {
-  test('are marked already past, and dates on or after today are not', async () => {
-    const team = await newTeam()
-    mediumGrowth(team, { low: 1, high: 1 })
-
-    // 10 tickets at 1–9 a week from 3 Aug: some trials finish by 17 Aug, a week before today, others on or after it
-    await enter(team, { startDate: '2026-08-03', ticketsRemaining: '10' }, { low: '1', high: '9' })
-
-    expect(await view(team)).toMatchObject({
-      dates: [
-        { percent: 50, date: '2026-08-17', alreadyPast: true },
-        { percent: 70, date: '2026-08-24', alreadyPast: false },
-        { percent: 85, date: '2026-08-24', alreadyPast: false },
-        { percent: 95, date: '2026-08-31', alreadyPast: false },
-      ],
-    })
-  })
-
-  test('later than the horizon is never already past', async () => {
-    const team = await newTeam()
-
-    await enter(team, { startDate: '2026-05-24', ticketsRemaining: '10' }, { low: '0', high: '0' })
-
-    expect(await view(team)).toMatchObject({
-      dates: [50, 70, 85, 95].map((percent) => ({ percent, date: null, alreadyPast: false })),
-    })
   })
 })
 

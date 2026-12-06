@@ -60,11 +60,11 @@ describe('web build smoke test', () => {
   test('its script, as bundled, forecasts the milestone and pace the EM enters (#280)', async () => {
     const page = openBuiltScript()
 
-    await page.post('/inputs/milestone', 'name=Launch&startDate=2026-11-02&ticketsRemaining=30')
+    await page.post('/inputs/milestone', 'name=Launch&startDate=2099-11-02&ticketsRemaining=30')
     const forecast = await page.post('/inputs/pace', 'low=5&high=10')
 
     expect(forecast).toContain('Launch · 30 tickets remaining')
-    expect(forecast).toMatch(/Starting 2 Nov 2026: 85% confident of finishing by/)
+    expect(forecast).toMatch(/Starting 2 Nov 2099: 85% confident of finishing by/)
   })
 })
 

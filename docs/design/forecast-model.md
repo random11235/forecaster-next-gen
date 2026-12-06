@@ -51,11 +51,11 @@ How pace and tickets remaining are measured from the tracker's reads, the tracke
 
 #### Capacity
 
-The EM types the team's capacity beside the forecast, as entries: a whole percentage of the team's usual from one date, to another or onward, with a note (see **Capacity** in the [glossary](../../GLOSSARY.md)). Entries belong to the team (`CapacityEntry` in `model/capacity.ts`, stored per team), so they carry over to the next milestone. `forecast/lib/capacity.ts` turns them into the engine's per-period factors (`SimulationCase.capacity`, [`engine.md`](engine.md)), counting periods from the milestone's start date in its cadence:
+The EM types the team's capacity beside the forecast, as entries: a whole percentage of the team's usual from one date, to another or onward, with a note (see **Capacity** in the [glossary](../../GLOSSARY.md)). Entries belong to the team (`CapacityEntry` in `model/capacity.ts`, stored per team), so they carry over to the next milestone. `forecast/lib/capacity.ts` turns them into the engine's per-period factors (`SimulationCase.capacity`, [`engine.md`](engine.md)), counting periods from the day the forecast starts in its cadence (the milestone's start date, or today once that has gone by, #466):
 
 - A day's capacity is the product of every entry covering it, or 100% when none does: overlapping entries multiply.
 - A period's factor is the average of its working days' capacity, Monday to Friday, so weekends don't count: a holiday Monday leaves a week at 80%, and a week off in a 14-day sprint leaves it at 50%. A period with no working day is at 100%.
-- Factors run to the forecast's last period and stop at the last period not at 100%; with no entries, or none from the start date on, the case has no factors, so it is the MVP's, hash and all. Entries before the start date touch nothing, and the typed counts the pace comes from are not adjusted.
+- Factors run to the forecast's last period and stop at the last period not at 100%; with no entries, or none from the forecast's start on, the case has no factors, so it is the MVP's, hash and all. Entries before the forecast's start touch nothing, and the typed counts the pace comes from are not adjusted.
 
 An entry is refused, re-displaying the Milestone forecast screen with it as typed, when its start or end is no date, it ends before it starts (an empty end is the one day it starts), its percentage is no whole number, 0 or more, or it, or the current entries it overlaps multiplied, reach above 1000% (a past entry no longer counts, so it doesn't count toward this either): the engine's limit, which keeps a typo out of the forecast. An entry above 150% is kept but warned of: the pace comes from a team a fraction of that size, so a pace range may be better.
 

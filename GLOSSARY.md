@@ -5,7 +5,7 @@
 **Milestone**: the body of work the EM forecasts a finish date for.
 _Avoid_: project, release, epic
 
-**Start date** (of a milestone): the day the EM says work on the milestone starts, which the forecast counts from instead of today.
+**Start date** (of a milestone): the day the EM says work on the milestone starts, which the forecast counts from instead of today until it has gone by; once it has, the forecast counts from today, as tickets remaining are today's. Pace still counts the milestone's periods from it.
 
 **Tickets remaining** (of a milestone): the whole tickets left to do: the open leaves its tracker query matches now, when the team has a connection, else the count the EM types.
 
