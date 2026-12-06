@@ -198,21 +198,32 @@ describe('prices following models.dev', () => {
     { provider: 'openai', id: 'gpt-6', name: 'GPT-6' },
   ]
 
-  test('Add a setup’s model picker lists the catalogue by name, provider and id, by provider, with adding by name beside it', () => {
+  test('Add a setup’s model picker is a field finding the model as its name is typed, each listed by name and provider, with adding by name beside it', () => {
     const add = byRole(render(renderAgentSetupsScreen({ ...NO_SETUPS, catalogue: CATALOGUE })), 'region', { name: 'Add a setup' })
+    const field = one(add, 'input[name=pick]')
+    const list = one(add, `datalist#${field.getAttribute('list')}`)
 
-    expect(all(add, 'select[name=pick] optgroup').map((group) => [group.getAttribute('label'), all(group, 'option').map(text)])).toEqual([
-      ['anthropic', ['Claude Haiku 5.5 · anthropic · claude-haiku-5-5', 'Claude Opus 5.5 · anthropic · claude-opus-5-5']],
-      ['openai', ['GPT-6 · openai · gpt-6']],
+    expect(all(list, 'option').map((option) => [option.getAttribute('value'), option.getAttribute('label')])).toEqual([
+      ['anthropic/claude-haiku-5-5', 'Claude Haiku 5.5 · anthropic'],
+      ['anthropic/claude-opus-5-5', 'Claude Opus 5.5 · anthropic'],
+      ['openai/gpt-6', 'GPT-6 · openai'],
     ])
-    expect(all(add, 'option[value="anthropic/claude-opus-5-5"]')).toHaveLength(1)
+    expect(all(add, 'optgroup')).toHaveLength(2) // the effort's, by harness, alone
+    expect(text(add)).toContain('The provider is who bills the model’s tokens')
     expect(all(add, 'input[name=provider], input[name=model]').map((field) => field.hasAttribute('required'))).toEqual([false, false])
+  })
+
+  test('the model picked is shown again when Add a setup is refused', () => {
+    const adding = { harness: '', effort: '', provider: '', model: '', pick: 'anthropic/claude-opus-5-5', error: 'Pick the harness: Claude Code or Codex.' }
+    const add = byRole(render(renderAgentSetupsScreen({ ...NO_SETUPS, adding, catalogue: CATALOGUE })), 'region', { name: 'Add a setup' })
+
+    expect(values(add, 'input[name=pick]')).toEqual(['anthropic/claude-opus-5-5'])
   })
 
   test('with no catalogue, only adding by name is offered', () => {
     const add = byRole(render(renderAgentSetupsScreen(NO_SETUPS)), 'region', { name: 'Add a setup' })
 
-    expect(all(add, 'select[name=pick]')).toEqual([])
+    expect(all(add, 'input[name=pick]')).toEqual([])
     expect(all(add, 'input[name=provider], input[name=model]').map((field) => field.hasAttribute('required'))).toEqual([true, true])
   })
 

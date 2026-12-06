@@ -230,7 +230,14 @@ function addedSetup(
   const { name, efforts } = HARNESSES[harness]
   if (!effort) return { ok: false, error: `${name}’s effort is one of ${either(efforts)}.` }
   const model = pickedModel(typed.pick) ?? { provider: typed.provider.trim(), id: typed.model.trim() }
-  if (model.provider === '' || model.id === '') return { ok: false, error: 'Type the model’s provider and id, such as anthropic and claude-opus-5-5.' }
+  if (model.provider === '' || model.id === '') {
+    // part of a name, typed in the picker to find the model, but none of the models it found picked
+    const found = (typed.pick ?? '').trim() !== ''
+    const error = found
+      ? 'Pick the model from the list its name finds, or add it by its provider and id.'
+      : 'Type the model’s provider and id, such as anthropic and claude-opus-5-5.'
+    return { ok: false, error }
+  }
   const plan = typed.plan === undefined || typed.plan === '' ? 'metered' : typed.plan
   if (plan !== 'metered' && plan !== 'subscription') return { ok: false, error: 'Pick the plan: metered or subscription.' }
   const blank = { low: undefined, high: undefined }

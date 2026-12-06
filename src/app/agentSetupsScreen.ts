@@ -154,22 +154,19 @@ function addForm(adding: AddSetupForm, { harnesses, catalogue }: AgentSetupsView
   const byName = catalogue.length === 0
   const text = (name: string, label: string, value: string, placeholder: string): string =>
     `<label>${label} <input type="text" name="${name}" value="${escapeHtml(value)}" placeholder="${placeholder}"${byName ? ' required' : ''}></label>`
-  const providers = [...new Set(catalogue.map(({ provider }) => provider))]
-  const modelGroups = providers
-    .map(
-      (provider) =>
-        `<optgroup label="${escapeHtml(provider)}">${catalogue
-          .filter((model) => model.provider === provider)
-          .map(({ id, name }) => option(`${provider}/${id}`, `${name} · ${provider} · ${id}`, adding.pick ?? ''))
-          .join('')}</optgroup>`,
-    )
+  // the catalogue, by name then provider, found as the model's name is typed: it is long, and lists a model once for each
+  // provider selling it
+  const models = catalogue
+    .map(({ provider, id, name }) => `<option value="${escapeHtml(`${provider}/${id}`)}" label="${escapeHtml(`${name} · ${provider}`)}"></option>`)
     .join('')
   // with no catalogue, adding by name is all that's offered
   const picker = byName
     ? `          <p class="hint">models.dev’s catalogue isn’t fetched, so type the model’s provider and id.</p>`
     : `          <div class="fields">
-            <label>Model <select name="pick"><option value="">Pick one, or add one by name below</option>${modelGroups}</select></label>
+            <label>Model <input type="text" name="pick" list="model-catalogue" value="${escapeHtml(adding.pick ?? '')}" placeholder="Type its name to find it, such as opus" autocomplete="off"></label>
+            <datalist id="model-catalogue">${models}</datalist>
           </div>
+          <p class="hint">The provider is who bills the model’s tokens: its maker, such as anthropic or openai, when the team pays it directly, or a gateway or cloud, such as openrouter or amazon-bedrock, when it pays through one.</p>
           <p class="hint">A model models.dev doesn’t list: add it by its provider and id, and type its prices.</p>`
   return numbered([
     inputSection(

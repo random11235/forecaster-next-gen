@@ -100,6 +100,11 @@ describe('adding a setup', () => {
     ['an unknown harness', { harness: 'cursor' }, 'Pick the harness: Claude Code or Codex.'],
     ['an effort the harness hasn’t', { harness: 'codex', effort: 'max' }, 'Codex’s effort is one of minimal, low, medium, high or xhigh.'],
     ['no model id', { model: ' ' }, 'Type the model’s provider and id, such as anthropic and claude-opus-5-5.'],
+    [
+      'a model found by part of its name, none picked',
+      { pick: 'opus', model: '' },
+      'Pick the model from the list its name finds, or add it by its provider and id.',
+    ],
     ['a plan that isn’t one, the model picked', { pick: 'anthropic/claude-opus-5-5', plan: 'barter' }, 'Pick the plan: metered or subscription.'],
   ])('with %s, is refused, keeping what was typed and saying why', async (_, typed, error) => {
     const costing = costingForTest()
