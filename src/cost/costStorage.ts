@@ -1,6 +1,6 @@
 // Where cost/ keeps what it stores, which storage/ implements: types only, so storage/ imports it with `import type`
 // and nothing else of cost/ (docs/design/cost.md). It keeps the team's agent setups, the costed setup and its models'
-// typed prices; fetched prices join it with the ticket that fetches them (spec #451).
+// typed prices, and each setup's plan; fetched prices join it with the ticket that fetches them (spec #451).
 import type { TokenKind } from '../forecast/costingPort.js'
 
 export type { TokenKind }
@@ -11,8 +11,8 @@ export type Harness = 'claudeCode' | 'codex'
 /** The effort levels the harnesses have between them; each harness has its own (cost/lib/harnesses.ts). */
 export type Effort = 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
-/** How a setup is paid for: per token, at its model's prices. */
-export type PricingPlan = 'metered'
+/** How a setup is paid for: per token, at its model's prices; or by subscription, seats × a fee per seat a month. */
+export type PricingPlan = 'metered' | 'subscription'
 
 /** A model, by its provider's id and its own, as models.dev names them: `anthropic`, `claude-opus-5-5`. */
 export interface ModelRef {
@@ -35,6 +35,14 @@ export interface StoredAgentSetup {
   plan: PricingPlan
   /** Usage per ticket, typed: a range per kind of token. */
   usage: Record<TokenKind, StoredTokenRange>
+  /** A subscription's seats, a whole number 0 or more, and its fee per seat a month in US dollars, as of `feeAsOf` (`YYYY-MM-DD`); each none until typed, and kept while metered. */
+  subscription: StoredSubscription
+}
+
+export interface StoredSubscription {
+  seats: number | undefined
+  fee: number | undefined
+  feeAsOf: string | undefined
 }
 
 /** A model's price per million tokens of each kind, in US dollars, typed; not typed yet where undefined. */

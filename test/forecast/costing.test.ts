@@ -30,7 +30,10 @@ describe('a handle with a costing', () => {
     const refused = await team.submit({ form: 'cost', edit: ADD })
 
     expect(saved).toMatchObject({ kind: 'savedOnAgentSetups', view: { form: { id: 1 } } })
-    expect(refused).toMatchObject({ kind: 'refusedOnAgentSetups', view: { adding: { error: 'Claude Code · claude-opus-5-5 · medium is already a setup.' } } })
+    expect(refused).toMatchObject({
+      kind: 'refusedOnAgentSetups',
+      view: { adding: { error: 'Claude Code · claude-opus-5-5 · medium on the metered plan is already a setup.' } },
+    })
   })
 })
 

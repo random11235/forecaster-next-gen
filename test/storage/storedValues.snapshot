@@ -15,4 +15,4 @@ SimulationCase.question.kind (forecast_logs.simulation_case): when, howMany
 ReadFailureOf (read_failures.of): whole, query, pick
 Harness (agent_setups.harness): claudeCode, codex
 Effort (agent_setups.effort): minimal, low, medium, high, xhigh, max
-PricingPlan (agent_setups.plan): metered
+PricingPlan (agent_setups.plan): metered, subscription

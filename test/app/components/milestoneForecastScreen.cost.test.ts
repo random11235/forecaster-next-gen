@@ -12,6 +12,7 @@ const SETUP = { id: 2, name: 'Claude Code · claude-opus-5-5 · medium', plan: '
 const BILLS: Record<number, [number, string]> = { 50: [412.4, '$412'], 70: [497, '$497'], 85: [584.2, '$584'], 95: [1_203.5, '$1,204'] }
 const COSTED: CostShown = {
   kind: 'costed',
+  billing: 'metered',
   setup: SETUP,
   costs: Object.entries(BILLS).map(([percent, [dollars]]) => ({ percent: Number(percent), dollars })),
   split: [

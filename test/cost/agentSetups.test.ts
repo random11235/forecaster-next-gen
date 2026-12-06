@@ -48,7 +48,7 @@ describe('adding a setup', () => {
     const shown = await view(costing, { setup: 1 })
 
     expect(shown.setups).toEqual([
-      { id: 1, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered', picked: true, costed: false, needs: ['usage', 'prices'] },
+      { id: 1, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered', usageTyped: false, picked: true, costed: false, needs: ['usage', 'prices'] },
     ])
     expect(shown.adding).toBeUndefined()
     expect(shown.form).toEqual({
@@ -58,6 +58,7 @@ describe('adding a setup', () => {
       model: { provider: 'anthropic', id: 'claude-opus-5-5' },
       effort: 'medium',
       plan: 'metered',
+      subscription: { seats: '', fee: '', feeAsOf: '', planPage: 'https://claude.com/pricing' },
       usage: BLANK_USAGE,
       prices: { input: '', output: '', cacheWrite: '', cacheRead: '' },
       sharingPrices: [],
@@ -101,7 +102,7 @@ describe('adding a setup', () => {
 
     const refused = await submitted(costing, OPUS_MEDIUM, { ...OPUS_MEDIUM, model: ' claude-opus-5-5 ' })
 
-    expect(refused?.saved === false && refused.view.adding?.error).toBe('Claude Code · claude-opus-5-5 · medium is already a setup.')
+    expect(refused?.saved === false && refused.view.adding?.error).toBe('Claude Code · claude-opus-5-5 · medium on the metered plan is already a setup.')
     expect((await view(costing)).setups).toHaveLength(1)
   })
 

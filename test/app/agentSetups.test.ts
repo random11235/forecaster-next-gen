@@ -71,6 +71,29 @@ describe('the local server’s Agent setups forms', () => {
   })
 })
 
+describe('the Pricing plan form (ticket #458)', () => {
+  test('a subscription posted saves its seats, fee and as-of date; seats refused answer 400, saying why', async () => {
+    const team = await forecastingForTest({ costing: true })
+    await route(post('/agent-setups/add', ADD), team)
+
+    const saved = await route(post('/agent-setups/plan', { setup: '1', plan: 'subscription', seats: '4', fee: '100', feeAsOf: '2026-12-01' }, true), team)
+    const refused = await route(post('/agent-setups/plan', { setup: '1', plan: 'subscription', seats: '-1', fee: '100', feeAsOf: '' }, true), team)
+
+    expect(saved).toMatchObject({ kind: 'html', status: 200, path: '/agent-setups?setup=1' })
+    expect((await team.agentSetupsView()).setups[0]?.plan).toBe('subscription · 4 seats × $100/mo, prorated')
+    expect(refused).toMatchObject({ kind: 'html', status: 400 })
+    expect(text(byRole(render(refused.kind === 'html' ? refused.html : ''), 'alert'))).toBe('Seats must be a whole number, 0 or more.')
+  })
+
+  test('a setup added on a subscription sits beside its metered twin', async () => {
+    const team = await forecastingForTest({ costing: true })
+    await route(post('/agent-setups/add', ADD), team)
+
+    expect(await route(post('/agent-setups/add', { ...ADD, plan: 'subscription' }), team)).toEqual({ kind: 'redirect', location: '/agent-setups?setup=2' })
+    expect((await team.agentSetupsView()).setups.map(({ plan }) => plan)).toEqual(['metered', 'subscription'])
+  })
+})
+
 describe('costing the forecast with a setup (ticket #456)', () => {
   test('“Cost the forecast with this setup” badges it in the list, and its form then offers to stop costing with it', async () => {
     const team = await forecastingForTest({ costing: true })

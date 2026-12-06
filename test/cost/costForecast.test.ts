@@ -122,7 +122,7 @@ describe('a metered setup’s cost', () => {
     await submitted(costing, { kind: 'costWith', setup: 1 })
 
     const cost = await costing.costForecast(input(costing))
-    const perTicket = cost?.shown.kind === 'costed' ? cost.shown.perTicket : undefined
+    const perTicket = cost?.shown.kind === 'costed' && cost.shown.billing === 'metered' ? cost.shown.perTicket : undefined
 
     expect(perTicket).toMatchObject({ low: 0, high: 3 })
     expect(perTicket?.typical).toBeGreaterThan(0)

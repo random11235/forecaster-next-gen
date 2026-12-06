@@ -19,6 +19,7 @@ const OPUS: AgentSetupForm = {
   model: { provider: 'anthropic', id: 'claude-opus-5-5' },
   effort: 'medium',
   plan: 'metered',
+  subscription: { seats: '', fee: '', feeAsOf: '', planPage: 'https://claude.com/pricing' },
   usage: { input: { low: '20000', high: '60000' }, output: BLANK, cacheWrite: BLANK, cacheRead: BLANK },
   prices: { input: '5', output: '25', cacheWrite: '', cacheRead: '0.5' },
   sharingPrices: ['Claude Code · claude-opus-5-5 · high'],
@@ -27,8 +28,8 @@ const OPUS: AgentSetupForm = {
 }
 const WITH_SETUPS: AgentSetupsView = {
   setups: [
-    { id: 1, name: OPUS.name, plan: 'metered', picked: true, costed: false, needs: ['usage', 'prices'] },
-    { id: 2, name: 'Claude Code · claude-opus-5-5 · high', plan: 'metered', picked: false, costed: true, needs: [] },
+    { id: 1, name: OPUS.name, plan: 'metered', usageTyped: false, picked: true, costed: false, needs: ['usage', 'prices'] },
+    { id: 2, name: 'Claude Code · claude-opus-5-5 · high', plan: 'metered', usageTyped: true, picked: false, costed: true, needs: [] },
   ],
   form: OPUS,
   harnesses: HARNESSES,
@@ -105,5 +106,72 @@ describe('the Agent setups screen', () => {
 
     expect(text(byRole(usage, 'alert'))).toBe('Input’s low is above its high.')
     expect(values(usage, 'input[type=number]')[0]).toBe('9')
+  })
+})
+
+describe('a setup’s pricing plan', () => {
+  test('metered, chooses between metered and subscription, saving the plan as it changes', () => {
+    const plan = byRole(render(renderAgentSetupsScreen(WITH_SETUPS)), 'region', { name: 'Pricing plan' })
+
+    expect(postsTo(one(plan, 'form'))).toBe('/agent-setups/plan')
+    expect(all(plan, 'input[type=radio]').map((radio) => [radio.getAttribute('value'), radio.hasAttribute('checked')])).toEqual([
+      ['metered', true],
+      ['subscription', false],
+    ])
+    expect(all(plan, 'input[name=seats]')).toEqual([])
+  })
+
+  test('a subscription takes seats, a fee per seat a month and its as-of date, with the annual ÷ 12 hint and the provider’s plan page, and shows no prices', () => {
+    const form: AgentSetupForm = {
+      ...OPUS,
+      plan: 'subscription',
+      subscription: { seats: '4', fee: '100', feeAsOf: '2026-12-01', planPage: 'https://claude.com/pricing' },
+      needs: [],
+    }
+    const page = render(renderAgentSetupsScreen({ ...WITH_SETUPS, form }))
+    const plan = byRole(page, 'region', { name: 'Pricing plan' })
+
+    expect(values(plan, 'input[name=seats], input[name=fee], input[name=feeAsOf]')).toEqual(['4', '100', '2026-12-01'])
+    expect(text(plan)).toContain('On an annual plan, type the annual fee ÷ 12.')
+    expect(text(plan)).toContain('The fee is as of 1 Dec 2026, as typed.')
+    expect(text(plan)).not.toMatch(/stale/i)
+    expect(byRole(plan, 'link', { name: 'the provider’s plan page' }).getAttribute('href')).toBe('https://claude.com/pricing')
+    expect(all(page, 'section.input:not([hidden])').map((section) => text(one(section, 'h2')))).toEqual([
+      'Harness and model',
+      'Pricing plan',
+      'Usage per ticket',
+    ])
+    expect(all(page, 'input[name=input]')).toEqual([])
+  })
+
+  test('a subscription needing its seats and fee says so, and the list names its plan', () => {
+    const form: AgentSetupForm = { ...OPUS, plan: 'subscription', subscription: { seats: '', fee: '', feeAsOf: '' }, needs: ['seatsAndFee'] }
+    const setups = [{ ...WITH_SETUPS.setups[0]!, plan: 'subscription', needs: ['seatsAndFee'] as const }]
+    const page = render(renderAgentSetupsScreen({ ...WITH_SETUPS, setups, form }))
+
+    expect(text(byRole(page, 'region', { name: 'Pricing plan' }))).toContain('Needs seats and a fee.')
+    expect(text(byRole(page, 'region', { name: 'Agent setups' }))).toContain('subscription · Needs seats and a fee')
+  })
+
+  test('a plan refused shows why, keeping what was typed', () => {
+    const form: AgentSetupForm = {
+      ...OPUS,
+      plan: 'subscription',
+      subscription: { seats: '2.5', fee: '100', feeAsOf: '' },
+      refused: { section: 'plan', error: 'Seats must be a whole number, 0 or more.' },
+    }
+    const plan = byRole(render(renderAgentSetupsScreen({ ...WITH_SETUPS, form })), 'region', { name: 'Pricing plan' })
+
+    expect(text(byRole(plan, 'alert'))).toBe('Seats must be a whole number, 0 or more.')
+    expect(values(plan, 'input[name=seats]')).toEqual(['2.5'])
+  })
+
+  test('Add a setup offers either plan, metered unless chosen', () => {
+    const page = render(renderAgentSetupsScreen({ setups: [], adding: { harness: '', effort: '', provider: '', model: '' }, harnesses: HARNESSES }))
+
+    expect(all(page, 'input[name=plan]').map((radio) => [radio.getAttribute('value'), radio.hasAttribute('checked')])).toEqual([
+      ['metered', true],
+      ['subscription', false],
+    ])
   })
 })

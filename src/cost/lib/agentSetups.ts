@@ -10,13 +10,15 @@ import type {
 } from '../../forecast/costingPort.js'
 import type { CostStorage, ModelPrices, ModelRef, StoredAgentSetup } from '../costStorage.js'
 import { effortOf, either, HARNESSES, isHarness } from './harnesses.js'
+import { planSaid, readPlan, subscriptionForm, wholeSubscription } from './plans.js'
 import { byKind, pricesWhole, readPrices, readUsage, shown, usageWhole } from './typed.js'
 
 /** The most agent setups a team can have. */
 export const MAX_SETUPS = 20
 
 /** What a view shows again, as typed, when a change was refused. */
-type ShownAgain = { adding: AddSetupForm } | { form: Pick<AgentSetupForm, 'id' | 'refused'> & Partial<Pick<AgentSetupForm, 'usage' | 'prices'>> }
+type ShownAgain =
+  { adding: AddSetupForm } | { form: Pick<AgentSetupForm, 'id' | 'refused'> & Partial<Pick<AgentSetupForm, 'usage' | 'prices' | 'plan' | 'subscription'>> }
 
 /** The Agent setups screen: the team's setups, the one `opening` asks for open, or the first; or Add a setup's form. */
 export function agentSetupsView(storage: CostStorage, { teamId }: CostContext, opening: AgentSetupsOpening = {}, again?: ShownAgain): AgentSetupsView {
@@ -29,7 +31,8 @@ export function agentSetupsView(storage: CostStorage, { teamId }: CostContext, o
   const rows = setups.map((setup) => ({
     id: setup.id,
     name: nameOf(setup),
-    plan: setup.plan,
+    plan: planSaid(setup),
+    usageTyped: usageWhole(setup.usage),
     picked: setup === picked,
     costed: setup.id === costed,
     needs: needs(setup),
@@ -44,6 +47,7 @@ export function agentSetupsView(storage: CostStorage, { teamId }: CostContext, o
     model: picked.model,
     effort: picked.effort,
     plan: picked.plan,
+    subscription: subscriptionForm(picked),
     usage: byKind((kind) => ({ low: shown(picked.usage[kind].low), high: shown(picked.usage[kind].high) })),
     prices: byKind((kind) => shown(prices[kind])),
     sharingPrices: setups.filter((other) => other !== picked && sameModel(other.model, picked.model)).map(nameOf),
@@ -66,7 +70,17 @@ export function submitCostEdit(storage: CostStorage, context: CostContext, edit:
   switch (edit.kind) {
     case 'addSetup': {
       const added = addedSetup(setups, edit)
-      if (!added.ok) return refused({ adding: { harness: edit.harness, effort: edit.effort, provider: edit.provider, model: edit.model, error: added.error } })
+      if (!added.ok)
+        return refused({
+          adding: {
+            harness: edit.harness,
+            effort: edit.effort,
+            provider: edit.provider,
+            model: edit.model,
+            ...(edit.plan !== undefined && { plan: edit.plan }),
+            error: added.error,
+          },
+        })
       return { saved: true, opening: { setup: storage.addAgentSetup(teamId, added.setup).id } }
     }
     case 'setUsage': {
@@ -83,6 +97,26 @@ export function submitCostEdit(storage: CostStorage, context: CostContext, edit:
       const read = readPrices(edit.prices)
       if (!read.ok) return refused({ form: { id: setup.id, prices: edit.prices, refused: { section: 'prices', error: read.error } } })
       storage.saveModelPrices(teamId, setup.model, read.prices)
+      return { saved: true, opening: { setup: setup.id } }
+    }
+    case 'setPlan': {
+      const setup = setups.find(({ id }) => id === edit.setup)
+      if (!setup) return { saved: true, opening: {} }
+      const again = (error: string) => {
+        const { planPage: _, ...form } = subscriptionForm(setup)
+        // the plan as typed; a plan that isn't one shows the plan saved
+        const typedPlan = edit.plan === 'metered' || edit.plan === 'subscription' ? edit.plan : setup.plan
+        const subscription = typedPlan === 'subscription' ? { ...form, seats: edit.seats, fee: edit.fee, feeAsOf: edit.feeAsOf } : form
+        return refused({
+          form: { id: setup.id, plan: typedPlan, subscription: { ...subscriptionForm(setup), ...subscription }, refused: { section: 'plan', error } },
+        })
+      }
+      const read = readPlan(edit, setup.subscription, context.today)
+      if (!read.ok) return again(read.error)
+      const changed: StoredAgentSetup = { ...setup, plan: read.plan, subscription: read.subscription }
+      const repeated = repeatOf(setups, changed)
+      if (repeated) return again(`${nameOf(repeated)} on ${planOf(repeated)} is already a setup.`)
+      storage.saveAgentSetup(teamId, changed)
       return { saved: true, opening: { setup: setup.id } }
     }
     case 'removeSetup':
@@ -114,24 +148,46 @@ function addedSetup(
   if (!effort) return { ok: false, error: `${name}’s effort is one of ${either(efforts)}.` }
   const model = { provider: typed.provider.trim(), id: typed.model.trim() }
   if (model.provider === '' || model.id === '') return { ok: false, error: 'Type the model’s provider and id, such as anthropic and claude-opus-5-5.' }
+  const plan = typed.plan === undefined || typed.plan === '' ? 'metered' : typed.plan
+  if (plan !== 'metered' && plan !== 'subscription') return { ok: false, error: 'Pick the plan: metered or subscription.' }
   const blank = { low: undefined, high: undefined }
   const setup: Omit<StoredAgentSetup, 'id'> = {
     harness,
     model,
     effort,
-    plan: 'metered',
+    plan,
     usage: { input: blank, output: blank, cacheWrite: blank, cacheRead: blank },
+    subscription: { seats: undefined, fee: undefined, feeAsOf: undefined },
   }
-  const repeated = setups.find((other) => other.harness === harness && other.effort === effort && other.plan === setup.plan && sameModel(other.model, model))
-  if (repeated) return { ok: false, error: `${nameOf(repeated)} is already a setup.` }
+  const repeated = repeatOf(setups, setup)
+  if (repeated) return { ok: false, error: `${nameOf(repeated)} on ${planOf(repeated)} is already a setup.` }
   return { ok: true, setup }
 }
 
-/** What a setup needs before it can be costed: all four usage ranges whole, and its model's four prices. */
-export const needsOf = (setup: StoredAgentSetup, prices: ModelPrices): SetupNeed[] => [
-  ...(usageWhole(setup.usage) ? [] : (['usage'] as const)),
-  ...(pricesWhole(prices) ? [] : (['prices'] as const)),
-]
+/** Another of `setups` on the same harness, model, effort and plan as `setup`: two setups may differ only in their plan. */
+const repeatOf = (setups: readonly StoredAgentSetup[], setup: Omit<StoredAgentSetup, 'id'> & { id?: number }): StoredAgentSetup | undefined =>
+  setups.find(
+    (other) =>
+      other.id !== setup.id &&
+      other.harness === setup.harness &&
+      other.effort === setup.effort &&
+      other.plan === setup.plan &&
+      sameModel(other.model, setup.model),
+  )
+
+/** A plan, as a refusal names it. */
+const planOf = ({ plan }: StoredAgentSetup): string => (plan === 'metered' ? 'the metered plan' : 'a subscription')
+
+/**
+ * What a setup needs before it can be costed: metered, all four usage ranges whole and its model's four prices; a
+ * subscription, its seats and fee.
+ */
+export const needsOf = (setup: StoredAgentSetup, prices: ModelPrices): SetupNeed[] =>
+  setup.plan === 'subscription'
+    ? wholeSubscription(setup.subscription)
+      ? []
+      : ['seatsAndFee']
+    : [...(usageWhole(setup.usage) ? [] : (['usage'] as const)), ...(pricesWhole(prices) ? [] : (['prices'] as const))]
 
 /** A setup's name: harness · model · effort. */
 export const nameOf = ({ harness, model, effort }: Omit<StoredAgentSetup, 'id'>): string => `${HARNESSES[harness].name} · ${model.id} · ${effort}`

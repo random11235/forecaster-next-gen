@@ -1,5 +1,16 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { CostStorage, Effort, Harness, ModelPrices, ModelRef, PricingPlan, StoredAgentSetup, StoredTokenRange, TokenKind } from '../../cost/costStorage.js'
+import type {
+  CostStorage,
+  Effort,
+  Harness,
+  ModelPrices,
+  ModelRef,
+  PricingPlan,
+  StoredAgentSetup,
+  StoredSubscription,
+  StoredTokenRange,
+  TokenKind,
+} from '../../cost/costStorage.js'
 import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional, type ShapeCheck } from './storedJson.js'
 import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
 
@@ -12,7 +23,7 @@ import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
 const valuesOf = <T extends string>(values: Record<T, true>): T[] => Object.keys(values) as T[]
 const HARNESSES = valuesOf<Harness>({ claudeCode: true, codex: true })
 const EFFORTS = valuesOf<Effort>({ minimal: true, low: true, medium: true, high: true, xhigh: true, max: true })
-const PLANS = valuesOf<PricingPlan>({ metered: true })
+const PLANS = valuesOf<PricingPlan>({ metered: true, subscription: true })
 
 /** Each kind of token, by the column prefix the SQLite file keeps it under. */
 const COLUMNS: Record<TokenKind, string> = { input: 'input', output: 'output', cacheWrite: 'cache_write', cacheRead: 'cache_read' }
@@ -40,13 +51,20 @@ export function openedOnce(open: () => CostStorage): () => CostStorage {
 /** A setup's usage as the SQLite file keeps it: each kind's low and high, NULL until typed. */
 const endsOf = (usage: StoredAgentSetup['usage']): (number | null)[] => KINDS.flatMap((kind) => [usage[kind].low ?? null, usage[kind].high ?? null])
 
+/** A setup's subscription as the SQLite file keeps it: seats, fee and its as-of date, NULL until typed. */
+const subscriptionOf = ({ subscription: { seats, fee, feeAsOf } }: Omit<StoredAgentSetup, 'id'>): (number | string | null)[] => [
+  seats ?? null,
+  fee ?? null,
+  feeAsOf ?? null,
+]
+
 /** The cost store in the SQLite file `db`: `agent_setups`, `model_prices` and `costed_setups` (step 23). */
 export function sqliteCostStore(db: DatabaseSync): CostStorage {
   const usageColumns = KINDS.flatMap((kind) => [`${COLUMNS[kind]}_low`, `${COLUMNS[kind]}_high`])
   const priceColumns = KINDS.map((kind) => COLUMNS[kind])
   const insertSetup = db.prepare(`
-    INSERT INTO agent_setups (team_id, id, harness, provider, model, effort, plan, ${usageColumns.join(', ')})
-    VALUES (${Array(7 + usageColumns.length)
+    INSERT INTO agent_setups (team_id, id, harness, provider, model, effort, plan, ${usageColumns.join(', ')}, seats, fee, fee_as_of)
+    VALUES (${Array(10 + usageColumns.length)
       .fill('?')
       .join(', ')})`)
   const selectSetups = db.prepare('SELECT * FROM agent_setups WHERE team_id = ? ORDER BY id')
@@ -54,7 +72,8 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
     INSERT INTO agent_setup_numbers (team_id, last_id) VALUES (?, 1)
     ON CONFLICT (team_id) DO UPDATE SET last_id = last_id + 1 RETURNING last_id`)
   const updateSetup = db.prepare(`
-    UPDATE agent_setups SET harness = ?, provider = ?, model = ?, effort = ?, plan = ?, ${usageColumns.map((column) => `${column} = ?`).join(', ')}
+    UPDATE agent_setups SET harness = ?, provider = ?, model = ?, effort = ?, plan = ?, ${usageColumns.map((column) => `${column} = ?`).join(', ')},
+      seats = ?, fee = ?, fee_as_of = ?
     WHERE team_id = ? AND id = ?`)
   const deleteSetup = db.prepare('DELETE FROM agent_setups WHERE team_id = ? AND id = ?')
   const upsertPrices = db.prepare(`
@@ -78,16 +97,32 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
           effort: known(EFFORTS, row.effort, 'agent_setups.effort'),
           plan: known(PLANS, row.plan, 'agent_setups.plan'),
           usage: byKind((kind) => ({ low: numberOrNone(row[`${COLUMNS[kind]}_low`]), high: numberOrNone(row[`${COLUMNS[kind]}_high`]) })),
+          subscription: {
+            seats: numberOrNone(row.seats),
+            fee: numberOrNone(row.fee),
+            feeAsOf: row.fee_as_of === null || row.fee_as_of === undefined ? undefined : String(row.fee_as_of),
+          },
         }
       })
     },
     addAgentSetup(teamId, setup) {
       const id = Number(nextNumber.get(teamId)?.last_id)
-      insertSetup.run(teamId, id, setup.harness, setup.model.provider, setup.model.id, setup.effort, setup.plan, ...endsOf(setup.usage))
+      insertSetup.run(
+        teamId,
+        id,
+        setup.harness,
+        setup.model.provider,
+        setup.model.id,
+        setup.effort,
+        setup.plan,
+        ...endsOf(setup.usage),
+        ...subscriptionOf(setup),
+      )
       return { id, ...setup }
     },
-    saveAgentSetup(teamId, { id, harness, model, effort, plan, usage }) {
-      updateSetup.run(harness, model.provider, model.id, effort, plan, ...endsOf(usage), teamId, id)
+    saveAgentSetup(teamId, setup) {
+      const { id, harness, model, effort, plan, usage } = setup
+      updateSetup.run(harness, model.provider, model.id, effort, plan, ...endsOf(usage), ...subscriptionOf(setup), teamId, id)
     },
     removeAgentSetup(teamId, id) {
       deleteSetup.run(teamId, id)
@@ -112,7 +147,7 @@ export function sqliteCostStore(db: DatabaseSync): CostStorage {
 /** Where the web build keeps cost in the browser's storage, apart from the rest, as the ledger is. */
 const KEY = 'forecaster-cost'
 
-/** Each team's setups and its models' prices, by team ID; JSON drops a range's end or a price not typed. */
+/** Each team's setups and its models' prices, by team ID; JSON drops a range's end, a subscription's field or a price not typed. */
 interface StoredCost {
   agentSetups: Record<string, StoredAgentSetup[]>
   /** The last number each team gave a setup, so none is given twice. */
@@ -124,6 +159,8 @@ interface StoredCost {
 
 const isModelRef = (value: unknown): value is ModelRef => isObject(value) && isString(value.provider) && isString(value.id)
 const isRange = (value: unknown): value is Partial<StoredTokenRange> => isObject(value) && optional(isNumber)(value.low) && optional(isNumber)(value.high)
+const isSubscription = (value: unknown): value is Partial<StoredSubscription> =>
+  isObject(value) && optional(isNumber)(value.seats) && optional(isNumber)(value.fee) && optional(isString)(value.feeAsOf)
 const isAgentSetup = (value: unknown): value is StoredAgentSetup =>
   isObject(value) &&
   isNumber(value.id) &&
@@ -132,6 +169,7 @@ const isAgentSetup = (value: unknown): value is StoredAgentSetup =>
   isOneOf(EFFORTS)(value.effort) &&
   isOneOf(PLANS)(value.plan) &&
   isObject(value.usage) &&
+  isSubscription(value.subscription) &&
   KINDS.every((kind) => isRange((value.usage as Record<string, unknown>)[kind]))
 const isModelPrices = (value: unknown): value is StoredCost['modelPrices'][string][number] =>
   isObject(value) && isModelRef(value) && isObject(value.prices) && KINDS.every((kind) => optional(isNumber)((value.prices as Record<string, unknown>)[kind]))
@@ -158,6 +196,11 @@ export function webCostStore(store: KeyValueStore | undefined): CostStorage {
       return (stored().agentSetups[teamId] ?? []).map((setup) => ({
         ...structuredClone(setup),
         usage: byKind((kind) => ({ low: setup.usage[kind].low ?? undefined, high: setup.usage[kind].high ?? undefined })),
+        subscription: {
+          seats: setup.subscription.seats ?? undefined,
+          fee: setup.subscription.fee ?? undefined,
+          feeAsOf: setup.subscription.feeAsOf ?? undefined,
+        },
       }))
     },
     addAgentSetup(teamId, setup) {

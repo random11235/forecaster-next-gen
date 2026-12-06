@@ -19,8 +19,18 @@ const SETUP: StoredAgentSetup = {
   effort: 'medium',
   plan: 'metered',
   usage: { input: { low: 20000, high: 60000 }, output: { low: 8000, high: undefined }, cacheWrite: NONE, cacheRead: { low: 0, high: 1500000 } },
+  subscription: { seats: undefined, fee: undefined, feeAsOf: undefined },
 }
-const CODEX: StoredAgentSetup = { ...SETUP, id: 2, harness: 'codex', model: { provider: 'openai', id: 'gpt-6' }, effort: 'minimal' }
+/** On a subscription, its fee typed to the cent, as of a date. */
+const CODEX: StoredAgentSetup = {
+  ...SETUP,
+  id: 2,
+  harness: 'codex',
+  model: { provider: 'openai', id: 'gpt-6' },
+  effort: 'minimal',
+  plan: 'subscription',
+  subscription: { seats: 4, fee: 25.5, feeAsOf: '2026-12-01' },
+}
 
 /** A cost store to test, on a storage holding the team, and a way to open it again on the same data. */
 const kinds: [string, () => { store: CostStorage; reopen: () => CostStorage }][] = [
@@ -47,7 +57,16 @@ describe.each(kinds)('%s storage’s cost store', (_, opened) => {
     const { id: _, ...setup } = SETUP
 
     expect(store.addAgentSetup(TEAM.id, { ...setup, usage: { ...SETUP.usage, cacheWrite: { low: 1, high: 2 } } })).toMatchObject({ id: 1 })
-    expect(store.addAgentSetup(TEAM.id, { ...setup, harness: 'codex', model: CODEX.model, effort: 'minimal' })).toStrictEqual(CODEX)
+    expect(
+      store.addAgentSetup(TEAM.id, {
+        ...setup,
+        harness: 'codex',
+        model: CODEX.model,
+        effort: 'minimal',
+        plan: 'subscription',
+        subscription: CODEX.subscription,
+      }),
+    ).toStrictEqual(CODEX)
     store.saveAgentSetup(TEAM.id, SETUP)
 
     expect(reopen().agentSetups(TEAM.id)).toStrictEqual([SETUP, CODEX])

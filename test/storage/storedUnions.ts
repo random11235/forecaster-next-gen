@@ -109,7 +109,7 @@ export const STORED_UNIONS = {
     columns: [{ table: 'agent_setups', column: 'effort' }],
     web: true,
   },
-  PricingPlan: { values: { metered: true } satisfies Values<PricingPlan>, columns: [{ table: 'agent_setups', column: 'plan' }], web: true },
+  PricingPlan: { values: { metered: true, subscription: true } satisfies Values<PricingPlan>, columns: [{ table: 'agent_setups', column: 'plan' }], web: true },
 } as const satisfies StoredUnions
 
 /** `T`'s string literals: none for `string` itself. */

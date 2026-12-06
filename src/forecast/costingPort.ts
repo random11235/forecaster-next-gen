@@ -13,8 +13,14 @@ export interface CostContext {
 /** The four kinds of token a model bills, each at its own price. */
 export type TokenKind = 'input' | 'output' | 'cacheWrite' | 'cacheRead'
 
-/** What a setup needs before it can be costed: usage per ticket, all four ranges; or, metered, its model's four prices. */
-export type SetupNeed = 'usage' | 'prices'
+/**
+ * What a setup needs before it can be costed: metered, usage per ticket, all four ranges, and its model's four prices;
+ * a subscription, its seats and its fee per seat a month.
+ */
+export type SetupNeed = 'usage' | 'prices' | 'seatsAndFee'
+
+/** How a setup is paid for: per token, at its model's prices; or by subscription, seats × a fee per seat a month. */
+export type PlanChoice = 'metered' | 'subscription'
 
 /** How the Agent setups screen opens: at the form of the setup `setup`, the first unless given; or adding one (`adding`). */
 export interface AgentSetupsOpening {
@@ -26,8 +32,10 @@ export interface AgentSetupsOpening {
 export interface AgentSetupRow {
   id: number
   name: string
-  /** The pricing plan, as the list says it: `metered`. */
+  /** The pricing plan, as the list says it: `metered`, or `subscription · 4 seats × $100/mo, prorated`. */
   plan: string
+  /** Whether all four of its usage ranges are typed. */
+  usageTyped: boolean
   /** Whether its form is the one shown. */
   picked: boolean
   /** Whether it is the costed setup, the one the forecast is costed with. */
@@ -55,7 +63,9 @@ export interface AgentSetupForm {
   harness: string
   model: { provider: string; id: string }
   effort: string
-  plan: string
+  plan: PlanChoice
+  /** A subscription's seats, fee per seat a month in US dollars, and the date the fee is as of, kept while metered too. */
+  subscription: SubscriptionForm
   /** Usage per ticket, a range per kind of token. */
   usage: Record<TokenKind, TypedTokenRange>
   /** The model's price per million tokens of each kind, in US dollars, shared by every setup on the model. */
@@ -65,7 +75,16 @@ export interface AgentSetupForm {
   /** Whether it is the costed setup: its form offers to stop costing with it, or else to cost with it. */
   costed: boolean
   needs: readonly SetupNeed[]
-  refused?: { section: 'usage' | 'prices'; error: string }
+  refused?: { section: 'plan' | 'usage' | 'prices'; error: string }
+}
+
+/** A subscription's fields, as saved or as typed when refused, blank where nothing is typed; and its provider's plan page, if known. */
+export interface SubscriptionForm {
+  seats: string
+  fee: string
+  /** `YYYY-MM-DD`: the fee is typed, never fetched, so it is never stale; it shows the date it is as of. */
+  feeAsOf: string
+  planPage?: string
 }
 
 /** Add a setup's form, as typed when refused, saying why. */
@@ -74,6 +93,8 @@ export interface AddSetupForm {
   effort: string
   provider: string
   model: string
+  /** The plan it is added on: metered unless chosen. */
+  plan?: string
   error?: string
 }
 
@@ -93,9 +114,10 @@ export interface AgentSetupsView {
  * usage per ticket, its four ranges; its model's four prices; or the setup removed.
  */
 export type CostEdit =
-  | { kind: 'addSetup'; harness: string; effort: string; provider: string; model: string }
+  | { kind: 'addSetup'; harness: string; effort: string; provider: string; model: string; plan?: string }
   | { kind: 'setUsage'; setup: number; usage: Record<TokenKind, TypedTokenRange> }
   | { kind: 'setPrices'; setup: number; prices: Record<TokenKind, string> }
+  | { kind: 'setPlan'; setup: number; plan: string; seats: string; fee: string; feeAsOf: string }
   | { kind: 'removeSetup'; setup: number }
   | { kind: 'costWith'; setup: number }
   | { kind: 'stopCosting'; setup: number }
@@ -123,10 +145,14 @@ export interface CostForecastInput {
   percentiles: readonly number[]
 }
 
-/** What the costed setup bills, at one confidence level: no more than `dollars` in `percent`% of the trials. */
+/**
+ * What the costed setup bills, at one confidence level: no more than `dollars` in `percent`% of the trials; or, where
+ * the level lands on a trial beyond the horizon, a subscription costed to the horizon, more than `dollars`.
+ */
 export interface CostAtPercent {
   percent: number
   dollars: number
+  moreThan?: true
 }
 
 /** One kind of token's share of the cost, from 0 to 1, by the name the screen gives it. */
@@ -136,7 +162,7 @@ export interface KindShare {
   share: number
 }
 
-/** The costed setup, by its number and name, with its pricing plan as the forecast says it: `metered`. */
+/** The costed setup, by its number and name, with its pricing plan as the forecast says it: `metered`, or `subscription · 4 seats × $100/mo, prorated`. */
 export interface CostedSetup {
   id: number
   name: string
@@ -150,19 +176,37 @@ export interface CostedSetup {
  */
 export type OtherSetupCost = { kind: 'differs'; setup: CostedSetup; dollars: number } | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
 
-/** The cost beside the forecast: what the costed setup bills at each level, split by token kind, and per ticket; or what it needs first. */
+/** What a metered costed setup's cost comes from: split by token kind, and per ticket. */
+export interface MeteredBreakdown {
+  billing: 'metered'
+  /** Each kind's share of the cost, averaged across the trials; they sum to 1, or are all 0 when nothing bills. */
+  split: KindShare[]
+  /** In US dollars: the middle trial's, and the typed ranges' low and high, priced. */
+  perTicket: { typical: number; low: number; high: number }
+}
+
+/** What a subscription's cost comes from: seats × fee per seat a month × the months to the finish at `months.percent`%, prorated. */
+export interface SubscriptionBreakdown {
+  billing: 'subscription'
+  seats: number
+  /** Per seat a month, in US dollars, as of `feeAsOf` (`YYYY-MM-DD`, none if not typed). */
+  fee: number
+  feeAsOf?: string
+  /** The months from the start date to the end of the period the trial at `percent`% finishes in; to the horizon, and `moreThan`, beyond it. */
+  months: { percent: number; months: number; moreThan?: true }
+  /** What the team has paid so far, estimated: seats × fee × the months from the start date to today. */
+  spent: number
+}
+
+/** The cost beside the forecast: what the costed setup bills at each level, and what that comes from; or what it needs first. */
 export type CostShown =
-  | {
+  | ({
       kind: 'costed'
       setup: CostedSetup
       costs: CostAtPercent[]
-      /** Each kind's share of the cost, averaged across the trials; they sum to 1, or are all 0 when nothing bills. */
-      split: KindShare[]
-      /** In US dollars: the middle trial's, and the typed ranges' low and high, priced. */
-      perTicket: { typical: number; low: number; high: number }
       /** Every other setup of the team's, in the list's order, against the costed one at `percent`%: 85%. */
       others: { percent: number; setups: OtherSetupCost[] }
-    }
+    } & (MeteredBreakdown | SubscriptionBreakdown))
   | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
 
 /** What a costing gives for the forecast shown: the cost to show, and, costed, its log for the ledger, cost/'s own versioned JSON. */

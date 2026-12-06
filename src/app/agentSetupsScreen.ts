@@ -1,7 +1,7 @@
 import type { AddSetupForm, AgentSetupForm, AgentSetupsOpening, AgentSetupsView, CostEdit, SetupNeed, TokenKind } from '../forecast/index.js'
-import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from './html.js'
+import { AGENT_SETUPS_PATH, escapeHtml, formatDate, htmlPage, type PageHeader } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
-import { errorLine, inputSection, type Section } from './lib/inputSection.js'
+import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
 
 // The Agent setups screen (spec #451): the team's setups listed on the left, the picked one's form on the right in
 // numbered sections, as Inputs has, each saving as it changes (inputsScript.ts); and the forms it posts. A build without
@@ -10,6 +10,7 @@ import { errorLine, inputSection, type Section } from './lib/inputSection.js'
 /** Where each form of the screen posts. */
 const PATHS = {
   add: `${AGENT_SETUPS_PATH}/add`,
+  plan: `${AGENT_SETUPS_PATH}/plan`,
   usage: `${AGENT_SETUPS_PATH}/usage`,
   prices: `${AGENT_SETUPS_PATH}/prices`,
   remove: `${AGENT_SETUPS_PATH}/remove`,
@@ -21,7 +22,7 @@ const PATHS = {
 const KINDS: Record<TokenKind, string> = { input: 'Input', output: 'Output', cacheWrite: 'Cache write', cacheRead: 'Cache read' }
 const KIND_ORDER = Object.keys(KINDS) as TokenKind[]
 
-const NEEDS: Record<SetupNeed, string> = { usage: 'Needs usage per ticket', prices: 'Needs prices' }
+const NEEDS: Record<SetupNeed, string> = { usage: 'Needs usage per ticket', prices: 'Needs prices', seatsAndFee: 'Needs seats and a fee' }
 
 /** A setup's number as a form posts it, or none if it isn't one. */
 const setupOf = (body: URLSearchParams): number => Number(body.get('setup') ?? '')
@@ -36,6 +37,7 @@ export const AGENT_SETUP_FORMS: ReadonlyMap<string, (body: URLSearchParams) => C
       effort: body.get('effort') ?? '',
       provider: body.get('provider') ?? '',
       model: body.get('model') ?? '',
+      plan: body.get('plan') ?? '',
     }),
   ],
   [
@@ -44,6 +46,17 @@ export const AGENT_SETUP_FORMS: ReadonlyMap<string, (body: URLSearchParams) => C
       kind: 'setUsage',
       setup: setupOf(body),
       usage: byKind((kind) => ({ low: body.get(`${kind}-low`) ?? '', high: body.get(`${kind}-high`) ?? '' })),
+    }),
+  ],
+  [
+    PATHS.plan,
+    (body) => ({
+      kind: 'setPlan',
+      setup: setupOf(body),
+      plan: body.get('plan') ?? '',
+      seats: body.get('seats') ?? '',
+      fee: body.get('fee') ?? '',
+      feeAsOf: body.get('feeAsOf') ?? '',
     }),
   ],
   [PATHS.prices, (body) => ({ kind: 'setPrices', setup: setupOf(body), prices: byKind((kind) => body.get(kind) ?? '') })],
@@ -86,9 +99,9 @@ ${right}
 }
 
 function setupList({ setups }: AgentSetupsView): string {
-  const rows = setups.map(({ id, name, plan, picked, costed, needs }) => {
-    // usage is typed only once all four ranges are, else the setup needs it
-    const line = [plan, ...(needs.includes('usage') ? [] : ['usage typed']), ...needs.map((need) => NEEDS[need])].join(' · ')
+  const rows = setups.map(({ id, name, plan, usageTyped, picked, costed, needs }) => {
+    // usage is typed only once all four ranges are
+    const line = [plan, ...(usageTyped ? ['usage typed'] : []), ...needs.map((need) => NEEDS[need])].join(' · ')
     const badge = costed ? ' <span class="costed">Costs the forecast</span>' : ''
     return `          <li><a href="${agentSetupsPath({ setup: id })}"${picked ? ' aria-current="true"' : ''}>${escapeHtml(name)}</a>${badge} <span class="plan">${escapeHtml(line)}</span></li>`
   })
@@ -128,6 +141,7 @@ function addForm(adding: AddSetupForm, { harnesses }: AgentSetupsView): string {
             ${text('provider', 'Provider', adding.provider, 'anthropic')}
             ${text('model', 'Model id', adding.model, 'claude-opus-5-5')}
           </div>
+${radios('plan', 'Pricing plan', ['metered', 'subscription'] as const, adding.plan === 'subscription' ? 'subscription' : 'metered', (plan) => PLANS[plan])}
           <div class="actions"><button type="submit" class="primary">Add setup</button></div>
         </form>`,
       { postsOnSubmit: true, id: 'add-setup' },
@@ -136,7 +150,7 @@ function addForm(adding: AddSetupForm, { harnesses }: AgentSetupsView): string {
 }
 
 function setupForm(form: AgentSetupForm): string {
-  const error = (section: 'usage' | 'prices'): string => errorLine(form.refused?.section === section ? form.refused.error : undefined)
+  const error = (section: 'plan' | 'usage' | 'prices'): string => errorLine(form.refused?.section === section ? form.refused.error : undefined)
   const needs = (need: SetupNeed): string => (form.needs.includes(need) ? `\n          <p class="warning">⚠ ${NEEDS[need]}.</p>` : '')
   const hidden = `<input type="hidden" name="setup" value="${form.id}">`
   const usageRows = KIND_ORDER.map((kind) => {
@@ -162,7 +176,17 @@ ${numbered([
         </dl>`,
     { id: 'model' },
   ),
-  inputSection('Pricing plan', 'Pricing plan', 'How the team pays for it.', '        <p>Metered: billed per token, at the model’s prices.</p>', { id: 'plan' }),
+  inputSection(
+    'Pricing plan',
+    'Pricing plan',
+    'How the team pays for it: per token, or by subscription. One plan per setup; a setup on the other plan can sit beside it.',
+    `        <form method="post" action="${PATHS.plan}">${error('plan')}${needs('seatsAndFee')}
+          ${hidden}
+${radios('plan', 'Pricing plan', ['metered', 'subscription'] as const, form.plan, (plan) => PLANS[plan])}${form.plan === 'subscription' ? subscriptionFields(form) : ''}
+          <div class="actions"><button type="submit">Save plan</button></div>
+        </form>`,
+    { id: 'plan' },
+  ),
   inputSection(
     'Usage per ticket',
     'Usage per ticket',
@@ -179,20 +203,27 @@ ${usageRows}
         </form>`,
     { id: 'usage' },
   ),
-  inputSection(
-    'Prices',
-    'Prices',
-    `The model’s price per million tokens of each kind, in US dollars. Prices belong to the model, so every setup on it shares them.${shared}`,
-    `        <form method="post" action="${PATHS.prices}">${error('prices')}${needs('prices')}
+  ...(form.plan === 'subscription'
+    ? []
+    : [
+        inputSection(
+          'Prices',
+          'Prices',
+          `The model’s price per million tokens of each kind, in US dollars. Prices belong to the model, so every setup on it shares them.${shared}`,
+          `        <form method="post" action="${PATHS.prices}">${error('prices')}${needs('prices')}
           ${hidden}
           <div class="fields">
 ${priceFields}
           </div>
           <div class="actions"><button type="submit">Save prices</button></div>
         </form>`,
-    { id: 'prices' },
-  ),
-])}
+          { id: 'prices' },
+        ),
+      ]),
+])}${
+    // a subscription bills no token prices; an empty section stands in for them, so a save in place hides them
+    form.plan === 'subscription' ? '\n    <section class="input" id="prices" hidden></section>' : ''
+  }
         <div class="setup-foot">
           <form method="post" action="${form.costed ? PATHS.stopCosting : PATHS.costWith}">
             ${hidden}
@@ -203,6 +234,26 @@ ${priceFields}
             <button type="submit">Remove ${escapeHtml(form.name)}</button>
           </form>
         </div>`
+}
+
+const PLANS = { metered: 'Metered: billed per token, at the model’s prices', subscription: 'Subscription: seats × a fee per seat a month' } as const
+
+/**
+ * A subscription's seats, its fee per seat a month and the date the fee is as of: typed, never fetched, so never
+ * stale; with the hint to type an annual fee ÷ 12, and the provider's plan page where known.
+ */
+function subscriptionFields({ subscription: { seats, fee, feeAsOf, planPage }, refused }: AgentSetupForm): string {
+  const page =
+    planPage === undefined ? '' : ` Check it on <a href="${escapeHtml(planPage)}" target="_blank" rel="noopener noreferrer">the provider’s plan page</a>.`
+  // the as-of date said as saved; one refused is shown only as typed
+  const asOf = feeAsOf === '' || refused?.section === 'plan' ? '' : ` The fee is as of ${formatDate(feeAsOf)}, as typed.`
+  return `
+          <div class="fields">
+            <label>Seats <input type="number" name="seats" min="0" step="1" value="${escapeHtml(seats)}"></label>
+            <label>Fee per seat a month, US dollars <input type="number" name="fee" min="0" step="any" value="${escapeHtml(fee)}"></label>
+            <label>As of <input type="date" name="feeAsOf" value="${escapeHtml(feeAsOf)}"></label>
+          </div>
+          <p class="hint">On an annual plan, type the annual fee ÷ 12.${page}${asOf} The cost is prorated, part months by their days, and assumes the team’s usage fits the plan’s limits.</p>`
 }
 
 const byKind = <T>(make: (kind: TokenKind) => T): Record<TokenKind, T> =>

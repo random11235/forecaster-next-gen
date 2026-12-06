@@ -1,5 +1,5 @@
-import type { CostShown, OtherSetupCost, SetupNeed } from '../../forecast/index.js'
-import { AGENT_SETUPS_PATH, escapeHtml } from '../html.js'
+import type { CostAtPercent, CostShown, MeteredBreakdown, OtherSetupCost, SetupNeed, SubscriptionBreakdown } from '../../forecast/index.js'
+import { AGENT_SETUPS_PATH, escapeHtml, formatDate } from '../html.js'
 
 // The cost on the Milestone forecast screen (spec #451, variant B): the costed setup's bill beside each date, its
 // setup and plan under the headline, and the side column's Agent setup section. With no cost, each draws nothing, so
@@ -14,25 +14,29 @@ export function dollars(amount: number): string {
 }
 
 /** What the costed setup bills at `percent`, or none. */
-const billAt = (cost: CostShown | undefined, percent: number): number | undefined =>
-  cost?.kind === 'costed' ? cost.costs.find((each) => each.percent === percent)?.dollars : undefined
+const billAt = (cost: CostShown | undefined, percent: number): CostAtPercent | undefined =>
+  cost?.kind === 'costed' ? cost.costs.find((each) => each.percent === percent) : undefined
+
+/** A bill as said: "no more than $412", or, a subscription's beyond the horizon, "more than $412". */
+const billSaid = ({ dollars: amount, moreThan }: CostAtPercent): string =>
+  `${moreThan ? 'more than' : 'no more than'} <span class="cost">${dollars(amount)}</span>`
 
 /** The headline's cost, after its date: ", for no more than $584"; nothing with no cost. */
 export function headlineCost(cost: CostShown | undefined, percent: number): string {
   const bill = billAt(cost, percent)
-  return bill === undefined ? '' : `, for no more than <span class="cost">${dollars(bill)}</span>`
+  return bill === undefined ? '' : `, for ${billSaid(bill)}`
 }
 
-/** A date row's cost: " and bills no more than $412"; nothing with no cost. */
+/** A date row's cost: " and bills no more than $412", or "more than $412" beyond the horizon; nothing with no cost. */
 export function billsAt(cost: CostShown | undefined, percent: number): string {
   const bill = billAt(cost, percent)
-  return bill === undefined ? '' : ` <span class="bills">and bills no more than <span class="cost">${dollars(bill)}</span></span>`
+  return bill === undefined ? '' : ` <span class="bills">and bills ${billSaid(bill)}</span>`
 }
 
 /** The Agent setups screen, at the costed setup's form. */
 const setupPath = (setup: number): string => `${AGENT_SETUPS_PATH}?setup=${setup}`
 
-const NEEDS: Record<SetupNeed, string> = { usage: 'usage per ticket', prices: 'prices' }
+const NEEDS: Record<SetupNeed, string> = { usage: 'usage per ticket', prices: 'prices', seatsAndFee: 'seats and a fee' }
 
 /** What a setup needs, as the screen says it: "usage per ticket and prices". */
 const needsSaid = (needs: readonly SetupNeed[]): string => needs.map((need) => NEEDS[need]).join(' and ')
@@ -46,7 +50,8 @@ export function costLede(cost: CostShown | undefined): string {
   const setup = escapeHtml(cost.setup.name)
   if (cost.kind === 'needs')
     return `<span class="warning">⚠ ${setup}, the costed setup, needs ${needsSaid(cost.needs)} before the forecast can be costed: <a href="${setupPath(cost.setup.id)}">Agent setups</a>.</span>`
-  return `<span class="quiet">Costed with ${setup}, ${escapeHtml(cost.setup.plan)}. AI spend only. In US dollars.</span>`
+  const limits = cost.billing === 'subscription' ? ' Assumes usage fits the plan’s limits.' : ''
+  return `<span class="quiet">Costed with ${setup}, ${escapeHtml(cost.setup.plan)}.${limits} AI spend only. In US dollars.</span>`
 }
 
 /** The side column's Agent setup section, under Pace and Capacity, its Change linking to the costed setup; nothing with no cost. */
@@ -55,7 +60,9 @@ export function renderCostSide(cost: CostShown | undefined): string {
   const body =
     cost.kind === 'needs'
       ? `        <p class="note">Needs ${needsSaid(cost.needs)} to be costed.</p>`
-      : `${renderSplit(cost)}
+      : cost.billing === 'subscription'
+        ? `${renderSubscription(cost)}${renderOthers(cost)}`
+        : `${renderSplit(cost)}
         <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}</p>${renderOthers(cost)}`
   return `
         <section class="agent-setup" aria-label="Agent setup">
@@ -93,11 +100,22 @@ function renderOthers({ others: { percent, setups } }: Costed): string {
         <ul class="others" aria-label="Other setups at ${percent}%">${items}</ul>`
 }
 
+/**
+ * In place of the split, where a subscription's cost comes from: its seats × its fee, as of the date typed, × the
+ * months to the 85% finish, prorated; and what has been spent so far, estimated.
+ */
+function renderSubscription({ seats, fee, feeAsOf, months, spent }: SubscriptionBreakdown): string {
+  const asOf = feeAsOf === undefined ? '' : ` (as of ${formatDate(feeAsOf)})`
+  const monthsSaid = `${months.moreThan ? 'more than ' : ''}${months.months.toFixed(1)} months`
+  return `        <p class="note subscription">${seats} ${seats === 1 ? 'seat' : 'seats'} × ${dollars(fee)} a seat a month${asOf} × ${monthsSaid} to the ${months.percent}% finish, prorated</p>
+        <p class="note spent">Spent so far: ${dollars(spent)}, estimated</p>`
+}
+
 /** Each kind's shade in the split, by its place in it: the screen's bar colours, darkest last. */
 const SHADES = ['var(--bar-light)', 'var(--bar)', 'var(--faint)', 'var(--link)']
 
 /** The split by token kind: a bar whose every segment is named, and a legend naming each kind with its share, so colour never carries it alone. */
-function renderSplit({ split }: Costed): string {
+function renderSplit({ split }: MeteredBreakdown): string {
   const percent = (share: number): number => Math.round(share * 100)
   const segments = split
     .map(({ name, share }, at) =>

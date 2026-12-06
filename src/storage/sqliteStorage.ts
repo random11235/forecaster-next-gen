@@ -367,7 +367,7 @@ ALTER TABLE milestone_inputs DROP COLUMN pace_cadence_days;
 `,
   // 23: cost (spec #451): the team's agent setups, numbered in the order added, each a harness, a model by its provider and
   // id, an effort and a pricing plan, with its usage per ticket typed as a range per kind of token, an end NULL until
-  // typed; the last number the team gave a setup, so none is given twice; and its models' prices per million tokens of
+  // typed, and a subscription's seats, fee per seat a month and the date it is as of, each NULL until typed; the last number the team gave a setup, so none is given twice; and its models' prices per million tokens of
   // each kind, typed, NULL until typed; the setup each team costs its forecast with, a team with no row costing none;
   // and each logged forecast's cost, cost/'s own JSON kept as text, NULL for a forecast logged without one. A file
   // from before has none of them.
@@ -388,6 +388,9 @@ CREATE TABLE agent_setups (
   cache_write_high INTEGER,
   cache_read_low INTEGER,
   cache_read_high INTEGER,
+  seats INTEGER,
+  fee REAL,
+  fee_as_of TEXT,
   PRIMARY KEY (team_id, id)
 );
 CREATE TABLE agent_setup_numbers (
