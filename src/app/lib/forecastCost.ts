@@ -84,6 +84,10 @@ function renderSplit({ split }: Costed): string {
 }
 
 const STYLE = `
+    .agent-setup { border-top: 1px solid var(--hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .agent-setup > .heading { display: flex; justify-content: space-between; align-items: baseline; }
+    .agent-setup > .heading a { font-size: 13px; }
+    .agent-setup p { margin: 0; }
     .agent-setup .split { display: flex; height: 12px; border-radius: 3px; overflow: hidden; background: var(--hairline); margin: 8px 0 6px; }
     .agent-setup .split-legend { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
     .agent-setup .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
