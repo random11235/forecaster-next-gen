@@ -108,6 +108,10 @@ Collect the totals and compute 101 quantiles. Confidence runs the other way from
 - **Same draws.** A period draws its pace whatever its factor, even 0, so with and without capacity the same seed uses the same draws, and a comparison of the two shows capacity's effect alone, not chance.
 - **Limits.** Each factor is from 0 to 10 (1000%), and the list holds at most 10,000 periods, the horizon's own limit; anything else is refused.
 
+### Kept trials
+
+**Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** `simulateCase(case, { keepTrials: true })` also gives each trial's outcome, in memory and never stored: its grown remaining work (fractions kept) and its finish period, or none beyond the horizon. The result and `caseHash` are the same with or without it, and a 'howMany' case refuses it. `cost/` draws cost over these trials ([`cost.md`](cost.md#drawing-cost)), so the engine itself keeps no cost.
+
 ### Swappable samplers
 
 **Not built yet: this follows the MVP.** The MVP draws typed counts by the Bayesian bootstrap directly in `simulate.ts` (through `random.ts`'s `PaceSampler`), with no `throughputSampler` in the case, no `makeThroughputSampler` and no `engine/samplers/`.

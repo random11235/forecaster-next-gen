@@ -4,7 +4,7 @@ Part of the architecture design; the index is [`architecture.md`](architecture.m
 
 These docs name each seam and how its tests drive it: the entry point, the harness, what is faked and why. What a test checks lives in the test, so a change to copy, a link or a screen's behaviour edits a seam doc only when it adds, removes or changes a seam.
 
-**Test seams.** There are three:
+**Test seams.** There are three, and a fourth, Seam D, not built yet:
 
 - **Seam A** is `simulateCase`, tested with fixed seeds ([`engine.md`](engine.md)).
 - **Seam B** is `forecast/`, reached through one handle for the team, `Forecasting`, opened on storage (the stored facts and the ledger), a clock, the settings and, in the local server build, what it connects with: each screen's and step's view comes out of it, whole, and each submit is saved or refused with the view to show again. `app/` keeps only reading form fields and query parameters, keeping a candidates opening by its id, and rendering, so refused re-display and each step's behaviour are tested here, without the server, reading through the canned connector and `openMemorySecrets`. The browser build connects nothing, so its views have no Connect or query step. What each view shows is in [`forecast-model.md`](forecast-model.md) and [`frontend-essentials.md`](frontend-essentials.md).
@@ -39,6 +39,7 @@ These docs name each seam and how its tests drive it: the entry point, the harne
   - `followRenamedMilestone`: the milestone query moved to the renamed milestone's, after an Inputs form saves a new name.
   - In v1, `teamFacts`; the MVP has no team facts.
 
+- **Seam D** is `cost/`'s `Costing`, opened with `openCosting` and driven through the port `forecast/` defines, on hand-written trials; not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451). How it is tested is in [`architecture-test-seams-cost.md`](architecture-test-seams-cost.md).
 - **Seam C** is the connector interface (`connectors/connector.ts`): a connector built from a connection, a token and a transport goes in, and its milestone choices and reads come out. How each connector is tested there is in [`architecture-test-seams-connectors.md`](architecture-test-seams-connectors.md).
 
 Warning text and provenance are tested at Seam B, not Seam A. These cases moved from the engine tests. Each is owed, in `test/forecast/`, by the ticket that adds its warning or diagnostic. Since the MVP, only the first two can arise: the last four name epics, commits or measured pace, which return after it.
