@@ -9,6 +9,7 @@ import type {
   CostTrial,
   KindShare,
   OtherSetupCost,
+  SetupNeed,
 } from '../../forecast/costingPort.js'
 import type { CostStorage, StoredAgentSetup, TokenKind } from '../costStorage.js'
 import { nameOf, needsOf } from './agentSetups.js'
@@ -66,26 +67,30 @@ export function costForecast(storage: CostStorage, { context, trials, seed, perc
   const draw: MeteredDraw = { seed, percentiles: [...percentiles], ...costedPriced.rates }
   const draws = drawsFor(seed, trials)
   const shown = meteredCost(draw, trials, draws)
-  const costedAt = nearestRank(trialCosts(costedPriced.rates, trials, draws).sort(), COMPARED_AT)
-  const compared = setups
-    .filter((other) => other !== costed)
-    .map(priced)
-    .map((other): OtherSetupCost => {
-      if (!other.ok) return { kind: 'needs', setup: other.setup, needs: other.needs }
-      const otherAt = nearestRank(trialCosts(other.rates, trials, draws).sort(), COMPARED_AT)
-      return { kind: 'differs', setup: other.setup, dollars: otherAt - costedAt }
-    })
+  const compared = compareOthers(
+    setups.filter((other) => other !== costed).map(priced),
+    (rates) => nearestRank(trialCosts(rates, trials, draws).sort(), COMPARED_AT),
+    costedPriced.rates,
+  )
   const others = { percent: COMPARED_AT, setups: compared }
   const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
   return { shown: { kind: 'costed', setup, ...shown, others }, log: JSON.stringify(log) }
 }
 
+/** Each other setup's bill at 85% less the costed setup's, `billAt` reading each on the same trials and draws; or what it needs. */
+function compareOthers(others: readonly PricedSetup[], billAt: (rates: MeteredRates) => number, costed: MeteredRates): OtherSetupCost[] {
+  if (others.length === 0) return []
+  const costedAt = billAt(costed)
+  return others.map((other) =>
+    other.ok ? { kind: 'differs', setup: other.setup, dollars: billAt(other.rates) - costedAt } : { kind: 'needs', setup: other.setup, needs: other.needs },
+  )
+}
+
 /** A setup as the forecast names it, and what it bills from, whole; or what it needs first. */
-function pricedSetup(
-  storage: CostStorage,
-  teamId: string,
-  stored: StoredAgentSetup,
-): { ok: true; setup: CostedSetup; rates: MeteredRates } | { ok: false; setup: CostedSetup; needs: ReturnType<typeof needsOf> } {
+type PricedSetup = { ok: true; setup: CostedSetup; rates: MeteredRates } | { ok: false; setup: CostedSetup; needs: readonly SetupNeed[] }
+
+/** A setup as the forecast names it, and what it bills from, whole; or what it needs first. */
+function pricedSetup(storage: CostStorage, teamId: string, stored: StoredAgentSetup): PricedSetup {
   const setup: CostedSetup = { id: stored.id, name: nameOf(stored), plan: stored.plan }
   const typedPrices = storage.modelPrices(teamId, stored.model)
   const needs = needsOf(stored, typedPrices)

@@ -31,7 +31,7 @@ const OTHERS: CostShown = {
     setups: [
       { kind: 'differs', setup: { id: 1, name: 'Claude Code · claude-sonnet-5-5 · medium', plan: 'metered' }, dollars: -231.6 },
       { kind: 'differs', setup: { id: 3, name: 'Codex · gpt-5 · high', plan: 'metered' }, dollars: 1_020.4 },
-      { kind: 'differs', setup: { id: 4, name: 'Claude Code · claude-opus-5-5 · high', plan: 'metered' }, dollars: 0 },
+      { kind: 'differs', setup: { id: 4, name: 'Claude Code · claude-opus-5-5 · high', plan: 'metered' }, dollars: -0.004 },
       { kind: 'needs', setup: { id: 5, name: 'Claude Code · claude-haiku-5-5 · low', plan: 'metered' }, needs: ['usage', 'prices'] },
     ],
   },

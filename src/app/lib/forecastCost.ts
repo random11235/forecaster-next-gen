@@ -34,6 +34,9 @@ const setupPath = (setup: number): string => `${AGENT_SETUPS_PATH}?setup=${setup
 
 const NEEDS: Record<SetupNeed, string> = { usage: 'usage per ticket', prices: 'prices' }
 
+/** What a setup needs, as the screen says it: "usage per ticket and prices". */
+const needsSaid = (needs: readonly SetupNeed[]): string => needs.map((need) => NEEDS[need]).join(' and ')
+
 /**
  * The line under the headline: the costed setup and its plan, and what the cost covers; or, when it can't be costed,
  * what it needs, linking to Agent setups. Nothing with no cost.
@@ -42,7 +45,7 @@ export function costLede(cost: CostShown | undefined): string {
   if (!cost) return ''
   const setup = escapeHtml(cost.setup.name)
   if (cost.kind === 'needs')
-    return `<span class="warning">⚠ ${setup}, the costed setup, needs ${cost.needs.map((need) => NEEDS[need]).join(' and ')} before the forecast can be costed: <a href="${setupPath(cost.setup.id)}">Agent setups</a>.</span>`
+    return `<span class="warning">⚠ ${setup}, the costed setup, needs ${needsSaid(cost.needs)} before the forecast can be costed: <a href="${setupPath(cost.setup.id)}">Agent setups</a>.</span>`
   return `<span class="quiet">Costed with ${setup}, ${escapeHtml(cost.setup.plan)}. AI spend only. In US dollars.</span>`
 }
 
@@ -51,7 +54,7 @@ export function renderCostSide(cost: CostShown | undefined): string {
   if (!cost) return ''
   const body =
     cost.kind === 'needs'
-      ? `        <p class="note">Needs ${cost.needs.map((need) => NEEDS[need]).join(' and ')} to be costed.</p>`
+      ? `        <p class="note">Needs ${needsSaid(cost.needs)} to be costed.</p>`
       : `${renderSplit(cost)}
         <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}</p>${renderOthers(cost)}`
   return `
@@ -63,8 +66,11 @@ ${body}
         <style>${STYLE}</style>`
 }
 
-/** A difference in US dollars, signed: +$120 more, −$85 less, ±$0.00 the same. */
-const signed = (difference: number): string => `${difference > 0 ? '+' : difference < 0 ? '−' : '±'}${dollars(Math.abs(difference))}`
+/** A difference in US dollars, signed: +$120 more, −$85 less, ±$0.00 the same to the cent. */
+function signed(difference: number): string {
+  const said = dollars(Math.abs(difference))
+  return `${said === dollars(0) ? '±' : difference > 0 ? '+' : '−'}${said}`
+}
 
 /**
  * Every other setup of the team's, beside the costed one: how much more or less it would bill at 85%, with its plan;
@@ -78,7 +84,7 @@ function renderOthers({ others: { percent, setups } }: Costed): string {
       const said =
         other.kind === 'differs'
           ? `<span class="difference">${signed(other.dollars)}</span>`
-          : `<a class="warning" href="${setupPath(other.setup.id)}">needs ${other.needs.map((need) => NEEDS[need]).join(' and ')}</a>`
+          : `<a class="warning" href="${setupPath(other.setup.id)}">needs ${needsSaid(other.needs)}</a>`
       return `<li>${named} ${said}</li>`
     })
     .join('')
