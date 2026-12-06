@@ -36,15 +36,6 @@ SimulationCase {
                                        // (1 = usual); periods past the end at 1; factors from 0 to 10 (1000%)
   percentiles: number[],               // from ForecastSettings.percentiles, default [50, 70, 85, 95];
                                        // whole numbers 0 to 100, at least one, no repeats, any order
-  cost?: {                             // not built yet (spec #451); 'when' only; see "Cost"
-    setups: Array<{ id,
-      usage: { typed: Record<TokenKind, { low, high }> }          // tokens per ticket, the milestone's average
-           | { measured: Array<Record<TokenKind, number>> },      // up to 20 finished tickets, kinds kept together
-      plan: { kind: 'metered', pricePerMillion: Record<TokenKind, number> }
-          | { kind: 'subscription', seats, feePerSeatMonth },
-    }>,                                // at most 20
-    unmeasuredFinished,                // the milestone's finished tickets with no usage records, for spent so far
-  },                                   // TokenKind = 'input' | 'output' | 'cacheWrite' | 'cacheRead'
 }
 
 ForecastResult {
@@ -61,14 +52,6 @@ ForecastResult {
     trialsHittingHorizon,                     // trials that hit maxPeriods without finishing
     span: { periods: number | null, tickets },  // how far the forecast reaches; see "Long forecasts"
   },
-  cost?: Array<{                       // not built yet (spec #451); one per case setup, in its order
-    setupId,
-    quantiles: Array<{ amount, atLeast }>[101],          // atLeast: the trial was beyond the horizon ("more than $X")
-    percentileAmounts: Record<number, { amount, atLeast }>,  // keyed by the case's percentiles
-    kindShares?: Record<TokenKind, number>,              // metered only; averaged across trials, sum to 1
-    perTicket: { low, high },                            // see "Cost"
-    spentSoFar: Record<number, number>,                  // unmeasured finished tickets, keyed by percentile
-  }>,
 }
 ```
 
@@ -125,9 +108,9 @@ Collect the totals and compute 101 quantiles. Confidence runs the other way from
 - **Same draws.** A period draws its pace whatever its factor, even 0, so with and without capacity the same seed uses the same draws, and a comparison of the two shows capacity's effect alone, not chance.
 - **Limits.** Each factor is from 0 to 10 (1000%), and the list holds at most 10,000 periods, the horizon's own limit; anything else is refused.
 
-### Cost
+### Kept trials
 
-**Not built yet.** How a trial draws cost is in [`cost.md`](cost.md#the-engine).
+**Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** `simulateCase(case, { keepTrials: true })` also gives each trial's outcome, in memory and never stored: its grown remaining work (fractions kept) and its finish period, or none beyond the horizon. The result and `caseHash` are the same with or without it, and a 'howMany' case refuses it. `cost/` draws cost over these trials ([`cost.md`](cost.md#drawing-cost)), so the engine itself keeps no cost.
 
 ### Swappable samplers
 

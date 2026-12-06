@@ -1,26 +1,43 @@
 # Cost forecasting
 
-**Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** This is the design the spec builds; each part says what it follows. The terms are in the [glossary](../../GLOSSARY.md#costing-a-milestone), and the engine's `cost` fields in [`engine.md`](engine.md#engine-contract).
+**Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** This is the design of `cost/`, the module the spec adds, and the screens it gives. The terms are in the [glossary](../../GLOSSARY.md#costing-a-milestone). How `cost/` is tested, Seam D, is in [`architecture-test-seams-cost.md`](architecture-test-seams-cost.md).
 
-## The engine
+## A module of its own
 
-**Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451).** The rules come from [How does a trial draw cost?](https://github.com/random11235/forecaster-next-gen/issues/439) and [How is a subscription costed?](https://github.com/random11235/forecaster-next-gen/issues/440). A case with no `cost` is today's, hash and results, as with capacity, so `engineVersion` doesn't change. Only 'when' draws cost; a 'howMany' case with `cost` is refused.
+Costing is optional: not every team wants it. So everything that knows about cost lives in `src/cost/`, and the rest of the app reaches it through one port, which `forecast/` defines in its own terms. A build or a launch without `cost/` is the app as it is without cost.
+
+- **What it owns.** Agent setups and the costed setup; prices and the models.dev reader; the usage record format, matching records to setups, measured usage; the cost drawn over each trial and spent so far; the Agent setups and Recording usage views and their edits; its own settings; its part of a logged forecast.
+- **Entry points.** `index.ts` (`openCosting({ storage, prices, clock, settings? })`, giving a `Costing` that implements the port); `modelsDev.ts` (the price source, on an injected fetch); `usageRecord.ts` (the record's format, writing and strict parsing, shared with the recorder script); `costStorage.ts` (the `CostStorage` interface, types only).
+- **The port, `forecast/costingPort.ts`** (types only):
+  - `agentSetupsView(context, opening?)`, `recordingUsageView()`, `submit(context, edit)`: the screens, and each cost edit saved or refused with the screen to show again;
+  - `costForecast(input)`: given the engine's kept trials, the case's seed, start date, period length, horizon and percentiles, the milestone's finished tickets since its start date (or none, unconnected) and the context, the figures beside the forecast, what the costed setup needs, its warnings, and a log for the ledger; nothing with no costed setup;
+  - `rerunCost(log, trials)`: a logged cost re-run, or refused as another version's.
+
+  The context gives today and, in the local server build, a reader of the tracker's marked comments, which `forecast/` makes through its connection.
+
+- **Wiring.** `openForecasting({ …, costing? })` takes the costing as it takes `connecting`, and `Forecasting.costs` says whether it has one. Only `app/`'s wiring builds one. The local server leaves it out when launched with `FORECASTER_COST=off`, the web build with `npm run build:web -- --no-cost`. Without one, the handle offers no cost views, a cost edit throws, the sidebar has no Agent setups, and the forecast has no cost.
+- **The engine keeps no cost.** It keeps its trials on request ([`engine.md`](engine.md#kept-trials)), and `cost/` draws over them, so the engine's stored shapes and version don't change.
+- **The ledger.** A logged forecast's cost is `cost/`'s own versioned JSON (`costLog`), kept beside the case as text ([`forecast-model-ledger.md`](forecast-model-ledger.md)).
+
+## Drawing cost
+
+The rules come from [How does a trial draw cost?](https://github.com/random11235/forecaster-next-gen/issues/439) and [How is a subscription costed?](https://github.com/random11235/forecaster-next-gen/issues/440). Only the 'when' forecast is costed, and only the one shown, never the runs it is compared with.
 
 - **One usage draw per trial.** Usage per ticket is the milestone's average, so each trial draws it once, not per ticket. A typed range is drawn uniformly, by one `u` shared across the four token kinds and across every setup with typed ranges. Sharing `u` assumes the kinds move together exactly: an approximation, kept because it is simple and makes setups' differences show the setups. Measured tickets are drawn by a Bayesian bootstrap of their average: fresh Dirichlet weights over the setup's tickets each trial, a ticket's four kinds kept together.
-- **Its own stream.** Cost draws from a random stream seeded apart from the date's, so adding, removing or changing a setup moves no date for the same seed. Every setup in a trial uses that trial's draws.
-- **Metered** = the trial's grown remaining work (fractions kept) × drawn usage per kind × price per kind, summed over the kinds. Counted in every trial, those beyond the horizon too, since their work is known. Capacity doesn't change it.
-- **Subscription** = seats × fee × months from the start date to the end of the period the trial finishes in, a month being 365.25 / 12 days, part months by their days. A trial beyond the horizon is costed to the horizon's end, marked `atLeast`.
+- **Its own stream.** Cost draws from its own random stream (`engine/random.ts`), seeded from the case's seed, so it moves no date and is the same for the same case. Every setup in a trial uses that trial's draws.
+- **Metered** = the trial's grown remaining work (fractions kept) × drawn usage per kind × price per kind, summed over the kinds. Counted in every trial, those beyond the horizon too, since the engine gives their work. Capacity doesn't change it.
+- **Subscription** = seats × fee × months from the start date to the end of the period the trial finishes in, a month being 365.25 / 12 days, part months by their days. A trial beyond the horizon is costed to the horizon's end, marked so: "more than $X".
 - **Read at its own percentile.** Each percentile's cost is the cost's own percentile across trials, never the cost of the trials finishing on that percentile's date.
-- **Breakdown.** `kindShares` is each kind's share of a trial's metered cost, averaged across trials. `perTicket` is a typed range's low and high, priced; for measured usage, the 5th to 95th percentile of the trials' drawn averages, priced.
-- **Spent so far** = `unmeasuredFinished` × the trial's cost per ticket (cost ÷ grown remaining work), metered only, read at each percentile. Measured finished tickets are priced by `forecast/` from their records.
+- **Breakdown.** Each kind's share of a trial's metered cost, averaged across trials. The cost per ticket is a typed range's low and high, priced; for measured usage, the 5th to 95th percentile of the trials' drawn averages, priced.
+- **Spent so far**, metered, for the milestone's unmeasured finished tickets = their count × the trial's cost per ticket (its cost ÷ its grown remaining work), read at each percentile. Measured finished tickets are priced from their own records at today's prices.
 - **Limits.** At most 20 setups and 20 measured tickets each; usage, prices, seats and fees finite and 0 or more; refused otherwise.
 
-## The forecast
+## Setups, prices and measured usage
 
 _Not built yet: spec [Cost forecasting](https://github.com/random11235/forecaster-next-gen/issues/451)._ The team lists its agent setups (see **Agent setup** in the [glossary](../../GLOSSARY.md)), each a harness, a model and an effort level with a pricing plan and usage per ticket, and picks one, or none, as the costed setup. With one, `milestoneForecastView` adds `cost` to the case for every setup that can be costed (metered with four prices and usage; subscription with seats and fee), and the engine draws it in the same trials as the date ([the engine](#the-engine)). Runs the view only compares with (capacity's, each entry's effect) carry no cost.
 
-- **Prices** belong to the model, picked from models.dev's catalogue, and are fetched through a price source given to `openForecasting`: when a view is built and the last attempt is more than `priceFetchHours` old (without waiting), and on "Fetch prices again". Only the models the team's metered setups use are saved; the catalogue is kept in memory only. A fetched price is stale `priceStaleDays` after its last successful fetch; a typed one outlasts every fetch and is never stale.
-- **Usage per ticket** is typed (four ranges) or measured, its source chosen like pace's. Measured usage is the `measuredUsage.tickets` most recently finished tickets whose usage records match the setup's harness, model and effort exactly, offered once `measuredUsage.offeredFrom` are measured. Below that with Measured chosen, the typed ranges are used, saying so.
+- **Prices** belong to the model, picked from models.dev's catalogue, and are fetched through the price source given to `openCosting`: when a view is built and the last attempt is more than `priceFetchHours` (24) old (without waiting), and on "Fetch prices again". Only the models the team's metered setups use are saved; the catalogue is kept in memory only. A fetched price is stale `priceStaleDays` (7) after its last successful fetch; a typed one outlasts every fetch and is never stale.
+- **Usage per ticket** is typed (four ranges) or measured, its source chosen like pace's. Measured usage is the `measuredUsage.tickets` (20) most recently finished tickets whose usage records match the setup's harness, model and effort exactly, offered once `measuredUsage.offeredFrom` (5) are measured. Below that with Measured chosen, the typed ranges are used, saying so.
 - **Spent so far** is shown only with a connected milestone for a metered setup: measured finished tickets priced from their records at today's prices, plus the engine's estimate for the rest. For a subscription it is seats × fee × the months from the start date to today.
 - In US dollars only for now.
 

@@ -24,9 +24,7 @@ ForecastSettings { teamId, trials /* 10_000 */,
                    periodDays /* 7 */,
                    maxPeriods /* horizon cap in periods, e.g. 156 when periodDays is 7 */,
                    warnAboveWeeks /* 26, provisional: tune from the calibration ledger */,
-                   typedCounts: { forForecast /* 4 */, reliable /* 8 */ } /* MVP: typed counts the pace needs */,
-                   measuredUsage: { offeredFrom /* 5 */, tickets /* 20 */ } /* not built yet, spec #451 */,
-                   priceStaleDays /* 7 */, priceFetchHours /* 24 */ /* not built yet, spec #451 */ }
+                   typedCounts: { forForecast /* 4 */, reliable /* 8 */ } /* MVP: typed counts the pace needs */ }
 
 PaceSetting      { teamId, milestoneId, mode: 'manual'|'measured',
                    manualLow, manualHigh,           // tickets per period; kept when mode is 'measured'
@@ -78,7 +76,7 @@ _Follows the MVP: the milestone grows by the range of its one ambiguity level, w
 
 #### Cost
 
-_Not built yet._ Agent setups, prices, measured usage and spent so far are in [`cost.md`](cost.md#the-forecast).
+_Not built yet._ Cost is a module of its own, `cost/`, with its own settings: [`cost.md`](cost.md).
 
 ### Layer 5: calibration ledger
 
