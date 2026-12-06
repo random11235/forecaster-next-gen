@@ -278,12 +278,19 @@ pause "Press Enter to continue"
 
 # ── Stage 5 ───────────────────────────────────────────────────────────────
 stage "Run the runner as a service"
-say "This installs the runner as a launch agent, so it starts whenever you log in, and starts it now."
+say "This installs the runner as a launch agent, so it starts whenever you log in and again whenever it stops, and starts it now."
 if [[ -f "$RUNNER_DIR/.runner" ]]; then
   cd "$RUNNER_DIR"
   SERVICE_STATUS="$(./svc.sh status 2>&1 || true)" # read whole: under pipefail, grep -q on a pipe can misread it
   if grep -qi 'not installed' <<<"$SERVICE_STATUS"; then ./svc.sh install; fi
-  ./svc.sh stop >/dev/null 2>&1 || true # a restart picks up the .env written above
+  # svc.sh's launch agent starts the runner only at login. After the Mac sleeps, GitHub can drop the runner's session
+  # ("Runner session is invalid"), and the runner then exits for good, leaving runs queued. KeepAlive has launchd start
+  # it again, at most every 30s; svc.sh stop unloads the agent, so a stop still stops it. svc.sh records the plist's path
+  # in .service.
+  PLIST="$(cat .service)"
+  plutil -replace KeepAlive -bool true "$PLIST"
+  plutil -replace ThrottleInterval -integer 30 "$PLIST"
+  ./svc.sh stop >/dev/null 2>&1 || true # a restart picks up the .env written above, and KeepAlive
   ./svc.sh start
   STATUS=""
   for _ in $(seq 15); do
