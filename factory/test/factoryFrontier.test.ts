@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import type { FactoryConfig } from '../factoryConfig.ts'
-import { nextStep as frontierStep, stepOutputs, subIssuesOf, type SubIssue } from '../factoryFrontier.ts'
+import { gateOutputs, nextStep as frontierStep, subIssuesOf, type SubIssue } from '../factoryFrontier.ts'
 import type { Association, Author } from '../factoryTrust.ts'
 import { DEFAULTS } from './workflowConfig.ts'
 
@@ -32,7 +32,7 @@ const MERGED = comment('NONE', `${FACTORY_MARK}\nmerged into spec/${SPEC}: https
 
 describe("the factory's next step on a spec", () => {
   test('builds the first open ticket, in order', () => {
-    expect(nextStep(SPEC, [ticket(12), ticket(13)])).toEqual({ action: 'build', ticket: 12 })
+    expect(nextStep(SPEC, [ticket(12), ticket(13)])).toEqual({ action: 'build', tickets: [12, 13] })
   })
 
   test("skips a closed ticket, and one the factory, or the owner or a collaborator by hand, commented merged into the spec's branch", () => {
@@ -43,7 +43,7 @@ describe("the factory's next step on a spec", () => {
       ticket(13),
     ]
 
-    expect(nextStep(SPEC, tickets)).toEqual({ action: 'build', ticket: 13 })
+    expect(nextStep(SPEC, tickets)).toEqual({ action: 'build', tickets: [13] })
   })
 
   test("doesn't take merged from a comment without the factory's mark, a stranger's or another bot's, another spec's, or one that only mentions merging", () => {
@@ -60,11 +60,11 @@ describe("the factory's next step on a spec", () => {
       comment('OWNER', `merged into spec/${SPEC} ${FACTORY_MARK}`),
     ]
 
-    expect(nextStep(SPEC, [ticket(12, { comments: { nodes: comments } })])).toEqual({ action: 'build', ticket: 12 })
+    expect(nextStep(SPEC, [ticket(12, { comments: { nodes: comments } })])).toEqual({ action: 'build', tickets: [12] })
   })
 
   test('skips a parked ticket, for the next one that can be built', () => {
-    expect(nextStep(SPEC, [ticket(12, { labels: { nodes: [{ name: 'parked' }] } }), ticket(13)])).toEqual({ action: 'build', ticket: 13 })
+    expect(nextStep(SPEC, [ticket(12, { labels: { nodes: [{ name: 'parked' }] } }), ticket(13)])).toEqual({ action: 'build', tickets: [13] })
   })
 
   test('skips a ticket with an open blocker, but not one whose blockers are closed or merged into the spec', () => {
@@ -75,7 +75,19 @@ describe("the factory's next step on a spec", () => {
       ticket(14, { blockedBy: { nodes: [blocker(11, 'OPEN'), blocker(98, 'CLOSED')] } }),
     ]
 
-    expect(nextStep(SPEC, tickets)).toEqual({ action: 'build', ticket: 14 })
+    expect(nextStep(SPEC, tickets)).toEqual({ action: 'build', tickets: [14] })
+  })
+
+  test('gives every ticket it can build now, in order, when two are unblocked at once', () => {
+    const tickets = [
+      ticket(11, { comments: { nodes: [MERGED] } }),
+      ticket(12, { blockedBy: { nodes: [blocker(11, 'OPEN')] } }),
+      ticket(13, { blockedBy: { nodes: [blocker(15, 'OPEN')] } }),
+      ticket(14, { labels: { nodes: [{ name: 'parked' }] } }),
+      ticket(15, { blockedBy: { nodes: [blocker(98, 'CLOSED')] } }),
+    ]
+
+    expect(nextStep(SPEC, tickets)).toEqual({ action: 'build', tickets: [12, 15] })
   })
 
   test('opens the PR to main once every ticket is closed or merged', () => {
@@ -85,7 +97,7 @@ describe("the factory's next step on a spec", () => {
   })
 
   test('skips a ticket for a human to build, for the next one that can be built', () => {
-    expect(nextStep(SPEC, [ticket(12, { labels: { nodes: [{ name: 'ready-for-human' }] } }), ticket(13)])).toEqual({ action: 'build', ticket: 13 })
+    expect(nextStep(SPEC, [ticket(12, { labels: { nodes: [{ name: 'ready-for-human' }] } }), ticket(13)])).toEqual({ action: 'build', tickets: [13] })
   })
 
   test("counts a ticket for a human done once it merged into the spec's branch by hand", () => {
@@ -113,7 +125,7 @@ describe("the factory's next step on a spec", () => {
     const tickets = [ticket(12, { state: 'CLOSED' }), ticket(13, { comments: { nodes: [MERGED] } }), ticket(14)]
 
     test("builds below the cap, a spec's last hop too", () => {
-      expect(nextStep(SPEC, tickets, 2)).toEqual({ action: 'build', ticket: 14 })
+      expect(nextStep(SPEC, tickets, 2)).toEqual({ action: 'build', tickets: [14] })
     })
 
     test('stops at the cap, though a ticket could be built, naming the cap and how to go on', () => {
@@ -126,7 +138,7 @@ describe("the factory's next step on a spec", () => {
     test('lets a spec of more than 20 tickets chain once for each, with no fixed cap', () => {
       const many = Array.from({ length: 30 }, (_, at) => ticket(100 + at))
 
-      expect(nextStep(SPEC, many, 29)).toEqual({ action: 'build', ticket: 100 })
+      expect(nextStep(SPEC, many, 29)).toEqual({ action: 'build', tickets: many.map(({ number }) => number) })
       expect(nextStep(SPEC, many, 30)).toMatchObject({ action: 'stop' })
     })
   })
@@ -139,7 +151,7 @@ describe("the factory's next step on a spec", () => {
       ticket(13, { labels: { nodes: [{ name: 'parked' }] }, comments: { nodes: [MERGED] } }),
     ]
 
-    expect(nextStep(SPEC, tickets, 0, config)).toEqual({ action: 'build', ticket: 13 })
+    expect(nextStep(SPEC, tickets, 0, config)).toEqual({ action: 'build', tickets: [13] })
     expect(nextStep(SPEC, tickets, 3, config)).toEqual({
       action: 'stop',
       why: 'its runs have chained 3 times, once for each of its 3 tickets: label the spec agent-go to build on',
@@ -169,10 +181,26 @@ describe("the spec's sub-issues, from what `gh api graphql` gave", () => {
   })
 })
 
-test("the next step, as the gate's step outputs, names each one: action, and ticket or why", () => {
-  expect(stepOutputs({ action: 'build', ticket: 12 })).toBe('action=build\nticket=12\n')
-  expect(stepOutputs({ action: 'open-pr' })).toBe('action=open-pr\n')
-  expect(stepOutputs({ action: 'stop', why: 'no ticket can be built: #12 is parked' })).toBe('action=stop\nwhy=no ticket can be built: #12 is parked\n')
+describe("the gate's outputs, which the jobs after it route on", () => {
+  test('build a ticket outside any spec on its own branch, named for the run', () => {
+    expect(gateOutputs({ kind: 'ticket', ticket: 12, runId: '4620' })).toBe('go=true\nticket=12\nbranch=agent/12-4620\ntickets=[12]\n')
+  })
+
+  test("build a spec's first buildable ticket on spec/<n>, listing every ticket it could build now", () => {
+    expect(gateOutputs({ kind: 'spec', spec: SPEC, next: { action: 'build', tickets: [12, 14] } })).toBe(
+      `go=true\nticket=12\nbranch=spec/${SPEC}\nspec=${SPEC}\ntickets=[12,14]\n`,
+    )
+  })
+
+  test("propose the spec's PR once every ticket is in", () => {
+    expect(gateOutputs({ kind: 'spec', spec: SPEC, next: { action: 'open-pr' } })).toBe('propose=true\n')
+  })
+
+  test('say why the spec stops, building nothing', () => {
+    expect(gateOutputs({ kind: 'spec', spec: SPEC, next: { action: 'stop', why: 'no ticket can be built: #12 is parked' } })).toBe(
+      'say=no ticket can be built: #12 is parked\n',
+    )
+  })
 })
 
 const blocker = (number: number, state: 'OPEN' | 'CLOSED') => ({ number, state })
