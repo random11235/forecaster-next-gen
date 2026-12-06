@@ -63,7 +63,11 @@ describe.each(kinds)('%s storage’s cost store', (_, opened) => {
     store.removeAgentSetup(TEAM.id, 2)
 
     expect(reopen().addAgentSetup(TEAM.id, setup).id).toBe(3)
-    expect(reopen().agentSetups(TEAM.id).map(({ id }) => id)).toStrictEqual([1, 3])
+    expect(
+      reopen()
+        .agentSetups(TEAM.id)
+        .map(({ id }) => id),
+    ).toStrictEqual([1, 3])
   })
 
   test('keeps a model’s prices, none typed until saved, replaced whole, through a reopen', () => {
