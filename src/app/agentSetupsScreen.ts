@@ -1,17 +1,12 @@
-import type {
-  AddSetupForm,
-  AgentSetupForm,
-  AgentSetupsOpening,
-  AgentSetupsView,
-  CostEdit,
-  CostWarning,
-  PriceShown,
-  SetupNeed,
-  TokenKind,
-} from '../forecast/index.js'
+import type { AddSetupForm, AgentSetupForm, AgentSetupsOpening, AgentSetupsView, CostEdit, SetupNeed, TokenKind } from '../forecast/index.js'
 import { AGENT_SETUPS_PATH, escapeHtml, FETCH_PRICES_PATH, formatDate, htmlPage, type PageHeader } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
+import { FOLLOW_PATH, KIND_NAMES, placeholderOf, priceFetchLine, pricesShown } from './lib/agentSetupsPrices.js'
+
 import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
+
+// the forecast's Warnings lines about prices: through this file, so a build without cost, which swaps it, holds none
+export { costWarningLines } from './lib/agentSetupsPrices.js'
 
 // The Agent setups screen (spec #451): the team's setups listed on the left, the picked one's form on the right in
 // numbered sections, as Inputs has, each saving as it changes (inputsScript.ts); and the forms it posts. A build without
@@ -23,7 +18,7 @@ const PATHS = {
   plan: `${AGENT_SETUPS_PATH}/plan`,
   usage: `${AGENT_SETUPS_PATH}/usage`,
   prices: `${AGENT_SETUPS_PATH}/prices`,
-  follow: `${AGENT_SETUPS_PATH}/follow-models-dev`,
+  follow: FOLLOW_PATH,
   fetchPrices: FETCH_PRICES_PATH,
   remove: `${AGENT_SETUPS_PATH}/remove`,
   costWith: `${AGENT_SETUPS_PATH}/cost-with`,
@@ -31,7 +26,7 @@ const PATHS = {
 } as const
 
 /** Each kind of token, in the order the screen lists them, by its name there. */
-const KINDS: Record<TokenKind, string> = { input: 'Input', output: 'Output', cacheWrite: 'Cache write', cacheRead: 'Cache read' }
+const KINDS = KIND_NAMES
 const KIND_ORDER = Object.keys(KINDS) as TokenKind[]
 
 const NEEDS: Record<SetupNeed, string> = { usage: 'Needs usage per ticket', prices: 'Needs prices', seatsAndFee: 'Needs seats and a fee' }
@@ -83,34 +78,6 @@ export const AGENT_SETUP_FORMS: ReadonlyMap<string, (body: URLSearchParams) => C
   [PATHS.stopCosting, (body) => ({ kind: 'stopCosting', setup: setupOf(body) })],
 ])
 
-/** A warning about the prices the cost is read at, as the Warnings section says it. */
-function costWarningSaid(warning: CostWarning): string {
-  switch (warning.kind) {
-    case 'stale':
-      return `<strong>Prices:</strong> ${escapeHtml(warning.model)}’s prices are stale, last fetched from models.dev on ${formatDate(warning.asOf.slice(0, 10))}.`
-    case 'delisted':
-      return `<strong>Prices:</strong> models.dev no longer lists ${escapeHtml(warning.model)}; prices as of ${formatDate(warning.asOf.slice(0, 10))}.`
-    case 'fetchFailed':
-      return `<strong>Prices:</strong> they couldn’t be fetched again: ${escapeHtml(warning.reason)}.`
-  }
-}
-
-/**
- * The Milestone forecast's Warnings section's lines about prices, then "Fetch prices again"; nothing with none. Here,
- * not in lib/forecastCost.ts, so a build without cost holds nothing of models.dev.
- */
-export function costWarningLines(warnings: readonly CostWarning[] | undefined): string {
-  if (!warnings || warnings.length === 0) return ''
-  const lines = warnings
-    .map(
-      (warning) => `
-      <p class="warning">⚠ ${costWarningSaid(warning)}</p>`,
-    )
-    .join('')
-  return `${lines}
-      <form method="post" action="${PATHS.fetchPrices}"><button type="submit">Fetch prices again</button></form>`
-}
-
 /** How the screen opens, as its URL asks: at a setup (`?setup=2`), or adding one (`?add`). */
 export function agentSetupsOpening(searchParams: URLSearchParams): AgentSetupsOpening {
   const setup = Number(searchParams.get('setup'))
@@ -160,24 +127,6 @@ function setupList({ setups }: AgentSetupsView): string {
 
 /** The sections of a form, numbered from 01. */
 const numbered = (sections: Section[]): string => sections.map((section, index) => section(index + 1)).join('\n')
-
-/** When prices were last fetched from models.dev, why the last fetch failed, and "Fetch prices again". */
-function priceFetchLine({ priceFetch, form }: AgentSetupsView): string {
-  const at = (instant: string): string => formatDate(instant.slice(0, 10))
-  const fetched =
-    priceFetch?.succeededAt === undefined
-      ? 'Prices haven’t been fetched from models.dev yet.'
-      : `Prices last fetched from models.dev on ${at(priceFetch.succeededAt)}.`
-  const failed =
-    priceFetch?.failure === undefined
-      ? ''
-      : ` <span class="warning">⚠ The fetch on ${at(priceFetch.attemptedAt)} failed: ${escapeHtml(priceFetch.failure)}. Saved prices are kept.</span>`
-  const setup = form ? `<input type="hidden" name="setup" value="${form.id}">` : ''
-  return `    <form class="price-fetch" method="post" action="${PATHS.fetchPrices}">
-      <p>${fetched}${failed}</p>
-      ${setup}<button type="submit">Fetch prices again</button>
-    </form>`
-}
 
 function addForm(adding: AddSetupForm, { harnesses, catalogue }: AgentSetupsView): string {
   const option = (value: string, label: string, chosen: string): string =>
@@ -325,57 +274,6 @@ ${priceFields}
         </div>`
 }
 
-/** A price per million tokens, in US dollars: as many decimals as it has, at least 2. */
-const priceSaid = (dollars: number): string => `$${dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`
-
-/** An override field's placeholder: the price it follows, models.dev's. */
-const placeholderOf = ({ fetched }: PriceShown): string => (fetched === undefined ? '' : String(fetched))
-
-/**
- * The model's prices in use, read-only: each kind's price and where it comes from, models.dev's as of its fetch and
- * flagged once stale, or typed and when; a typed one models.dev's differs from carries the chip offering to follow it.
- */
-function pricesShown({ id, model, pricesShown: { kinds, fetchedAt, delisted } }: AgentSetupForm): string {
-  const day = (instant: string): string => formatDate(instant.slice(0, 10))
-  const rows = KIND_ORDER.map((kind) => {
-    const price = kinds[kind]
-    const amount = price.dollars === undefined ? '—' : priceSaid(price.dollars)
-    const source =
-      price.source === 'typed'
-        ? `typed${price.typedAt === undefined ? '' : ` ${day(price.typedAt)}`}`
-        : price.source === 'modelsDev'
-          ? `models.dev${fetchedAt === undefined ? '' : `, fetched ${day(fetchedAt)}`}${price.stale ? ' <span class="stale">stale</span>' : ''}`
-          : 'no price yet'
-    const chip = !price.readsDifferently
-      ? ''
-      : ` <details class="reads-differently">
-                <summary>models.dev reads differently</summary>
-                <div class="reads-differently-panel">
-                  <p>models.dev lists ${priceSaid(price.fetched ?? 0)} per million tokens.</p>
-                  <div class="reads-differently-actions"><button type="submit" form="follow-${kind}" class="primary">Follow models.dev</button></div>
-                </div>
-              </details>`
-    return `              <tr><td>${KINDS[kind]}</td><td>${amount}</td><td>${source}${chip}</td></tr>`
-  }).join('\n')
-  const follows = KIND_ORDER.filter((kind) => kinds[kind].readsDifferently)
-    .map(
-      (kind) => `
-          <form method="post" action="${PATHS.follow}" id="follow-${kind}"><input type="hidden" name="setup" value="${id}"><input type="hidden" name="kind" value="${kind}"></form>`,
-    )
-    .join('')
-  const gone =
-    delisted && fetchedAt !== undefined
-      ? `\n          <p class="warning">⚠ models.dev no longer lists ${escapeHtml(model.id)}; prices as of ${day(fetchedAt)}.</p>`
-      : ''
-  return `${gone}
-          <table class="prices">
-            <thead><tr><th>Kind</th><th>Per million tokens, US dollars</th><th>From</th></tr></thead>
-            <tbody>
-${rows}
-            </tbody>
-          </table>${follows}`
-}
-
 const PLANS = { metered: 'Metered: billed per token, at the model’s prices', subscription: 'Subscription: seats × a fee per seat a month' } as const
 
 /**
@@ -424,6 +322,8 @@ const STYLE = `
     .price-fetch { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; font-size: 13px; color: var(--muted); }
     .price-fetch p { margin: 0; }
     table.prices td { padding-right: 16px; }
+    .setup-form .fields label { min-width: 0; }
+    .setup-form select { max-width: 100%; }
     table.prices .stale { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--risk); color: var(--risk); }
     details.override > summary { cursor: pointer; margin-top: 12px; }
     .setup-foot { display: flex; justify-content: space-between; gap: 16px; }
