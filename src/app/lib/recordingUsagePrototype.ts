@@ -59,8 +59,9 @@ run: 3b8f…/a91c…   harness: claude-code 2.1.337   effort: high
 claude-opus-5-5   input 41,203  output 88,410  cache writes 610,233  cache reads 9,882,112`
 
 const INTENT = `<div class="intent">
-        <p><b>Turn it on on each computer you run Claude Code on.</b> Each computer records its own sessions and posts them to their tickets, so every copy of the app counts them all.</p>
-        <p><b>A session counts on the ticket its branch names</b>: the first number at the start of the branch or after a <code>/</code> (<code>214-fix-login</code>, <code>ticket/214</code>, <code>agent/486-…</code>), or the first Jira key (<code>feature/SHOP-123-login</code>). A branch that names no ticket, such as <code>main</code>, isn’t recorded.</p>
+        <p><b>The aim is to measure every Claude Code run on your team’s tickets, wherever it runs.</b> Forecasts are only as good as the usage they learn from, so a run nobody records is usage the forecast can’t see.</p>
+        <p><b>Everyone records their own runs.</b> The app can’t reach a teammate’s computer, so each person turns recording on on every computer they use, and CI gets the step below. Records go onto the tickets themselves, not into this app, so every teammate’s copy of the app sees the whole team’s usage.</p>
+        <p><b>Only work on a ticket counts.</b> Usage is measured per ticket because tickets are what gets forecast. A session counts on the ticket its branch names (<code>214-fix-login</code>, <code>ticket/214</code>, <code>feature/SHOP-123-login</code>). Work on a branch that names no ticket, such as <code>main</code>, has nothing to be forecast against, so it isn’t recorded.</p>
       </div>`
 
 const HEADER: PageHeader = {
