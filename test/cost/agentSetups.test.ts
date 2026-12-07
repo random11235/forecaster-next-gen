@@ -36,8 +36,8 @@ describe('with no setups', () => {
       setups: [],
       adding: { harness: '', effort: '', provider: '', model: '' },
       harnesses: [
-        { harness: 'claudeCode', name: 'Claude Code', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
-        { harness: 'codex', name: 'Codex', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh'] },
+        { harness: 'claudeCode', name: 'Claude Code', efforts: ['low', 'medium', 'high', 'xhigh', 'max'], provider: 'anthropic' },
+        { harness: 'codex', name: 'Codex', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh'], provider: 'openai' },
       ],
       catalogue: [{ provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5' }],
       priceFetch: { attemptedAt: '2026-12-06T09:00:00Z', succeededAt: '2026-12-06T09:00:00Z' },

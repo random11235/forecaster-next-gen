@@ -70,6 +70,8 @@ export interface HarnessChoice {
   harness: string
   name: string
   efforts: readonly string[]
+  /** The provider its usage records name its models by, as models.dev names it: a setup on another doesn't match them. */
+  provider: string
 }
 
 /** Where a setup's usage per ticket comes from: the ranges typed, or the records of its measured tickets. */
@@ -193,7 +195,10 @@ export interface AgentSetupsView {
   form?: AgentSetupForm
   adding?: AddSetupForm
   harnesses: readonly HarnessChoice[]
-  /** models.dev's catalogue, by name, for the model picker; empty with none fetched, when only adding by name is offered. */
+  /**
+   * models.dev's catalogue for the model picker, by provider (the harnesses' own first, then the models' makers, then
+   * the rest) then name; empty with none fetched, when only adding by name is offered.
+   */
   catalogue: readonly CatalogueChoice[]
   /** The team's last fetch of prices; none before the first. */
   priceFetch?: PriceFetchShown

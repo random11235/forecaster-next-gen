@@ -46,7 +46,7 @@ export function agentSetupsView(kept: Kept, context: CostContext, opening: Agent
   const usageRecords = storage.usageRecords(teamId)
   const measured = (setup: StoredAgentSetup) => measuredTickets(usageRecords, setup, settings.measuredUsage.tickets)
   const inUse = (setup: StoredAgentSetup) => measuredInUse(setup, measured(setup), settings)
-  const harnesses = Object.entries(HARNESSES).map(([harness, { name, efforts }]) => ({ harness, name, efforts }))
+  const harnesses = Object.entries(HARNESSES).map(([harness, { name, efforts, provider }]) => ({ harness, name, efforts, provider }))
   const addingAgain = again && 'adding' in again ? again.adding : undefined
   const picked = addingAgain || opening.adding ? undefined : (setups.find(({ id }) => id === opening.setup) ?? setups[0])
   const needs = (setup: StoredAgentSetup): SetupNeed[] => needsOf(setup, book.inUse(teamId, setup.model), inUse(setup) !== undefined)

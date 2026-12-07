@@ -1,6 +1,7 @@
 import type { CatalogueChoice, CostWarning, PriceFetchShown, PriceShown, PricesShown } from '../../forecast/costingPort.js'
 import type { CostStorage, ModelPrices, ModelRef, StoredModelPrices, TokenKind } from '../costStorage.js'
 import type { CatalogueModel, PriceSource } from './prices.js'
+import { providerRank } from './harnesses.js'
 import type { CostSettings } from './settings.js'
 import { byKind } from './typed.js'
 
@@ -19,7 +20,7 @@ interface Catalogue {
 }
 
 export interface PriceBook {
-  /** The models the catalogue lists, by name; none until one is fetched. */
+  /** The models the catalogue lists, in the picker's order (`providerRank`, then provider, then name); none until one is fetched. */
   catalogue(): CatalogueChoice[]
   /** Fetches the catalogue for the team, waiting for it; a fetch already under way is waited for instead. */
   fetch(teamId: string): Promise<void>
@@ -128,7 +129,7 @@ export function openPriceBook(storage: CostStorage, source: PriceSource, now: ()
     catalogue: () =>
       (held?.models ?? [])
         .map(({ provider, id, name }) => ({ provider, id, name }))
-        .sort((a, b) => a.name.localeCompare(b.name) || a.provider.localeCompare(b.provider)),
+        .sort((a, b) => providerRank(a.provider) - providerRank(b.provider) || a.provider.localeCompare(b.provider) || a.name.localeCompare(b.name)),
     fetch,
     async fetchForPicker(teamId) {
       if (due(teamId) || (!held && !tried.has(teamId))) await fetch(teamId)

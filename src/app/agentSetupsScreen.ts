@@ -1,6 +1,7 @@
 import type { AddSetupForm, AgentSetupForm, AgentSetupsOpening, AgentSetupsView, CostEdit, SetupNeed, TokenKind } from '../forecast/index.js'
 import { AGENT_SETUPS_PATH, escapeHtml, FETCH_PRICES_PATH, formatDate, htmlPage, type PageHeader } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
+import { FIND_MODEL_SCRIPT } from './lib/findModelScript.js'
 import { FOLLOW_PATH, KIND_NAMES, placeholderOf, priceFetchLine, pricesShown } from './lib/agentSetupsPrices.js'
 import { ADD_SETUP_PATH, READ_RECORDS_PATH, recordsReadLine } from './lib/agentSetupsRecords.js'
 import { USAGE_SOURCE_PATH, usageSourceLines } from './lib/agentSetupsUsage.js'
@@ -108,7 +109,7 @@ export function agentSetupsShown({ form, adding, setups }: AgentSetupsView): Age
 
 /** The Agent setups screen: the team's agent setups and the picked one's form, or, until the EM adds one, its empty state and Add a setup. */
 export function renderAgentSetupsScreen(view: AgentSetupsView): string {
-  const shell = { sidebar: { agentSetups: true }, script: INPUTS_SCRIPT }
+  const shell = { sidebar: { agentSetups: true }, script: INPUTS_SCRIPT + FIND_MODEL_SCRIPT }
   const header = view.setups.length === 0 ? EMPTY_STATE_HEADER : HEADER
   const right = view.form ? setupForm(view.form) : view.adding ? addForm(view.adding, view) : ''
   const main = `    <div class="reads">
@@ -163,7 +164,7 @@ function addForm(adding: AddSetupForm, { harnesses, catalogue }: AgentSetupsView
             <label>Harness <select name="harness" required><option value="">Pick one</option>${harnessOptions}</select></label>
             <label>Effort <select name="effort" required><option value="">Pick one</option>${effortGroups}</select></label>
           </div>
-${modelPicker(catalogue, adding.pick ?? '')}
+${modelPicker(catalogue, harnesses, adding.pick ?? '')}
           <div class="fields">
             ${text('provider', 'Provider', adding.provider, 'anthropic')}
             ${text('model', 'Model id', adding.model, 'claude-opus-5-5')}
