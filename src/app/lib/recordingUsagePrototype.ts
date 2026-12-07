@@ -61,7 +61,7 @@ claude-opus-5-5   input 41,203  output 88,410  cache writes 610,233  cache reads
 const HEADER: PageHeader = {
   context: 'Agent setups',
   heading: 'Recording usage',
-  lede: 'Your Claude Code runs can count what they use on their tickets, so usage per ticket is measured, not guessed.',
+  lede: 'Your Claude Code runs can count what they use on their tickets, so usage per ticket is measured, not guessed. Only Claude Code is supported for now: other harnesses can’t record yet.',
 }
 
 const href = (variant: Variant, state: State): string => `?variant=${variant}&state=${state}`
