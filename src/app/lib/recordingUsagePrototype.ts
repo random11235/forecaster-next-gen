@@ -78,14 +78,14 @@ const FLOW = `<figure class="diagram">
           ${arrow(190, 150, 280, 150, 'hook')}
           ${box(280, 20, 170, 60, ['Outbox', 'on that computer'])}
           ${box(280, 120, 170, 60, ['Outbox', 'on that computer'])}
-          ${arrow(450, 50, 580, 135)}<text x="515" y="104" text-anchor="middle" class="lbl">recording token</text>
+          ${arrow(450, 50, 580, 135)}<text x="515" y="104" text-anchor="middle" class="lbl">gh or recording token</text>
           ${arrow(450, 150, 580, 150)}
           ${arrow(190, 250, 580, 165)}<text x="330" y="274" text-anchor="middle" class="lbl">job’s GITHUB_TOKEN</text>
           ${box(580, 110, 170, 80, ['Ticket #214', 'usage comments'], true)}
           ${arrow(750, 150, 790, 150)}
           ${box(790, 110, 170, 80, ['Every copy', 'of Forecaster', 'counts them'])}
         </svg>
-        <p class="note">Turn it on on each computer you use. The app can’t reach a teammate’s, so each of them does the same.</p>
+        <p class="note">The <b>hook</b> saves each session’s usage to the outbox, with no network. Forecaster then posts it with <code>gh</code> if it’s signed in, or else with a <b>recording token</b>: one you make that can only add comments, asked for only when it’s needed. Turn it on on each computer you use. The app can’t reach a teammate’s, so each of them does the same.</p>
       </figure>`
 
 const BRANCHES = `<figure class="diagram">
@@ -162,7 +162,7 @@ function variantA(state: State): string {
   if (state === 'off') {
     top = `<p class="status"><span class="dot off"></span> Recording is off on this computer.</p>
         <div class="actions start"><a class="button" href="${href('A', 'on')}">Record my Claude Code runs</a></div>
-        <p>Adds the lines below to <code>~/.claude/settings.json</code>. It keeps everything else in the file, and backs it up first.</p>
+        <p>Adds the lines below to <code>~/.claude/settings.json</code>: a <b>hook</b>, which Claude Code runs whenever a session ends. It keeps everything else in the file, and backs it up first.</p>
         ${code(SNIPPET)}
         <p>It also records the <b>${PAST.sessions} past sessions</b> Claude Code still keeps for ${REPO}, on ${PAST.tickets} tickets, back to ${PAST.oldest}.</p>`
   } else if (state === 'edited' || state === 'invalid') {
