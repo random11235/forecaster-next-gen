@@ -163,7 +163,7 @@ function addForm(adding: AddSetupForm, { harnesses, catalogue }: AgentSetupsView
             <label>Harness <select name="harness" required><option value="">Pick one</option>${harnessOptions}</select></label>
             <label>Effort <select name="effort" required><option value="">Pick one</option>${effortGroups}</select></label>
           </div>
-${modelPicker(catalogue, harnesses, adding.pick ?? '')}
+${modelPicker(catalogue, adding.pick ?? '')}
           <div class="fields">
             ${text('provider', 'Provider', adding.provider, 'anthropic')}
             ${text('model', 'Model id', adding.model, 'claude-opus-5-5')}

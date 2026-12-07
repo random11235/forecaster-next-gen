@@ -211,14 +211,6 @@ describe('prices following models.dev', () => {
     expect(all(add, 'input[name=provider], input[name=model]').map((field) => field.hasAttribute('required'))).toEqual([false, false])
   })
 
-  test('Add a setup says which provider each harness records its models by, as a setup must name its model to match its records (#475)', () => {
-    const add = byRole(render(renderAgentSetupsScreen({ ...NO_SETUPS, catalogue: CATALOGUE })), 'region', { name: 'Add a setup' })
-
-    expect(text(add)).toContain(
-      'Listed first, the models as the harnesses’ usage records name them: Claude Code’s under anthropic, Codex’s under openai. A setup matches its records only on the same provider and id.',
-    )
-  })
-
   test('Add a setup offers a box to find a model in the picker, which its script shows', () => {
     const add = byRole(render(renderAgentSetupsScreen({ ...NO_SETUPS, catalogue: CATALOGUE })), 'region', { name: 'Add a setup' })
     const find = one(add, 'input[type=search]')
