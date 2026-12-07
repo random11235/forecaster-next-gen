@@ -162,7 +162,7 @@ function variantA(state: State): string {
   if (state === 'off') {
     top = `<p class="status"><span class="dot off"></span> Recording is off on this computer.</p>
         <div class="actions start"><a class="button" href="${href('A', 'on')}">Record my Claude Code runs</a></div>
-        <p><b>Record my Claude Code runs</b> adds the lines below to <code>~/.claude/settings.json</code>. It keeps everything else in the file, and backs it up first.</p>
+        <p>Adds the lines below to <code>~/.claude/settings.json</code>. It keeps everything else in the file, and backs it up first.</p>
         ${code(SNIPPET)}
         <p>It also records the <b>${PAST.sessions} past sessions</b> Claude Code still keeps for ${REPO}, on ${PAST.tickets} tickets, back to ${PAST.oldest}.</p>`
   } else if (state === 'edited' || state === 'invalid') {
