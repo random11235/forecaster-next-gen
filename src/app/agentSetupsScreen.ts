@@ -1,13 +1,12 @@
 import type { AddSetupForm, AgentSetupForm, AgentSetupsOpening, AgentSetupsView, CostEdit, SetupNeed, TokenKind } from '../forecast/index.js'
 import { AGENT_SETUPS_PATH, escapeHtml, FETCH_PRICES_PATH, formatDate, htmlPage, type PageHeader } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
-import { FIND_MODEL_SCRIPT } from './lib/findModelScript.js'
 import { FOLLOW_PATH, KIND_NAMES, placeholderOf, priceFetchLine, pricesShown } from './lib/agentSetupsPrices.js'
 import { ADD_SETUP_PATH, READ_RECORDS_PATH, recordsReadLine } from './lib/agentSetupsRecords.js'
 import { USAGE_SOURCE_PATH, usageSourceLines } from './lib/agentSetupsUsage.js'
 
 import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
-import { modelPicker, option } from './lib/modelPicker.js'
+import { MODEL_PICKER_SCRIPT, MODEL_PICKER_STYLE, modelPicker, option } from './lib/modelPicker.js'
 import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
 
 // the forecast's Warnings lines about prices, and the Recording usage page: through this file, so a build without
@@ -109,7 +108,7 @@ export function agentSetupsShown({ form, adding, setups }: AgentSetupsView): Age
 
 /** The Agent setups screen: the team's agent setups and the picked one's form, or, until the EM adds one, its empty state and Add a setup. */
 export function renderAgentSetupsScreen(view: AgentSetupsView): string {
-  const shell = { sidebar: { agentSetups: true }, script: INPUTS_SCRIPT + FIND_MODEL_SCRIPT }
+  const shell = { sidebar: { agentSetups: true }, script: INPUTS_SCRIPT + MODEL_PICKER_SCRIPT }
   const header = view.setups.length === 0 ? EMPTY_STATE_HEADER : HEADER
   const right = view.form ? setupForm(view.form) : view.adding ? addForm(view.adding, view) : ''
   const main = `    <div class="reads">
@@ -121,7 +120,7 @@ ${setupList(view)}
 ${right}
       </div>
     </div>
-    <style>${STYLE}</style>`
+    <style>${STYLE}${MODEL_PICKER_STYLE}</style>`
   return htmlPage(AGENT_SETUPS_PATH, header, main, shell)
 }
 
@@ -315,7 +314,6 @@ const STYLE = `
     .setup-model dt { color: var(--muted); }
     .setup-model dd { margin: 0; }
     table.usage input[type=number] { width: 110px; }
-    .find-model input { font-size: 15px; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; padding: 6px 0; }
     .setup-list .costed { align-self: flex-start; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--good); color: var(--good); }
     .price-fetch { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; font-size: 13px; color: var(--muted); }
     .price-fetch p { margin: 0; }

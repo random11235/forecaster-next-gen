@@ -8,6 +8,8 @@ export interface CatalogueModel {
   id: string
   name: string
   prices: Record<TokenKind, number | undefined>
+  /** The day it was released, `YYYY-MM-DD`, as models.dev lists it; none where it lists no date. */
+  releasedOn?: string
 }
 
 /** What a read of the price source came to: the models it lists, or why it couldn't be read. */

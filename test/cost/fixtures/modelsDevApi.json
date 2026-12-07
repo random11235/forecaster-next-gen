@@ -11,7 +11,8 @@
           "output": 25,
           "cache_read": 0.5,
           "cache_write": 6.25
-        }
+        },
+        "release_date": "2026-09-22"
       },
       "claude-haiku-5-5": {
         "id": "claude-haiku-5-5",
@@ -19,7 +20,8 @@
         "cost": {
           "input": 1,
           "output": 5
-        }
+        },
+        "release_date": "2026-10-07"
       }
     }
   },
@@ -35,7 +37,8 @@
           "output": 10,
           "cache_read": 0.125,
           "cache_write": -1
-        }
+        },
+        "release_date": "autumn"
       },
       "no-name": {
         "id": "no-name"

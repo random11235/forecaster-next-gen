@@ -9,6 +9,9 @@ export const HARNESSES: Record<Harness, { name: string; efforts: readonly Effort
   codex: { name: 'Codex', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh'], provider: 'openai' },
 }
 
+/** The providers the harnesses' records name their models by, in the harnesses' order. */
+const HARNESS_PROVIDERS: readonly string[] = Object.values(HARNESSES).map((harness) => harness.provider)
+
 /**
  * The providers on models.dev that make the models they serve, as against the resellers and gateways listing the same
  * models (kilo, openrouter, vercel and the rest): the picker lists them after the harnesses' own and before the rest.
@@ -20,9 +23,9 @@ const MAKERS: readonly string[] = ['alibaba', 'anthropic', 'cohere', 'deepseek',
  * order, as a setup must name its model as they do for its records to match; then the models' makers; then the rest.
  */
 export function providerRank(provider: string): number {
-  const harnesses = Object.values(HARNESSES).map((harness) => harness.provider)
-  if (harnesses.includes(provider)) return harnesses.indexOf(provider)
-  return harnesses.length + (MAKERS.includes(provider) ? 0 : 1)
+  const harness = HARNESS_PROVIDERS.indexOf(provider)
+  if (harness >= 0) return harness
+  return HARNESS_PROVIDERS.length + (MAKERS.includes(provider) ? 0 : 1)
 }
 
 export const isHarness = (value: string): value is Harness => Object.hasOwn(HARNESSES, value)

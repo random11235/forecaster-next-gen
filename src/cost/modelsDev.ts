@@ -27,14 +27,21 @@ export function modelsDevPrices(fetch: typeof globalThis.fetch): PriceSource {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The models `body` lists, by provider; a model with no id or name is left out, and a price that isn't a number 0 or more is missing. */
+/** A day as models.dev writes a release date. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * The models `body` lists, by provider; a model with no id or name is left out, a price that isn't a number 0 or more
+ * is missing, and so is a release date that isn't a day.
+ */
 function catalogueOf(body: unknown): CatalogueRead {
   if (!isRecord(body)) return { ok: false, reason: 'models.dev answered with no catalogue' }
   const models = Object.entries(body).flatMap(([provider, listed]) => {
     const providerModels = isRecord(listed) && isRecord(listed.models) ? Object.values(listed.models) : []
     return providerModels.flatMap((model): CatalogueModel[] => {
       if (!isRecord(model) || typeof model.id !== 'string' || typeof model.name !== 'string') return []
-      return [{ provider, id: model.id, name: model.name, prices: pricesOf(model.cost) }]
+      const releasedOn = typeof model.release_date === 'string' && DAY.test(model.release_date) ? model.release_date : undefined
+      return [{ provider, id: model.id, name: model.name, prices: pricesOf(model.cost), ...(releasedOn && { releasedOn }) }]
     })
   })
   return { ok: true, models }
