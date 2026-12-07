@@ -58,6 +58,46 @@ const RECORD_EXAMPLE = `<!-- forecaster:usage-record v1 -->
 run: 3b8f…/a91c…   harness: claude-code 2.1.337   effort: high
 claude-opus-5-5   input 41,203  output 88,410  cache writes 610,233  cache reads 9,882,112`
 
+// Diagrams for variant A, in place of the intent's words.
+function box(x: number, y: number, w: number, h: number, lines: string[], strong = false): string {
+  const t = lines.map((l, i) => `<text x="${x + w / 2}" y="${y + h / 2 + (i - (lines.length - 1) / 2) * 17 + 5}" text-anchor="middle"${i === 0 ? ' font-weight="600"' : ''}>${l}</text>`).join('')
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${strong ? 'var(--ink)' : 'var(--page)'}" stroke="var(--border)"/>${strong ? t.replaceAll('<text ', '<text fill="var(--page)" ') : t}`
+}
+function arrow(x1: number, y1: number, x2: number, y2: number, label = ''): string {
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2
+  return `<path d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" fill="none" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ah)"/>${label ? `<text x="${mx}" y="${my - 8}" text-anchor="middle" class="lbl">${label}</text>` : ''}`
+}
+const FLOW = `<figure class="diagram">
+        <figcaption><b>Every Claude Code run on your team’s tickets is measured, wherever it runs.</b></figcaption>
+        <svg viewBox="0 0 960 300" width="100%" role="img" aria-label="Each computer and CI post usage to the ticket; every copy of Forecaster counts it">
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+          ${box(0, 20, 190, 60, ['Your computer', 'Claude Code session ends'])}
+          ${box(0, 120, 190, 60, ['A teammate’s computer', 'Claude Code session ends'])}
+          ${box(0, 220, 190, 60, ['CI runner', 'agent’s step finishes'])}
+          ${arrow(190, 50, 280, 50, 'hook')}
+          ${arrow(190, 150, 280, 150, 'hook')}
+          ${box(280, 20, 170, 60, ['Outbox', 'on that computer'])}
+          ${box(280, 120, 170, 60, ['Outbox', 'on that computer'])}
+          ${arrow(450, 50, 580, 135)}<text x="515" y="104" text-anchor="middle" class="lbl">recording token</text>
+          ${arrow(450, 150, 580, 150)}
+          ${arrow(190, 250, 580, 165)}<text x="330" y="274" text-anchor="middle" class="lbl">job’s GITHUB_TOKEN</text>
+          ${box(580, 110, 170, 80, ['Ticket #214', 'usage comments'], true)}
+          ${arrow(750, 150, 790, 150)}
+          ${box(790, 110, 170, 80, ['Every copy', 'of Forecaster', 'counts them'])}
+        </svg>
+        <p class="note">Turn it on on each computer you use. The app can’t reach a teammate’s, so each of them does the same.</p>
+      </figure>`
+
+const BRANCHES = `<figure class="diagram">
+        <figcaption><b>Only work on a ticket counts</b>, because tickets are what gets forecast. The branch names the ticket.</figcaption>
+        <div class="branches">
+          <code>agent/214-fix-login</code><span class="arr">→</span><span class="good">#214</span>
+          <code>214-fix-login</code><span class="arr">→</span><span class="good">#214</span>
+          <code>feature/SHOP-123-login</code><span class="arr">→</span><span class="good">SHOP-123</span>
+          <code>main</code><span class="arr">→</span><span class="muted">not recorded: no ticket</span>
+        </div>
+      </figure>`
+
 const INTENT = `<div class="intent">
         <p><b>The aim is to measure every Claude Code run on your team’s tickets, wherever it runs.</b> Forecasts are only as good as the usage they learn from, so a run nobody records is usage the forecast can’t see.</p>
         <p><b>Everyone records their own runs.</b> The app can’t reach a teammate’s computer, so each person turns recording on on every computer they use, and CI gets the step below. Records go onto the tickets themselves, not into this app, so every teammate’s copy of the app sees the whole team’s usage.</p>
@@ -87,7 +127,9 @@ function skippedLine(): string {
 
 function tokenForm(): string {
   return `<form class="token" onsubmit="event.preventDefault(); const p = new URLSearchParams(location.search); p.set('state', 'on'); location.search = p">
-          <p>Sign in to <code>gh</code> on this computer and it’s used, with no token to make. Or paste a fine-grained token with <b>Issues: read and write</b> on <code>${REPO}</code> and nothing else. It’s kept in the keychain and only adds usage comments; your connection stays read-only.</p>
+          <p><b>Why posting:</b> records wait in this computer’s outbox until they’re posted to their tickets. Only then do your teammates’ copies of the app count them.</p>
+          <p><b>Why a separate token:</b> your ticket connection is read-only, so Forecaster never writes to your tracker with it. Posting gets its own <b>recording token</b>, which can do one thing: add a usage comment to a ticket.</p>
+          <p><b>Which token:</b> if <code>gh</code> is signed in on this computer, it’s used and you make nothing. Otherwise make a fine-grained token on GitHub with access to <code>${REPO}</code> only and one permission, <b>Issues: read and write</b>. It’s kept in this computer’s keychain.</p>
           <label>Recording token <input type="password" placeholder="github_pat_…" size="40"></label>
           <div class="actions"><button type="submit">Save token</button> <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make one on GitHub</a></div>
         </form>`
@@ -133,7 +175,8 @@ function variantA(state: State): string {
         <div class="actions"><a class="button secondary" href="${href('A', 'off')}">Stop recording</a></div>`
   }
   const posting = state === 'waiting-token' ? `<section class="proto"><h2>Posting</h2>${tokenForm()}</section>` : ''
-  return `<section class="proto">${top}${state === 'edited' || state === 'invalid' ? '' : INTENT}</section>
+  return `<section class="proto">${top}</section>
+    ${state === 'edited' || state === 'invalid' ? '' : `<section class="proto">${FLOW}${BRANCHES}</section>`}
     ${posting}
     <section class="proto"><h2>In CI</h2><p>Paste this after your agent’s step in GitHub Actions. It needs <code>issues: write</code> on the job’s token, and never fails the build.</p>${copyable('ci', CI_STEP)}</section>
     <section class="proto">${otherWays}${howItWorks}</section>`
@@ -156,12 +199,12 @@ function variantB(state: State, confirming: boolean): string {
   else one = `<p>Each Claude Code session you end on a ticket’s branch is counted on that ticket.</p><div class="actions"><a class="button" href="${href('B', 'off')}&confirm=1">Record my Claude Code runs</a></div>`
   const postDone = state === 'on' || state === 'waiting-offline'
   const two = !on
-    ? `<p class="note">Once recording is on: records are posted with <code>gh</code> if it’s signed in, or a token that can only add comments.</p>`
+    ? `<p>Records are posted to their tickets so your teammates’ copies of the app count them too.</p><p class="note">Your ticket connection is read-only, so posting uses <code>gh</code> if it’s signed in, or a recording token that can only add comments.</p>`
     : state === 'waiting-token'
       ? `<p><b class="risk">6 records waiting.</b> ${waitingWhy(state)}</p>${tokenForm()}`
       : state === 'waiting-offline'
         ? `<p>Posting with <code>gh</code>, signed in as <code>ralph</code>. <b class="risk">6 records waiting.</b> ${waitingWhy(state)}</p>`
-        : `<p>Posting with <code>gh</code>, signed in as <code>ralph</code>. 31 records this week, all posted.</p>`
+        : `<p>Posting with <code>gh</code>, signed in as <code>ralph</code>, so your teammates’ copies of the app count these runs. 31 records this week, all posted.</p>`
   return `<ol class="steps">
       <li>${tick(on, state === 'edited' || state === 'invalid')}<div><h2>Record on this computer</h2>${one}${INTENT}</div></li>
       <li>${tick(postDone, state === 'waiting-token')}<div><h2>Post to your tickets</h2>${two}</div></li>
@@ -278,6 +321,14 @@ const STYLE = `
   table.ledger { width: 100%; border-collapse: collapse; } table.ledger th, table.ledger td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--hairline); }
   dialog { border: 1px solid var(--border); border-radius: 10px; padding: 24px; max-width: 620px; } dialog > * + * { margin-top: 12px; }
   .actions.start { justify-content: flex-start; }
+  .diagram { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  .diagram figcaption { font-size: 14px; }
+  .diagram svg { max-width: 960px; font-size: 13px; fill: var(--ink); }
+  .diagram svg .lbl { font-size: 12px; fill: var(--muted); }
+  .branches { display: grid; grid-template-columns: max-content max-content max-content; gap: 6px 14px; align-items: center; font-size: 13px; }
+  .branches .arr { color: var(--muted); }
+  .branches .good { color: var(--good); font-weight: 600; }
+  .branches .muted { color: var(--muted); }
   .intent { display: flex; flex-direction: column; gap: 6px; max-width: 760px; font-size: 13px; color: var(--text-2); }
   .intent p { margin: 0; line-height: 1.5; }
   .proto-switcher { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-radius: 999px; background: #111; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.3); font-size: 13px; z-index: 10; }
