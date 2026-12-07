@@ -28,7 +28,7 @@ A comment that mentions `@claude`, on an issue, a PR's Conversation tab or a lin
 
 ## Revising a PR
 
-Not built yet: the factory doesn't act on a review of its PR. The proposed revise path, which builds again on the PR's own branch from its reviews, is specced in [`factory-revise.md`](factory-revise.md) (#477).
+Not built yet: the factory answers a review's `@claude` questions but builds nothing on a review of its PR. The proposed revise path, which builds again on the PR's own branch from its reviews, is specced in [`factory-revise.md`](factory-revise.md) (#477).
 
 ## Triage
 
