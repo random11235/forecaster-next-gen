@@ -81,6 +81,18 @@ describe('with a costed setup', () => {
     expect(text(section)).toContain('$2.10 a ticket, typically; $1.20–$3.40')
   })
 
+  test('hovering a token kind in the split legend says what that kind of token is', async () => {
+    const { page } = await costedForecast(COSTED)
+    const titles = all(one(page, '.split-legend'), 'li').map((item) => item.getAttribute('title'))
+
+    expect(titles).toEqual([
+      'Input: tokens the model reads afresh, such as the prompt, files and tool results',
+      'Output: tokens the model writes, its replies, tool calls and thinking',
+      'Cache write: input tokens stored in the prompt cache for later calls to reuse, billed above input',
+      'Cache read: input tokens reused from the prompt cache, billed well below input',
+    ])
+  })
+
   test('measured usage says how many tickets its cost per ticket is measured from', async () => {
     const { page } = await costedForecast({ ...COSTED, measured: { tickets: 12 } } as CostShown)
 

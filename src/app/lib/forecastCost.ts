@@ -1,4 +1,4 @@
-import type { CostAtPercent, CostShown, MeteredBreakdown, OtherSetupCost, SetupNeed, SubscriptionBreakdown } from '../../forecast/index.js'
+import type { CostAtPercent, CostShown, MeteredBreakdown, OtherSetupCost, SetupNeed, SubscriptionBreakdown, TokenKind } from '../../forecast/index.js'
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate } from '../html.js'
 
 // The cost on the Milestone forecast screen (spec #451, variant B): the costed setup's bill beside each date, its
@@ -126,18 +126,32 @@ function renderMeteredSpent({ spent, others }: Costed & MeteredBreakdown): strin
 /** Each kind's shade in the split, by its place in it: the screen's bar colours, darkest last. */
 const SHADES = ['var(--bar-light)', 'var(--bar)', 'var(--faint)', 'var(--link)']
 
-/** The split by token kind: a bar whose every segment is named, and a legend naming each kind with its share, so colour never carries it alone. */
+/** What each kind of token is, shown on hovering it in the split, so its name needs no knowledge of how models bill. */
+const KIND_MEANINGS: Record<TokenKind, string> = {
+  input: 'tokens the model reads afresh, such as the prompt, files and tool results',
+  output: 'tokens the model writes, its replies, tool calls and thinking',
+  cacheWrite: 'input tokens stored in the prompt cache for later calls to reuse, billed above input',
+  cacheRead: 'input tokens reused from the prompt cache, billed well below input',
+}
+
+/**
+ * The split by token kind: a bar whose every segment is named, and a legend naming each kind with its share, so colour
+ * never carries it alone. Hovering a kind, in the bar or the legend, says what it is.
+ */
 function renderSplit({ split }: MeteredBreakdown): string {
   const percent = (share: number): number => Math.round(share * 100)
   const segments = split
-    .map(({ name, share }, at) =>
+    .map(({ kind, name, share }, at) =>
       share === 0
         ? ''
-        : `<span class="segment" style="width: ${(share * 100).toFixed(2)}%; background: ${SHADES[at]}" title="${name}: ${percent(share)}%" aria-label="${name}: ${percent(share)}%"></span>`,
+        : `<span class="segment" style="width: ${(share * 100).toFixed(2)}%; background: ${SHADES[at]}" title="${name}: ${percent(share)}%, ${KIND_MEANINGS[kind]}" aria-label="${name}: ${percent(share)}%"></span>`,
     )
     .join('')
   const legend = split
-    .map(({ name, share }, at) => `<li><span class="swatch" style="background: ${SHADES[at]}"></span>${name} ${percent(share)}%</li>`)
+    .map(
+      ({ kind, name, share }, at) =>
+        `<li title="${name}: ${KIND_MEANINGS[kind]}"><span class="swatch" style="background: ${SHADES[at]}"></span><span class="kind">${name}</span> ${percent(share)}%</li>`,
+    )
     .join('')
   return `        <div class="split" role="img" aria-label="Cost by token kind: ${split.map(({ name, share }) => `${name} ${percent(share)}%`).join(', ')}">${segments}</div>
         <ul class="split-legend">${legend}</ul>`
@@ -153,5 +167,7 @@ const STYLE = `
     .agent-setup .others { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
     .agent-setup .others li { display: flex; justify-content: space-between; gap: 8px; }
     .agent-setup .others .difference { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .agent-setup .split-legend li { cursor: help; }
+    .agent-setup .split-legend .kind { text-decoration: underline dotted; text-underline-offset: 2px; }
     .agent-setup .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
 `
