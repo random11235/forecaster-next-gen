@@ -88,7 +88,7 @@ describe('with a costed setup', () => {
     expect(titles).toEqual([
       'Input: tokens the model reads afresh, such as the prompt, files and tool results',
       'Output: tokens the model writes, its replies, tool calls and thinking',
-      'Cache write: input tokens stored in the prompt cache for later calls to reuse, billed above input',
+      'Cache write: input tokens stored in the prompt cache for later calls to reuse, usually billed above input',
       'Cache read: input tokens reused from the prompt cache, billed well below input',
     ])
   })

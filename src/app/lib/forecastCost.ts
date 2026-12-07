@@ -130,7 +130,7 @@ const SHADES = ['var(--bar-light)', 'var(--bar)', 'var(--faint)', 'var(--link)']
 const KIND_MEANINGS: Record<TokenKind, string> = {
   input: 'tokens the model reads afresh, such as the prompt, files and tool results',
   output: 'tokens the model writes, its replies, tool calls and thinking',
-  cacheWrite: 'input tokens stored in the prompt cache for later calls to reuse, billed above input',
+  cacheWrite: 'input tokens stored in the prompt cache for later calls to reuse, usually billed above input',
   cacheRead: 'input tokens reused from the prompt cache, billed well below input',
 }
 
@@ -144,7 +144,7 @@ function renderSplit({ split }: MeteredBreakdown): string {
     .map(({ kind, name, share }, at) =>
       share === 0
         ? ''
-        : `<span class="segment" style="width: ${(share * 100).toFixed(2)}%; background: ${SHADES[at]}" title="${name}: ${percent(share)}%, ${KIND_MEANINGS[kind]}" aria-label="${name}: ${percent(share)}%"></span>`,
+        : `<span class="segment" style="width: ${(share * 100).toFixed(2)}%; background: ${SHADES[at]}" title="${name}, ${percent(share)}%: ${KIND_MEANINGS[kind]}" aria-label="${name}: ${percent(share)}%"></span>`,
     )
     .join('')
   const legend = split
