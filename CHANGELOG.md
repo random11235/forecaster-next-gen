@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 3.1.0 (2026-12-07)
+
+- Add a setup's model picker lists the harnesses' own providers first, then the models' makers, then resellers, and has a box to find a model (#475, PR #485)
+
 ## 3.0.0 (2026-12-06)
 
 - An Agent setups screen in the sidebar, empty for now, where costing will live; launch with `FORECASTER_COST=off`, or build the web page with `npm run build:web -- --no-cost`, to leave cost out (#453, PR #469)
