@@ -25,7 +25,7 @@ export function modelPicker(catalogue: readonly CatalogueChoice[], harnesses: re
     .join('')
   const recordedAs = harnesses.map(({ name, provider }) => `${escapeHtml(name)}’s under ${escapeHtml(provider)}`).join(', ')
   return `          <div class="fields">
-            <label class="find-model" hidden>Find a model <input type="search" placeholder="opus, gpt, anthropic…"></label>
+            <label class="find-model" hidden>Find a model <input type="search" placeholder="opus, gpt, anthropic…" autocomplete="off" spellcheck="false"></label>
             <label>Model <select name="pick"><option value="">Pick one, or add one by name below</option>${modelGroups}</select></label>
           </div>
           <p class="hint">Listed first, the models as the harnesses’ usage records name them: ${recordedAs}. A setup matches its records only on the same provider and id.</p>

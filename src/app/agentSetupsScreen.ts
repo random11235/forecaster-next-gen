@@ -315,6 +315,7 @@ const STYLE = `
     .setup-model dt { color: var(--muted); }
     .setup-model dd { margin: 0; }
     table.usage input[type=number] { width: 110px; }
+    .find-model input { font-size: 15px; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; padding: 6px 0; }
     .setup-list .costed { align-self: flex-start; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--good); color: var(--good); }
     .price-fetch { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; font-size: 13px; color: var(--muted); }
     .price-fetch p { margin: 0; }
