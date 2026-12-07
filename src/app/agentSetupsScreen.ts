@@ -6,6 +6,7 @@ import { ADD_SETUP_PATH, READ_RECORDS_PATH, recordsReadLine } from './lib/agentS
 import { USAGE_SOURCE_PATH, usageSourceLines } from './lib/agentSetupsUsage.js'
 
 import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
+import { modelPicker, option } from './lib/modelPicker.js'
 import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
 
 // the forecast's Warnings lines about prices, and the Recording usage page: through this file, so a build without
@@ -141,8 +142,6 @@ function setupList({ setups }: AgentSetupsView): string {
 const numbered = (sections: Section[]): string => sections.map((section, index) => section(index + 1)).join('\n')
 
 function addForm(adding: AddSetupForm, { harnesses, catalogue }: AgentSetupsView): string {
-  const option = (value: string, label: string, chosen: string): string =>
-    `<option value="${escapeHtml(value)}"${value === chosen ? ' selected' : ''}>${escapeHtml(label)}</option>`
   const harnessOptions = harnesses.map(({ harness, name }) => option(harness, name, adding.harness)).join('')
   // each harness's own levels, grouped by it: one the harness hasn't is refused
   const effortGroups = harnesses
@@ -154,23 +153,6 @@ function addForm(adding: AddSetupForm, { harnesses, catalogue }: AgentSetupsView
   const byName = catalogue.length === 0
   const text = (name: string, label: string, value: string, placeholder: string): string =>
     `<label>${label} <input type="text" name="${name}" value="${escapeHtml(value)}" placeholder="${placeholder}"${byName ? ' required' : ''}></label>`
-  const providers = [...new Set(catalogue.map(({ provider }) => provider))]
-  const modelGroups = providers
-    .map(
-      (provider) =>
-        `<optgroup label="${escapeHtml(provider)}">${catalogue
-          .filter((model) => model.provider === provider)
-          .map(({ id, name }) => option(`${provider}/${id}`, `${name} · ${provider} · ${id}`, adding.pick ?? ''))
-          .join('')}</optgroup>`,
-    )
-    .join('')
-  // with no catalogue, adding by name is all that's offered
-  const picker = byName
-    ? `          <p class="hint">models.dev’s catalogue isn’t fetched, so type the model’s provider and id.</p>`
-    : `          <div class="fields">
-            <label>Model <select name="pick"><option value="">Pick one, or add one by name below</option>${modelGroups}</select></label>
-          </div>
-          <p class="hint">A model models.dev doesn’t list: add it by its provider and id, and type its prices.</p>`
   return numbered([
     inputSection(
       'Add a setup',
@@ -181,7 +163,7 @@ function addForm(adding: AddSetupForm, { harnesses, catalogue }: AgentSetupsView
             <label>Harness <select name="harness" required><option value="">Pick one</option>${harnessOptions}</select></label>
             <label>Effort <select name="effort" required><option value="">Pick one</option>${effortGroups}</select></label>
           </div>
-${picker}
+${modelPicker(catalogue, adding.pick ?? '')}
           <div class="fields">
             ${text('provider', 'Provider', adding.provider, 'anthropic')}
             ${text('model', 'Model id', adding.model, 'claude-opus-5-5')}
