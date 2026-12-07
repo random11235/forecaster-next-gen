@@ -8,8 +8,8 @@ import { all, allByRole, around, byRole, one, postsTo, render, text } from '../d
 const values = (scope: Element, selector: string): (string | null)[] => all(scope, selector).map((field) => field.getAttribute('value'))
 
 const HARNESSES = [
-  { harness: 'claudeCode', name: 'Claude Code', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
-  { harness: 'codex', name: 'Codex', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh'] },
+  { harness: 'claudeCode', name: 'Claude Code', efforts: ['low', 'medium', 'high', 'xhigh', 'max'], provider: 'anthropic' },
+  { harness: 'codex', name: 'Codex', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh'], provider: 'openai' },
 ]
 const BLANK = { low: '', high: '' }
 const fetched = (dollars: number) => ({ dollars, source: 'modelsDev', fetched: dollars, readsDifferently: false, stale: false }) as const
@@ -196,17 +196,28 @@ describe('prices following models.dev', () => {
     { provider: 'anthropic', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
     { provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
     { provider: 'openai', id: 'gpt-6', name: 'GPT-6' },
+    { provider: 'kilo', id: 'anthropic/claude-opus-5-5', name: 'Claude Opus 5.5' },
   ]
 
-  test('Add a setup’s model picker lists the catalogue by name, provider and id, by provider, with adding by name beside it', () => {
+  test('Add a setup’s model picker lists the catalogue by name, provider and id, by provider in its order, with adding by name beside it', () => {
     const add = byRole(render(renderAgentSetupsScreen({ ...NO_SETUPS, catalogue: CATALOGUE })), 'region', { name: 'Add a setup' })
 
     expect(all(add, 'select[name=pick] optgroup').map((group) => [group.getAttribute('label'), all(group, 'option').map(text)])).toEqual([
       ['anthropic', ['Claude Haiku 5.5 · anthropic · claude-haiku-5-5', 'Claude Opus 5.5 · anthropic · claude-opus-5-5']],
       ['openai', ['GPT-6 · openai · gpt-6']],
+      ['kilo', ['Claude Opus 5.5 · kilo · anthropic/claude-opus-5-5']],
     ])
     expect(all(add, 'option[value="anthropic/claude-opus-5-5"]')).toHaveLength(1)
     expect(all(add, 'input[name=provider], input[name=model]').map((field) => field.hasAttribute('required'))).toEqual([false, false])
+  })
+
+  test('Add a setup offers a box to find a model in the picker, which its script shows', () => {
+    const add = byRole(render(renderAgentSetupsScreen({ ...NO_SETUPS, catalogue: CATALOGUE })), 'region', { name: 'Add a setup' })
+    const find = one(add, 'input[type=search]')
+
+    expect(text(around(find, 'label'))).toBe('Find a model')
+    expect(find.hasAttribute('name')).toBe(false)
+    expect(around(find, 'label').hasAttribute('hidden')).toBe(true)
   })
 
   test('with no catalogue, only adding by name is offered', () => {

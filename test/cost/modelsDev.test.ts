@@ -13,7 +13,7 @@ function answering(body: string, status = 200) {
 }
 
 describe("models.dev's prices", () => {
-  test('reads api.json: each provider’s models, priced per million tokens, a price it lists none for, or below 0, missing', async () => {
+  test('reads api.json: each provider’s models, priced per million tokens, a price it lists none for, or below 0, missing, and the day each was released, if a date', async () => {
     const { asked, fetch } = answering(API_JSON)
 
     const read = await modelsDevPrices(fetch).read()
@@ -22,12 +22,19 @@ describe("models.dev's prices", () => {
     expect(read).toEqual({
       ok: true,
       models: [
-        { provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5', prices: { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 } },
+        {
+          provider: 'anthropic',
+          id: 'claude-opus-5-5',
+          name: 'Claude Opus 5.5',
+          prices: { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
+          releasedOn: '2026-09-22',
+        },
         {
           provider: 'anthropic',
           id: 'claude-haiku-5-5',
           name: 'Claude Haiku 5.5',
           prices: { input: 1, output: 5, cacheWrite: undefined, cacheRead: undefined },
+          releasedOn: '2026-10-07',
         },
         { provider: 'openai', id: 'gpt-6', name: 'GPT-6', prices: { input: 1.25, output: 10, cacheWrite: undefined, cacheRead: 0.125 } },
         { provider: 'openai', id: 'preview', name: 'Preview', prices: { input: undefined, output: undefined, cacheWrite: undefined, cacheRead: undefined } },

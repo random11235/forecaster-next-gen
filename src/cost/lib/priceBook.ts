@@ -1,6 +1,7 @@
 import type { CatalogueChoice, CostWarning, PriceFetchShown, PriceShown, PricesShown } from '../../forecast/costingPort.js'
 import type { CostStorage, ModelPrices, ModelRef, StoredModelPrices, TokenKind } from '../costStorage.js'
 import type { CatalogueModel, PriceSource } from './prices.js'
+import { providerRank } from './harnesses.js'
 import type { CostSettings } from './settings.js'
 import { byKind } from './typed.js'
 
@@ -19,7 +20,7 @@ interface Catalogue {
 }
 
 export interface PriceBook {
-  /** The models the catalogue lists, by name; none until one is fetched. */
+  /** The models the catalogue lists, in the picker's order (`pickerOrder`); none until one is fetched. */
   catalogue(): CatalogueChoice[]
   /** Fetches the catalogue for the team, waiting for it; a fetch already under way is waited for instead. */
   fetch(teamId: string): Promise<void>
@@ -42,6 +43,16 @@ export interface PriceBook {
   /** What the forecast warns of about the prices of `models`: stale, no longer listed, and a failed fetch while any is stale. */
   warnings(teamId: string, models: readonly ModelRef[]): CostWarning[]
 }
+
+/**
+ * The model picker's order: by provider (`providerRank`, then its id), and within one the newest released first, so a
+ * harness's own provider's newest models top the list; those with no release day after, each by name.
+ */
+const pickerOrder = (a: CatalogueModel, b: CatalogueModel): number =>
+  providerRank(a.provider) - providerRank(b.provider) ||
+  a.provider.localeCompare(b.provider) ||
+  (b.releasedOn ?? '').localeCompare(a.releasedOn ?? '') ||
+  a.name.localeCompare(b.name)
 
 const sameModel = (a: ModelRef, b: ModelRef): boolean => a.provider === b.provider && a.id === b.id
 
@@ -125,10 +136,7 @@ export function openPriceBook(storage: CostStorage, source: PriceSource, now: ()
   }
 
   return {
-    catalogue: () =>
-      (held?.models ?? [])
-        .map(({ provider, id, name }) => ({ provider, id, name }))
-        .sort((a, b) => a.name.localeCompare(b.name) || a.provider.localeCompare(b.provider)),
+    catalogue: () => [...(held?.models ?? [])].sort(pickerOrder).map(({ provider, id, name }) => ({ provider, id, name })),
     fetch,
     async fetchForPicker(teamId) {
       if (due(teamId) || (!held && !tried.has(teamId))) await fetch(teamId)

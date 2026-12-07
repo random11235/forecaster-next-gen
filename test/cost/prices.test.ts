@@ -58,17 +58,53 @@ async function costedOnOpus() {
 const fetched = (price: number) => ({ dollars: price, source: 'modelsDev', fetched: price, readsDifferently: false, stale: false })
 
 describe('the model picker', () => {
-  test('lists models.dev’s catalogue by name then provider, each with its provider and id, and adds the model picked', async () => {
+  test('lists models.dev’s catalogue by provider then name, each with its provider and id, and adds the model picked', async () => {
     const costing = costingForTest()
     costing.prices.answer = listing(OPUS, HAIKU, { ...HAIKU, provider: 'amazon-bedrock' })
 
     expect((await view(costing)).catalogue).toEqual([
-      { provider: 'amazon-bedrock', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
       { provider: 'anthropic', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
       { provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
+      { provider: 'amazon-bedrock', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
     ])
+
     await submitted(costing, ADD_OPUS)
     expect((await view(costing)).form?.model).toEqual({ provider: 'anthropic', id: 'claude-opus-5-5' })
+  })
+
+  test('lists first the providers the harnesses’ records name, then the models’ makers, then the resellers, so a model’s own listing comes first (#475)', async () => {
+    const costing = costingForTest()
+    const listed = (provider: string, id: string, name: string): CatalogueModel => ({ ...HAIKU, provider, id, name })
+    costing.prices.answer = listing(
+      listed('kilo', 'anthropic/claude-opus-5-5', 'Claude Opus 5.5'),
+      listed('google', 'gemini-4-pro', 'Gemini 4 Pro'),
+      listed('openrouter', 'anthropic/claude-opus-5-5', 'Claude Opus 5.5'),
+      listed('openai', 'gpt-6', 'GPT-6'),
+      OPUS,
+      listed('deepseek', 'deepseek-v4', 'DeepSeek V4'),
+    )
+
+    expect((await view(costing)).catalogue.map(({ provider, id }) => `${provider}/${id}`)).toEqual([
+      'anthropic/claude-opus-5-5',
+      'openai/gpt-6',
+      'deepseek/deepseek-v4',
+      'google/gemini-4-pro',
+      'kilo/anthropic/claude-opus-5-5',
+      'openrouter/anthropic/claude-opus-5-5',
+    ])
+  })
+
+  test('lists each provider’s models newest first, then those with no release day, by name (#475)', async () => {
+    const costing = costingForTest()
+    const released = (id: string, name: string, releasedOn?: string): CatalogueModel => ({ ...OPUS, id, name, ...(releasedOn && { releasedOn }) })
+    costing.prices.answer = listing(
+      released('claude-haiku-3', 'Claude Haiku 3', '2024-03-07'),
+      released('claude-opus-5-5', 'Claude Opus 5.5', '2026-09-22'),
+      released('claude-instant', 'Claude Instant'),
+      released('claude-fable-5-2', 'Claude Fable 5.2', '2026-11-09'),
+    )
+
+    expect((await view(costing)).catalogue.map(({ id }) => id)).toEqual(['claude-fable-5-2', 'claude-opus-5-5', 'claude-haiku-3', 'claude-instant'])
   })
 
   test('with no catalogue, as when models.dev fails, lists none, and fetches again only when due', async () => {
