@@ -58,6 +58,11 @@ const RECORD_EXAMPLE = `<!-- forecaster:usage-record v1 -->
 run: 3b8f…/a91c…   harness: claude-code 2.1.337   effort: high
 claude-opus-5-5   input 41,203  output 88,410  cache writes 610,233  cache reads 9,882,112`
 
+const INTENT = `<div class="intent">
+        <p><b>Turn it on on each computer you run Claude Code on.</b> Each computer records its own sessions and posts them to their tickets, so every copy of the app counts them all.</p>
+        <p><b>A session counts on the ticket its branch names</b>: the first number at the start of the branch or after a <code>/</code> (<code>214-fix-login</code>, <code>ticket/214</code>, <code>agent/486-…</code>), or the first Jira key (<code>feature/SHOP-123-login</code>). A branch that names no ticket, such as <code>main</code>, isn’t recorded.</p>
+      </div>`
+
 const HEADER: PageHeader = {
   context: 'Agent setups',
   heading: 'Recording usage',
@@ -127,7 +132,7 @@ function variantA(state: State): string {
         <div class="actions"><a class="button secondary" href="${href('A', 'off')}">Stop recording</a></div>`
   }
   const posting = state === 'waiting-token' ? `<section class="proto"><h2>Posting</h2>${tokenForm()}</section>` : ''
-  return `<section class="proto">${top}</section>
+  return `<section class="proto">${top}${state === 'edited' || state === 'invalid' ? '' : INTENT}</section>
     ${posting}
     <section class="proto"><h2>In CI</h2><p>Paste this after your agent’s step in GitHub Actions. It needs <code>issues: write</code> on the job’s token, and never fails the build.</p>${copyable('ci', CI_STEP)}</section>
     <section class="proto">${otherWays}${howItWorks}</section>`
@@ -157,7 +162,7 @@ function variantB(state: State, confirming: boolean): string {
         ? `<p>Posting with <code>gh</code>, signed in as <code>ralph</code>. <b class="risk">6 records waiting.</b> ${waitingWhy(state)}</p>`
         : `<p>Posting with <code>gh</code>, signed in as <code>ralph</code>. 31 records this week, all posted.</p>`
   return `<ol class="steps">
-      <li>${tick(on, state === 'edited' || state === 'invalid')}<div><h2>Record on this computer</h2>${one}</div></li>
+      <li>${tick(on, state === 'edited' || state === 'invalid')}<div><h2>Record on this computer</h2>${one}${INTENT}</div></li>
       <li>${tick(postDone, state === 'waiting-token')}<div><h2>Post to your tickets</h2>${two}</div></li>
       <li>${tick(false)}<div><h2>Record in CI <span class="note">optional</span></h2><p>Paste after your agent’s step in GitHub Actions. Needs <code>issues: write</code>; never fails the build.</p>${copyable('ci', CI_STEP)}</div></li>
     </ol>
@@ -197,7 +202,7 @@ function variantC(state: State): string {
       <p>Adds this hook to <code>~/.claude/settings.json</code>, keeps everything else, backs it up first.</p>${code(SNIPPET)}
       <p>Counts <b>${PAST.sessions} past sessions</b> on ${PAST.tickets} tickets of ${REPO} too, back to ${PAST.oldest}.</p>
       <div class="actions"><a class="button" href="${href('C', 'on')}">Turn on</a> <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button></div></dialog>`
-  return `${bar}<div class="cols"><div>${table}</div>${side}</div>${dialog}`
+  return `${bar}${INTENT}<div class="cols"><div>${table}</div>${side}</div>${dialog}`
 }
 
 function browserOnly(): string {
@@ -271,6 +276,8 @@ const STYLE = `
   aside { display: flex; flex-direction: column; gap: 10px; font-size: 13px; } aside h3 { margin: 6px 0 0; font-size: 14px; }
   table.ledger { width: 100%; border-collapse: collapse; } table.ledger th, table.ledger td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--hairline); }
   dialog { border: 1px solid var(--border); border-radius: 10px; padding: 24px; max-width: 620px; } dialog > * + * { margin-top: 12px; }
+  .intent { display: flex; flex-direction: column; gap: 6px; max-width: 760px; font-size: 13px; color: var(--text-2); }
+  .intent p { margin: 0; line-height: 1.5; }
   .proto-switcher { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-radius: 999px; background: #111; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.3); font-size: 13px; z-index: 10; }
   .proto-switcher a { color: #fff; text-decoration: none; font-weight: 700; }
   .proto-switcher select { font: inherit; }
