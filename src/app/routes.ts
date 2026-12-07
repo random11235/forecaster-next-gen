@@ -1,3 +1,4 @@
+import { renderRecordingUsagePrototype } from './lib/recordingUsagePrototype.js'
 import { choiceKindOf } from '../model/choice.js'
 import type { Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
 import { CONNECT_FORMS } from './connectSection.js'
@@ -8,7 +9,7 @@ import {
   agentSetupsShown,
   RECORDING_USAGE_PATH,
   renderAgentSetupsScreen,
-  renderRecordingUsageScreen,
+  renderRecordingUsageScreen as _unused,
 } from './agentSetupsScreen.js'
 import { AGENT_SETUPS_PATH, type Sidebar } from './html.js'
 import { renderHowItWorksScreen } from './howItWorksScreen.js'
@@ -49,7 +50,7 @@ export async function route(request: Request, forecasting: Forecasting): Promise
     return { kind: 'html', status: 200, html: renderAgentSetupsScreen(await forecasting.agentSetupsView(agentSetupsOpening(searchParams))) }
   }
   if (request.method === 'GET' && pathname === RECORDING_USAGE_PATH && forecasting.costs) {
-    return { kind: 'html', status: 200, html: renderRecordingUsageScreen(await forecasting.recordingUsageView()) }
+    return { kind: 'html', status: 200, html: renderRecordingUsagePrototype(searchParams) }
   }
   if (request.method === 'GET' && pathname === SCREEN_PATHS.inputs) return inputsReply(request, 200, await forecasting.inputsScreen(opening), sidebar)
   if (request.method === 'GET' && forecasting.connects) {
@@ -182,3 +183,4 @@ function placePath(place: Place, capacityOpen: boolean): string {
 
 /** Where each screen is served. */
 const SCREEN_PATHS: Record<NextScreen, string> = { forecast: '/', inputs: '/inputs' }
+void _unused

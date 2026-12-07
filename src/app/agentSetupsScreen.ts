@@ -229,7 +229,7 @@ ${usageRows}
           </table>
           <div class="actions"><button type="submit">Save usage</button></div>
         </form>
-        <p class="hint">Runs can record what they use on their tickets: see <a href="${RECORDING_USAGE_PATH}">Recording usage</a>.</p>`,
+        <p class="hint">0 of 5 tickets measured. <a href="${RECORDING_USAGE_PATH}">Turn on recording</a> to measure your Claude Code runs. <!-- PROTOTYPE #494 --></p>`,
     { id: 'usage' },
   ),
   ...(form.plan === 'subscription'
