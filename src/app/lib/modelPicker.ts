@@ -27,8 +27,7 @@ export function modelPicker(catalogue: readonly CatalogueChoice[], pick: string)
   return `          <div class="fields">
             <label class="find-model" hidden>Find a model <input type="search" placeholder="opus, gpt, anthropic…" autocomplete="off" spellcheck="false"></label>
             <label>Model <select name="pick"><option value="">Pick one, or add one by name below</option>${modelGroups}</select></label>
-          </div>
-          <p class="hint">A model models.dev doesn’t list: add it by its provider and id, and type its prices.</p>`
+          </div>`
 }
 
 /** The picker's style, beside the screen's own: the find box as the form's other text fields. */
