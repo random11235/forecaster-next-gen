@@ -26,6 +26,10 @@ The build's run records its usage on the ticket, through the app's recorder run 
 
 A comment that mentions `@claude`, on an issue, a PR's Conversation tab or a line of its diff, asks the factory a question: [`factory-questions.md`](factory-questions.md).
 
+## Revising a PR
+
+Not built yet: the factory answers a review's `@claude` questions but builds nothing on a review of its PR. The proposed revise path, which builds again on the PR's own branch from its reviews, is specced in [`factory-revise.md`](factory-revise.md) (#477).
+
 ## Triage
 
 Adding `needs-triage` to an issue triages every open issue carrying it, as one batch (#365, [ADR 0006](../adr/0006-needs-triage-is-the-factorys-gate.md)), if whoever added it has the triage role or above: the gate reads the collaborator's `role_name`, since the triage role reads as `read` in `permission`. The batch takes only issues whose `needs-triage` someone with those roles added last, by their events, as Feedback's form adds it for anyone, and whose text no one else edited since; any other keeps its label, with a notice in the log. All triage runs share one concurrency group and none cancels another, so a label added mid-run waits, and its run takes every issue carrying the label then. Five jobs in `factory.yml`:
