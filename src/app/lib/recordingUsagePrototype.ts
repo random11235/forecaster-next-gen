@@ -119,10 +119,10 @@ function variantA(state: State): string {
   let top: string
   if (state === 'off') {
     top = `<p class="status"><span class="dot off"></span> Recording is off on this computer.</p>
-        <p>It adds this to <code>~/.claude/settings.json</code>, keeping everything else, and backs the file up first:</p>
+        <div class="actions start"><a class="button" href="${href('A', 'on')}">Record my Claude Code runs</a></div>
+        <p><b>Record my Claude Code runs</b> adds the lines below to <code>~/.claude/settings.json</code>. It keeps everything else in the file, and backs it up first.</p>
         ${code(SNIPPET)}
-        <p>It also records the <b>${PAST.sessions} past sessions</b> Claude Code still keeps for ${REPO}, on ${PAST.tickets} tickets, back to ${PAST.oldest}.</p>
-        <div class="actions"><a class="button" href="${href('A', 'on')}">Record my Claude Code runs</a></div>`
+        <p>It also records the <b>${PAST.sessions} past sessions</b> Claude Code still keeps for ${REPO}, on ${PAST.tickets} tickets, back to ${PAST.oldest}.</p>`
   } else if (state === 'edited' || state === 'invalid') {
     top = brokenNote(state, 'A')
   } else {
@@ -277,6 +277,7 @@ const STYLE = `
   aside { display: flex; flex-direction: column; gap: 10px; font-size: 13px; } aside h3 { margin: 6px 0 0; font-size: 14px; }
   table.ledger { width: 100%; border-collapse: collapse; } table.ledger th, table.ledger td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--hairline); }
   dialog { border: 1px solid var(--border); border-radius: 10px; padding: 24px; max-width: 620px; } dialog > * + * { margin-top: 12px; }
+  .actions.start { justify-content: flex-start; }
   .intent { display: flex; flex-direction: column; gap: 6px; max-width: 760px; font-size: 13px; color: var(--text-2); }
   .intent p { margin: 0; line-height: 1.5; }
   .proto-switcher { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-radius: 999px; background: #111; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.3); font-size: 13px; z-index: 10; }
