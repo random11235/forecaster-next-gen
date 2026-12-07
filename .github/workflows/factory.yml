@@ -9,7 +9,8 @@
 # in-progress off them, and deletes spec/<n> (#339). A spec with no ticket to build is told why, in a comment, and so
 # is one whose chain stops. A spec's ticket labelled on its own, a closed issue and a ticket with an open PR are skipped
 # with a log line. A workflow_dispatch naming an issue builds it as its label would (#364), so triage can start a build
-# (factory/factoryGate.ts): one without ready-for-agent is refused, in a comment, but a spec's chained run's.
+# (factory/factoryGate.ts): one without ready-for-agent is refused, in a comment, but a spec's chained run's. So is
+# Feedback without triage's brief, labelled or dispatched: it goes through triage, which catches one too big for a ticket.
 # Background, and the risks it answers (R1-R10): docs/research/sandcastle-factory.md.
 #
 # The jobs that write to GitHub (`tell`, `start`, `publish`, `park`, `close`, `reply`) use the job's own GITHUB_TOKEN,
@@ -85,6 +86,7 @@ env:
   PARKED_LABEL: parked
   TRIAGE_LABEL: needs-triage # adding it, with the triage role or above, triages every open issue carrying it (#365)
   IN_PROGRESS_LABEL: in-progress
+  FEEDBACK_LABEL: feedback # the Feedback form's (.github/ISSUE_TEMPLATE/feedback.yml): such an issue builds only from triage's brief
   MARK: '<!-- forecaster-factory -->' # on every comment the factory makes (factory/factoryTrust.ts)
   BRIEF_MARK: '<!-- forecaster-brief -->' # on triage's brief for a ticket
   INSTALL_COMMAND: npm ci
@@ -197,7 +199,8 @@ jobs:
           gh api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
             query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { issue(number: $n) {
               number title state parent { number } subIssuesSummary { total } labels(first: 50) { nodes { name } }
-              closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { number } } } } }' > "$ISSUE_JSON"
+              closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { number } }
+              comments(last: 100) { nodes { body author { __typename login } } } } } }' > "$ISSUE_JSON"
           gh pr list --repo "$REPO" --state open --limit 500 --json number,headRefName > "$PULLS_JSON"
           node factory/factoryAdmit.ts
       # A spec holds at most 100 sub-issues.

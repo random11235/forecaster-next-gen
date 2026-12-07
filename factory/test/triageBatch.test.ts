@@ -363,6 +363,7 @@ describe("the triage agent's prompt", () => {
     })
 
     test.each([
+      ['a spec-sized issue, opening its comment with the /to-spec hand-off', /spec-sized[^\n]*more than one ticket[^\n]*`Spec-sized: run \/to-spec`/],
       ['forecast maths', /how a forecast is worked out \(the engine, growth, pace, samplers\)/],
       ['security', /security \(tokens, `secrets\/`, connectors, the local server's checks\)/],
       ['storage or ledger', /a storage migration, or a change to the forecast ledger/],
