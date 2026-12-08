@@ -4,12 +4,12 @@
 // file, and the web build's one file, whose bugs only a browser running its script can see (#280).
 // Run with `npm run check:browser`, which builds both first; CI runs it in a job of its own. A failed check leaves a
 // screenshot of the page it failed on in reports/browser/.
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { once } from 'node:events'
+import type { ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { agentBrowser, startApp, stopApp } from './localApp.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const scratch = mkdtempSync(join(tmpdir(), 'forecaster-browser-'))
@@ -17,24 +17,9 @@ const screenshots = join(root, 'reports', 'browser')
 /** A session of its own: a fresh browser profile, and a dev's own agent-browser session left alone. */
 const session = `forecaster-check-${process.pid}`
 
-/**
- * Runs one agent-browser command and returns what it prints. A failure throws with the command and its output. A
- * command the daemon didn't answer ("it may or may not have run") is run once more: each one here can run twice.
- */
+/** Runs one agent-browser command in this check's session. */
 function browser(...args: string[]): string {
-  const run = (): string =>
-    execFileSync(join(root, 'node_modules', '.bin', 'agent-browser'), ['--session', session, ...args], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-  try {
-    return run()
-  } catch (error) {
-    const { stdout, stderr } = error as { stdout?: string; stderr?: string }
-    const output = `${stdout ?? ''}${stderr ?? ''}`
-    if (output.includes('may or may not have run')) return run()
-    throw new Error(`agent-browser ${args.join(' ')} failed:\n${output}`)
-  }
+  return agentBrowser(session, ...args)
 }
 
 /** The milestone and pace typed on Inputs, and what the forecast screen must then say. */
@@ -113,30 +98,11 @@ function check(build: Build, home: string): void {
   console.log(`✓ ${name}: typed a milestone and pace, shown their forecast, no page errors (${Date.now() - started} ms)`)
 }
 
-/** Starts the built app on a free port and a throwaway data file, and resolves once it prints its URL. */
-async function startApp(): Promise<{ app: ChildProcess; url: string }> {
-  const app = spawn(process.execPath, ['dist/app/main.js'], {
-    cwd: root,
-    env: { ...process.env, PORT: '0', FORECASTER_NO_BROWSER: '1', FORECASTER_DATA_FILE: join(scratch, 'forecaster.db') },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  })
-  const url = await new Promise<string>((resolve, reject) => {
-    let output = ''
-    app.stdout.on('data', (chunk: Buffer) => {
-      output += chunk.toString()
-      const match = output.match(/http:\/\/\S+\//)
-      if (match) resolve(match[0])
-    })
-    app.once('exit', (code) => reject(new Error(`the app exited with ${code} before printing its URL`)))
-  })
-  return { app, url }
-}
-
 let app: ChildProcess | undefined
 // a screenshot left by an earlier run would pass for this one's
 rmSync(screenshots, { recursive: true, force: true })
 try {
-  const started = await startApp()
+  const started = await startApp(join(scratch, 'forecaster.db'))
   app = started.app
   check('localApp', started.url)
   check('webBuild', pathToFileURL(join(root, 'dist', 'web', 'forecaster.html')).href)
@@ -146,10 +112,6 @@ try {
   } catch {
     // a browser that never opened has nothing to close
   }
-  if (app) {
-    const exited = once(app, 'exit')
-    app.kill('SIGTERM')
-    await exited
-  }
+  if (app) await stopApp(app)
   rmSync(scratch, { recursive: true, force: true })
 }
