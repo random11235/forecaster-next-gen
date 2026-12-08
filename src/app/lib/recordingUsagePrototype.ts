@@ -198,26 +198,33 @@ function variantA(state: State): string {
     <section class="proto">${otherWays}${howItWorks}</section>`
 }
 
-// Variant B: three numbered steps, each done or to do. Turning on goes through a confirm stage that holds the preview.
-function variantB(state: State, confirming: boolean): string {
-  if (state === 'browser') return browserOnly()
+// The three numbered steps, each done or to do: variant B's whole page, and the top of C's. In B turning on goes through
+// a confirm stage that holds the preview; in C it opens a dialog, and the token form sits in the side column.
+function checklist(state: State, variant: 'B' | 'C', confirming = false): string {
   const on = isOn(state)
   const tick = (done: boolean, warn = false): string => `<span class="tick ${done ? 'done' : warn ? 'warn' : ''}">${done ? '✓' : warn ? '!' : '○'}</span>`
   let one: string
-  if (state === 'edited' || state === 'invalid') one = brokenNote(state, 'B')
+  if (state === 'edited' || state === 'invalid') one = brokenNote(state, variant)
   else if (on)
-    one = `<p>${STATUS_ON} <a href="${href('B', 'off')}">Stop recording</a></p><p class="note">${skippedLine()}.</p>`
+    one = `<p>${STATUS_ON} <a href="${href(variant, 'off')}">Stop recording</a></p>${variant === 'B' ? `<p class="note">${skippedLine()}.</p>` : ''}`
   else if (confirming)
     one = `<div class="confirm"><p><b>Turn on recording?</b> ${ADDS}</p>
         ${code(SNIPPET)}
         <p>${PAST_LINE}</p>
         <div class="actions"><a class="button" href="${href('B', 'on')}">${TURN_ON}</a> <a href="${href('B', 'off')}">Cancel</a></div></div>`
-  else one = `<p>${STATUS_OFF} Each Claude Code session you end on a ticket’s branch is counted on that ticket.</p><div class="actions"><a class="button" href="${href('B', 'off')}&confirm=1">Record my Claude Code runs</a></div>`
+  else
+    one = `<p>${STATUS_OFF} Each Claude Code session you end on a ticket’s branch is counted on that ticket.</p><div class="actions">${
+      variant === 'B'
+        ? `<a class="button" href="${href('B', 'off')}&confirm=1">Record my Claude Code runs</a>`
+        : `<button type="button" onclick="document.getElementById('turn-on').showModal()">Record my Claude Code runs</button>`
+    }</div>`
   const postDone = state === 'on' || state === 'waiting-offline'
   const two = !on
     ? `<p>${WHY_POSTING}</p><p class="note">${WHY_TOKEN}</p>`
     : state === 'waiting-token'
-      ? `<p><b class="risk">${WAITING}</b> ${waitingWhy(state)}</p>${tokenForm()}`
+      ? variant === 'B'
+        ? `<p><b class="risk">${WAITING}</b> ${waitingWhy(state)}</p>${tokenForm()}`
+        : `<p><b class="risk">${WAITING}</b> Add a recording token to post them.</p>`
       : state === 'waiting-offline'
         ? `<p>${POSTING_WITH} <b class="risk">${WAITING}</b> ${waitingWhy(state)}</p>`
         : `<p>${POSTING_WITH} ${ALL_POSTED}</p>`
@@ -225,23 +232,24 @@ function variantB(state: State, confirming: boolean): string {
       <li>${tick(on, state === 'edited' || state === 'invalid')}<div><h2>Record on this computer</h2>${one}</div></li>
       <li>${tick(postDone, state === 'waiting-token')}<div><h2>Post to your tickets</h2>${two}</div></li>
       <li>${tick(ciInPlace(state))}<div><h2>${CI_HEADING}${ciInPlace(state) ? '' : ' <span class="note">optional</span>'}</h2>${ciInPlace(state) ? CI_STATUS : ciSetup()}</div></li>
-    </ol>
+    </ol>`
+}
+
+// Variant B: the three steps are the page.
+function variantB(state: State, confirming: boolean): string {
+  if (state === 'browser') return browserOnly()
+  return `${checklist(state, 'B', confirming)}
     ${state === 'off' ? SKILL : ''}
     <section class="proto">${otherWays}${howItWorks}</section>`
 }
 
-// Variant C: what was recorded is the page. A one-line status bar with the switch, then a table of tickets with what
+// Variant C: what was recorded is the page. The three steps on top, then a table of tickets with what
 // happened to each, skips counted under it; setup bits in a side column. Turning on opens a dialog.
 function variantC(state: State): string {
   if (state === 'browser') return browserOnly()
   const on = isOn(state)
   const waiting = state.startsWith('waiting')
-  const bar =
-    state === 'edited' || state === 'invalid'
-      ? `<div class="bar broken">${brokenNote(state, 'C')}</div>`
-      : on
-        ? `<div class="bar"><span class="dot on"></span> ${STATUS_ON} ${waiting ? `<b class="risk">${WAITING}</b>` : ALL_POSTED}<a class="right" href="${href('C', 'off')}">Stop recording</a></div>`
-        : `<div class="bar"><span class="dot off"></span> ${STATUS_OFF} Past usage on ${PAST.tickets} tickets is ready to count.<button type="button" class="right" onclick="document.getElementById('turn-on').showModal()">Record my Claude Code runs</button></div>`
+  const bar = checklist(state, 'C')
   const rows = (on ? RECENT : [])
     .map(
       (r, i) =>
@@ -255,8 +263,7 @@ function variantC(state: State): string {
        <p class="note">${skippedLine()}.</p>`
     : `<p class="note">Nothing recorded yet. Turn recording on and every Claude Code session you end on a ticket’s branch shows up here.</p>`
   const side = `<aside>
-      ${waiting ? `<h3>Why waiting</h3><p>${state === 'waiting-token' ? '' : `${POSTING_WITH} `}${waitingWhy(state)}</p>${state === 'waiting-token' ? tokenForm() : ''}` : ''}
-      ${ciInPlace(state) ? CI_STATUS : `<h3>${CI_HEADING}</h3>${ciSetup()}`}
+      ${state === 'waiting-token' ? `<h3>Why waiting</h3><p>${waitingWhy(state)}</p>${tokenForm()}` : ''}
       ${state === 'off' ? SKILL.replace('proto confirm', 'proto confirm wide') : ''}
       ${otherWays}${howItWorks}
     </aside>`
