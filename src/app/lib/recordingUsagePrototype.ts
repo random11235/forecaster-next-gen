@@ -106,10 +106,18 @@ const HEADER: PageHeader = {
 
 // Copy shared by every variant, so the variants differ only in layout.
 const ADDS = `Adds the lines below to <code>~/.claude/settings.json</code>: a <b>hook</b>, which Claude Code runs whenever a session ends. It keeps everything else in the file, and backs it up first as <code>settings.json.forecaster-backup</code>.`
-const PAST_LINE = `It also counts past usage on <b>${PAST.tickets} tickets</b> of ${REPO}, from the ${PAST.sessions} sessions Claude Code still keeps, back to ${PAST.oldest}. A session is one Claude Code conversation; a ticket usually has several, and they add up.`
+const PAST_LINE = `It also counts past usage on <b>${PAST.tickets} tickets</b> of ${REPO}, from the ${PAST.sessions} sessions still in your agent’s history, back to ${PAST.oldest}. A session is one Claude Code conversation; a ticket usually has several, and they add up.`
 const WHY_POSTING = `Records wait in this computer’s outbox until they’re posted to their tickets. Only then do your teammates’ copies of the app count them.`
 const WHY_TOKEN = `Your ticket connection is read-only, so Forecaster never writes to your tracker with it. Posting uses <code>gh</code> if it’s signed in, or else a <b>recording token</b>, which can do one thing: add a usage comment to a ticket.`
-const CI_NOTE = `Paste this after your agent’s step in GitHub Actions. It needs <code>issues: write</code> on the job’s token, and never fails the build.`
+const CI_HEADING = 'Write CI runs’ usage to their tickets'
+const CI_NOTE = `Agent runs in GitHub Actions can post what they use to their tickets too. Paste this after your agent’s step: it needs <code>issues: write</code> on the job’s token, and never fails the build.`
+const CI_ON = 'Recording in CI too: 12 of this week’s records came from GitHub Actions, the last on #211.'
+// Once CI records too, its status leads and the step folds away; until then the step is shown.
+const ciBody = (on: boolean): string =>
+  on
+    ? `<p class="status"><span class="dot on"></span> ${CI_ON}</p><details><summary>Show the Record usage step</summary><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}</details>`
+    : `<p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}`
+const SKILL = `<section class="proto confirm"><p><b>Or do both in one from within Claude Code:</b> <a href="#">add the Forecaster skill</a>, then ask Claude to turn on recording. It adds the hook on this computer and the Record usage step to your CI workflow.</p></section>`
 const STATUS_OFF = 'Recording is off on this computer.'
 const STATUS_ON = 'Recording is on on this computer. Last run recorded 14 minutes ago, on #214.'
 const POSTING_WITH = 'Posting with <code>gh</code>, signed in as <code>ralph</code>.'
@@ -185,7 +193,8 @@ function variantA(state: State): string {
   return `<section class="proto">${top}</section>
 
     ${posting}
-    <section class="proto"><h2>In CI</h2><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}</section>
+    <section class="proto"><h2>${CI_HEADING}</h2>${ciBody(isOn(state))}</section>
+    ${state === 'off' ? SKILL : ''}
     <section class="proto">${otherWays}${howItWorks}</section>`
 }
 
@@ -215,8 +224,9 @@ function variantB(state: State, confirming: boolean): string {
   return `<ol class="steps">
       <li>${tick(on, state === 'edited' || state === 'invalid')}<div><h2>Record on this computer</h2>${one}</div></li>
       <li>${tick(postDone, state === 'waiting-token')}<div><h2>Post to your tickets</h2>${two}</div></li>
-      <li>${tick(false)}<div><h2>Record in CI <span class="note">optional</span></h2><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}</div></li>
+      <li>${tick(on)}<div><h2>${CI_HEADING}${on ? '' : ' <span class="note">optional</span>'}</h2>${ciBody(on)}</div></li>
     </ol>
+    ${state === 'off' ? SKILL : ''}
     <section class="proto">${otherWays}${howItWorks}</section>`
 }
 
@@ -246,19 +256,19 @@ function variantC(state: State): string {
     : `<p class="note">Nothing recorded yet. Turn recording on and every Claude Code session you end on a ticket’s branch shows up here.</p>`
   const side = `<aside>
       ${waiting ? `<h3>Why waiting</h3><p>${state === 'waiting-token' ? '' : `${POSTING_WITH} `}${waitingWhy(state)}</p>${state === 'waiting-token' ? tokenForm() : ''}` : ''}
-      <h3>In CI</h3><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}
+      <h3>${CI_HEADING}</h3>${ciBody(on)}
       ${otherWays}${howItWorks}
     </aside>`
   const dialog = `<dialog id="turn-on"><h2>Record your Claude Code runs</h2>
       <p>${ADDS}</p>${code(SNIPPET)}
       <p>${PAST_LINE}</p>
       <div class="actions"><a class="button" href="${href('C', 'on')}">${TURN_ON}</a> <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button></div></dialog>`
-  return `${bar}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${dialog}`
+  return `${bar}${state === 'off' ? SKILL : ''}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${dialog}`
 }
 
 function browserOnly(): string {
   return `<section class="proto"><p class="status"><span class="dot off"></span> Recording your Claude Code runs needs the Forecaster app on your computer. This page in the browser can’t install it.</p></section>
-    <section class="proto"><h2>In CI</h2><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}</section>
+    <section class="proto"><h2>${CI_HEADING}</h2>${ciBody(false)}</section>
     <section class="proto">${otherWays}</section>`
 }
 
