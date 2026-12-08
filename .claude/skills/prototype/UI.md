@@ -95,6 +95,21 @@ Put the switcher in a single shared component so both sub-shapes can reuse it. L
 
 Surface the URL (and the `?variant=` keys). The user will flip through whenever they get to it. The interesting feedback is usually **"I want the header from B with the sidebar from C"**, which is the actual design they want.
 
+### Canvas for comments
+
+When the user wants to comment on the variants, or see every state side by side, publish them as a Design canvas: one row per variant, one artboard per state. `npm run prototype:canvas` makes it from the running prototype, so the prototype stays the one source: change it, run the command again, publish what it prints.
+
+Build the prototype for it:
+
+- **Every state has a URL**: `?variant=<key>&state=<key>`, on made-up data. An open dialog is a state of its own, drawn as plain markup.
+- **`canvas=1` drops the switcher.**
+- **Every move is a link**: `<a href="?variant=B&state=on">`, styled as the button. An artboard keeps no scripts, so in the canvas's Play mode only links move between boards.
+
+Then:
+
+1. Write `prototype.json` in a scratch folder: `{"title": "…", "route": "/…", "variants": {"A": "<name>", …}, "states": {"off": "<name>", …}}`.
+2. The first time, create the canvas from the Design type and read its instructions.
+3. Each time: copy the live `project/canvas.json` into `<folder>/project/`, so boards and notes people moved stay where they are. Run `npm run prototype:canvas -- <folder>`, then publish only the files it prints, with `publish_files` in patch mode. A publish refused over an artboard someone edited in the page: carry that edit into the prototype, then run again.
 
 ### 6. Capture the answer and clean up
 
