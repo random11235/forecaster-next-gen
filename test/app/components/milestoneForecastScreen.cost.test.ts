@@ -141,7 +141,7 @@ describe('a metered setup’s spent so far', () => {
     ],
   }
 
-  test('is said as an estimate, 85% confident, with how many finished tickets it comes from and how many of them are measured', async () => {
+  test('is an estimate, 85% confident, from how many finished tickets, and how many are measured', async () => {
     const { page } = await costedForecast({ ...COSTED, spent } as CostShown)
 
     expect(text(one(byRole(page, 'region', { name: 'Agent setup' }), '.spent'))).toBe(

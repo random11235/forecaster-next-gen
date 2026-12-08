@@ -113,7 +113,7 @@ function renderSubscription({ seats, fee, feeAsOf, months, spent }: Subscription
 }
 
 /** How a metered setup's spent so far is estimated, shown in a tooltip on hovering or focusing its line. */
-const SPENT_ESTIMATED =
+const SPENT_HOW_ESTIMATED =
   'This is an estimate as unmeasured finished tickets are estimated from the forecast’s cost per ticket, and measured ones are priced from their usage records.'
 
 /**
@@ -126,7 +126,7 @@ function renderMeteredSpent({ spent, others }: Costed & MeteredBreakdown): strin
   if (!spent || !at) return ''
   const tickets = `${spent.finished} finished ${spent.finished === 1 ? 'ticket' : 'tickets'}`
   return `
-        <p class="note spent has-tooltip" ${focusableTrigger('cost-spent')}>Spent so far: <span class="estimate">an estimated <span class="cost">${dollars(at.dollars)}</span> or less (${at.percent}% confident)</span>, from ${tickets}, ${spent.measured} of them measured${tooltip('cost-spent', SPENT_ESTIMATED)}</p>`
+        <p class="note spent has-tooltip" ${focusableTrigger('cost-spent')}>Spent so far: <span class="estimate">an estimated <span class="cost">${dollars(at.dollars)}</span> or less (${at.percent}% confident)</span>, from ${tickets}, ${spent.measured} of them measured${tooltip('cost-spent', SPENT_HOW_ESTIMATED)}</p>`
 }
 
 /** Each kind's shade in the split, by its place in it: the screen's bar colours, darkest last. */
