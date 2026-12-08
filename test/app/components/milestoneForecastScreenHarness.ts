@@ -1,6 +1,6 @@
 import { INPUT_LABELS } from '../../../src/app/inputsScreen.js'
 import { renderMilestoneForecastScreen } from '../../../src/app/milestoneForecastScreen.js'
-import type { FinishGraph, InputNote, LastFinish, LaterFinishes, MilestoneForecastView } from '../../../src/forecast/index.js'
+import type { CostShown, FinishGraph, InputNote, LastFinish, LaterFinishes, MilestoneForecastView } from '../../../src/forecast/index.js'
 import type { ForecastingForTest } from '../../forecast/forecastingForTest.js'
 import { enter, newTeam } from '../../forecast/forecastViewScenario.js'
 import { byRole, render } from '../dom.js'
@@ -68,4 +68,23 @@ export async function entered(
   const handle = team ?? (await newTeam())
   await enter(handle, { startDate, ticketsRemaining }, { low, high })
   return handle
+}
+
+/** A metered setup's cost as a costing would give it, for the screen's cost tests (#456) and the tooltip's script's (#487). */
+export const SETUP = { id: 2, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered' }
+/** What the setup bills at each level, and as the screen says it. */
+export const BILLS: Record<number, [number, string]> = { 50: [412.4, '$412'], 70: [497, '$497'], 85: [584.2, '$584'], 95: [1_203.5, '$1,204'] }
+export const COSTED: Extract<CostShown, { kind: 'costed' }> = {
+  kind: 'costed',
+  billing: 'metered',
+  setup: SETUP,
+  costs: Object.entries(BILLS).map(([percent, [dollars]]) => ({ percent: Number(percent), dollars })),
+  split: [
+    { kind: 'input', name: 'Input', share: 0.2 },
+    { kind: 'output', name: 'Output', share: 0.3 },
+    { kind: 'cacheWrite', name: 'Cache write', share: 0 },
+    { kind: 'cacheRead', name: 'Cache read', share: 0.5 },
+  ],
+  perTicket: { typical: 2.1, low: 1.2, high: 3.4 },
+  others: { percent: 85, setups: [] },
 }

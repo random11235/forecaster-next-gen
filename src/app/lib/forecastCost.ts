@@ -1,6 +1,6 @@
 import type { CostAtPercent, CostShown, MeteredBreakdown, OtherSetupCost, SetupNeed, SubscriptionBreakdown, TokenKind } from '../../forecast/index.js'
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate } from '../html.js'
-import { describedBy, tooltip } from './tooltip.js'
+import { focusableTrigger, tooltip } from './tooltip.js'
 
 // The cost on the Milestone forecast screen (spec #451, variant B): the costed setup's bill beside each date, its
 // setup and plan under the headline, and the side column's Agent setup section. With no cost, each draws nothing, so
@@ -152,7 +152,7 @@ function renderSplit({ split }: MeteredBreakdown): string {
   const legend = split
     .map(
       ({ kind, name, share }, at) =>
-        `<li class="has-tooltip" ${describedBy(`cost-kind-${kind}`)}><span class="swatch" style="background: ${SHADES[at]}"></span><span class="kind">${name}</span> ${percent(share)}%${tooltip(`cost-kind-${kind}`, KIND_MEANINGS[kind])}</li>`,
+        `<li class="has-tooltip" ${focusableTrigger(`cost-kind-${kind}`)}><span class="swatch" style="background: ${SHADES[at]}"></span><span class="kind">${name}</span> ${percent(share)}%${tooltip(`cost-kind-${kind}`, KIND_MEANINGS[kind])}</li>`,
     )
     .join('')
   return `        <div class="split" role="img" aria-label="Cost by token kind: ${split.map(({ name, share }) => `${name} ${percent(share)}%`).join(', ')}">${segments}</div>

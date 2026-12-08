@@ -1,29 +1,14 @@
 import { DOMRect, HTMLElement, MouseEvent, Window, type Element } from 'happy-dom'
 import { afterEach, describe, expect, test } from 'vitest'
-import type { CostShown } from '../../src/forecast/index.js'
+import type { TokenKind } from '../../src/forecast/index.js'
 import { renderMilestoneForecastScreen } from '../../src/app/milestoneForecastScreen.js'
-import { entered, forecast } from './components/milestoneForecastScreenHarness.js'
+import { COSTED, entered, forecast } from './components/milestoneForecastScreenHarness.js'
 import { watchPage } from './pageWatch.js'
 
 // The tooltip's script (#487), run in happy-dom on the Milestone forecast screen as drawn with a cost: where a
 // tooltip, left-aligned to its trigger, would cross the side column's edge or the viewport's, it aligns to the
 // trigger's right edge. happy-dom does no layout, so each test places the trigger, the side column and the tooltip's
 // width itself.
-
-const COSTED: CostShown = {
-  kind: 'costed',
-  billing: 'metered',
-  setup: { id: 2, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered' },
-  costs: [{ percent: 85, dollars: 584 }],
-  split: [
-    { kind: 'input', name: 'Input', share: 0.2 },
-    { kind: 'output', name: 'Output', share: 0.3 },
-    { kind: 'cacheWrite', name: 'Cache write', share: 0 },
-    { kind: 'cacheRead', name: 'Cache read', share: 0.5 },
-  ],
-  perTicket: { typical: 2.1, low: 1.2, high: 3.4 },
-  others: { percent: 85, setups: [] },
-}
 
 /** The screen's width, and where its side column's Agent setup section ends. */
 const VIEWPORT = 1280
@@ -63,7 +48,7 @@ function placed(element: Element | null, left: number, right: number): void {
 }
 
 /** The legend's trigger for `kind`, placed from `left`, its tooltip `width` wide. */
-function legendItem(document: Window['document'], kind: string, left: number, width: number): Element {
+function legendItem(document: Window['document'], kind: TokenKind, left: number, width: number): Element {
   const tooltip = document.getElementById(`cost-kind-${kind}`)
   const trigger = tooltip?.parentElement
   if (!tooltip || !trigger) throw new Error(`Expected ${kind}'s legend item`)
@@ -88,7 +73,8 @@ describe('a tooltip in the side column', () => {
     const focused = legendItem(document, 'cacheRead', SIDE_RIGHT - 120, 256)
 
     hovered.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
-    if (focused instanceof HTMLElement) focused.focus()
+    if (!(focused instanceof HTMLElement)) throw new Error('Expected the legend item to be an element that takes focus')
+    focused.focus()
 
     expect([hovered.classList.contains('tooltip-end'), focused.classList.contains('tooltip-end')]).toEqual([true, true])
   })
@@ -115,12 +101,14 @@ describe('a tooltip in the side column', () => {
 
   test('a bar segment’s tooltip is placed on hover as the legend’s are', async () => {
     const document = await opened()
-    const segment = document.getElementById('cost-segment-cacheRead')?.parentElement
-    placed(segment ?? null, SIDE_RIGHT - 155, SIDE_RIGHT)
-    Object.defineProperty(document.getElementById('cost-segment-cacheRead'), 'offsetWidth', { value: 256 })
+    const tooltip = document.getElementById('cost-segment-cacheRead')
+    const segment = tooltip?.parentElement
+    if (!tooltip || !segment) throw new Error('Expected Cache read’s segment')
+    placed(segment, SIDE_RIGHT - 155, SIDE_RIGHT)
+    Object.defineProperty(tooltip, 'offsetWidth', { value: 256 })
 
-    segment?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    segment.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
-    expect(segment?.classList.contains('tooltip-end')).toBe(true)
+    expect(segment.classList.contains('tooltip-end')).toBe(true)
   })
 })

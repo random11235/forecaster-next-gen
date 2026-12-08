@@ -17,7 +17,7 @@ import { capacitySentence, renderCapacity } from './lib/capacitySection.js'
 import { costWarningLines } from './agentSetupsScreen.js'
 import { billsAt, costLede, headlineCost, renderCostSide } from './lib/forecastCost.js'
 import { renderLaterFinishes } from './lib/laterFinishes.js'
-import { TOOLTIP_SCRIPT } from './lib/tooltip.js'
+import { TOOLTIP_SCRIPT } from './lib/tooltipShell.js'
 
 export { CAPACITY_OPEN, CAPACITY_OPEN_PATH } from './lib/capacitySection.js'
 

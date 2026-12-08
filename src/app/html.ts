@@ -1,6 +1,6 @@
 import { FONT_FACES } from './fonts.js'
 import { MILESTONE_FORECAST_STYLE } from './lib/milestoneForecastStyle.js'
-import { TOOLTIP_STYLE } from './lib/tooltipStyle.js'
+import { TOOLTIP_STYLE } from './lib/tooltipShell.js'
 import { INPUTS_STYLE } from './lib/inputsStyle.js'
 import { SETUP_STEPS_STYLE } from './lib/setupStepsStyle.js'
 import { HOW_IT_WORKS_STYLE } from './lib/howItWorksStyle.js'
