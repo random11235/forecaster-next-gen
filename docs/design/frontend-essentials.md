@@ -18,6 +18,15 @@ v1's scope (single team, local, SQLite) is in the architecture's [v1 assumptions
 
 Thresholds and default ranges in these files (growth samples, pace weeks, stale weeks, finished milestones, ambiguity ranges) are set in the forecast model's [settings](forecast-model.md#layer-3-settings); this doc names them rather than repeating the numbers.
 
+## Tooltips
+
+The app has one tooltip, drawn by the page so it shows in any browser (#487): `tooltip(id, text)` and `describedBy(id)` in `src/app/lib/tooltip.ts`, its style in `tooltipStyle.ts`, part of every page's stylesheet. A note that says more of something on the screen uses it, never a native `title`, which some browsers and embedded panes never draw, Safari draws only in the active window, and the keyboard and touch screens can't reach. The Agent setup section's split by token kind uses it; the other `title` hovers (pace bars, the candidates' sparkline, step pace, the unread dot, the finish graph's capacity) move onto it, each in a ticket of its own.
+
+- **Its trigger** holds it as a child and carries the class `has-tooltip`; each tooltip's `id` is unique on the page. It shows on hovering the trigger. A trigger the keyboard reaches takes `describedBy(id)`, `tabindex="0"` and `aria-describedby`, so the tooltip, `role="tooltip"`, is its accessible description and leaves its name as it is, and shows on focus too; on a touch screen a tap focuses it, so shows it, and a tap elsewhere hides it. There is no toggle. A trigger inside an image (`role="img"`), such as the split's bar segments, is for the mouse alone: the image's label, and a legend of focusable triggers beside it, carry the same for the keyboard and a screen reader.
+- **How it looks**: plain, in the palette ([redesign 1b](redesign-1b/README.md)): `--page` on `--ink`, 12px, a soft shadow, no arrow, at most 16rem wide so its text wraps.
+- **Where it sits**: above its trigger, left-aligned to it. Where it would cross the viewport's right edge, or its trigger's bound's (the nearest element marked `data-tooltip-bound`, such as the side column's section), the screen's script (`TOOLTIP_SCRIPT`, on a screen that uses tooltips) aligns it to the trigger's right edge instead, measuring it each time it shows.
+- **Not clipped**: no box between the tooltip and the page clips its overflow; the split's bar rounds its end segments' corners instead of clipping them.
+
 ## Contents
 
 - [Principles, Decisions](frontend-essentials-decisions.md): the principles every screen follows, and the decisions behind them.

@@ -1,3 +1,4 @@
+import type { Document, Element } from 'happy-dom'
 import { describe, expect, test } from 'vitest'
 import type { CostShown } from '../../../src/forecast/index.js'
 import { all, allByRole, byRole, hasRole, one, text } from '../dom.js'
@@ -37,6 +38,29 @@ const OTHERS: CostShown = {
     ],
   },
 }
+
+/** What each kind of token is, as the split's tooltips say it: Input, Output, Cache write, Cache read. */
+const MEANINGS = [
+  'tokens the model reads afresh, such as the prompt, files and tool results',
+  'tokens the model writes, its replies, tool calls and thinking',
+  'input tokens stored in the prompt cache for later calls to reuse, usually billed above input',
+  'input tokens reused from the prompt cache, billed well below input',
+]
+
+/** The text of what describes `trigger`, which must be a tooltip. */
+function described(page: Document, trigger: Element): string {
+  const tooltip = page.getElementById(trigger.getAttribute('aria-describedby') ?? '')
+  if (tooltip?.getAttribute('role') !== 'tooltip') throw new Error(`Expected ${trigger.outerHTML} to be described by a tooltip`)
+  return text(tooltip)
+}
+
+/** Each style rule of `page`'s stylesheets: its selector, and its declarations as the stylesheet reads them. */
+const styleRules = (page: Document) =>
+  [...page.styleSheets].flatMap((sheet) =>
+    [...sheet.cssRules].flatMap((rule) =>
+      'selectorText' in rule ? [{ selector: String(rule.selectorText), style: String((rule as unknown as { style: { cssText: string } }).style.cssText) }] : [],
+    ),
+  )
 
 /** Checkout v2's forecast, 100 tickets at 4–8 a week from 1 Sep 2026, with `cost` as the costing gave it. */
 async function costedForecast(cost?: CostShown) {
@@ -81,16 +105,40 @@ describe('with a costed setup', () => {
     expect(text(section)).toContain('$2.10 a ticket, typically; $1.20–$3.40')
   })
 
-  test('hovering a token kind in the split legend says what that kind of token is', async () => {
+  test('hovering or focusing a token kind in the split legend shows what that kind of token is, as its description', async () => {
     const { page } = await costedForecast(COSTED)
-    const titles = all(one(page, '.split-legend'), 'li').map((item) => item.getAttribute('title'))
+    const items = all(one(page, '.split-legend'), 'li')
 
-    expect(titles).toEqual([
-      'Input: tokens the model reads afresh, such as the prompt, files and tool results',
-      'Output: tokens the model writes, its replies, tool calls and thinking',
-      'Cache write: input tokens stored in the prompt cache for later calls to reuse, usually billed above input',
-      'Cache read: input tokens reused from the prompt cache, billed well below input',
+    expect(items.map((item) => item.getAttribute('tabindex'))).toEqual(['0', '0', '0', '0'])
+    expect(items.map((item) => described(page, item))).toEqual(MEANINGS)
+    expect(items.map((item) => item.getAttribute('title'))).toEqual([null, null, null, null])
+  })
+
+  test('hovering a segment of the split shows its kind, its share and what that kind of token is', async () => {
+    const { page } = await costedForecast(COSTED)
+    const segments = all(byRole(page, 'region', { name: 'Agent setup' }), '.split .segment')
+
+    expect(segments.map((segment) => text(one(segment, '[role="tooltip"]')))).toEqual([
+      `Input, 20%: ${MEANINGS[0]}`,
+      `Output, 30%: ${MEANINGS[1]}`,
+      `Cache read, 50%: ${MEANINGS[3]}`,
     ])
+    expect(segments.map((segment) => segment.getAttribute('title'))).toEqual([null, null, null])
+  })
+
+  test('a tooltip is hidden until its trigger is hovered or focused, and the bar clips none', async () => {
+    const { page } = await costedForecast(COSTED)
+    const rules = styleRules(page)
+    const tooltip = rules.find(({ selector }) => selector === '.has-tooltip > .tooltip')
+
+    expect(tooltip?.style).toContain('visibility: hidden')
+    expect(rules.find(({ selector }) => selector.includes('.has-tooltip:hover > .tooltip'))).toEqual({
+      selector: '.has-tooltip:hover > .tooltip, .has-tooltip:focus-visible > .tooltip, .has-tooltip:focus > .tooltip',
+      style: 'visibility: visible;',
+    })
+    for (const segment of all(page, '.split .segment')) expect(segment.classList.contains('has-tooltip')).toBe(true)
+    for (const item of all(page, '.split-legend li')) expect(item.classList.contains('has-tooltip')).toBe(true)
+    expect(rules.find(({ selector }) => selector === '.agent-setup .split')?.style).not.toContain('overflow')
   })
 
   test('measured usage says how many tickets its cost per ticket is measured from', async () => {

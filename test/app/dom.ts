@@ -94,8 +94,8 @@ export function postsTo(element: Element): string | null {
 }
 
 /**
- * The text of `of` the EM sees, whitespace collapsed: its styles and scripts left out, what is `hidden` too, and all
- * but the summary of a closed `<details>`. Text hidden from a screen reader alone (`aria-hidden`) is still seen, so kept.
+ * The text of `of` the EM sees, whitespace collapsed: its styles and scripts left out, what is `hidden` too, each
+ * tooltip, shown only on hovering or focusing its trigger, and all but the summary of a closed `<details>`. Text hidden from a screen reader alone (`aria-hidden`) is still seen, so kept.
  * (screensHarness.ts's `text` is a served page's, its tags stripped.)
  */
 export function text(of: Document | Element): string {
@@ -113,8 +113,8 @@ export function text(of: Document | Element): string {
   return collapse(copy.textContent ?? '')
 }
 
-/** What neither the EM nor their screen reader is given: styles, scripts, templates and what is `hidden`. */
-const UNSEEN = 'style, script, template, [hidden]'
+/** What the EM isn't shown as they read the page: styles, scripts, templates, what is `hidden`, and tooltips until asked for. */
+const UNSEEN = 'style, script, template, [hidden], [role="tooltip"]'
 
 const BLOCKS =
   'p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, form, section, header, footer, main, nav, figure, figcaption, fieldset, legend, table, tr, td, th, br, details, summary, dl, dt, dd'
