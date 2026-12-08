@@ -98,12 +98,6 @@ const BRANCHES = `<figure class="diagram">
         </div>
       </figure>`
 
-const INTENT = `<div class="intent">
-        <p><b>The aim is to measure every Claude Code run on your team’s tickets, wherever it runs.</b> Forecasts are only as good as the usage they learn from, so a run nobody records is usage the forecast can’t see.</p>
-        <p><b>Everyone records their own runs.</b> The app can’t reach a teammate’s computer, so each person turns recording on on every computer they use, and CI gets the step below. Records go onto the tickets themselves, not into this app, so every teammate’s copy of the app sees the whole team’s usage.</p>
-        <p><b>Only work on a ticket counts.</b> Usage is measured per ticket because tickets are what gets forecast. A session counts on the ticket its branch names (<code>214-fix-login</code>, <code>ticket/214</code>, <code>feature/SHOP-123-login</code>). Work on a branch that names no ticket, such as <code>main</code>, has nothing to be forecast against, so it isn’t recorded.</p>
-      </div>`
-
 const HEADER: PageHeader = {
   context: 'Agent setups',
   heading: 'Recording usage',
@@ -176,7 +170,7 @@ function variantA(state: State): string {
   }
   const posting = state === 'waiting-token' ? `<section class="proto"><h2>Posting</h2>${tokenForm()}</section>` : ''
   return `<section class="proto">${top}</section>
-    ${state === 'edited' || state === 'invalid' ? '' : `<section class="proto">${FLOW}${BRANCHES}</section>`}
+
     ${posting}
     <section class="proto"><h2>In CI</h2><p>Paste this after your agent’s step in GitHub Actions. It needs <code>issues: write</code> on the job’s token, and never fails the build.</p>${copyable('ci', CI_STEP)}</section>
     <section class="proto">${otherWays}${howItWorks}</section>`
@@ -206,7 +200,7 @@ function variantB(state: State, confirming: boolean): string {
         ? `<p>Posting with <code>gh</code>, signed in as <code>ralph</code>. <b class="risk">6 records waiting.</b> ${waitingWhy(state)}</p>`
         : `<p>Posting with <code>gh</code>, signed in as <code>ralph</code>, so your teammates’ copies of the app count these runs. 31 records this week, all posted.</p>`
   return `<ol class="steps">
-      <li>${tick(on, state === 'edited' || state === 'invalid')}<div><h2>Record on this computer</h2>${one}${INTENT}</div></li>
+      <li>${tick(on, state === 'edited' || state === 'invalid')}<div><h2>Record on this computer</h2>${one}</div></li>
       <li>${tick(postDone, state === 'waiting-token')}<div><h2>Post to your tickets</h2>${two}</div></li>
       <li>${tick(false)}<div><h2>Record in CI <span class="note">optional</span></h2><p>Paste after your agent’s step in GitHub Actions. Needs <code>issues: write</code>; never fails the build.</p>${copyable('ci', CI_STEP)}</div></li>
     </ol>
@@ -246,7 +240,7 @@ function variantC(state: State): string {
       <p>Adds this hook to <code>~/.claude/settings.json</code>, keeps everything else, backs it up first.</p>${code(SNIPPET)}
       <p>Counts <b>${PAST.sessions} past sessions</b> on ${PAST.tickets} tickets of ${REPO} too, back to ${PAST.oldest}.</p>
       <div class="actions"><a class="button" href="${href('C', 'on')}">Turn on</a> <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button></div></dialog>`
-  return `${bar}${INTENT}<div class="cols"><div>${table}</div>${side}</div>${dialog}`
+  return `${bar}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${dialog}`
 }
 
 function browserOnly(): string {
@@ -271,7 +265,9 @@ export function renderRecordingUsagePrototype(searchParams: URLSearchParams): st
       <select onchange="location.search='variant=${variant}&state='+this.value">${options}</select>
       <a href="${AGENT_SETUPS_PATH}#usage">03 link</a>
     </div>`
-  const main = `${body}
+  const about = `<details class="about"${state === 'off' ? ' open' : ''}><summary>What recording is for, and how it gets to your tickets</summary>${FLOW}${BRANCHES}</details>`
+  const main = `${about}
+    ${body}
     <p><a href="${AGENT_SETUPS_PATH}">Back to Agent setups</a></p>
     ${switcher}
     <style>${STYLE}</style>`
@@ -329,6 +325,11 @@ const STYLE = `
   .branches .arr { color: var(--muted); }
   .branches .good { color: var(--good); font-weight: 600; }
   .branches .muted { color: var(--muted); }
+  .about { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; }
+  .about summary { cursor: pointer; font-weight: 600; }
+  .about[open] summary { margin-bottom: 14px; }
+  .about .diagram + .diagram { margin-top: 18px; }
+  .cols.single { grid-template-columns: minmax(0, 1fr); }
   .intent { display: flex; flex-direction: column; gap: 6px; max-width: 760px; font-size: 13px; color: var(--text-2); }
   .intent p { margin: 0; line-height: 1.5; }
   .proto-switcher { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-radius: 999px; background: #111; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.3); font-size: 13px; z-index: 10; }
