@@ -44,7 +44,14 @@ describe('what the gate makes of a labelled issue', () => {
   })
 
   test("skips a ticket with an open PR that closes it, or from the factory's branch for it, naming each once", () => {
-    const linked = issue({ closedByPullRequestsReferences: { nodes: [{ number: 41 }, { number: 40 }] } })
+    const linked = issue({
+      closedByPullRequestsReferences: {
+        nodes: [
+          { number: 41, state: 'OPEN' },
+          { number: 40, state: 'OPEN' },
+        ],
+      },
+    })
     const pulls = [
       { number: 40, headRefName: 'agent/12-77' },
       { number: 42, headRefName: 'agent/12-78' },
@@ -55,6 +62,12 @@ describe('what the gate makes of a labelled issue', () => {
       kind: 'skip',
       notice: "#12 already has an open PR (#40 #41 #42): the factory doesn't open a second.",
     })
+  })
+
+  test('builds a reopened ticket whose PR merged, which GitHub still lists among the PRs that would close it', () => {
+    const reopened = issue({ closedByPullRequestsReferences: { nodes: [{ number: 40, state: 'MERGED' }] } })
+
+    expect(admit(reopened, LABELLED)).toEqual({ kind: 'ticket', title: 'Export the forecast' })
   })
 })
 
@@ -150,7 +163,7 @@ describe('what the gate makes of a dispatched issue', () => {
     const cases = [
       issue({ state: 'CLOSED' }),
       issue({ parent: { number: 9 }, ...unlabelled }),
-      issue({ closedByPullRequestsReferences: { nodes: [{ number: 40 }] }, ...unlabelled }),
+      issue({ closedByPullRequestsReferences: { nodes: [{ number: 40, state: 'OPEN' }] }, ...unlabelled }),
     ]
 
     for (const each of cases) expect(admit(each, DISPATCHED)).toEqual(admit(each, LABELLED))
