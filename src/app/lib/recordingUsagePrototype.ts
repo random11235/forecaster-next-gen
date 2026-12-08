@@ -104,6 +104,19 @@ const HEADER: PageHeader = {
   lede: 'Your Claude Code runs can count what they use on their tickets, so usage per ticket is measured, not guessed. Only Claude Code is supported for now: other harnesses can’t record yet.',
 }
 
+// Copy shared by every variant, so the variants differ only in layout.
+const ADDS = `Adds the lines below to <code>~/.claude/settings.json</code>: a <b>hook</b>, which Claude Code runs whenever a session ends. It keeps everything else in the file, and backs it up first as <code>settings.json.forecaster-backup</code>.`
+const PAST_LINE = `It also counts past usage on <b>${PAST.tickets} tickets</b> of ${REPO}, from the ${PAST.sessions} sessions Claude Code still keeps, back to ${PAST.oldest}. A session is one Claude Code conversation; a ticket usually has several, and they add up.`
+const WHY_POSTING = `Records wait in this computer’s outbox until they’re posted to their tickets. Only then do your teammates’ copies of the app count them.`
+const WHY_TOKEN = `Your ticket connection is read-only, so Forecaster never writes to your tracker with it. Posting uses <code>gh</code> if it’s signed in, or else a <b>recording token</b>, which can do one thing: add a usage comment to a ticket.`
+const CI_NOTE = `Paste this after your agent’s step in GitHub Actions. It needs <code>issues: write</code> on the job’s token, and never fails the build.`
+const STATUS_OFF = 'Recording is off on this computer.'
+const STATUS_ON = 'Recording is on on this computer. Last run recorded 14 minutes ago, on #214.'
+const POSTING_WITH = 'Posting with <code>gh</code>, signed in as <code>ralph</code>.'
+const WAITING = '6 records waiting to post.'
+const ALL_POSTED = '31 records this week, all posted.'
+const TURN_ON = 'Turn on recording'
+
 const href = (variant: Variant, state: State): string => `?variant=${variant}&state=${state}`
 const code = (text: string): string => `<pre><code>${escapeHtml(text)}</code></pre>`
 const copyable = (id: string, text: string): string =>
@@ -116,14 +129,14 @@ const waitingWhy = (state: State): string =>
     : 'GitHub couldn’t be reached. Tried again 3 minutes ago; next try in 7.'
 
 function skippedLine(): string {
-  return `${SKIPPED.offTicket} sessions weren’t on a ticket’s branch · ${SKIPPED.unreadable} session couldn’t be read · ${SKIPPED.mixed} tickets were worked with mixed setups and not counted for any`
+  return `Not recorded: ${SKIPPED.offTicket} sessions weren’t on a ticket’s branch · ${SKIPPED.unreadable} session couldn’t be read · ${SKIPPED.mixed} tickets were worked with mixed setups and not counted for any`
 }
 
 function tokenForm(): string {
   return `<form class="token" onsubmit="event.preventDefault(); const p = new URLSearchParams(location.search); p.set('state', 'on'); location.search = p">
-          <p><b>Why posting:</b> records wait in this computer’s outbox until they’re posted to their tickets. Only then do your teammates’ copies of the app count them.</p>
-          <p><b>Why a separate token:</b> your ticket connection is read-only, so Forecaster never writes to your tracker with it. Posting gets its own <b>recording token</b>, which can do one thing: add a usage comment to a ticket.</p>
-          <p><b>Which token:</b> if <code>gh</code> is signed in on this computer, it’s used and you make nothing. Otherwise make a fine-grained token on GitHub with access to <code>${REPO}</code> only and one permission, <b>Issues: read and write</b>. It’s kept in this computer’s keychain.</p>
+          <p><b>Why posting:</b> ${WHY_POSTING}</p>
+          <p><b>Why a separate token:</b> ${WHY_TOKEN}</p>
+          <p><b>Which token:</b> <code>gh</code> isn’t signed in here, so make a fine-grained token on GitHub with access to <code>${REPO}</code> only and one permission, <b>Issues: read and write</b>. It’s kept in this computer’s keychain.</p>
           <label>Recording token <input type="password" placeholder="github_pat_…" size="40"></label>
           <div class="actions"><button type="submit">Save token</button> <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make one on GitHub</a></div>
         </form>`
@@ -154,25 +167,25 @@ function variantA(state: State): string {
   if (state === 'browser') return browserOnly()
   let top: string
   if (state === 'off') {
-    top = `<p class="status"><span class="dot off"></span> Recording is off on this computer.</p>
+    top = `<p class="status"><span class="dot off"></span> ${STATUS_OFF}</p>
         <div class="actions start"><a class="button" href="${href('A', 'on')}">Record my Claude Code runs</a></div>
-        <p>Adds the lines below to <code>~/.claude/settings.json</code>: a <b>hook</b>, which Claude Code runs whenever a session ends. It keeps everything else in the file, and backs it up first.</p>
+        <p>${ADDS}</p>
         ${code(SNIPPET)}
-        <p>It also counts past usage on <b>${PAST.tickets} tickets</b> of ${REPO}, from the ${PAST.sessions} sessions Claude Code still keeps, back to ${PAST.oldest}. A session is one Claude Code conversation; a ticket usually has several, and they add up.</p>`
+        <p>${PAST_LINE}</p>`
   } else if (state === 'edited' || state === 'invalid') {
     top = brokenNote(state, 'A')
   } else {
     const waiting = state.startsWith('waiting')
-    top = `<p class="status"><span class="dot on"></span> Recording is on on this computer. Last run recorded 14 minutes ago, on #214.</p>
-        <p>${waiting ? `<b class="risk">6 records waiting to post.</b> ${waitingWhy(state)}` : '31 records this week, all posted.'}</p>
-        <p class="note">Skipped: ${skippedLine()}.</p>
+    top = `<p class="status"><span class="dot on"></span> ${STATUS_ON}</p>
+        <p>${state === 'waiting-token' ? '' : `${POSTING_WITH} `}${waiting ? `<b class="risk">${WAITING}</b> ${waitingWhy(state)}` : ALL_POSTED}</p>
+        <p class="note">${skippedLine()}.</p>
         <div class="actions"><a class="button secondary" href="${href('A', 'off')}">Stop recording</a></div>`
   }
   const posting = state === 'waiting-token' ? `<section class="proto"><h2>Posting</h2>${tokenForm()}</section>` : ''
   return `<section class="proto">${top}</section>
 
     ${posting}
-    <section class="proto"><h2>In CI</h2><p>Paste this after your agent’s step in GitHub Actions. It needs <code>issues: write</code> on the job’s token, and never fails the build.</p>${copyable('ci', CI_STEP)}</section>
+    <section class="proto"><h2>In CI</h2><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}</section>
     <section class="proto">${otherWays}${howItWorks}</section>`
 }
 
@@ -184,25 +197,25 @@ function variantB(state: State, confirming: boolean): string {
   let one: string
   if (state === 'edited' || state === 'invalid') one = brokenNote(state, 'B')
   else if (on)
-    one = `<p>On. Last run recorded 14 minutes ago, on #214. <a href="${href('B', 'off')}">Stop recording</a></p><p class="note">Skipped: ${skippedLine()}.</p>`
+    one = `<p>${STATUS_ON} <a href="${href('B', 'off')}">Stop recording</a></p><p class="note">${skippedLine()}.</p>`
   else if (confirming)
-    one = `<div class="confirm"><p><b>Turn on recording?</b> This is added to <code>~/.claude/settings.json</code>. Everything else stays, and a backup is saved beside it as <code>settings.json.forecaster-backup</code>.</p>
+    one = `<div class="confirm"><p><b>Turn on recording?</b> ${ADDS}</p>
         ${code(SNIPPET)}
-        <p>Recording also counts past usage on <b>${PAST.tickets} tickets</b> of ${REPO}, from the ${PAST.sessions} sessions Claude Code still keeps, back to ${PAST.oldest}. A session is one Claude Code conversation; a ticket’s sessions add up.</p>
-        <div class="actions"><a class="button" href="${href('B', 'on')}">Turn on recording</a> <a href="${href('B', 'off')}">Cancel</a></div></div>`
-  else one = `<p>Each Claude Code session you end on a ticket’s branch is counted on that ticket.</p><div class="actions"><a class="button" href="${href('B', 'off')}&confirm=1">Record my Claude Code runs</a></div>`
+        <p>${PAST_LINE}</p>
+        <div class="actions"><a class="button" href="${href('B', 'on')}">${TURN_ON}</a> <a href="${href('B', 'off')}">Cancel</a></div></div>`
+  else one = `<p>${STATUS_OFF} Each Claude Code session you end on a ticket’s branch is counted on that ticket.</p><div class="actions"><a class="button" href="${href('B', 'off')}&confirm=1">Record my Claude Code runs</a></div>`
   const postDone = state === 'on' || state === 'waiting-offline'
   const two = !on
-    ? `<p>Records are posted to their tickets so your teammates’ copies of the app count them too.</p><p class="note">Your ticket connection is read-only, so posting uses <code>gh</code> if it’s signed in, or a recording token that can only add comments.</p>`
+    ? `<p>${WHY_POSTING}</p><p class="note">${WHY_TOKEN}</p>`
     : state === 'waiting-token'
-      ? `<p><b class="risk">6 records waiting.</b> ${waitingWhy(state)}</p>${tokenForm()}`
+      ? `<p><b class="risk">${WAITING}</b> ${waitingWhy(state)}</p>${tokenForm()}`
       : state === 'waiting-offline'
-        ? `<p>Posting with <code>gh</code>, signed in as <code>ralph</code>. <b class="risk">6 records waiting.</b> ${waitingWhy(state)}</p>`
-        : `<p>Posting with <code>gh</code>, signed in as <code>ralph</code>, so your teammates’ copies of the app count these runs. 31 records this week, all posted.</p>`
+        ? `<p>${POSTING_WITH} <b class="risk">${WAITING}</b> ${waitingWhy(state)}</p>`
+        : `<p>${POSTING_WITH} ${ALL_POSTED}</p>`
   return `<ol class="steps">
       <li>${tick(on, state === 'edited' || state === 'invalid')}<div><h2>Record on this computer</h2>${one}</div></li>
       <li>${tick(postDone, state === 'waiting-token')}<div><h2>Post to your tickets</h2>${two}</div></li>
-      <li>${tick(false)}<div><h2>Record in CI <span class="note">optional</span></h2><p>Paste after your agent’s step in GitHub Actions. Needs <code>issues: write</code>; never fails the build.</p>${copyable('ci', CI_STEP)}</div></li>
+      <li>${tick(false)}<div><h2>Record in CI <span class="note">optional</span></h2><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}</div></li>
     </ol>
     <section class="proto">${otherWays}${howItWorks}</section>`
 }
@@ -217,8 +230,8 @@ function variantC(state: State): string {
     state === 'edited' || state === 'invalid'
       ? `<div class="bar broken">${brokenNote(state, 'C')}</div>`
       : on
-        ? `<div class="bar"><span class="dot on"></span> Recording here · last run 14 min ago${waiting ? ` · <b class="risk">6 waiting to post</b>` : ' · all posted'}<a class="right" href="${href('C', 'off')}">Stop recording</a></div>`
-        : `<div class="bar"><span class="dot off"></span> Not recording on this computer · past usage on ${PAST.tickets} tickets ready to count<button type="button" class="right" onclick="document.getElementById('turn-on').showModal()">Record my Claude Code runs</button></div>`
+        ? `<div class="bar"><span class="dot on"></span> ${STATUS_ON} ${waiting ? `<b class="risk">${WAITING}</b>` : ALL_POSTED}<a class="right" href="${href('C', 'off')}">Stop recording</a></div>`
+        : `<div class="bar"><span class="dot off"></span> ${STATUS_OFF} Past usage on ${PAST.tickets} tickets is ready to count.<button type="button" class="right" onclick="document.getElementById('turn-on').showModal()">Record my Claude Code runs</button></div>`
   const rows = (on ? RECENT : [])
     .map(
       (r, i) =>
@@ -228,24 +241,24 @@ function variantC(state: State): string {
     )
     .join('')
   const table = on
-    ? `<table class="ledger"><thead><tr><th>Ticket</th><th></th><th>Runs</th><th>Tokens</th><th>Last</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
-       <p class="note">Not recorded: ${SKIPPED.offTicket} sessions not on a ticket’s branch · ${SKIPPED.unreadable} couldn’t be read.</p>`
+    ? `<table class="ledger"><thead><tr><th>Ticket</th><th></th><th>Sessions</th><th>Tokens</th><th>Last</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
+       <p class="note">${skippedLine()}.</p>`
     : `<p class="note">Nothing recorded yet. Turn recording on and every Claude Code session you end on a ticket’s branch shows up here.</p>`
   const side = `<aside>
-      ${waiting ? `<h3>Why waiting</h3><p>${waitingWhy(state)}</p>${state === 'waiting-token' ? tokenForm() : ''}` : ''}
-      <h3>In CI</h3><p>Paste after your agent’s step.</p>${copyable('ci', CI_STEP)}
+      ${waiting ? `<h3>Why waiting</h3><p>${state === 'waiting-token' ? '' : `${POSTING_WITH} `}${waitingWhy(state)}</p>${state === 'waiting-token' ? tokenForm() : ''}` : ''}
+      <h3>In CI</h3><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}
       ${otherWays}${howItWorks}
     </aside>`
   const dialog = `<dialog id="turn-on"><h2>Record your Claude Code runs</h2>
-      <p>Adds this hook to <code>~/.claude/settings.json</code>, keeps everything else, backs it up first.</p>${code(SNIPPET)}
-      <p>Counts past usage on <b>${PAST.tickets} tickets</b> of ${REPO} too, from the ${PAST.sessions} sessions Claude Code still keeps, back to ${PAST.oldest}. A session is one Claude Code conversation; a ticket’s sessions add up.</p>
-      <div class="actions"><a class="button" href="${href('C', 'on')}">Turn on</a> <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button></div></dialog>`
+      <p>${ADDS}</p>${code(SNIPPET)}
+      <p>${PAST_LINE}</p>
+      <div class="actions"><a class="button" href="${href('C', 'on')}">${TURN_ON}</a> <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button></div></dialog>`
   return `${bar}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${dialog}`
 }
 
 function browserOnly(): string {
   return `<section class="proto"><p class="status"><span class="dot off"></span> Recording your Claude Code runs needs the Forecaster app on your computer. This page in the browser can’t install it.</p></section>
-    <section class="proto"><h2>In CI</h2>${copyable('ci', CI_STEP)}</section>
+    <section class="proto"><h2>In CI</h2><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}</section>
     <section class="proto">${otherWays}</section>`
 }
 
