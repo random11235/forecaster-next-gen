@@ -6,6 +6,8 @@
 !.claude/skills/factory-smoke/
 # factory triage (#359) reads its rules from these files, so a fresh clone, CI and the factory's check need them
 !.claude/skills/triage/
+# a UI prototype's canvas for comments (npm run prototype:canvas), and the ledger on its ticket
+!.claude/skills/prototype/
 .agents/
 .DS_Store
 node_modules/
