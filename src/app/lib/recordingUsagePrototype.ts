@@ -265,7 +265,7 @@ export function renderRecordingUsagePrototype(searchParams: URLSearchParams): st
       <select onchange="location.search='variant=${variant}&state='+this.value">${options}</select>
       <a href="${AGENT_SETUPS_PATH}#usage">03 link</a>
     </div>`
-  const about = `<details class="about"${state === 'off' ? ' open' : ''}><summary>What recording is for, and how it gets to your tickets</summary>${FLOW}${BRANCHES}</details>`
+  const about = `<details class="about"${state === 'off' ? ' open' : ''}><summary>What recording is for, and how it decorates your tickets</summary>${FLOW}${BRANCHES}</details>`
   const main = `${about}
     ${body}
     <p><a href="${AGENT_SETUPS_PATH}">Back to Agent setups</a></p>
