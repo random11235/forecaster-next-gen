@@ -112,11 +112,11 @@ const WHY_TOKEN = `Your ticket connection is read-only, so Forecaster never writ
 const CI_HEADING = 'Write CI runs’ usage to their tickets'
 const CI_NOTE = `Agent runs in GitHub Actions can post what they use to their tickets too. Paste this after your agent’s step: it needs <code>issues: write</code> on the job’s token, and never fails the build.`
 const CI_ON = 'Recording in CI too: 12 of this week’s records came from GitHub Actions, the last on #211.'
-// Once CI records too, its status leads and the step folds away; until then the step is shown.
-const ciBody = (on: boolean): string =>
-  on
-    ? `<p class="status"><span class="dot on"></span> ${CI_ON}</p><details><summary>Show the Record usage step</summary><p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}</details>`
-    : `<p>${CI_NOTE}</p>${copyable('ci', CI_STEP)}`
+// The CI step is shown only until CI records too; after that, one status line and no step. In the canned data CI is in
+// place in every state but Off (and the browser, which can't tell).
+const ciInPlace = (state: State): boolean => state !== 'off' && state !== 'browser'
+const CI_STATUS = `<p class="status"><span class="dot on"></span> ${CI_ON}</p>`
+const ciSetup = (): string => `<p>${CI_NOTE}</p>${copyable("ci", CI_STEP)}`
 const SKILL = `<section class="proto confirm"><p><b>Or do both in one from within Claude Code:</b> <a href="#">add the Forecaster skill</a>, then ask Claude to turn on recording. It adds the hook on this computer and the Record usage step to your CI workflow.</p></section>`
 const STATUS_OFF = 'Recording is off on this computer.'
 const STATUS_ON = 'Recording is on on this computer. Last run recorded 14 minutes ago, on #214.'
@@ -193,7 +193,7 @@ function variantA(state: State): string {
   return `<section class="proto">${top}</section>
 
     ${posting}
-    <section class="proto"><h2>${CI_HEADING}</h2>${ciBody(isOn(state))}</section>
+    <section class="proto">${ciInPlace(state) ? CI_STATUS : `<h2>${CI_HEADING}</h2>${ciSetup()}`}</section>
     ${state === 'off' ? SKILL : ''}
     <section class="proto">${otherWays}${howItWorks}</section>`
 }
@@ -224,7 +224,7 @@ function variantB(state: State, confirming: boolean): string {
   return `<ol class="steps">
       <li>${tick(on, state === 'edited' || state === 'invalid')}<div><h2>Record on this computer</h2>${one}</div></li>
       <li>${tick(postDone, state === 'waiting-token')}<div><h2>Post to your tickets</h2>${two}</div></li>
-      <li>${tick(on)}<div><h2>${CI_HEADING}${on ? '' : ' <span class="note">optional</span>'}</h2>${ciBody(on)}</div></li>
+      <li>${tick(ciInPlace(state))}<div><h2>${CI_HEADING}${ciInPlace(state) ? '' : ' <span class="note">optional</span>'}</h2>${ciInPlace(state) ? CI_STATUS : ciSetup()}</div></li>
     </ol>
     ${state === 'off' ? SKILL : ''}
     <section class="proto">${otherWays}${howItWorks}</section>`
@@ -256,7 +256,7 @@ function variantC(state: State): string {
     : `<p class="note">Nothing recorded yet. Turn recording on and every Claude Code session you end on a ticket’s branch shows up here.</p>`
   const side = `<aside>
       ${waiting ? `<h3>Why waiting</h3><p>${state === 'waiting-token' ? '' : `${POSTING_WITH} `}${waitingWhy(state)}</p>${state === 'waiting-token' ? tokenForm() : ''}` : ''}
-      <h3>${CI_HEADING}</h3>${ciBody(on)}
+      ${ciInPlace(state) ? CI_STATUS : `<h3>${CI_HEADING}</h3>${ciSetup()}`}
       ${otherWays}${howItWorks}
     </aside>`
   const dialog = `<dialog id="turn-on"><h2>Record your Claude Code runs</h2>
@@ -268,7 +268,7 @@ function variantC(state: State): string {
 
 function browserOnly(): string {
   return `<section class="proto"><p class="status"><span class="dot off"></span> Recording your Claude Code runs needs the Forecaster app on your computer. This page in the browser can’t install it.</p></section>
-    <section class="proto"><h2>${CI_HEADING}</h2>${ciBody(false)}</section>
+    <section class="proto"><h2>${CI_HEADING}</h2>${ciSetup()}</section>
     <section class="proto">${otherWays}</section>`
 }
 
