@@ -51,15 +51,14 @@ export interface TrackerWindow {
  */
 export function trackerWindow(
   pace: DatedCounts,
-  { milestone, comparableWork, comparableWorkEnds }: Pick<SideBySide, 'milestone' | 'comparableWork' | 'comparableWorkEnds'>,
+  { comparableWorkEnds }: Pick<SideBySide, 'comparableWorkEnds'>,
   skipped: readonly string[],
 ): TrackerWindow {
   const { counts, starts } = pace
   const ends = comparableWorkEnds && starts.includes(comparableWorkEnds.start) ? comparableWorkEnds : undefined
   const last = ends ? starts.indexOf(ends.start) : counts.length - 1
   const isSkipped = (period: number): boolean => skipped.includes(starts[period]!)
-  const finished = new Set([pace, milestone, comparableWork].flatMap((read) => read?.starts.filter((_, at) => read.counts[at]! > 0) ?? []))
-  const finishedIn = (period: number): boolean => finished.has(starts[period]!)
+  const finishedIn = (period: number): boolean => counts[period]! > 0
   const first = starts.findIndex((_, period) => period <= last && finishedIn(period) && !isSkipped(period))
   const passed: number[] = []
   const kept: number[] = []

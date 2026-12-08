@@ -122,3 +122,32 @@ describe('with no comparable work', () => {
     expect(await reading()).toMatchObject({ counts: [2, 3, 4, 0, 0, 0], lastFinished: undefined })
   })
 })
+
+describe('at a 3-day cadence, the milestone query finishing tickets before comparable work began (#509)', () => {
+  // periods from the start date, 31 Aug: 18 Oct, 21 Oct, 24 Oct, 27 Oct, 30 Oct, 2 Nov, 5 Nov, 8 Nov, the current one 11 Nov
+  const MILESTONE_FINISHED = [...finishedOn('m', '2026-10-19', 3), ...finishedOn('m', '2026-10-25', 11), ...finishedOn('m', '2026-10-28', 2)]
+  // comparable work finished 8, 13, 31 in the periods from 27 Oct, the last on 3 Nov, and nothing before
+  const LIKE_LATE = [...finishedOn('like', '2026-10-28', 8), ...finishedOn('like', '2026-10-31', 13), ...finishedOn('like', '2026-11-03', 31)]
+
+  beforeEach(async () => {
+    team.fixture.reads[CHECKOUT.query] = { tickets: [{ id: 'o1' }, ...MILESTONE_FINISHED], incomplete: false }
+    await team.submit({ form: 'inputs', edit: { kind: 'setCadence', cadenceDays: '3' } })
+    await readAgain(team, READ_AT)
+    await comparableWork(LIKE_LATE)
+  })
+
+  test('the window starts at comparable work’s first finished ticket, not the milestone query’s', async () => {
+    expect(await reading()).toMatchObject({
+      counts: [8, 13, 31],
+      firstFinished: 'From the first finished ticket, 27 Oct.',
+      lastFinished: 'To the last finished ticket, 3 Nov: comparable work has no open tickets.',
+    })
+  })
+
+  test('3 periods short of 4, a forecast isn’t drawn, and Read again isn’t offered', async () => {
+    expect(await team.milestoneForecastView()).toMatchObject({
+      kind: 'problems',
+      problems: [{ input: 'pace', message: 'GitHub’s pace: 3 sprints. The forecast needs at least 4. Type counts, or switch pace to the range.' }],
+    })
+  })
+})
