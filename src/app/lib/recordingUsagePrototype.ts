@@ -263,13 +263,11 @@ function variantC(state: State): string {
       <p>${ADDS}</p>${code(SNIPPET)}
       <p>${PAST_LINE}</p>
       <div class="actions"><a class="button" href="${href('C', 'on')}">${TURN_ON}</a> <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button></div></dialog>`
-  return `${bar}${state === 'off' ? SKILL : ''}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${dialog}`
+  return `${bar}${state === 'off' ? SKILL.replace('proto confirm', 'proto confirm wide') : ''}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${dialog}`
 }
 
 function browserOnly(): string {
-  return `<section class="proto"><p class="status"><span class="dot off"></span> Recording your Claude Code runs needs the Forecaster app on your computer. This page in the browser can’t install it.</p></section>
-    <section class="proto"><h2>${CI_HEADING}</h2>${ciSetup()}</section>
-    <section class="proto">${otherWays}</section>`
+  return `<section class="proto"><p class="status"><span class="dot off"></span> Recording usage works only in the Forecaster app on your computer. This copy in the browser connects to nothing, so it can’t read your tickets, and the usage on them wouldn’t show here even if it were recorded.</p></section>`
 }
 
 export function renderRecordingUsagePrototype(searchParams: URLSearchParams): string {
@@ -353,6 +351,7 @@ const STYLE = `
   .about[open] summary { margin-bottom: 14px; }
   .about .diagram + .diagram { margin-top: 18px; }
   .cols.single { grid-template-columns: minmax(0, 1fr); }
+  section.proto.wide { max-width: none; }
   .intent { display: flex; flex-direction: column; gap: 6px; max-width: 760px; font-size: 13px; color: var(--text-2); }
   .intent p { margin: 0; line-height: 1.5; }
   .proto-switcher { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-radius: 999px; background: #111; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.3); font-size: 13px; z-index: 10; }
