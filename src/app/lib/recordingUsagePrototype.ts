@@ -257,13 +257,14 @@ function variantC(state: State): string {
   const side = `<aside>
       ${waiting ? `<h3>Why waiting</h3><p>${state === 'waiting-token' ? '' : `${POSTING_WITH} `}${waitingWhy(state)}</p>${state === 'waiting-token' ? tokenForm() : ''}` : ''}
       ${ciInPlace(state) ? CI_STATUS : `<h3>${CI_HEADING}</h3>${ciSetup()}`}
+      ${state === 'off' ? SKILL.replace('proto confirm', 'proto confirm wide') : ''}
       ${otherWays}${howItWorks}
     </aside>`
   const dialog = `<dialog id="turn-on"><h2>Record your Claude Code runs</h2>
       <p>${ADDS}</p>${code(SNIPPET)}
       <p>${PAST_LINE}</p>
       <div class="actions"><a class="button" href="${href('C', 'on')}">${TURN_ON}</a> <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button></div></dialog>`
-  return `${bar}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${state === 'off' ? SKILL.replace('proto confirm', 'proto confirm wide') : ''}${dialog}`
+  return `${bar}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${dialog}`
 }
 
 function browserOnly(): string {
