@@ -132,19 +132,31 @@ describe('with a costed setup', () => {
 })
 
 describe('a metered setup’s spent so far', () => {
-  test('is said at 85%, estimated, with how many finished tickets it comes from and how many of them are measured', async () => {
-    const spent = {
-      finished: 12,
-      measured: 4,
-      costs: [
-        { percent: 50, dollars: 1_100 },
-        { percent: 85, dollars: 1_240.4 },
-      ],
-    }
+  const spent = {
+    finished: 12,
+    measured: 4,
+    costs: [
+      { percent: 50, dollars: 1_100 },
+      { percent: 85, dollars: 1_240.4 },
+    ],
+  }
+
+  test('is said as an estimate, 85% confident, with how many finished tickets it comes from and how many of them are measured', async () => {
     const { page } = await costedForecast({ ...COSTED, spent } as CostShown)
 
     expect(text(one(byRole(page, 'region', { name: 'Agent setup' }), '.spent'))).toBe(
-      'Spent so far: no more than $1,240 at 85%, estimated from 12 finished tickets, 4 of them measured',
+      'Spent so far: an estimated $1,240 or less (85% confident), from 12 finished tickets, 4 of them measured',
+    )
+  })
+
+  test('hovering or focusing it says how it is estimated, in a tooltip', async () => {
+    const { page } = await costedForecast({ ...COSTED, spent } as CostShown)
+    const line = one(byRole(page, 'region', { name: 'Agent setup' }), '.spent')
+
+    expect(line.classList.contains('has-tooltip')).toBe(true)
+    expect(line.getAttribute('tabindex')).toBe('0')
+    expect(described(page, line)).toBe(
+      'This is an estimate as unmeasured finished tickets are estimated from the forecast’s cost per ticket, and measured ones are priced from their usage records.',
     )
   })
 })
