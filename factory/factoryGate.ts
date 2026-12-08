@@ -26,7 +26,8 @@ export type GateIssue = {
   parent: { number: number } | null
   subIssuesSummary: { total: number }
   labels: { nodes: readonly { name: string }[] }
-  closedByPullRequestsReferences: { nodes: readonly { number: number }[] }
+  /** `includeClosedPrs: false` leaves closed PRs out but keeps merged ones, so each says its state. */
+  closedByPullRequestsReferences: { nodes: readonly { number: number; state: 'OPEN' | 'CLOSED' | 'MERGED' }[] }
   /** Its newest comments, where triage's brief is. */
   comments: { nodes: readonly { body: string; author: Author | null }[] }
 }
@@ -48,7 +49,7 @@ export type Admission = { kind: 'spec' } | { kind: 'ticket'; title: string } | {
 /** The open PRs for the issue: those that would close it, and the factory's from its branch, `agent/<n>-<run id>`. */
 const openPullsFor = (each: GateIssue, pulls: readonly OpenPull[]): number[] => {
   const built = pulls.filter(({ headRefName }) => headRefName.startsWith(`agent/${each.number}-`)).map(({ number }) => number)
-  const linked = each.closedByPullRequestsReferences.nodes.map(({ number }) => number)
+  const linked = each.closedByPullRequestsReferences.nodes.filter(({ state }) => state === 'OPEN').map(({ number }) => number)
   return [...new Set([...linked, ...built])].sort((a, b) => a - b)
 }
 
