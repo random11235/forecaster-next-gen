@@ -144,9 +144,9 @@ function tokenForm(): string {
   return `<form class="token" onsubmit="event.preventDefault(); const p = new URLSearchParams(location.search); p.set('state', 'on'); location.search = p">
           <p><b>Why posting:</b> ${WHY_POSTING}</p>
           <p><b>Why a separate token:</b> ${WHY_TOKEN}</p>
-          <p><b>Which token:</b> <code>gh</code> isn’t signed in here, so make a fine-grained token on GitHub with access to <code>${REPO}</code> only and one permission, <b>Issues: read and write</b>. It’s kept in this computer’s keychain.</p>
-          <label>Recording token <input type="password" placeholder="github_pat_…" size="40"></label>
-          <div class="actions"><button type="submit">Save token</button> <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make one on GitHub</a></div>
+          <p><b>Which token:</b> <code>gh</code> isn’t signed in here, so <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">make a fine-grained token on GitHub</a> with access to <code>${REPO}</code> only and one permission, <b>Issues: read and write</b>. It’s kept in this computer’s keychain.</p>
+          <label for="token">Recording token</label>
+          <div class="field"><input id="token" type="password" placeholder="github_pat_…"><button type="submit">Save token</button></div>
         </form>`
 }
 
@@ -325,7 +325,9 @@ const STYLE = `
   .copyable { position: relative; } .copyable button { position: absolute; top: 6px; right: 6px; padding: 4px 10px; font-size: 12px; background: var(--page); }
   form.token { display: flex; flex-direction: column; gap: 10px; }
   form.token label { display: flex; flex-direction: column; gap: 4px; }
-  form.token input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; max-width: 420px; }
+  form.token .field { display: flex; gap: 8px; align-items: stretch; max-width: 520px; }
+  form.token input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
+  form.token label { margin-bottom: -6px; font-weight: 600; }
   ol.steps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 28px; }
   ol.steps li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; }
   .tick { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; color: var(--faint); }
