@@ -8,7 +8,6 @@ const CONFIG: CanvasConfig = {
   states: { off: 'Off', on: 'On' },
 }
 const BOARDS = boardsOf(CONFIG)
-const [MAIN, A_ON, B_OFF, B_ON] = BOARDS
 
 /** A page as the app serves it, with `main` inside its shell. */
 function page(main: string): string {
@@ -39,12 +38,12 @@ describe('boardsOf', () => {
 
 describe('pageUrl', () => {
   it('asks the route for the board in canvas mode', () => {
-    expect(pageUrl('http://127.0.0.1:5199/', CONFIG.route, B_ON!)).toBe('http://127.0.0.1:5199/settings?variant=B&state=on&canvas=1')
+    expect(pageUrl('http://127.0.0.1:5199/', CONFIG.route, BOARDS[3]!)).toBe('http://127.0.0.1:5199/settings?variant=B&state=on&canvas=1')
   })
 })
 
 describe('toArtboard', () => {
-  const artboard = (main: string, board = MAIN!): string => toArtboard(page(main), board, BOARDS, 1400)
+  const artboard = (main: string, board = BOARDS[0]!): string => toArtboard(page(main), board, BOARDS, 1400)
 
   it('is a fluid page as tall as the measured page, in the canvas format', () => {
     const made = artboard('<p>Hi</p>')
@@ -74,7 +73,7 @@ describe('toArtboard', () => {
   })
 
   it('points a link to another variant or state at its board, and an app link nowhere', () => {
-    const made = artboard('<a href="?variant=B&amp;state=on">B on</a><a href="?state=on">on</a><a href="?variant=C&amp;state=on">gone</a>', B_OFF)
+    const made = artboard('<a href="?variant=B&amp;state=on">B on</a><a href="?state=on">on</a><a href="?variant=C&amp;state=on">gone</a>', BOARDS[2])
     expect(made).toContain('<a href="B-on.dc.html">B on</a>')
     expect(made).toContain('<a href="B-on.dc.html">on</a>')
     expect(made).toContain('<a href="#">gone</a>')
@@ -82,7 +81,7 @@ describe('toArtboard', () => {
   })
 
   it('keeps text in double braces as text, not a hole', () => {
-    const made = artboard('<code>GH_TOKEN: ${{ github.token }}</code>', A_ON)
+    const made = artboard('<code>GH_TOKEN: ${{ github.token }}</code>', BOARDS[1])
     expect(made).toContain('<code>GH_TOKEN: ${{literal0}}</code>')
     expect(made).toContain('literal0: "{{ github.token }}"')
   })
