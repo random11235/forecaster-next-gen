@@ -9,8 +9,14 @@
 // A dispatch builds only an issue that carries the trigger label, and is refused, with a comment, one that doesn't. A
 // chained run, one hop or more along, is the exception: `tell` takes the label off a spec as its chain starts, so a
 // chained run needs none, and builds only a spec.
+//
+// An issue the app's Feedback form opened carries the feedback label, and is refused, with a comment, until triage's
+// brief is on it: a customer's report reaches a build only once triage has checked it, and sent on to a human one too
+// big for a ticket. Triage's own dispatch comes after its brief, so it builds. Taking the feedback label off builds it
+// as it stands.
 
 import type { FactoryConfig } from './factoryConfig.ts'
+import { type Author, isActionsBot } from './factoryTrust.ts'
 
 /** The issue a run names, as GitHub's GraphQL API gives it. */
 export type GateIssue = {
@@ -21,6 +27,8 @@ export type GateIssue = {
   subIssuesSummary: { total: number }
   labels: { nodes: readonly { name: string }[] }
   closedByPullRequestsReferences: { nodes: readonly { number: number }[] }
+  /** Its newest comments, where triage's brief is. */
+  comments: { nodes: readonly { body: string; author: Author | null }[] }
 }
 
 /** What `gh api graphql` gave for the issue: the data, or GitHub's errors. */
@@ -44,8 +52,14 @@ const openPullsFor = (each: GateIssue, pulls: readonly OpenPull[]): number[] => 
   return [...new Set([...linked, ...built])].sort((a, b) => a - b)
 }
 
+/** Whether triage's brief is on the issue: a comment opening with the brief mark that github-actions wrote. */
+const briefed = (each: GateIssue, briefMark: string): boolean =>
+  each.comments.nodes.some(({ body, author }) => isActionsBot(author) && body.trimStart().startsWith(briefMark))
+
+type GateConfig = Pick<FactoryConfig, 'triggerLabel' | 'triageLabel' | 'feedbackLabel' | 'briefMark'>
+
 /** What the gate makes of the issue a run names: build it as a spec or a ticket, skip it, or refuse it, saying why. */
-export function admit(response: IssueResponse, pulls: readonly OpenPull[], trigger: Trigger, config: Pick<FactoryConfig, 'triggerLabel'>): Admission {
+export function admit(response: IssueResponse, pulls: readonly OpenPull[], trigger: Trigger, config: GateConfig): Admission {
   if (response.errors?.length) {
     throw new Error(`GitHub refused the query for the issue: ${response.errors.map(({ message }) => message).join('; ')}`)
   }
@@ -69,6 +83,13 @@ export function admit(response: IssueResponse, pulls: readonly OpenPull[], trigg
   }
   if (trigger.event === 'workflow_dispatch' && !chained && !each.labels.nodes.some(({ name }) => name === label)) {
     return { kind: 'refuse', say: `a dispatch builds only an issue labelled ${label}, and ${n} isn't: label it ${label} to build it` }
+  }
+  const feedback = config.feedbackLabel
+  if (!isSpec && each.labels.nodes.some(({ name }) => name === feedback) && !briefed(each, config.briefMark)) {
+    return {
+      kind: 'refuse',
+      say: `${n} is Feedback that triage hasn't briefed: label it ${config.triageLabel} to triage it, or take ${feedback} off and label it ${label} to build it as it stands`,
+    }
   }
   return isSpec ? { kind: 'spec' } : { kind: 'ticket', title: each.title }
 }

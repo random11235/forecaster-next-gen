@@ -16,6 +16,8 @@ export type FactoryConfig = {
   inProgressLabel: string
   /** The label that starts a triage run, which only someone with the triage role or above can add (ADR 0006). */
   triageLabel: string
+  /** The label on an issue the app's Feedback form opened, which builds only from triage's brief (factory/factoryGate.ts). */
+  feedbackLabel: string
   /** The hidden mark every comment the factory makes carries (factory/factoryTrust.ts). */
   mark: string
   /** The hidden mark triage's brief for a ticket opens with. */
@@ -81,6 +83,7 @@ export function factoryConfig(env: Env = process.env): FactoryConfig {
     parkedLabel: text('PARKED_LABEL'),
     triageLabel: text('TRIAGE_LABEL'),
     inProgressLabel: text('IN_PROGRESS_LABEL'),
+    feedbackLabel: text('FEEDBACK_LABEL'),
     mark: text('MARK'),
     briefMark: text('BRIEF_MARK'),
     installCommand: text('INSTALL_COMMAND'),

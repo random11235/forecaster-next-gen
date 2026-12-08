@@ -191,6 +191,7 @@ const triagePrompt = (numbers: string, files: TriageFiles, disclaimer: string): 
     '- Verify each claim against the code, by reading the code path or by a failing test you write and then throw away. Leave the checkout as you found it: commit nothing.',
     "- Skip step 2 (Recommend) and step 4 (Grill): where `/triage` would wait for the maintainer or grill, make the issue `ready-for-human`, saying what you'd have asked.",
     '- Make an issue `ready-for-human`, saying why, when it touches any of these:',
+    "  - a spec-sized issue, too big for one ticket: it needs a design decision the design docs don't already make, would split into more than one ticket, or changes more than one module (`src/README.md`). Open its comment with `Spec-sized: run /to-spec`, then a draft Problem Statement and Solution from the user's side.",
     '  - how a forecast is worked out (the engine, growth, pace, samplers)',
     "  - security (tokens, `secrets/`, connectors, the local server's checks)",
     '  - a storage migration, or a change to the forecast ledger',
