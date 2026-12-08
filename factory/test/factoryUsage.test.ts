@@ -150,7 +150,7 @@ describe("the step that records the build's usage", () => {
       stdout: "::notice::No usage to record on o/r#465: the build's agent left no transcript.\n",
     })
     writeFileSync(join(logs, 'transcript.jsonl'), `${INIT}\n${RESULT}\n`)
-    expect(recordStep({ LOG_DIR: logs })).toEqual({
+    expect(recordStep({ LOG_DIR: logs, EFFORT: '', RECORD_USAGE: '' })).toEqual({
       status: 0,
       stdout: '::notice::Recording usage is off: RECORD_USAGE and EFFORT must both be set to record the run on o/r#465.\n',
     })

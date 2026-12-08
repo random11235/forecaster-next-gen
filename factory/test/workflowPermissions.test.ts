@@ -91,6 +91,17 @@ test("triage's agent runs in a job that can write nothing, and the jobs around i
   expect(factoryJob('triage-apply')).toEqual(['actions: write', 'contents: read', 'issues: write'])
 })
 
+// Recording a build's usage (#465) posts on the ticket, so it holds issues: write, which build's job, running the
+// agent, never may; it reads the transcript only once it matches the digest build gave, as `check` ran the agent's code
+test('the record job writes only to issues, and reads only the transcript build wrote', () => {
+  expect(factoryJob('record')).toEqual(['contents: read', 'issues: write'])
+  expect(factoryJob('build')).toBeUndefined()
+  const record = factoryJobText('record')
+  expect(record).toContain('needs.build.outputs.transcript')
+  expect(record.indexOf('sha256sum -c')).toBeGreaterThan(-1)
+  expect(record.indexOf('sha256sum -c')).toBeLessThan(record.indexOf('node factory/factoryRecord.ts'))
+})
+
 /** A job of factory.yml as text, from its key to the next job's. */
 const factoryJobText = (job: string): string => {
   const lines = readFileSync(new URL('factory.yml', DIR), 'utf8').split('\n')

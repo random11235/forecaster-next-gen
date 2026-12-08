@@ -94,6 +94,11 @@ env:
   BUDGET_USD: 25 # Claude Code stops after the turn that passes it, so a stuck build can't spend without end
   JOB_MINUTES: 90 # build's timeout-minutes
   CHECK_MINUTES: 30 # check's timeout-minutes
+  # Recording the build's usage on its ticket (docs/agents/factory-usage.md): both set, or recording is off. EFFORT is
+  # the build's --effort, which a record must name; medium is what Claude Code ran builds at without it. The factory
+  # installs but doesn't build, so RECORD_USAGE bundles the recorder before running it.
+  EFFORT: medium
+  RECORD_USAGE: npx esbuild scripts/recordUsage.ts --bundle --platform=node --format=esm --log-level=warning --outfile="$RUNNER_TEMP/recordUsage.js" && node "$RUNNER_TEMP/recordUsage.js"
   # The Node the factory's jobs install. They install Node and run INSTALL_COMMAND themselves, never through ci.yml's
   # .github/actions/setup, so changing CI can't change them.
   NODE_MAJOR: 24
@@ -398,6 +403,7 @@ jobs:
       tip: ${{ steps.bundle.outputs.tip }}
       body: ${{ steps.bundle.outputs.body }}
       entry: ${{ steps.bundle.outputs.entry }}
+      transcript: ${{ steps.transcript.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -487,6 +493,14 @@ jobs:
           for dir in "$RUNNER_TEMP/factory-logs" "$RUNNER_TEMP/factory-out"; do
             if [ -d "$dir" ]; then find "$dir" -type f -exec perl -pi -e 's/\Q$ENV{TOKEN}\E/[token]/g' {} +; fi
           done
+      # `record` posts the run's usage from the transcript, which `check`, running the agent's code, could upload again:
+      # its digest goes out as an output, as the PR body's does, so `record` reads only the transcript this job wrote
+      - name: Note the transcript's digest
+        id: transcript
+        if: always()
+        run: |
+          file="$RUNNER_TEMP/factory-logs/transcript.jsonl"
+          if [ -f "$file" ]; then echo "digest=$(sha256sum "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"; fi
       # Nothing an agent wrote runs outside the sandbox in this job; `check` runs it on these commits. The tip and the
       # digests of the body and of a spec's ticket's decision-log entry go out as outputs, which no later job can change,
       # so `publish` pushes and posts only these.
@@ -703,6 +717,47 @@ jobs:
           The factory stopped building this spec: #$TICKET merged into $BRANCH, but starting the spec's next run failed. Label the spec $TRIGGER_LABEL to build on. $RUN_URL" \
               || echo "::warning::nor did the comment saying so reach #$SPEC"
           fi
+
+  # Records the build's usage on its ticket (#465, docs/agents/factory-usage.md), a failed build's too, as a failed
+  # attempt spent tokens. A job of its own: the recorder posts with `gh issue comment`, which build's read-only token
+  # can't. It runs the default branch's code and install, never the ticket's, on the transcript build wrote, checked
+  # against build's digest. A record, not a gate: factory/factoryRecord.ts never fails, and nothing waits on this job.
+  record:
+    needs: [gate, build]
+    if: always() && needs.gate.outputs.go == 'true' && needs.build.outputs.transcript != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write # to post the usage record on the ticket
+    env:
+      TICKET: ${{ needs.gate.outputs.ticket }}
+      TRANSCRIPT: ${{ needs.build.outputs.transcript }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_MAJOR }}
+          cache: npm
+      - run: $INSTALL_COMMAND
+      - uses: actions/download-artifact@v8
+        with:
+          name: factory-logs
+          path: ${{ runner.temp }}/factory-logs
+      - name: Stop on a transcript that isn't build's
+        run: |
+          if ! echo "$TRANSCRIPT  $RUNNER_TEMP/factory-logs/transcript.jsonl" | sha256sum -c --quiet; then
+            echo "::error::The transcript isn't the one build wrote"
+            exit 1
+          fi
+      - name: Record the run's usage on the ticket
+        env:
+          LOG_DIR: ${{ runner.temp }}/factory-logs
+          GH_TOKEN: ${{ github.token }}
+        run: node factory/factoryRecord.ts
 
   # A run that picked a ticket but didn't end in a PR, or in spec/<n>, parks the ticket, saying why
   park:

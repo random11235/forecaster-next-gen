@@ -20,7 +20,7 @@ When a PR from this repo's `spec/<n>` merges into `main`, the `close` job, on `p
 
 ## Recording usage
 
-The build's run records its usage on the ticket, through the app's recorder run as a command, once the owner wires it into `factory.yml`: [`factory-usage.md`](factory-usage.md).
+The build's run records its usage on the ticket, through the app's recorder run as a command, in `factory.yml`'s `record` job: [`factory-usage.md`](factory-usage.md).
 
 ## Asking `@claude`
 
