@@ -158,7 +158,7 @@ function variantA(state: State): string {
         <div class="actions start"><a class="button" href="${href('A', 'on')}">Record my Claude Code runs</a></div>
         <p>Adds the lines below to <code>~/.claude/settings.json</code>: a <b>hook</b>, which Claude Code runs whenever a session ends. It keeps everything else in the file, and backs it up first.</p>
         ${code(SNIPPET)}
-        <p>It also records the <b>${PAST.sessions} past sessions</b> Claude Code still keeps for ${REPO}, on ${PAST.tickets} tickets, back to ${PAST.oldest}.</p>`
+        <p>It also counts past usage on <b>${PAST.tickets} tickets</b> of ${REPO}, from the ${PAST.sessions} sessions Claude Code still keeps, back to ${PAST.oldest}. A session is one Claude Code conversation; a ticket usually has several, and they add up.</p>`
   } else if (state === 'edited' || state === 'invalid') {
     top = brokenNote(state, 'A')
   } else {
@@ -188,7 +188,7 @@ function variantB(state: State, confirming: boolean): string {
   else if (confirming)
     one = `<div class="confirm"><p><b>Turn on recording?</b> This is added to <code>~/.claude/settings.json</code>. Everything else stays, and a backup is saved beside it as <code>settings.json.forecaster-backup</code>.</p>
         ${code(SNIPPET)}
-        <p>Recording also counts <b>${PAST.sessions} past sessions</b> on ${PAST.tickets} tickets of ${REPO}, back to ${PAST.oldest}.</p>
+        <p>Recording also counts past usage on <b>${PAST.tickets} tickets</b> of ${REPO}, from the ${PAST.sessions} sessions Claude Code still keeps, back to ${PAST.oldest}. A session is one Claude Code conversation; a ticket’s sessions add up.</p>
         <div class="actions"><a class="button" href="${href('B', 'on')}">Turn on recording</a> <a href="${href('B', 'off')}">Cancel</a></div></div>`
   else one = `<p>Each Claude Code session you end on a ticket’s branch is counted on that ticket.</p><div class="actions"><a class="button" href="${href('B', 'off')}&confirm=1">Record my Claude Code runs</a></div>`
   const postDone = state === 'on' || state === 'waiting-offline'
@@ -218,7 +218,7 @@ function variantC(state: State): string {
       ? `<div class="bar broken">${brokenNote(state, 'C')}</div>`
       : on
         ? `<div class="bar"><span class="dot on"></span> Recording here · last run 14 min ago${waiting ? ` · <b class="risk">6 waiting to post</b>` : ' · all posted'}<a class="right" href="${href('C', 'off')}">Stop recording</a></div>`
-        : `<div class="bar"><span class="dot off"></span> Not recording on this computer · ${PAST.sessions} past sessions ready to count<button type="button" class="right" onclick="document.getElementById('turn-on').showModal()">Record my Claude Code runs</button></div>`
+        : `<div class="bar"><span class="dot off"></span> Not recording on this computer · past usage on ${PAST.tickets} tickets ready to count<button type="button" class="right" onclick="document.getElementById('turn-on').showModal()">Record my Claude Code runs</button></div>`
   const rows = (on ? RECENT : [])
     .map(
       (r, i) =>
@@ -238,7 +238,7 @@ function variantC(state: State): string {
     </aside>`
   const dialog = `<dialog id="turn-on"><h2>Record your Claude Code runs</h2>
       <p>Adds this hook to <code>~/.claude/settings.json</code>, keeps everything else, backs it up first.</p>${code(SNIPPET)}
-      <p>Counts <b>${PAST.sessions} past sessions</b> on ${PAST.tickets} tickets of ${REPO} too, back to ${PAST.oldest}.</p>
+      <p>Counts past usage on <b>${PAST.tickets} tickets</b> of ${REPO} too, from the ${PAST.sessions} sessions Claude Code still keeps, back to ${PAST.oldest}. A session is one Claude Code conversation; a ticket’s sessions add up.</p>
       <div class="actions"><a class="button" href="${href('C', 'on')}">Turn on</a> <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button></div></dialog>`
   return `${bar}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${dialog}`
 }
