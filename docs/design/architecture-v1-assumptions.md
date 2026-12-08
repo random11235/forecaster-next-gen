@@ -2,7 +2,7 @@
 
 Part of the architecture design; the index is [`architecture.md`](architecture.md).
 
-- **Single team, run locally.** v1 ships two builds of the same app. The local server is a web app started with one command, holding its data in a local SQLite file. The browser build is one self-contained page, served with a small backend that holds only sign-in state for its GitHub connection ([ADR-0007](../adr/0007-web-build-reads-the-tracker-through-a-backend.md)), and also shared as a file, which connects nothing; either way each viewer's data is held in their own browser. There is no aggregator and no access control in v1: neither build shares data between people.
+- **Single team, run locally.** v1 ships two builds of the same app. The local server is a web app started with one command, holding its data in a local SQLite file. The web build (browser build) is one self-contained page, served by a small hosted backend that holds each signed-in user's GitHub tokens, encrypted, and nothing of their team's ([ADR-0007](../adr/0007-web-build-reads-the-tracker-through-a-backend.md)); it is also shared as a file, which connects nothing. Either way each viewer's data is held in their own browser. There is no aggregator and no access control in v1: neither build shares data between people.
 - **No risks or added-scope events** are modelled.
 - **One reference class per team.** Growth and epic-size samples are pooled per team. The EM expresses how well each epic is understood through its ambiguity level (see [Settings](forecast-model.md#layer-3-settings)), not through separate reference classes.
 - **Counts, not story points.** Throughput and scope are measured in tickets.
