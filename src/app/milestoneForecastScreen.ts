@@ -17,6 +17,7 @@ import { capacitySentence, renderCapacity } from './lib/capacitySection.js'
 import { costWarningLines } from './agentSetupsScreen.js'
 import { billsAt, costLede, headlineCost, renderCostSide } from './lib/forecastCost.js'
 import { renderLaterFinishes } from './lib/laterFinishes.js'
+import { TOOLTIP_SCRIPT } from './lib/tooltipShell.js'
 
 export { CAPACITY_OPEN, CAPACITY_OPEN_PATH } from './lib/capacitySection.js'
 
@@ -42,7 +43,8 @@ export const FORECAST_FORMS: ReadonlyMap<string, FormReader> = new Map<string, F
 ])
 
 /**
- * The screen's script: opening or folding the Capacity section goes to the screen with it so, as each entry's effect
+ * The screen's script, run with the tooltip's (`TOOLTIP_SCRIPT`), which keeps the Agent setup section's tooltips in
+ * view: opening or folding the Capacity section goes to the screen with it so, as each entry's effect
  * is worked out only with it open. It follows a link, so the web build's page answers it as it does any other.
  * Without it, the section still opens, with no effects shown.
  */
@@ -83,7 +85,7 @@ export function renderMilestoneForecastScreen(view: MilestoneForecastView, sideb
       <div class="forecast-main">${renderForecast(view)}
       </div>${renderPaceSide(view)}
     </div>`,
-        { sidebar, script: FORECAST_SCRIPT },
+        { sidebar, script: `${FORECAST_SCRIPT};${TOOLTIP_SCRIPT}` },
       )
   }
 }

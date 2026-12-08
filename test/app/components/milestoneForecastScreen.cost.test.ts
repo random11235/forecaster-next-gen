@@ -1,29 +1,13 @@
+import { CSSStyleRule, type Document, type Element } from 'happy-dom'
 import { describe, expect, test } from 'vitest'
 import type { CostShown } from '../../../src/forecast/index.js'
 import { all, allByRole, byRole, hasRole, one, text } from '../dom.js'
-import { dateSaid, drawn, entered, forecast, headline } from './milestoneForecastScreenHarness.js'
+import { BILLS, COSTED, SETUP, dateSaid, drawn, entered, forecast, headline } from './milestoneForecastScreenHarness.js'
 
 // The Milestone forecast screen's cost (spec #451, ticket #456, variant B): the costed setup's bill in the headline and
 // beside each date, its setup under the headline, and the side column's Agent setup section; drawn from a forecast Seam
 // B gives, its cost written here as a costing would give it.
 
-const SETUP = { id: 2, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered' }
-/** What the setup bills at each level, and as the screen says it. */
-const BILLS: Record<number, [number, string]> = { 50: [412.4, '$412'], 70: [497, '$497'], 85: [584.2, '$584'], 95: [1_203.5, '$1,204'] }
-const COSTED: CostShown = {
-  kind: 'costed',
-  billing: 'metered',
-  setup: SETUP,
-  costs: Object.entries(BILLS).map(([percent, [dollars]]) => ({ percent: Number(percent), dollars })),
-  split: [
-    { kind: 'input', name: 'Input', share: 0.2 },
-    { kind: 'output', name: 'Output', share: 0.3 },
-    { kind: 'cacheWrite', name: 'Cache write', share: 0 },
-    { kind: 'cacheRead', name: 'Cache read', share: 0.5 },
-  ],
-  perTicket: { typical: 2.1, low: 1.2, high: 3.4 },
-  others: { percent: 85, setups: [] },
-}
 /** The team's other setups, as the costing compares them with the costed one at 85%. */
 const OTHERS: CostShown = {
   ...COSTED,
@@ -37,6 +21,27 @@ const OTHERS: CostShown = {
     ],
   },
 }
+
+/** What each kind of token is, as the split's tooltips say it: Input, Output, Cache write, Cache read. */
+const MEANINGS = [
+  'tokens the model reads afresh, such as the prompt, files and tool results',
+  'tokens the model writes, its replies, tool calls and thinking',
+  'input tokens stored in the prompt cache for later calls to reuse, usually billed above input',
+  'input tokens reused from the prompt cache, billed well below input',
+]
+
+/** The text of what describes `trigger`, which must be a tooltip. */
+function described(page: Document, trigger: Element): string {
+  const tooltip = page.getElementById(trigger.getAttribute('aria-describedby') ?? '')
+  if (tooltip?.getAttribute('role') !== 'tooltip') throw new Error(`Expected ${trigger.outerHTML} to be described by a tooltip`)
+  return text(tooltip)
+}
+
+/** Each style rule of `page`'s stylesheets: its selector, and its declarations as the stylesheet reads them. */
+const styleRules = (page: Document) =>
+  [...page.styleSheets].flatMap((sheet) =>
+    [...sheet.cssRules].flatMap((rule) => (rule instanceof CSSStyleRule ? [{ selector: rule.selectorText, style: rule.style.cssText }] : [])),
+  )
 
 /** Checkout v2's forecast, 100 tickets at 4–8 a week from 1 Sep 2026, with `cost` as the costing gave it. */
 async function costedForecast(cost?: CostShown) {
@@ -81,16 +86,42 @@ describe('with a costed setup', () => {
     expect(text(section)).toContain('$2.10 a ticket, typically; $1.20–$3.40')
   })
 
-  test('hovering a token kind in the split legend says what that kind of token is', async () => {
+  test('hovering or focusing a token kind in the split legend shows what that kind of token is, as its description', async () => {
     const { page } = await costedForecast(COSTED)
-    const titles = all(one(page, '.split-legend'), 'li').map((item) => item.getAttribute('title'))
+    const items = all(one(page, '.split-legend'), 'li')
 
-    expect(titles).toEqual([
-      'Input: tokens the model reads afresh, such as the prompt, files and tool results',
-      'Output: tokens the model writes, its replies, tool calls and thinking',
-      'Cache write: input tokens stored in the prompt cache for later calls to reuse, usually billed above input',
-      'Cache read: input tokens reused from the prompt cache, billed well below input',
+    expect(items.map((item) => item.getAttribute('tabindex'))).toEqual(['0', '0', '0', '0'])
+    expect(items.map((item) => described(page, item))).toEqual(MEANINGS)
+    expect(items.map((item) => item.getAttribute('title'))).toEqual([null, null, null, null])
+  })
+
+  test('hovering a segment of the split shows its kind, its share and what that kind of token is', async () => {
+    const { page } = await costedForecast(COSTED)
+    const segments = all(byRole(page, 'region', { name: 'Agent setup' }), '.split .segment')
+
+    expect(segments.map((segment) => text(one(segment, '[role="tooltip"]')))).toEqual([
+      `Input, 20%: ${MEANINGS[0]}`,
+      `Output, 30%: ${MEANINGS[1]}`,
+      `Cache read, 50%: ${MEANINGS[3]}`,
     ])
+    expect(segments.map((segment) => segment.getAttribute('title'))).toEqual([null, null, null])
+  })
+
+  test('a tooltip is hidden until its trigger, each segment and legend item, is hovered or focused', async () => {
+    const { page } = await costedForecast(COSTED)
+    const rules = styleRules(page)
+    const revealing = rules.find(({ selector }) => selector.split(', ').includes('.has-tooltip:hover > .tooltip'))
+
+    expect(rules.find(({ selector }) => selector === '.has-tooltip > .tooltip')?.style).toContain('visibility: hidden')
+    expect(revealing?.selector.split(', ')).toEqual(expect.arrayContaining(['.has-tooltip:hover > .tooltip', '.has-tooltip:focus-visible > .tooltip']))
+    expect(revealing?.style).toBe('visibility: visible;')
+    expect(all(page, '.split .segment, .split-legend li').filter((trigger) => !trigger.classList.contains('has-tooltip'))).toEqual([])
+  })
+
+  test('the bar clips nothing, so no segment’s tooltip is cut off', async () => {
+    const { page } = await costedForecast(COSTED)
+
+    expect(styleRules(page).find(({ selector }) => selector === '.agent-setup .split')?.style).not.toContain('overflow')
   })
 
   test('measured usage says how many tickets its cost per ticket is measured from', async () => {

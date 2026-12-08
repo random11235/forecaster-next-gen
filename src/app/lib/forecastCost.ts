@@ -1,5 +1,6 @@
 import type { CostAtPercent, CostShown, MeteredBreakdown, OtherSetupCost, SetupNeed, SubscriptionBreakdown, TokenKind } from '../../forecast/index.js'
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate } from '../html.js'
+import { focusableTrigger, tooltip } from './tooltip.js'
 
 // The cost on the Milestone forecast screen (spec #451, variant B): the costed setup's bill beside each date, its
 // setup and plan under the headline, and the side column's Agent setup section. With no cost, each draws nothing, so
@@ -65,7 +66,7 @@ export function renderCostSide(cost: CostShown | undefined): string {
         : `${renderSplit(cost)}
         <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}${cost.measured ? `, measured from ${cost.measured.tickets} ${cost.measured.tickets === 1 ? 'ticket' : 'tickets'}` : ''}</p>${renderMeteredSpent(cost)}${renderOthers(cost)}`
   return `
-        <section class="agent-setup" aria-label="Agent setup">
+        <section class="agent-setup" aria-label="Agent setup" data-tooltip-bound>
           <div class="heading"><h2>Agent setup</h2><a href="${setupPath(cost.setup.id)}">Change</a></div>
           <p class="note">${escapeHtml(cost.setup.name)} · ${escapeHtml(cost.setup.plan)}</p>
 ${body}
@@ -126,7 +127,7 @@ function renderMeteredSpent({ spent, others }: Costed & MeteredBreakdown): strin
 /** Each kind's shade in the split, by its place in it: the screen's bar colours, darkest last. */
 const SHADES = ['var(--bar-light)', 'var(--bar)', 'var(--faint)', 'var(--link)']
 
-/** What each kind of token is, shown on hovering it in the split, so its name needs no knowledge of how models bill. */
+/** What each kind of token is, shown in a tooltip on hovering it in the split, or focusing it in the legend, so its name needs no knowledge of how models bill. */
 const KIND_MEANINGS: Record<TokenKind, string> = {
   input: 'tokens the model reads afresh, such as the prompt, files and tool results',
   output: 'tokens the model writes, its replies, tool calls and thinking',
@@ -136,7 +137,8 @@ const KIND_MEANINGS: Record<TokenKind, string> = {
 
 /**
  * The split by token kind: a bar whose every segment is named, and a legend naming each kind with its share, so colour
- * never carries it alone. Hovering a kind, in the bar or the legend, says what it is.
+ * never carries it alone. Hovering a kind, in the bar or the legend, or focusing it in the legend, shows what it is in
+ * a tooltip, which describes the legend's kind; the bar's segments, inside its image, are for the mouse alone.
  */
 function renderSplit({ split }: MeteredBreakdown): string {
   const percent = (share: number): number => Math.round(share * 100)
@@ -144,13 +146,13 @@ function renderSplit({ split }: MeteredBreakdown): string {
     .map(({ kind, name, share }, at) =>
       share === 0
         ? ''
-        : `<span class="segment" style="width: ${(share * 100).toFixed(2)}%; background: ${SHADES[at]}" title="${name}, ${percent(share)}%: ${KIND_MEANINGS[kind]}" aria-label="${name}: ${percent(share)}%"></span>`,
+        : `<span class="segment has-tooltip" style="width: ${(share * 100).toFixed(2)}%; background: ${SHADES[at]}" aria-label="${name}: ${percent(share)}%">${tooltip(`cost-segment-${kind}`, `${name}, ${percent(share)}%: ${KIND_MEANINGS[kind]}`)}</span>`,
     )
     .join('')
   const legend = split
     .map(
       ({ kind, name, share }, at) =>
-        `<li title="${name}: ${KIND_MEANINGS[kind]}"><span class="swatch" style="background: ${SHADES[at]}"></span><span class="kind">${name}</span> ${percent(share)}%</li>`,
+        `<li class="has-tooltip" ${focusableTrigger(`cost-kind-${kind}`)}><span class="swatch" style="background: ${SHADES[at]}"></span><span class="kind">${name}</span> ${percent(share)}%${tooltip(`cost-kind-${kind}`, KIND_MEANINGS[kind])}</li>`,
     )
     .join('')
   return `        <div class="split" role="img" aria-label="Cost by token kind: ${split.map(({ name, share }) => `${name} ${percent(share)}%`).join(', ')}">${segments}</div>
@@ -162,7 +164,10 @@ const STYLE = `
     .agent-setup > .heading { display: flex; justify-content: space-between; align-items: baseline; }
     .agent-setup > .heading a { font-size: 13px; }
     .agent-setup p { margin: 0; }
-    .agent-setup .split { display: flex; height: 12px; border-radius: 3px; overflow: hidden; background: var(--hairline); margin: 8px 0 6px; }
+    .agent-setup .split { display: flex; height: 12px; border-radius: 3px; background: var(--hairline); margin: 8px 0 6px; }
+    /* the bar's corners rounded on its end segments, not by clipping it, which would clip their tooltips */
+    .agent-setup .split .segment:first-child { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
+    .agent-setup .split .segment:last-child { border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
     .agent-setup .split-legend { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
     .agent-setup .others { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
     .agent-setup .others li { display: flex; justify-content: space-between; gap: 8px; }
