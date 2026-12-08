@@ -1,4 +1,4 @@
-import type { Document, Element } from 'happy-dom'
+import { CSSStyleRule, type Document, type Element } from 'happy-dom'
 import { describe, expect, test } from 'vitest'
 import type { CostShown } from '../../../src/forecast/index.js'
 import { all, allByRole, byRole, hasRole, one, text } from '../dom.js'
@@ -57,9 +57,7 @@ function described(page: Document, trigger: Element): string {
 /** Each style rule of `page`'s stylesheets: its selector, and its declarations as the stylesheet reads them. */
 const styleRules = (page: Document) =>
   [...page.styleSheets].flatMap((sheet) =>
-    [...sheet.cssRules].flatMap((rule) =>
-      'selectorText' in rule ? [{ selector: String(rule.selectorText), style: String((rule as unknown as { style: { cssText: string } }).style.cssText) }] : [],
-    ),
+    [...sheet.cssRules].flatMap((rule) => (rule instanceof CSSStyleRule ? [{ selector: rule.selectorText, style: rule.style.cssText }] : [])),
   )
 
 /** Checkout v2's forecast, 100 tickets at 4–8 a week from 1 Sep 2026, with `cost` as the costing gave it. */

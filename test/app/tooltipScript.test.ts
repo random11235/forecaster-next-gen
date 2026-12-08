@@ -1,4 +1,4 @@
-import { Window, type Element } from 'happy-dom'
+import { DOMRect, HTMLElement, MouseEvent, Window, type Element } from 'happy-dom'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { CostShown } from '../../src/forecast/index.js'
 import { renderMilestoneForecastScreen } from '../../src/app/milestoneForecastScreen.js'
@@ -59,7 +59,7 @@ async function opened({ viewport = VIEWPORT } = {}) {
 /** Gives `element` a box from `left` to `right`, as a browser would lay it out. */
 function placed(element: Element | null, left: number, right: number): void {
   if (!element) throw new Error('Expected an element to place')
-  element.getBoundingClientRect = () => ({ left, right, top: 0, bottom: 20, x: left, y: 0, width: right - left, height: 20 }) as never
+  element.getBoundingClientRect = () => new DOMRect(left, 0, right - left, 20)
 }
 
 /** The legend's trigger for `kind`, placed from `left`, its tooltip `width` wide. */
@@ -77,7 +77,7 @@ describe('a tooltip in the side column', () => {
     const document = await opened()
     const item = legendItem(document, 'input', SIDE_RIGHT - 310, 256)
 
-    item.dispatchEvent(new window!.MouseEvent('mouseover', { bubbles: true }))
+    item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
     expect(item.classList.contains('tooltip-end')).toBe(false)
   })
@@ -87,8 +87,8 @@ describe('a tooltip in the side column', () => {
     const hovered = legendItem(document, 'output', SIDE_RIGHT - 200, 256)
     const focused = legendItem(document, 'cacheRead', SIDE_RIGHT - 120, 256)
 
-    hovered.dispatchEvent(new window!.MouseEvent('mouseover', { bubbles: true }))
-    ;(focused as unknown as { focus(): void }).focus()
+    hovered.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    if (focused instanceof HTMLElement) focused.focus()
 
     expect([hovered.classList.contains('tooltip-end'), focused.classList.contains('tooltip-end')]).toEqual([true, true])
   })
@@ -96,10 +96,10 @@ describe('a tooltip in the side column', () => {
   test('is placed again each time it shows, so one that fits now is left-aligned again', async () => {
     const document = await opened()
     const item = legendItem(document, 'output', SIDE_RIGHT - 200, 256)
-    item.dispatchEvent(new window!.MouseEvent('mouseover', { bubbles: true }))
+    item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     placed(item, SIDE_RIGHT - 310, SIDE_RIGHT - 250)
 
-    item.dispatchEvent(new window!.MouseEvent('mouseover', { bubbles: true }))
+    item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
     expect(item.classList.contains('tooltip-end')).toBe(false)
   })
@@ -108,7 +108,7 @@ describe('a tooltip in the side column', () => {
     const document = await opened({ viewport: SIDE_RIGHT - 100 })
     const item = legendItem(document, 'input', SIDE_RIGHT - 310, 256)
 
-    item.dispatchEvent(new window!.MouseEvent('mouseover', { bubbles: true }))
+    item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
     expect(item.classList.contains('tooltip-end')).toBe(true)
   })
@@ -119,7 +119,7 @@ describe('a tooltip in the side column', () => {
     placed(segment ?? null, SIDE_RIGHT - 155, SIDE_RIGHT)
     Object.defineProperty(document.getElementById('cost-segment-cacheRead'), 'offsetWidth', { value: 256 })
 
-    segment?.dispatchEvent(new window!.MouseEvent('mouseover', { bubbles: true }))
+    segment?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
     expect(segment?.classList.contains('tooltip-end')).toBe(true)
   })
