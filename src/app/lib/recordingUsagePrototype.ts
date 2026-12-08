@@ -263,7 +263,7 @@ function variantC(state: State): string {
       <p>${ADDS}</p>${code(SNIPPET)}
       <p>${PAST_LINE}</p>
       <div class="actions"><a class="button" href="${href('C', 'on')}">${TURN_ON}</a> <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button></div></dialog>`
-  return `${bar}${state === 'off' ? SKILL.replace('proto confirm', 'proto confirm wide') : ''}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${dialog}`
+  return `${bar}<div class="cols${on ? '' : ' single'}"><div>${table}</div>${side}</div>${state === 'off' ? SKILL.replace('proto confirm', 'proto confirm wide') : ''}${dialog}`
 }
 
 function browserOnly(): string {
