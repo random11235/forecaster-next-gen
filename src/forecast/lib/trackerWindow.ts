@@ -44,22 +44,17 @@ export interface TrackerWindow {
 /**
  * The tracker's periods the pace counts, oldest first: of `pace` (every whole period its reads reach, the current one
  * left out), up to the `TRACKER_PERIODS` most recent, quiet ones 0, leaving out the quiet periods before the first
- * with a ticket finished in either read, the milestone's or comparable work's. With pace from comparable work that has
- * no open tickets, it ends at the period of its last finished ticket (`comparableWorkEnds`), leaving out those after:
+ * with a ticket finished in `pace`'s own read: with pace from comparable work, the milestone query's earlier finished
+ * tickets don't start it (#509). With pace from comparable work that has no open tickets, it ends at the period of its last finished ticket (`comparableWorkEnds`), leaving out those after:
  * nothing comparable was left to finish (#411). A period the EM skipped (its start in `skipped`) isn't counted: the
  * window reaches back past it, so the one before counts instead. And what bounds it.
  */
-export function trackerWindow(
-  pace: DatedCounts,
-  { milestone, comparableWork, comparableWorkEnds }: Pick<SideBySide, 'milestone' | 'comparableWork' | 'comparableWorkEnds'>,
-  skipped: readonly string[],
-): TrackerWindow {
+export function trackerWindow(pace: DatedCounts, { comparableWorkEnds }: Pick<SideBySide, 'comparableWorkEnds'>, skipped: readonly string[]): TrackerWindow {
   const { counts, starts } = pace
   const ends = comparableWorkEnds && starts.includes(comparableWorkEnds.start) ? comparableWorkEnds : undefined
   const last = ends ? starts.indexOf(ends.start) : counts.length - 1
   const isSkipped = (period: number): boolean => skipped.includes(starts[period]!)
-  const finished = new Set([pace, milestone, comparableWork].flatMap((read) => read?.starts.filter((_, at) => read.counts[at]! > 0) ?? []))
-  const finishedIn = (period: number): boolean => finished.has(starts[period]!)
+  const finishedIn = (period: number): boolean => counts[period]! > 0
   const first = starts.findIndex((_, period) => period <= last && finishedIn(period) && !isSkipped(period))
   const passed: number[] = []
   const kept: number[] = []
