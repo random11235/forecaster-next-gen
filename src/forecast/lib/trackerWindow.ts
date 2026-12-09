@@ -49,11 +49,7 @@ export interface TrackerWindow {
  * nothing comparable was left to finish (#411). A period the EM skipped (its start in `skipped`) isn't counted: the
  * window reaches back past it, so the one before counts instead. And what bounds it.
  */
-export function trackerWindow(
-  pace: DatedCounts,
-  { comparableWorkEnds }: Pick<SideBySide, 'comparableWorkEnds'>,
-  skipped: readonly string[],
-): TrackerWindow {
+export function trackerWindow(pace: DatedCounts, { comparableWorkEnds }: Pick<SideBySide, 'comparableWorkEnds'>, skipped: readonly string[]): TrackerWindow {
   const { counts, starts } = pace
   const ends = comparableWorkEnds && starts.includes(comparableWorkEnds.start) ? comparableWorkEnds : undefined
   const last = ends ? starts.indexOf(ends.start) : counts.length - 1
