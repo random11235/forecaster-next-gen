@@ -112,16 +112,21 @@ function renderSubscription({ seats, fee, feeAsOf, months, spent }: Subscription
         <p class="note spent">Spent so far: ${dollars(spent)}, estimated</p>`
 }
 
+/** How a metered setup's spent so far is estimated, shown in a tooltip on hovering or focusing its line. */
+const SPENT_HOW_ESTIMATED =
+  'This is an estimate as unmeasured finished tickets are estimated from the forecast’s cost per ticket, and measured ones are priced from their usage records.'
+
 /**
- * A metered setup's spent so far, estimated, at the level the other setups are compared at (85%), from how many
- * finished tickets, and how many of them are measured; nothing where the costing gives none.
+ * A metered setup's spent so far, said as an estimate at the confidence the other setups are compared at (85%), not
+ * as a bill's "no more than", which would read as a chance of what was spent (#510): from how many finished tickets,
+ * and how many of them are measured, with how it is estimated in a tooltip; nothing where the costing gives none.
  */
 function renderMeteredSpent({ spent, others }: Costed & MeteredBreakdown): string {
   const at = spent?.costs.find(({ percent }) => percent === others.percent)
   if (!spent || !at) return ''
   const tickets = `${spent.finished} finished ${spent.finished === 1 ? 'ticket' : 'tickets'}`
   return `
-        <p class="note spent">Spent so far: ${billSaid(at)} at ${at.percent}%, estimated from ${tickets}, ${spent.measured} of them measured</p>`
+        <p class="note spent has-tooltip" ${focusableTrigger('cost-spent')}>Spent so far: <span class="estimate">an estimated <span class="cost">${dollars(at.dollars)}</span> or less (${at.percent}% confident)</span>, from ${tickets}, ${spent.measured} of them measured${tooltip('cost-spent', SPENT_HOW_ESTIMATED)}</p>`
 }
 
 /** Each kind's shade in the split, by its place in it: the screen's bar colours, darkest last. */
@@ -172,7 +177,7 @@ const STYLE = `
     .agent-setup .others { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
     .agent-setup .others li { display: flex; justify-content: space-between; gap: 8px; }
     .agent-setup .others .difference { font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .agent-setup .split-legend li { cursor: help; }
-    .agent-setup .split-legend .kind { text-decoration: underline dotted; text-underline-offset: 2px; }
+    .agent-setup .split-legend li, .agent-setup .spent { cursor: help; }
+    .agent-setup .split-legend .kind, .agent-setup .spent .estimate { text-decoration: underline dotted; text-underline-offset: 2px; }
     .agent-setup .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
 `
