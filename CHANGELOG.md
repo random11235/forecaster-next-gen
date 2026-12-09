@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 3.4.0 (2026-12-09)
+
+- A metered setup's spent so far reads as an estimate, 85% confident, with how it is estimated in a tooltip (#510, PR #511)
+
 ## 3.3.0 (2026-12-08)
 
 - The Milestone forecast's Agent setup section shows what each token kind is in a tooltip the page draws, on hovering a kind in the split's bar or legend, or focusing it in the legend, in any browser (#487, PR #507)
