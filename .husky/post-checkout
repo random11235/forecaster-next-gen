@@ -20,14 +20,20 @@ missing=$(node -e '
 echo "post-checkout: restoring skills from skills-lock.json..."
 # experimental_install only writes to .agents/skills; Claude Code reads .claude/skills. Under CI (the factory's runner)
 # it defaults to --frozen-lockfile, which refuses any lockfile it would rewrite; off it, it installs as on a dev machine.
-if npx -y skills experimental_install --no-frozen-lockfile </dev/null >/dev/null 2>&1 && [ -d .agents/skills ]; then
-  git checkout -q -- skills-lock.json 2>/dev/null || true   # the installer rewrites it; keep the committed one
+# Git hands a hook GIT_EXEC_PATH, and the installer refuses to clone with it set, so it runs without git's hook variables.
+# It rewrites skills-lock.json whether or not it succeeds, so the committed one comes back either way. Husky runs this
+# with `sh -e`, so its failure is caught with `||` rather than ending the hook.
+installed=0
+(unset GIT_EXEC_PATH GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+  npx -y skills experimental_install --no-frozen-lockfile </dev/null >/dev/null 2>&1) || installed=$?
+git checkout -q -- skills-lock.json 2>/dev/null || true
+if [ "$installed" -eq 0 ] && [ -d .agents/skills ]; then
   mkdir -p .claude/skills
   for name in $missing; do
     [ -d ".agents/skills/$name" ] && cp -R ".agents/skills/$name" ".claude/skills/$name"
   done
   echo "post-checkout: restored $(echo $missing | wc -w | tr -d ' ') skills"
 else
-  echo "post-checkout: skills restore failed; run mp_skills manually"
+  echo "post-checkout: skills restore failed; run \`npx skills experimental_install\` to see why"
 fi
 exit 0
