@@ -44,8 +44,8 @@ export interface TrackerWindow {
 /**
  * The tracker's periods the pace counts, oldest first: of `pace` (every whole period its reads reach, the current one
  * left out), up to the `TRACKER_PERIODS` most recent, quiet ones 0, leaving out the quiet periods before the first
- * with a ticket finished in either read, the milestone's or comparable work's. With pace from comparable work that has
- * no open tickets, it ends at the period of its last finished ticket (`comparableWorkEnds`), leaving out those after:
+ * with a ticket finished in `pace`'s own read: with pace from comparable work, the milestone query's earlier finished
+ * tickets don't start it (#509). With pace from comparable work that has no open tickets, it ends at the period of its last finished ticket (`comparableWorkEnds`), leaving out those after:
  * nothing comparable was left to finish (#411). A period the EM skipped (its start in `skipped`) isn't counted: the
  * window reaches back past it, so the one before counts instead. And what bounds it.
  */

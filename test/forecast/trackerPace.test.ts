@@ -200,7 +200,7 @@ describe('the window', () => {
     expect((await inputs()).milestone.notes).toContainEqual({ input: 'pace', message: '4 of 8 needed for reliable results' })
   })
 
-  test('the first finished ticket is the first the read pace comes from returns: comparable work’s quiet weeks before its own first finish are left out (#509)', async () => {
+  test('comparable work’s quiet weeks before its own first finish are left out (#509)', async () => {
     const like: Choice = { kind: 'label', name: 'checkout-like', query: 'label:"checkout-like"' }
     scenario.team.fixture.milestoneChoices = [
       { kind: 'milestone', choices: [CHECKOUT], pastLimit: false },
