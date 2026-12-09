@@ -5,7 +5,7 @@
 **Milestone**: the body of work the EM forecasts a finish date for.
 _Avoid_: project, release, epic
 
-**Start date** (of a milestone): the day the EM says work on the milestone starts, which the forecast counts from instead of today until it has gone by; once it has, the forecast counts from today, as tickets remaining are today's. Pace still counts the milestone's periods from it.
+**Start date** (of a milestone): the day the EM says work on the milestone starts, which the forecast counts from instead of today until it has gone by; once it has, the forecast counts from today, as tickets remaining are today's. Periods are laid from it. With the milestone's own pace basis, only the periods since it count; comparable work's count before it too.
 
 **Tickets remaining** (of a milestone): the whole tickets left to do: the open leaves its tracker query matches now, when the team has a connection, else the count the EM types.
 
@@ -22,7 +22,7 @@ _Avoid_: split rate, scope creep
 **Pace**: the tickets the team finishes per period of the milestone's cadence, which the EM gives as a range or as typed counts, or which follows the tracker. The pace the Inputs screen shows is the pace the forecast uses.
 _Avoid_: velocity, throughput
 
-**Typed counts** (of a milestone): the tickets the team finished in each of its past periods, oldest first, as the EM types them.
+**Typed counts** (of a milestone): the tickets the team finished in each of its past periods, oldest first, as the EM types them. They are counts of periods at its cadence, so a cadence change clears them, saying so.
 
 **Source** (of a value): where tickets remaining, pace or an agent setup's usage per ticket comes from: the tracker, which the value follows, updated on each read (for usage, measured from usage records); or the EM, typed (for pace, typed counts or a range; for usage, four ranges). Each source's value is kept while another is used. Nothing the tracker reads is accepted into a typed value: a typed value it reads differently carries a chip offering to follow it.
 _Avoid_: accepted value, measured copy
@@ -36,7 +36,10 @@ _Avoid_: rebaseline, new normal
 **Pace trend** (of a milestone): the counts in its pace window, typed or the tracker's, drawn as bars with the straight line that fits them best, for the EM to read; the forecast doesn't use it. Not the trend of forecast dates over time.
 _Avoid_: trend line, pace slope
 
-**Pace window** (of a milestone): the periods its pace is drawn from: every typed count, or, following the tracker, up to its 8 most recent whole periods from the first finished ticket (to the last, for **Comparable work** with no open tickets), less any the EM's applied pace action leaves out. Counts outside it are kept, so undoing the action brings them back.
+**Pace basis** (of a milestone): whose finished tickets the tracker's pace counts: the milestone's own, its query's, or its comparable work's. Pace has one basis at a time; the other is shown beside it, never mixed into it.
+_Avoid_: pace source (a value's **Source** is the tracker or the EM)
+
+**Pace window** (of a milestone): the periods its pace is drawn from: every typed count, or, following the tracker, up to the 8 most recent whole periods from the first in which its pace basis finished a ticket (to the last, for **Comparable work** with no open tickets), less any the EM's applied pace action leaves out. Every pace the app shows of a basis, on any screen, is over this window. Counts outside it are kept, so undoing the action brings them back.
 
 **Skipped period** (of a milestone): a period of the tracker's that the EM leaves out of pace, such as a holiday week, named by the date it starts on. It belongs to the milestone, so it outlasts reads, and the pace window reaches further back past it; counting it again brings it back.
 _Avoid_: excluded week, ignored sprint
@@ -80,10 +83,10 @@ _Avoid_: rate card, cost per token
 **Connection** (of a team): the one tracker, GitHub or Jira, and the one repo or Jira project in it, that the team's tickets are read from; nothing is written back.
 _Avoid_: integration, sync, account
 
-**Milestone query**: the query, in the connected tracker's own language (a GitHub search, or JQL on Jira), that picks out a milestone's tickets within the team's connection. The milestone is whatever it matches now. The EM writes it by picking epics, labels and milestones (fix versions on Jira), joined with OR, or by editing it by hand; a picked epic stands for every leaf beneath it, through any sub-epics.
+**Milestone query**: the query, in the connected tracker's own language (a GitHub search, or JQL on Jira), that picks out a milestone's tickets within the team's connection. The milestone is whatever it matches now, so it picks tickets by what they belong to (epics, milestones, fix versions), not by a state they move through, such as a triage label. The EM writes it by picking epics, labels and milestones (fix versions on Jira), joined with OR, or by editing it by hand; a picked epic stands for every leaf beneath it, through any sub-epics.
 _Avoid_: selector, filter, scope
 
-**Comparable work** (of a milestone): recent work like the milestone's in type, capacity and ambiguity, picked out by a second, optional query the EM writes as the milestone query is written. Once added, it stands in for the milestone's own pace: pace comes from its finished tickets alone, and the milestone's own count only if the EM picks the milestone in it. Once its latest read has no open tickets, as when it is a closed epic, its pace stops at the period of its last finished ticket: the quiet periods after it aren't counted. KTLO usually isn't comparable work.
+**Comparable work** (of a milestone): recent work like the milestone's in type, capacity and ambiguity, picked out by a second, optional query the EM writes as the milestone query is written. Once added, it is the pace basis: pace comes from its finished tickets alone, and the milestone's own count only if the EM picks the milestone in it. With none finished in the periods read, the milestone's own is the basis instead, and the pace says so. Once its latest read has no open tickets, as when it is a closed epic, its pace stops at the period of its last finished ticket: the quiet periods after it aren't counted. KTLO usually isn't comparable work.
 _Avoid_: reference class, team throughput
 
 **Setup draft** (of a team): what the EM has chosen in the setup steps and not yet applied: queries and their reads, kept apart from the saved ones until "Use these", and thrown away by Cancel. While setup is open, the steps show it; the Milestone forecast screen never does.
