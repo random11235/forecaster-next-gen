@@ -43,6 +43,13 @@ describe('a saved cadence over 14 days, with pace from the tracker', () => {
     expect((await stepPace())?.overLimit).toBe(OVER)
   })
 
+  test('Check’s pace row says it too, beside the tracker’s pace', async () => {
+    await team.submit({ form: 'setup', edit: { kind: 'change' } })
+    const setup = (await team.inputsScreen({ step: 'check' })).setup
+
+    expect(setup?.kind === 'steps' && setup.check?.pace).toMatchObject({ reading: expect.anything(), overLimit: OVER })
+  })
+
   test('the forecast stops, saying so', async () => {
     expect(await team.milestoneForecastView()).toMatchObject({ kind: 'problems', problems: [{ input: 'pace', message: OVER }] })
   })
@@ -54,6 +61,8 @@ describe('a saved cadence over 14 days, with pace from the tracker', () => {
     const pace = await stepPace()
     expect(pace?.inUse).toBeDefined()
     expect(pace).not.toHaveProperty('overLimit')
+    const setup = (await team.inputsScreen({ step: 'check' })).setup
+    expect(setup?.kind === 'steps' && setup.check?.pace).not.toHaveProperty('overLimit')
   })
 })
 
