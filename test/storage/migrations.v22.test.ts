@@ -38,6 +38,6 @@ describe('step 23: a data file from schema version 22, from before cost', () => 
     expect(open(file).costStore().agentSetups(TEAM)).toEqual([{ id: 1, ...setup }])
     expect(open(file).costStore().costedSetup(TEAM)).toBe(1)
     expect(open(file).costStore().modelPrices(TEAM, opus).prices.input).toEqual(prices)
-    expect(versionOf(file)).toBe(23)
+    expect(versionOf(file)).toBe(24)
   })
 })

@@ -254,200 +254,207 @@
   "reads": {
     "parent-issue:shop-team/shop#304": {
       "tickets": [
-        { "id": "synthetic-invoices-01", "finishedAt": "2026-09-30T10:00:00Z" },
-        { "id": "synthetic-invoices-02", "finishedAt": "2026-10-01T15:30:00Z" },
-        { "id": "synthetic-invoices-03", "finishedAt": "2026-10-06T11:00:00Z" },
-        { "id": "synthetic-invoices-04", "finishedAt": "2026-10-07T09:45:00Z" },
-        { "id": "synthetic-invoices-05", "finishedAt": "2026-10-08T14:20:00Z" },
-        { "id": "synthetic-invoices-06", "finishedAt": "2026-10-13T10:10:00Z" },
-        { "id": "synthetic-invoices-07", "finishedAt": "2026-10-14T16:00:00Z" },
-        { "id": "synthetic-invoices-08", "finishedAt": "2026-10-15T11:30:00Z" },
-        { "id": "synthetic-invoices-09", "finishedAt": "2026-10-16T09:00:00Z" },
-        { "id": "synthetic-invoices-10", "finishedAt": "2026-10-20T13:15:00Z" },
-        { "id": "synthetic-invoices-11", "finishedAt": "2026-10-22T10:40:00Z" }
+        { "id": "synthetic-invoices-01", "finishedAt": "2026-09-30T10:00:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-02", "finishedAt": "2026-10-01T15:30:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-03", "finishedAt": "2026-10-06T11:00:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-04", "finishedAt": "2026-10-07T09:45:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-05", "finishedAt": "2026-10-08T14:20:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-06", "finishedAt": "2026-10-13T10:10:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-07", "finishedAt": "2026-10-14T16:00:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-08", "finishedAt": "2026-10-15T11:30:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-09", "finishedAt": "2026-10-16T09:00:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-10", "finishedAt": "2026-10-20T13:15:00Z", "choices": ["parent-issue:shop-team/shop#304"] },
+        { "id": "synthetic-invoices-11", "finishedAt": "2026-10-22T10:40:00Z", "choices": ["parent-issue:shop-team/shop#304"] }
       ],
       "incomplete": false
     },
     "parent-issue:shop-team/shop#300": {
       "tickets": [
-        { "id": "synthetic-payment-methods-01", "finishedAt": "2026-09-22T10:00:00Z" },
-        { "id": "synthetic-payment-methods-02", "finishedAt": "2026-10-08T14:30:00Z" },
-        { "id": "synthetic-payment-methods-03", "finishedAt": "2026-10-21T09:15:00Z" },
-        { "id": "synthetic-payment-methods-04", "finishedAt": "2026-11-03T16:45:00Z" },
-        { "id": "synthetic-payment-methods-05" },
-        { "id": "synthetic-payment-methods-06" },
-        { "id": "synthetic-payment-methods-07" },
-        { "id": "synthetic-payment-methods-08" },
-        { "id": "synthetic-payment-methods-09" },
-        { "id": "synthetic-payment-methods-10" },
-        { "id": "synthetic-payment-methods-11" },
-        { "id": "synthetic-payment-methods-12" },
-        { "id": "synthetic-payment-methods-13" }
+        { "id": "synthetic-payment-methods-01", "finishedAt": "2026-09-22T10:00:00Z", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-02", "finishedAt": "2026-10-08T14:30:00Z", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-03", "finishedAt": "2026-10-21T09:15:00Z", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-04", "finishedAt": "2026-11-03T16:45:00Z", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-05", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-06", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-07", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-08", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-09", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-10", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-11", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-12", "choices": ["parent-issue:shop-team/shop#300"] },
+        { "id": "synthetic-payment-methods-13", "choices": ["parent-issue:shop-team/shop#300"] }
       ],
       "incomplete": false
     },
     "parent-issue:shop-team/shop#301": {
       "tickets": [
-        { "id": "synthetic-card-payments-01", "finishedAt": "2026-10-01T11:00:00Z" },
-        { "id": "synthetic-card-payments-02", "finishedAt": "2026-10-27T15:20:00Z" },
-        { "id": "synthetic-card-payments-03", "finishedAt": "2026-11-05T10:10:00Z" },
-        { "id": "synthetic-card-payments-04" },
-        { "id": "synthetic-card-payments-05" },
-        { "id": "synthetic-card-payments-06" },
-        { "id": "synthetic-card-payments-07" },
-        { "id": "synthetic-card-payments-08" },
-        { "id": "synthetic-card-payments-09" }
+        { "id": "synthetic-card-payments-01", "finishedAt": "2026-10-01T11:00:00Z", "choices": ["parent-issue:shop-team/shop#301"] },
+        { "id": "synthetic-card-payments-02", "finishedAt": "2026-10-27T15:20:00Z", "choices": ["parent-issue:shop-team/shop#301"] },
+        { "id": "synthetic-card-payments-03", "finishedAt": "2026-11-05T10:10:00Z", "choices": ["parent-issue:shop-team/shop#301"] },
+        { "id": "synthetic-card-payments-04", "choices": ["parent-issue:shop-team/shop#301"] },
+        { "id": "synthetic-card-payments-05", "choices": ["parent-issue:shop-team/shop#301"] },
+        { "id": "synthetic-card-payments-06", "choices": ["parent-issue:shop-team/shop#301"] },
+        { "id": "synthetic-card-payments-07", "choices": ["parent-issue:shop-team/shop#301"] },
+        { "id": "synthetic-card-payments-08", "choices": ["parent-issue:shop-team/shop#301"] },
+        { "id": "synthetic-card-payments-09", "choices": ["parent-issue:shop-team/shop#301"] }
       ],
       "incomplete": false
     },
     "milestone:\"Synthetic launch\"": {
       "tickets": [
-        { "id": "synthetic-launch-01", "finishedAt": "2026-09-08T10:15:00Z" },
-        { "id": "synthetic-launch-02", "finishedAt": "2026-09-11T16:40:00Z" },
-        { "id": "synthetic-launch-03", "finishedAt": "2026-09-17T09:05:00Z" },
-        { "id": "synthetic-launch-04", "finishedAt": "2026-09-24T14:30:00Z" },
-        { "id": "synthetic-launch-05", "finishedAt": "2026-09-29T11:00:00Z" },
-        { "id": "synthetic-launch-06", "finishedAt": "2026-10-06T15:20:00Z" },
-        { "id": "synthetic-launch-07", "finishedAt": "2026-10-13T10:45:00Z" },
-        { "id": "synthetic-launch-08", "finishedAt": "2026-10-21T13:10:00Z" },
-        { "id": "synthetic-launch-09", "finishedAt": "2026-10-28T17:55:00Z" },
-        { "id": "synthetic-launch-10" },
-        { "id": "synthetic-launch-11" },
-        { "id": "synthetic-launch-12" },
-        { "id": "synthetic-launch-13" },
-        { "id": "synthetic-launch-14" }
+        { "id": "synthetic-launch-01", "finishedAt": "2026-09-08T10:15:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-02", "finishedAt": "2026-09-11T16:40:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-03", "finishedAt": "2026-09-17T09:05:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-04", "finishedAt": "2026-09-24T14:30:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-05", "finishedAt": "2026-09-29T11:00:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-06", "finishedAt": "2026-10-06T15:20:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-07", "finishedAt": "2026-10-13T10:45:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-08", "finishedAt": "2026-10-21T13:10:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-09", "finishedAt": "2026-10-28T17:55:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-10", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-11", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-12", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-13", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-14", "choices": ["milestone:\"Synthetic launch\""] }
       ],
       "incomplete": false
     },
     "milestone:\"Synthetic beta\"": {
-      "tickets": [{ "id": "synthetic-beta-01", "finishedAt": "2026-10-15T12:00:00Z" }, { "id": "synthetic-beta-02" }, { "id": "synthetic-beta-03" }],
+      "tickets": [
+        { "id": "synthetic-beta-01", "finishedAt": "2026-10-15T12:00:00Z", "choices": ["milestone:\"Synthetic beta\""] },
+        { "id": "synthetic-beta-02", "choices": ["milestone:\"Synthetic beta\""] },
+        { "id": "synthetic-beta-03", "choices": ["milestone:\"Synthetic beta\""] }
+      ],
       "incomplete": false
     },
     "label:\"payments\"": {
       "tickets": [
-        { "id": "synthetic-payments-01", "finishedAt": "2026-10-27T09:30:00Z" },
-        { "id": "synthetic-payments-02" },
-        { "id": "synthetic-payments-03" }
+        { "id": "synthetic-payments-01", "finishedAt": "2026-10-27T09:30:00Z", "choices": ["label:\"payments\""] },
+        { "id": "synthetic-payments-02", "choices": ["label:\"payments\""] },
+        { "id": "synthetic-payments-03", "choices": ["label:\"payments\""] }
       ],
       "incomplete": false
     },
     "milestone:\"Synthetic launch\" OR label:\"payments\"": {
       "tickets": [
-        { "id": "synthetic-launch-01", "finishedAt": "2026-09-08T10:15:00Z" },
-        { "id": "synthetic-launch-02", "finishedAt": "2026-09-11T16:40:00Z" },
-        { "id": "synthetic-launch-03", "finishedAt": "2026-09-17T09:05:00Z" },
-        { "id": "synthetic-launch-04", "finishedAt": "2026-09-24T14:30:00Z" },
-        { "id": "synthetic-launch-05", "finishedAt": "2026-09-29T11:00:00Z" },
-        { "id": "synthetic-launch-06", "finishedAt": "2026-10-06T15:20:00Z" },
-        { "id": "synthetic-launch-07", "finishedAt": "2026-10-13T10:45:00Z" },
-        { "id": "synthetic-launch-08", "finishedAt": "2026-10-21T13:10:00Z" },
-        { "id": "synthetic-launch-09", "finishedAt": "2026-10-28T17:55:00Z" },
-        { "id": "synthetic-launch-10" },
-        { "id": "synthetic-launch-11" },
-        { "id": "synthetic-launch-12" },
-        { "id": "synthetic-launch-13" },
-        { "id": "synthetic-launch-14" },
-        { "id": "synthetic-payments-01", "finishedAt": "2026-10-27T09:30:00Z" },
-        { "id": "synthetic-payments-02" },
-        { "id": "synthetic-payments-03" }
+        { "id": "synthetic-launch-01", "finishedAt": "2026-09-08T10:15:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-02", "finishedAt": "2026-09-11T16:40:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-03", "finishedAt": "2026-09-17T09:05:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-04", "finishedAt": "2026-09-24T14:30:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-05", "finishedAt": "2026-09-29T11:00:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-06", "finishedAt": "2026-10-06T15:20:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-07", "finishedAt": "2026-10-13T10:45:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-08", "finishedAt": "2026-10-21T13:10:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-09", "finishedAt": "2026-10-28T17:55:00Z", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-10", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-11", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-12", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-13", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-launch-14", "choices": ["milestone:\"Synthetic launch\""] },
+        { "id": "synthetic-payments-01", "finishedAt": "2026-10-27T09:30:00Z", "choices": ["label:\"payments\""] },
+        { "id": "synthetic-payments-02", "choices": ["label:\"payments\""] },
+        { "id": "synthetic-payments-03", "choices": ["label:\"payments\""] }
       ],
       "incomplete": false
     },
     "milestone:\"Payments v2\"": {
       "tickets": [
-        { "id": "synthetic-payments-v2-01", "finishedAt": "2026-10-19T11:00:00Z" },
-        { "id": "synthetic-payments-v2-02" },
-        { "id": "synthetic-payments-v2-03" },
-        { "id": "synthetic-payments-v2-04" },
-        { "id": "synthetic-payments-v2-05" }
+        { "id": "synthetic-payments-v2-01", "finishedAt": "2026-10-19T11:00:00Z", "choices": ["milestone:\"Payments v2\""] },
+        { "id": "synthetic-payments-v2-02", "choices": ["milestone:\"Payments v2\""] },
+        { "id": "synthetic-payments-v2-03", "choices": ["milestone:\"Payments v2\""] },
+        { "id": "synthetic-payments-v2-04", "choices": ["milestone:\"Payments v2\""] },
+        { "id": "synthetic-payments-v2-05", "choices": ["milestone:\"Payments v2\""] }
       ],
       "incomplete": false
     },
     "label:\"repayments\"": {
-      "tickets": [{ "id": "synthetic-repayments-01" }, { "id": "synthetic-repayments-02" }],
+      "tickets": [
+        { "id": "synthetic-repayments-01", "choices": ["label:\"repayments\""] },
+        { "id": "synthetic-repayments-02", "choices": ["label:\"repayments\""] }
+      ],
       "incomplete": false
     },
     "label:\"checkout\"": {
       "tickets": [
-        { "id": "synthetic-checkout-01", "finishedAt": "2026-10-08T14:00:00Z" },
-        { "id": "synthetic-checkout-02", "finishedAt": "2026-11-03T10:20:00Z" },
-        { "id": "synthetic-checkout-03" },
-        { "id": "synthetic-checkout-04" },
-        { "id": "synthetic-checkout-05" }
+        { "id": "synthetic-checkout-01", "finishedAt": "2026-10-08T14:00:00Z", "choices": ["label:\"checkout\""] },
+        { "id": "synthetic-checkout-02", "finishedAt": "2026-11-03T10:20:00Z", "choices": ["label:\"checkout\""] },
+        { "id": "synthetic-checkout-03", "choices": ["label:\"checkout\""] },
+        { "id": "synthetic-checkout-04", "choices": ["label:\"checkout\""] },
+        { "id": "synthetic-checkout-05", "choices": ["label:\"checkout\""] }
       ],
       "incomplete": false
     },
     "label:\"bug\"": {
-      "tickets": [{ "id": "synthetic-bug-01", "finishedAt": "2026-10-30T16:45:00Z" }, { "id": "synthetic-bug-02" }],
+      "tickets": [
+        { "id": "synthetic-bug-01", "finishedAt": "2026-10-30T16:45:00Z", "choices": ["label:\"bug\""] },
+        { "id": "synthetic-bug-02", "choices": ["label:\"bug\""] }
+      ],
       "incomplete": false
     },
     "label:\"platform\"": {
       "tickets": [
-        { "id": "synthetic-platform-01", "finishedAt": "2026-09-25T10:30:00Z" },
-        { "id": "synthetic-platform-02", "finishedAt": "2026-09-25T11:30:00Z" },
-        { "id": "synthetic-platform-03", "finishedAt": "2026-09-25T12:30:00Z" },
-        { "id": "synthetic-platform-04", "finishedAt": "2026-10-02T10:30:00Z" },
-        { "id": "synthetic-platform-05", "finishedAt": "2026-10-02T11:30:00Z" },
-        { "id": "synthetic-platform-06", "finishedAt": "2026-10-02T12:30:00Z" },
-        { "id": "synthetic-platform-07", "finishedAt": "2026-10-02T13:30:00Z" },
-        { "id": "synthetic-platform-08", "finishedAt": "2026-10-09T10:30:00Z" },
-        { "id": "synthetic-platform-09", "finishedAt": "2026-10-09T11:30:00Z" },
-        { "id": "synthetic-platform-10", "finishedAt": "2026-10-09T12:30:00Z" },
-        { "id": "synthetic-platform-11", "finishedAt": "2026-10-16T10:30:00Z" },
-        { "id": "synthetic-platform-12", "finishedAt": "2026-10-16T11:30:00Z" },
-        { "id": "synthetic-platform-13", "finishedAt": "2026-10-23T10:30:00Z" },
-        { "id": "synthetic-platform-14", "finishedAt": "2026-10-23T11:30:00Z" },
-        { "id": "synthetic-platform-15", "finishedAt": "2026-10-23T12:30:00Z" },
-        { "id": "synthetic-platform-16", "finishedAt": "2026-10-23T13:30:00Z" },
-        { "id": "synthetic-platform-17", "finishedAt": "2026-10-30T10:30:00Z" },
-        { "id": "synthetic-platform-18", "finishedAt": "2026-10-30T11:30:00Z" },
-        { "id": "synthetic-platform-19", "finishedAt": "2026-10-30T12:30:00Z" },
-        { "id": "synthetic-platform-20", "finishedAt": "2026-11-06T10:30:00Z" },
-        { "id": "synthetic-platform-21", "finishedAt": "2026-11-06T11:30:00Z" },
-        { "id": "synthetic-platform-22", "finishedAt": "2026-11-06T12:30:00Z" },
-        { "id": "synthetic-checkout-01", "finishedAt": "2026-10-08T14:00:00Z" },
-        { "id": "synthetic-platform-open-01" },
-        { "id": "synthetic-platform-open-02" }
+        { "id": "synthetic-platform-01", "finishedAt": "2026-09-25T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-02", "finishedAt": "2026-09-25T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-03", "finishedAt": "2026-09-25T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-04", "finishedAt": "2026-10-02T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-05", "finishedAt": "2026-10-02T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-06", "finishedAt": "2026-10-02T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-07", "finishedAt": "2026-10-02T13:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-08", "finishedAt": "2026-10-09T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-09", "finishedAt": "2026-10-09T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-10", "finishedAt": "2026-10-09T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-11", "finishedAt": "2026-10-16T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-12", "finishedAt": "2026-10-16T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-13", "finishedAt": "2026-10-23T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-14", "finishedAt": "2026-10-23T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-15", "finishedAt": "2026-10-23T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-16", "finishedAt": "2026-10-23T13:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-17", "finishedAt": "2026-10-30T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-18", "finishedAt": "2026-10-30T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-19", "finishedAt": "2026-10-30T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-20", "finishedAt": "2026-11-06T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-21", "finishedAt": "2026-11-06T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-22", "finishedAt": "2026-11-06T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-checkout-01", "finishedAt": "2026-10-08T14:00:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-open-01", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-open-02", "choices": ["label:\"platform\""] }
       ],
       "incomplete": false
     },
     "label:\"checkout\" OR label:\"platform\"": {
       "tickets": [
-        { "id": "synthetic-checkout-01", "finishedAt": "2026-10-08T14:00:00Z" },
-        { "id": "synthetic-checkout-02", "finishedAt": "2026-11-03T10:20:00Z" },
-        { "id": "synthetic-checkout-03" },
-        { "id": "synthetic-checkout-04" },
-        { "id": "synthetic-checkout-05" },
-        { "id": "synthetic-platform-01", "finishedAt": "2026-09-25T10:30:00Z" },
-        { "id": "synthetic-platform-02", "finishedAt": "2026-09-25T11:30:00Z" },
-        { "id": "synthetic-platform-03", "finishedAt": "2026-09-25T12:30:00Z" },
-        { "id": "synthetic-platform-04", "finishedAt": "2026-10-02T10:30:00Z" },
-        { "id": "synthetic-platform-05", "finishedAt": "2026-10-02T11:30:00Z" },
-        { "id": "synthetic-platform-06", "finishedAt": "2026-10-02T12:30:00Z" },
-        { "id": "synthetic-platform-07", "finishedAt": "2026-10-02T13:30:00Z" },
-        { "id": "synthetic-platform-08", "finishedAt": "2026-10-09T10:30:00Z" },
-        { "id": "synthetic-platform-09", "finishedAt": "2026-10-09T11:30:00Z" },
-        { "id": "synthetic-platform-10", "finishedAt": "2026-10-09T12:30:00Z" },
-        { "id": "synthetic-platform-11", "finishedAt": "2026-10-16T10:30:00Z" },
-        { "id": "synthetic-platform-12", "finishedAt": "2026-10-16T11:30:00Z" },
-        { "id": "synthetic-platform-13", "finishedAt": "2026-10-23T10:30:00Z" },
-        { "id": "synthetic-platform-14", "finishedAt": "2026-10-23T11:30:00Z" },
-        { "id": "synthetic-platform-15", "finishedAt": "2026-10-23T12:30:00Z" },
-        { "id": "synthetic-platform-16", "finishedAt": "2026-10-23T13:30:00Z" },
-        { "id": "synthetic-platform-17", "finishedAt": "2026-10-30T10:30:00Z" },
-        { "id": "synthetic-platform-18", "finishedAt": "2026-10-30T11:30:00Z" },
-        { "id": "synthetic-platform-19", "finishedAt": "2026-10-30T12:30:00Z" },
-        { "id": "synthetic-platform-20", "finishedAt": "2026-11-06T10:30:00Z" },
-        { "id": "synthetic-platform-21", "finishedAt": "2026-11-06T11:30:00Z" },
-        { "id": "synthetic-platform-22", "finishedAt": "2026-11-06T12:30:00Z" },
-        { "id": "synthetic-platform-open-01" },
-        { "id": "synthetic-platform-open-02" }
+        { "id": "synthetic-checkout-01", "finishedAt": "2026-10-08T14:00:00Z", "choices": ["label:\"checkout\"", "label:\"platform\""] },
+        { "id": "synthetic-checkout-02", "finishedAt": "2026-11-03T10:20:00Z", "choices": ["label:\"checkout\""] },
+        { "id": "synthetic-checkout-03", "choices": ["label:\"checkout\""] },
+        { "id": "synthetic-checkout-04", "choices": ["label:\"checkout\""] },
+        { "id": "synthetic-checkout-05", "choices": ["label:\"checkout\""] },
+        { "id": "synthetic-platform-01", "finishedAt": "2026-09-25T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-02", "finishedAt": "2026-09-25T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-03", "finishedAt": "2026-09-25T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-04", "finishedAt": "2026-10-02T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-05", "finishedAt": "2026-10-02T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-06", "finishedAt": "2026-10-02T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-07", "finishedAt": "2026-10-02T13:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-08", "finishedAt": "2026-10-09T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-09", "finishedAt": "2026-10-09T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-10", "finishedAt": "2026-10-09T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-11", "finishedAt": "2026-10-16T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-12", "finishedAt": "2026-10-16T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-13", "finishedAt": "2026-10-23T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-14", "finishedAt": "2026-10-23T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-15", "finishedAt": "2026-10-23T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-16", "finishedAt": "2026-10-23T13:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-17", "finishedAt": "2026-10-30T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-18", "finishedAt": "2026-10-30T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-19", "finishedAt": "2026-10-30T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-20", "finishedAt": "2026-11-06T10:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-21", "finishedAt": "2026-11-06T11:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-22", "finishedAt": "2026-11-06T12:30:00Z", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-open-01", "choices": ["label:\"platform\""] },
+        { "id": "synthetic-platform-open-02", "choices": ["label:\"platform\""] }
       ],
       "incomplete": false
     },
-    "is:open": {
-      "tickets": [{ "id": "synthetic-open-01" }, { "id": "synthetic-open-02" }, { "id": "synthetic-open-03" }],
-      "incomplete": true
-    }
+    "is:open": { "tickets": [{ "id": "synthetic-open-01" }, { "id": "synthetic-open-02" }, { "id": "synthetic-open-03" }], "incomplete": true }
   }
 }

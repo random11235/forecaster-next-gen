@@ -438,6 +438,13 @@ CREATE TABLE usage_record_reads (
 );
 ALTER TABLE forecast_logs ADD COLUMN cost_log TEXT;
 `,
+  // 24: each read ticket's choices (#518): the queries of the choices its read's query names that it matches, as a JSON
+  // list, so each pick is counted from the one read; NULL where the connector didn't say, as for every ticket read before.
+  `
+ALTER TABLE saved_read_tickets ADD COLUMN choices TEXT;
+ALTER TABLE previous_read_tickets ADD COLUMN choices TEXT;
+ALTER TABLE setup_draft_read_tickets ADD COLUMN choices TEXT;
+`,
 ]
 
 /**

@@ -8,6 +8,7 @@ import {
   type SetupSteps,
   type SetupSummary,
   type SummaryFlag,
+  type SummaryPick,
   type SummaryRow,
   type TicketsCheck,
 } from '../forecast/index.js'
@@ -249,19 +250,26 @@ function changeHtml(path: string, label: string): string {
         </form>`
 }
 
-/** A summary row: its picks, each with its count where it has one, "Checkout v2 (epic) · 32, Search revamp (epic) · 7", or the query written by hand. */
+/**
+ * A summary row: its picks, one a line, each with its counts where it has them (`pickHtml`), and beneath several how
+ * they combine; or the query written by hand.
+ */
 function rowHtml(name: string, row: SummaryRow): string {
   const shown =
     'query' in row
       ? `<code>${escapeHtml(row.query)}</code>`
-      : row.picks
-          .map(
-            (pick) =>
-              `${escapeHtml(pick.name)} <span class="kind">(${escapeHtml(KIND_NAMES[pick.kind].name)})</span>${pick.count === undefined ? '' : ` · ${pick.count}`}`,
-          )
-          .join(', ')
+      : `<ul class="picks" aria-label="${name} picks">${row.picks.map((pick) => `<li>${pickHtml(pick)}</li>`).join('')}</ul>${
+          row.anyOf === undefined ? '' : `<p class="muted">${escapeHtml(row.anyOf)}</p>`
+        }`
   return `        <dt>${name}</dt>
         <dd>${shown}</dd>`
+}
+
+/** A pick on a summary row, with its counts to the right where it has them, "Checkout v2 (epic)  30 open · 2 finished", one that finished none marked. */
+function pickHtml({ name, kind, counts }: SummaryPick): string {
+  const named = `<span>${escapeHtml(name)} <span class="kind">(${escapeHtml(KIND_NAMES[kind].name)})</span></span>`
+  if (counts === undefined) return named
+  return `${named} <span class="tally${counts.finished === 0 ? ' none' : ''}">${counts.open} open · ${counts.finished} finished</span>`
 }
 
 /**

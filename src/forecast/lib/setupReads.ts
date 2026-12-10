@@ -17,12 +17,21 @@ export function readSince(pickRead: SavedRead | undefined, queryRead: SavedRead)
 }
 
 /**
+ * Whether a query's read says which choices match each of its tickets (`Ticket.choices`), so each pick's tickets are
+ * counted from it, with no read of their own (#518).
+ */
+export function attributed(read: SavedRead): boolean {
+  return read.tickets.every(({ choices }) => choices !== undefined)
+}
+
+/**
  * At Check, reads, as at `readAt`, each pick of the milestone query and of comparable work's that has no read since
- * its query's, so the summary can give each pick its count. Ticket reads say nothing of which pick matched them, so a
- * query of several picks needs one read per pick; a lone pick's read is its query's, and comparable work's picks are
- * read when picked, so neither is read again. A query written by hand has no picks to read; a read that fails leaves
- * that pick without its count, and why is kept, for the summary. Setup is open at Check, so the queries are the
- * draft's, and the reads, and why one failed, are held in it until "Use these".
+ * its query's, so the summary can give each pick its counts, where its query's read doesn't say which pick matched
+ * each ticket (`attributed`: a Jira read, or one saved before reads said). A query of several picks then needs one read
+ * per pick; a lone pick's read is its query's, and comparable work's picks are read when picked, so neither is read
+ * again. A query written by hand has no picks to read; a read that fails leaves that pick without its counts, and why
+ * is kept, for the summary. Setup is open at Check, so the queries are the draft's, and the reads, and why one failed,
+ * are held in it until "Use these".
  */
 export async function readPicks(reading: StepReading, teamId: string, readAt: string): Promise<void> {
   if (!reading.setup.setupState(teamId).open) return
@@ -34,7 +43,7 @@ export async function readPicks(reading: StepReading, teamId: string, readAt: st
   for (const saved of [milestoneQueries.milestoneQuery(teamId), milestoneQueries.comparableWorkQuery(teamId)]) {
     if (!hasQuery(saved) || !chipsShow(trackerOf(connection), saved)) continue
     const queryRead = reads.savedRead({ teamId, query: saved.query })
-    if (!queryRead) continue
+    if (!queryRead || attributed(queryRead)) continue
     for (const { query } of saved.picks) {
       if (readSince(reads.savedRead({ teamId, query }), queryRead)) continue
       const read = await readQuery(connector, reads, { teamId, query, readAt })

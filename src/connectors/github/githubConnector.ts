@@ -50,6 +50,9 @@ import {
  * sub-epics: before each read, its sub-epics are found level by level, and the epic is read as itself or any of them.
  * The query keeps only the epic, so a sub-epic added since is found on the next read.
  *
+ * Each ticket read says which of the choices its query names it matches, from the labels and milestone search gives
+ * with it and the picked epic it is beneath, so each pick is counted from the one read (#518).
+ *
  * Marked tickets are found by issue search on comments (`in:comments`), closed issues only, every page up to the 1,000
  * search gives, sorted newest closed first; then their comments are read, a few issues at a time, keeping those opening with the
  * marker, until the cap has tickets that have one; each issue's comments are read oldest first.
@@ -131,6 +134,21 @@ type Issue = {
   html_url: string
   /** Only on a sub-issue. */
   parent_issue_url?: string | null
+  labels?: { name: string }[]
+  milestone?: { title: string } | null
+}
+
+/** A query expanded for its picked epics, with each epic found by the picked epic it is beneath (a picked epic beneath itself). */
+type ExpandedEpics = Exclude<Expanded, { ok: false }> & { pickedAbove: ReadonlyMap<number, number> }
+
+/**
+ * The queries of the choices `query` names that `issue` matches: its labels, its milestone and the picked epic it is
+ * beneath, as their choices read them (#518). Search gives every label and the milestone on each issue it finds.
+ */
+function choicesOf(repo: string, query: string, { labels, milestone, parent_issue_url }: Issue, pickedAbove: ReadonlyMap<number, number>): string[] {
+  const named = [...(labels ?? []).map(({ name }) => labelChoice(name).query), ...(milestone ? [milestoneChoice(milestone.title).query] : [])]
+  const epic = parent_issue_url ? pickedAbove.get(numberOf(parent_issue_url)) : undefined
+  return [...named.filter((choice) => query.includes(choice)), ...(epic === undefined ? [] : [epicQuery(repo, epic)])]
 }
 
 interface SearchResponse {
@@ -285,10 +303,10 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
    * `query` with each picked epic it names read as itself or any of its sub-epics, found level by level, one search a
    * level, at most `EPIC_LEVELS`. Incomplete when a level's search was.
    */
-  async function expanded(query: string): Promise<Expanded> {
+  async function expanded(query: string): Promise<ExpandedEpics | FailedCall> {
     const picked = pickedEpics(repo)
     const epics = pickedEpicsIn(query, picked).map(Number)
-    if (epics.length === 0) return { ok: true, query, incomplete: false }
+    if (epics.length === 0) return { ok: true, query, incomplete: false, pickedAbove: new Map() }
     /** Each epic found, by the picked epic it is beneath (a picked epic beneath itself). */
     const pickedAbove = new Map(epics.map((epic) => [epic, epic]))
     let incomplete = false
@@ -309,7 +327,7 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
       const beneath = [...pickedAbove].filter(([found, above]) => above === Number(epic) && found !== above).map(([found]) => found)
       return beneath.length === 0 ? undefined : `(${[Number(epic), ...beneath].map((each) => epicQuery(repo, each)).join(' OR ')})`
     })
-    return { ok: true, query: withSubEpics, incomplete }
+    return { ok: true, query: withSubEpics, incomplete, pickedAbove }
   }
 
   /**
@@ -373,9 +391,11 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
         `repo:${repo} is:issue no:sub-issue (${withSubEpics.query}) (is:open OR (reason:completed closed:>=${searchDate(since)}))`,
       )
       if (!leaves.ok) return leaves
-      const tickets: Ticket[] = leaves.issues.map((issue) =>
-        issue.state === 'closed' && issue.closed_at ? { id: issue.node_id, finishedAt: issue.closed_at } : { id: issue.node_id },
-      )
+      const tickets: Ticket[] = leaves.issues.map((issue) => ({
+        id: issue.node_id,
+        ...(issue.state === 'closed' && issue.closed_at && { finishedAt: issue.closed_at }),
+        choices: choicesOf(repo, query, issue, withSubEpics.pickedAbove),
+      }))
       const incomplete = withSubEpics.incomplete || leaves.incomplete
       // Search compares to the second; this keeps the window exact.
       return { ok: true, tickets: finishedSince(tickets, since), incomplete }
