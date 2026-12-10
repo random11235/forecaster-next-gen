@@ -172,14 +172,17 @@ describe('a candidate’s read', () => {
   })
 
   test('a read the tracker rejects, finds outside the repo or refuses says which', async () => {
-    const [rejected, outside, refused] = ['rejected', 'outside', 'refused'].map((name): Choice => ({ kind: 'label', name, query: `label:"${name}"` }))
+    const labelled = (name: string): Choice => ({ kind: 'label', name, query: `label:"${name}"` })
+    const rejected = labelled('rejected')
+    const outside = labelled('outside')
+    const refused = labelled('refused')
     Object.assign(team.fixture.reads, {
-      [rejected!.query]: { failure: 'invalidQuery', message: 'bad label' },
-      [outside!.query]: { failure: 'outOfScope' },
-      [refused!.query]: { failure: 'unauthorised' },
+      [rejected.query]: { failure: 'invalidQuery', message: 'bad label' },
+      [outside.query]: { failure: 'outOfScope' },
+      [refused.query]: { failure: 'unauthorised' },
     })
 
-    const candidates = await (await open()).read([rejected!, outside!, refused!])
+    const candidates = await (await open()).read([rejected, outside, refused])
 
     expect(candidates.groups[0]?.candidates.map((each) => [each.choice.name, 'failure' in each && each.failure])).toEqual([
       ['outside', 'This query reaches outside shop-team/shop, the connected repo. Take out what names another repo, owner or organisation.'],
