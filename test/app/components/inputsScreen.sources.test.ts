@@ -149,6 +149,24 @@ describe('each source of tickets remaining and pace', () => {
     expect(all(following, '.reading-line').map(text).slice(0, 3)).toEqual([pace.reading.line, pace.reading.firstFinished, lastFinished])
   })
 
+  test('pace following GitHub, fallen back to the milestone’s own: under its lines, a note saying so, and why (#521)', async () => {
+    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'tracker' })
+    const view = await team.inputsScreen()
+    const pace = view.inputs.milestone.trackerPace
+    const fellBack = 'Pace is the milestone’s own: comparable work (spike) finished no tickets in the 8 weeks read, so its pace can’t be the basis.'
+    if (!pace?.reading) throw new Error('Expected GitHub’s pace')
+    const milestone = { ...view.inputs.milestone, trackerPace: { ...pace, reading: { ...pace.reading, fellBack } } }
+    const following = one(section(drawn({ ...view, inputs: { ...view.inputs, milestone } }), 'Pace'), '#pace-tracker')
+
+    expect(text(one(following, '.note'))).toBe(fellBack)
+  })
+
+  test('pace following GitHub, its own basis: no note on it', async () => {
+    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'tracker' })
+
+    expect(all(one(section(await screen(team), 'Pace'), '#pace-tracker'), '.note')).toEqual([])
+  })
+
   test('following GitHub after a new read: each value shows faintly what it replaced, and when that was read', async () => {
     await submitInputs(team, { kind: 'setTicketsSource', ticketsSource: 'tracker' })
     await submitInputs(team, { kind: 'setPaceMode', paceMode: 'tracker' })

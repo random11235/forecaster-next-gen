@@ -1,6 +1,7 @@
 import type { SavedRead } from '../../model/savedRead.js'
 import { periodName, type PeriodName } from './cadence.js'
 import { dayMonth, readOn } from './calendarDate.js'
+import { counted } from './counted.js'
 import {
   calendarDayIn,
   currentPeriod,
@@ -31,6 +32,12 @@ export interface PaceReading {
   bound: TrackerWindowBound
   /** Whose finished tickets they are: comparable work's, or the milestone's own. */
   from: PaceFrom
+  /**
+   * With comparable work finishing no tickets in the periods read, that pace is the milestone's own instead, and why:
+   * "Pace is the milestone’s own: comparable work (spike) finished no tickets in the 8 weeks read, so its pace can’t be
+   * the basis."; none otherwise (#521).
+   */
+  fellBack: string | undefined
   /**
    * The milestone's own finished tickets in each period its read reaches whole, before its start date too; none while
    * that read is incomplete.
@@ -86,6 +93,7 @@ export function readingOf(
     skipped,
     bound,
     from: sides.from,
+    fellBack: fellBackSaid(sides, saved.picks, period),
     milestone: sides.milestone,
     comparableWork: sides.comparableWork,
     said: windowSaid(bound, { tracker, period, window, sides, counts }, lastFinished),
@@ -95,6 +103,18 @@ export function readingOf(
     readAt: paceRead.readAt,
     was: fromReads && wasPace(saved, fromReads, sides.from, window.counts, of),
   }
+}
+
+/**
+ * That pace fell back to the milestone's own, comparable work finishing no tickets in the periods both reads reach
+ * (`sideBySide`), naming comparable work by its picks; none when pace is comparable work's, or there is none to fall
+ * back from.
+ */
+function fellBackSaid(sides: SideBySide, picks: SavedPaceReads['picks'], period: PeriodName): string | undefined {
+  const periods = sides.comparableWork?.counts.length ?? 0
+  if (sides.from !== 'milestone' || periods === 0) return undefined
+  const named = picks.length === 0 ? '' : ` (${picks.map(({ name }) => name).join(', ')})`
+  return `Pace is the milestone’s own: comparable work${named} finished no tickets in the ${counted(periods, period)} read, so its pace can’t be the basis.`
 }
 
 /**

@@ -102,3 +102,15 @@ describe('the Milestone forecast screen: pace from finished comparable work (#41
     expect(all(pace, '.note').map(text).slice(0, 2)).toEqual([view.paceSaid, lastFinished])
   })
 })
+
+describe('the Milestone forecast screen: pace fallen back to the milestone’s own (#521)', () => {
+  test('under what the pace is, that it fell back, and why', async () => {
+    const view = forecast(await (await withTypedCounts(STEPPED_UP)).milestoneForecastView())
+    const fellBack = 'Pace is the milestone’s own: comparable work (spike) finished no tickets in the 8 weeks read, so its pace can’t be the basis.'
+    const pace = byRole(drawn({ ...view, pace: { source: 'tracker', tracker: 'GitHub', counts: STEPPED_UP, skipped: 0, fellBack } }), 'complementary', {
+      name: 'Pace',
+    })
+
+    expect(all(pace, '.note').map(text).slice(0, 2)).toEqual([view.paceSaid, fellBack])
+  })
+})

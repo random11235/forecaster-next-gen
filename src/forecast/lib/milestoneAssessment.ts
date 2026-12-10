@@ -22,13 +22,14 @@ export interface Warning extends InputNote {
 
 /**
  * The pace the forecast runs on: the range, the typed counts, or the counts the connected `tracker` reads, with how many
- * periods the EM skipped among them and, with finished comparable work ending the window, where it stops, whichever
- * the EM chose; the counts are those in the pace window.
+ * periods the EM skipped among them, with finished comparable work ending the window, where it stops, and with pace
+ * fallen back to the milestone's own, that it did and why, whichever the EM chose; the counts are those in the pace
+ * window.
  */
 export type ForecastPace =
   | ({ source: 'range' } & ThroughputRange)
   | { source: 'counts'; counts: number[] }
-  | { source: 'tracker'; tracker: string; counts: number[]; skipped: number; lastFinished?: string }
+  | { source: 'tracker'; tracker: string; counts: number[]; skipped: number; lastFinished?: string; fellBack?: string }
 
 /** A milestone with every input its forecast needs, its tickets remaining the ones in use, from the source the EM chose. */
 export type ForecastableInputs = MilestoneInputs & { startDate: string; ticketsRemaining: number }
@@ -110,6 +111,7 @@ function forecastPace(inUse: PaceInUse): ForecastPace | undefined {
       counts: inUse.window.counts,
       skipped: inUse.reading?.skipped.starts.length ?? 0,
       ...(inUse.reading?.said.lastFinished !== undefined && { lastFinished: inUse.reading.said.lastFinished }),
+      ...(inUse.reading?.fellBack !== undefined && { fellBack: inUse.reading.fellBack }),
     }
   return inUse.range && { source: 'range', ...inUse.range }
 }
