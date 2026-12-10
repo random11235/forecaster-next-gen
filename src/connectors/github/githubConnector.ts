@@ -41,8 +41,9 @@ import {
  * The GitHub connector. It reads through GitHub's REST API: issue search, rather than GraphQL's, because only REST
  * refuses a query it can't parse, with its own message, where GraphQL silently matches nothing (#156).
  *
- * A read is the repo's open leaf issues the query matches, plus those closed since `finishedSince`, each finished at
- * its last close (`closed_at`); the project board isn't read. `is:issue` leaves out pull requests and `no:sub-issue`
+ * A read is the repo's open leaf issues the query matches, plus those closed as completed since `finishedSince`, each
+ * finished at its last close (`closed_at`); the project board isn't read. An issue closed as not planned or as a
+ * duplicate isn't read at all, as no work finished it (#517). `is:issue` leaves out pull requests and `no:sub-issue`
  * parents. Every page is read, up to the 1,000 results search gives, past which the read is incomplete.
  *
  * A picked epic (`parent-issue:owner/repo#N`, as its choice reads it) stands for every leaf beneath it, through any
@@ -368,7 +369,9 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
       if (!staysInScope(query, SCOPE)) return { ok: false, failure: 'outOfScope' }
       const withSubEpics = await expanded(query)
       if (!withSubEpics.ok) return withSubEpics
-      const leaves = await everyIssue(`repo:${repo} is:issue no:sub-issue (${withSubEpics.query}) (is:open OR closed:>=${searchDate(since)})`)
+      const leaves = await everyIssue(
+        `repo:${repo} is:issue no:sub-issue (${withSubEpics.query}) (is:open OR (reason:completed closed:>=${searchDate(since)}))`,
+      )
       if (!leaves.ok) return leaves
       const tickets: Ticket[] = leaves.issues.map((issue) =>
         issue.state === 'closed' && issue.closed_at ? { id: issue.node_id, finishedAt: issue.closed_at } : { id: issue.node_id },
