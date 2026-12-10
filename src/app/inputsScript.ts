@@ -94,7 +94,7 @@ export const INPUTS_SCRIPT = `
       })
       const reply = new DOMParser().parseFromString(await response.text(), 'text/html')
       if (response.ok) {
-        swap(reply, [...reply.querySelectorAll('section.input:not(.submits)')].map((section) => section.id))
+        swap(reply, ['setup-summary', ...[...reply.querySelectorAll('section.input:not(.submits)')].map((section) => section.id)])
         note(document.getElementById(id), 'Saved', 'saved')
       } else {
         swap(reply, [id])

@@ -16,10 +16,16 @@ import { pagesOnTracker } from './pagesOnTracker.js'
 const MILESTONE = '/inputs/milestone#milestone'
 const CADENCE = '/inputs/cadence#cadence'
 
+const CHECKOUT_V3 = { kind: 'milestone', name: 'Checkout v3', query: 'milestone:"Checkout v3"' } as const
+
 // 3 open, so tickets remaining typed as 30 reads differently
 const FIXTURE: CannedFixture = {
-  milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT], pastLimit: false }],
-  reads: { [CHECKOUT.query]: { tickets: [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }], incomplete: false } },
+  milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT, CHECKOUT_V3], pastLimit: false }],
+  reads: {
+    [CHECKOUT.query]: { tickets: [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }], incomplete: false },
+    // the milestone's query, once it follows the milestone renamed Checkout v3
+    [CHECKOUT_V3.query]: { tickets: [{ id: 'm1' }], incomplete: false },
+  },
 }
 
 const pages = pagesOnTracker()
@@ -84,6 +90,16 @@ describe('the Inputs screen’s script', () => {
     await page.settled()
 
     expect(page.document.querySelector('main > header')?.textContent).toContain('Checkout v3')
+  })
+
+  test('a save swaps in setup’s summary too, which shows what the save read', async () => {
+    const { page } = await openInputs({ connected: true })
+    expect(page.find('#setup-summary', HTMLElement).textContent).toContain('Checkout v2')
+
+    change(field(page, MILESTONE, 'name'), 'Checkout v3')
+    await page.settled()
+
+    expect(page.find('#setup-summary', HTMLElement).textContent).toContain('Checkout v3')
   })
 
   test('a refused value swaps in only its section, saying why and keeping what was typed', async () => {
