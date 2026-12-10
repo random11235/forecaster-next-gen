@@ -82,6 +82,12 @@ test('with comparable work finishing tickets, pace is its own, and nothing says 
   expect(view.kind === 'forecast' && view.pace).not.toHaveProperty('fellBack')
 })
 
+test('comparable work, open, finishing only before the last 8 weeks read, stays the basis: its 8 quiet weeks', async () => {
+  await comparableWork(SPIKE, [{ id: 'spike-open' }, { id: 's1', finishedAt: '2026-07-22T10:00:00Z' }, { id: 's2', finishedAt: '2026-08-05T10:00:00Z' }])
+
+  expect(await reading()).toMatchObject({ counts: [0, 0, 0, 0, 0, 0, 0, 0], fellBack: undefined })
+})
+
 test('with no comparable work, nothing says pace fell back', async () => {
   expect(await reading()).toMatchObject({ fellBack: undefined })
 })

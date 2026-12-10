@@ -3,7 +3,7 @@ import type { TeamQueries } from '../../storage/storage.js'
 import { periodName } from './cadence.js'
 import type { PeriodName } from './cadence.js'
 import { milestoneOwnWindow, paceCalendar, paceOf, savedPaceReads, type PaceClock, type PaceFrom, type SavedPaceReads } from './pace.js'
-import { completeRead, TRACKER_PERIODS } from './queryRead.js'
+import { completeRead } from './queryRead.js'
 import { COMPARABLE_WORK } from './stepQuery.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 
@@ -63,7 +63,7 @@ export interface ComparableWorkPace {
   periods: PairedPeriod[]
   /**
    * Why comparable work's query isn't used, beside its read: its complete read finished nothing in the whole periods
-   * pace counts. None when it is used, or has no complete read.
+   * read. None when it is used, or has no complete read.
    */
   flag?: string
   /** Comparable work's picks, in the order picked, each that has a complete read of its own. */
@@ -116,7 +116,7 @@ export function comparableWorkPace(
   return {
     ...(inUse && { inUse }),
     ...(comparison && { comparison }),
-    ...(comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(Math.min(TRACKER_PERIODS, periods.length), period) }),
+    ...(comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(periods.length, period) }),
     periods: periods.slice(-PAIRED_PERIODS),
     picks: picksPace(saved, (query) => reads.picks.find((pick) => pick.query === query)?.counts.counts.slice(-PAIRED_PERIODS) ?? []),
     said: {
@@ -138,10 +138,10 @@ function comparisonSaid({ versus, ownPeriods, ownMedian = 0 }: OwnComparison, pe
   }
 }
 
-/** Why comparable work's query isn't used: "…nothing finished in the 7 whole weeks pace counts…". */
+/** Why comparable work's query isn't used: "…nothing finished in the 25 whole weeks read…". */
 function notUsedFlag(periods: number, period: PeriodName): string {
   const counted = `${periods} whole ${period}${periods === 1 ? '' : 's'}`
-  return `This query matches nothing finished in the ${counted} pace counts, so pace comes from the milestone’s own tickets. Check it picks out ${COMPARABLE_WORK.picksOut}.`
+  return `This query matches nothing finished in the ${counted} read, so pace comes from the milestone’s own tickets. Check it picks out ${COMPARABLE_WORK.picksOut}.`
 }
 
 /** A number of tickets a period, to one decimal place: "1.5 a week". */

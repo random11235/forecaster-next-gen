@@ -156,11 +156,11 @@ describe('the pace in use', () => {
     expect((await paceOf())?.comparison).toBeUndefined()
   })
 
-  test('a comparable-work query finishing nothing in the periods pace counts is flagged as not used', async () => {
+  test('a comparable-work query finishing nothing in the periods read is flagged as not used', async () => {
     await addComparable(idle)
 
     expect((await paceOf())?.flag).toBe(
-      'This query matches nothing finished in the 8 whole weeks pace counts, so pace comes from the milestone’s own tickets. Check it picks out work like the milestone’s.',
+      'This query matches nothing finished in the 25 whole weeks read, so pace comes from the milestone’s own tickets. Check it picks out work like the milestone’s.',
     )
   })
 
