@@ -1,4 +1,5 @@
 import { connectionView, type ConnectStep } from './connection.js'
+import type { CountsCleared } from './countsCleared.js'
 import { inputsView, type InputsView } from './inputs.js'
 import { queryStepView, type QueryStep, type QueryStepOpening, type RefusedQuery } from './queryStep.js'
 import { openSetup, type SetupView } from './setup.js'
@@ -18,7 +19,8 @@ export type QuerySetupStep = keyof typeof STEP_QUERIES
  * shown with its query open for editing when `editing` names it, and then `confirmingBack` asking the EM to confirm
  * going back to finding clears it; the Comparable work step reading, as candidates, the choices `opened` names; each
  * query step's lists narrowed to what its find box sent (`find`). `capacityOpen`: a form posted from the Milestone
- * forecast screen's open Capacity section, which a refusal shows again open.
+ * forecast screen's open Capacity section, which a refusal shows again open. `countsCleared`: the typed counts a new
+ * cadence just cleared, which the screen says, while they still are.
  */
 export interface InputsOpening extends CapacityShown {
   step?: string | null
@@ -26,6 +28,7 @@ export interface InputsOpening extends CapacityShown {
   confirmingBack?: boolean
   opened?: readonly string[]
   find?: Partial<Record<QuerySetupStep, string>>
+  countsCleared?: CountsCleared
 }
 
 /**
@@ -63,7 +66,7 @@ export async function inputsScreen(team: TeamCall, opening: InputsOpening, again
   const setup = await openSetup(reading, teamId, asked, at.readAt)
   const shown = setup.kind === 'steps' && isQueryStep(setup.step) ? setup.step : undefined
   const step = shown && (await queryStep(team, shown, opening, again))
-  const inputs = again.inputs ?? inputsView(team)
+  const inputs = again.inputs ?? inputsView(team, opening.countsCleared)
   const connect = connection ?? connectionView(reading, teamId)
   return {
     inputs,

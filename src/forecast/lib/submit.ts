@@ -1,5 +1,6 @@
 import type { AgentSetupsOpening, AgentSetupsView, CostEdit } from '../costingPort.js'
 import { submitConnection, type ConnectionEdit } from './connection.js'
+import type { CountsCleared } from './countsCleared.js'
 import { submitInputs, type InputsEdit, type NextScreen } from './inputs.js'
 import { inputsScreen, STEP_QUERIES, type InputsOpening, type InputsScreen, type QuerySetupStep, type ShownAgain } from './inputsScreenView.js'
 import type { MilestoneForecastView } from './milestoneForecastView.js'
@@ -28,12 +29,12 @@ export type Edit =
   | { form: 'cost'; edit: CostEdit }
 
 /**
- * Where the EM goes next, told by its `kind`: a screen (`screen`); or on the Inputs screen, the setup step it opens at
+ * Where the EM goes next, told by its `kind`: a screen (`screen`), saying the typed counts a new cadence cleared; or on the Inputs screen, the setup step it opens at
  * (`step`), a query step with its query open for editing (`editing`) or asking the EM to confirm going back to finding
  * clears it (`confirmingBack`), or the tracker's pace (`paceTracker`); or the Agent setups screen, as it opens (`agentSetups`).
  */
 export type Place =
-  | { kind: 'screen'; screen: NextScreen }
+  | { kind: 'screen'; screen: NextScreen; countsCleared?: CountsCleared }
   | { kind: 'step'; step: SetupStep }
   | { kind: 'editing'; step: QuerySetupStep }
   | { kind: 'confirmingBack'; step: QuerySetupStep }
@@ -132,8 +133,9 @@ async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: Su
   }
   const followed = await renameFollowed(team, { from: named, to: milestoneName() })
   const said = followed && { followed }
-  if (inPlace) return { kind: 'savedInPlace', view: await inputsScreen(team, opening, { unlisted: true }), ...said }
-  return { kind: 'saved', next: { kind: 'screen', screen: submitted.next }, ...said }
+  const cleared = submitted.countsCleared && { countsCleared: submitted.countsCleared }
+  if (inPlace) return { kind: 'savedInPlace', view: await inputsScreen(team, { ...opening, ...cleared }, { unlisted: true }), ...said }
+  return { kind: 'saved', next: { kind: 'screen', screen: submitted.next, ...cleared }, ...said }
 }
 
 /**

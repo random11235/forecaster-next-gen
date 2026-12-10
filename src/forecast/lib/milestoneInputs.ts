@@ -278,9 +278,17 @@ function edited(
       const days = wholeNumber(edit.cadenceDays)
       if (days === undefined || days < 1) return refuse('Enter the cadence as a whole number of days, 1 or more.')
       if (days > MAX_CADENCE_DAYS) return refuse(`Enter a cadence of at most ${MAX_CADENCE_DAYS} days.`)
-      return { ...saved, cadenceDays: days }
+      return withCadence(saved, days)
     }
   }
+}
+
+/**
+ * The milestone at a cadence of `days`. A new cadence clears the typed counts, counts of the old periods, which read
+ * as the new ones would be false (ADR 0007); the same cadence saved again clears nothing.
+ */
+function withCadence(saved: MilestoneInputs, days: number): MilestoneInputs {
+  return days === saved.cadenceDays ? saved : { ...saved, cadenceDays: days, paceCounts: [] }
 }
 
 /** Refuses a pace above `MAX_TICKETS_PER_PERIOD` tickets in one period of the milestone's cadence. */
