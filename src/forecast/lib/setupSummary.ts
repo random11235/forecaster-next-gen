@@ -160,8 +160,8 @@ function flagOf(read: SavedRead | undefined, trackerName: string, stepQuery: Ste
 function rowOf(reading: SummaryReading, teamId: string, tracker: TrackerFacts, saved: MilestoneQuery): { row: SummaryRow; countsWait: boolean } {
   if (!chipsShow(tracker, saved)) return { row: { query: saved.query }, countsWait: false }
   const queryRead = reading.reads.savedRead({ teamId, query: saved.query })
-  const fromQuery = queryRead !== undefined && attributed(queryRead)
   const picks = saved.picks.map(({ name, kind, query }) => {
+    const fromQuery = queryRead !== undefined && attributed(queryRead, query)
     const pickRead = fromQuery ? undefined : reading.reads.savedRead({ teamId, query })
     const counts = queryRead && (fromQuery ? attributedCounts(queryRead, query) : pickCounts(pickRead, queryRead))
     return {
