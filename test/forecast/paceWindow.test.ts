@@ -170,8 +170,9 @@ describe('comparable work’s pace stays in its own span', () => {
     await team.submit({ form: 'setup', edit: { kind: 'useThese' } })
     const shown = await reading()
 
-    const first = READ_WEEKS[counts.findIndex((count) => count > 0)]!
-    const last = openTickets > 0 ? READ_WEEKS[READ_WEEKS.length - 1]! : READ_WEEKS[counts.findLastIndex((count) => count > 0)]!
+    const finishedWeeks = READ_WEEKS.filter((_, week) => counts[week]! > 0)
+    const first = finishedWeeks[0]!
+    const last = openTickets > 0 ? READ_WEEKS[READ_WEEKS.length - 1]! : finishedWeeks[finishedWeeks.length - 1]!
     const counted = shown?.periods.filter((period) => !period.skipped) ?? []
     for (const { start } of counted) expect(start >= first && start <= last, `${start} is outside ${first}–${last}`).toBe(true)
     expect(own?.strip.starts).toEqual(counted.map(({ start }) => start))
