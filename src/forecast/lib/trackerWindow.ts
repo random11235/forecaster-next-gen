@@ -1,7 +1,7 @@
 import type { PeriodName } from './cadence.js'
 import { dayMonth } from './calendarDate.js'
 import { counted } from './counted.js'
-import { TRACKER_PERIODS } from './queryRead.js'
+import { REACH_DAYS, TRACKER_PERIODS } from './queryRead.js'
 import type { DatedCounts, SideBySide } from './periodCounts.js'
 
 // The tracker's pace window: the periods it counts, the skipped ones it reaches back past, and what its bound says.
@@ -26,8 +26,6 @@ export interface BoundSaid {
   /** With finished comparable work ending the window, where: "To the last finished ticket, 15 Nov: comparable work has no open tickets." */
   lastFinished?: string
   problem?: string
-  /** With the read's reach bounding the window, that reading the tracker again reaches back as far as the window needs (#415). */
-  readFurther?: true
 }
 
 /**
@@ -90,9 +88,7 @@ export function windowSaid(bound: TrackerWindowBound, facts: BoundFacts, lastFin
   const said = BOUND_SAID[bound](facts)
   if (lastFinished === undefined) return said
   const periods = bound === 'full' ? counted(TRACKER_PERIODS, facts.period) : said.periods
-  // ended at its last finished ticket, the window is as long as comparable work is: reading again reaches no further
-  const { readFurther: _, ...ended } = said
-  return { ...ended, periods, lastFinished: `To the last finished ticket, ${dayMonth(lastFinished)}: comparable work has no open tickets.` }
+  return { ...said, periods, lastFinished: `To the last finished ticket, ${dayMonth(lastFinished)}: comparable work has no open tickets.` }
 }
 
 /** What each bound says of the window, in one place: the reading's line, and the problem when it leaves no pace. */
@@ -103,11 +99,11 @@ const BOUND_SAID: Record<TrackerWindowBound, (facts: BoundFacts) => BoundSaid> =
     bars: true,
     firstFinished: `From the first finished ticket, ${dayMonth(window.starts[0]!)}.`,
   }),
-  // the read's reach, not the tracker's history, bounds it: the tracker may hold earlier periods the read didn't ask for (#415)
+  // the fixed reach, not the tracker's history, bounds it: skips reach the window past it (#516)
   reach: ({ period, window, sides }) => {
     const periods = counted(window.counts.length, period)
     if (finishedBeforeStart(sides) !== undefined) return { periods: `${periods} · since the start date`, bars: true }
-    return { periods: `${periods} · the read reaches back to ${periodOf(period, window.starts[0]!)}`, bars: true, readFurther: true }
+    return { periods: `${periods} · the read reaches back to ${periodOf(period, window.starts[0]!)}`, bars: true }
   },
   // with nothing finished there are no bars
   nothingFinished: ({ tracker, period, counts, sides }) => {
@@ -154,14 +150,25 @@ function finishedBeforeStart(sides: SideBySide): number | undefined {
 
 /**
  * The skipped periods the window reaches back past, and what it counts instead: "2 skipped (12 Oct, 19 Oct), reaching
- * back to w/c 31 Aug"; "…, and GitHub has no earlier weeks to count instead" short of 8; "…, so no weeks count".
+ * back to w/c 31 Aug"; short of 8 as they reach it past the fixed reach (`reach`, not the start date), the shortfall:
+ * "…, reaching past the 26 weeks read, so pace counts 6 of 8", or else "…, and GitHub has no earlier weeks to count
+ * instead"; "…, so no weeks count".
  */
-export function skippedLine(skipped: DatedCounts, window: DatedCounts, period: PeriodName, tracker: string): string | undefined {
+export function skippedLine(
+  skipped: DatedCounts,
+  { window, bound, sides }: Pick<TrackerWindow, 'window' | 'bound'> & { sides: SideBySide },
+  period: PeriodName,
+  tracker: string,
+): string | undefined {
   if (skipped.starts.length === 0) return undefined
   const which = `${skipped.starts.length} skipped (${skipped.starts.map(dayMonth).join(', ')})`
   const first = window.starts[0]
   if (first === undefined) return `${which}, so no ${period}s count`
-  if (window.starts.length < TRACKER_PERIODS) return `${which}, and ${tracker} has no earlier ${period}s to count instead`
+  const short = window.starts.length < TRACKER_PERIODS
+  if (short && bound === 'reach' && finishedBeforeStart(sides) === undefined) {
+    return `${which}, reaching past the ${counted(REACH_DAYS / 7, 'week')} read, so pace counts ${window.starts.length} of ${TRACKER_PERIODS}`
+  }
+  if (short) return `${which}, and ${tracker} has no earlier ${period}s to count instead`
   return `${which}, reaching back to ${periodOf(period, first)}`
 }
 

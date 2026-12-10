@@ -89,7 +89,7 @@ export function readingOf(
     milestone: sides.milestone,
     comparableWork: sides.comparableWork,
     said: windowSaid(bound, { tracker, period, window, sides, counts }, lastFinished),
-    skippedLine: skippedLine(skipped, window, period, tracker),
+    skippedLine: skippedLine(skipped, { window, bound, sides }, period, tracker),
     current: currentSaid(currentPeriod(paceRead, windowReads(saved), { ...of, startDate: of.startDate }), period),
     readOn: readOn(paceRead.readAt, of.timeZone),
     readAt: paceRead.readAt,

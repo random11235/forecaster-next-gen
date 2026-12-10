@@ -247,7 +247,7 @@ describe('the summary’s flags', () => {
       flags: [
         {
           of: 'Milestone query',
-          flag: 'This query matches nothing: no open tickets, and none finished in the last 9 weeks. Check it picks out the milestone’s tickets.',
+          flag: 'This query matches nothing: no open tickets, and none finished in the last 26 weeks. Check it picks out the milestone’s tickets.',
         },
       ],
     })

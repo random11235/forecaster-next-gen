@@ -33,7 +33,7 @@ describe('editing as a query', () => {
 
     expect(team.calls.reads).toEqual(['label:checkout -label:bug'])
     expect(current(team).milestoneQuery(TEAM)).toEqual({ picks: [], query: 'label:checkout -label:bug' })
-    expect(view).toMatchObject({ picks: [], query: 'label:checkout -label:bug', read: '1 open · 0 finished in the last 9 weeks' })
+    expect(view).toMatchObject({ picks: [], query: 'label:checkout -label:bug', read: '1 open · 0 finished in the last 26 weeks' })
   })
 
   test('Edit as a query opens the milestone query for editing, read within the connected repo', async () => {

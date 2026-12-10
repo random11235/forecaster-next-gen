@@ -1,9 +1,9 @@
-import type { Connector, Failure } from '../../connectors/connector.js'
-import type { MilestoneInputs } from '../../model/milestoneInputs.js'
+import type { Connector, Failure, Ticket } from '../../connectors/connector.js'
 import type { SavedRead } from '../../model/savedRead.js'
 import { DAY_MS } from '../../model/time.js'
-import type { SavedReadStorage, TeamQueries } from '../../storage/storage.js'
-import { addDays, daysBetween } from './calendarDate.js'
+import type { SavedReadStorage } from '../../storage/storage.js'
+import { addDays } from './calendarDate.js'
+import { MAX_CADENCE_DAYS } from './cadence.js'
 
 // Reading a query, as far back as pace needs, and what a read says: tickets remaining, weeks read.
 
@@ -13,56 +13,32 @@ export const TRACKER_PERIODS = 8
 /** The read, when it has all its tickets: an incomplete one is never counted as if whole. */
 export const completeRead = (read: SavedRead | undefined): SavedRead | undefined => (read && !read.incomplete ? read : undefined)
 
-/**
- * The UTC instant a read made at `readAt` counts finished tickets from: far enough back, in whole weeks, for the
- * `TRACKER_PERIODS` whole periods at the milestone's cadence the tracker's pace counts, the periods the EM skipped among
- * them, and the current one. Weekly with nothing skipped, 9 weeks. With no milestone yet, as weekly.
- */
-export function finishedSinceFor(readAt: string, inputs?: Pick<MilestoneInputs, 'cadenceDays' | 'paceWindow'>): string {
-  const cadenceDays = inputs?.cadenceDays ?? 7
-  const skipped = inputs?.paceWindow.skippedPeriods ?? []
-  // a skip counts while it could be in the window: within the reach with every skip counted
-  const furthest = addDays(readAt.slice(0, 10), -(TRACKER_PERIODS + skipped.length + 1) * cadenceDays)
-  const skips = skipped.filter((start) => start >= furthest).length
-  const weeks = Math.ceil(((TRACKER_PERIODS + skips + 1) * cadenceDays) / 7)
-  return new Date(Date.parse(readAt) - weeks * 7 * DAY_MS).toISOString()
-}
+/** The most skips the fixed reach holds whole at the longest cadence; more reach the window past it (shortfall, #516). */
+const SKIPS_WITHIN_REACH = 4
 
 /**
- * How far back the pace's queries are read, as at `readAt`: as `finishedSinceFor`, unless the team's comparable work
- * has ended in its saved read in `queries`, no ticket open and its last finished before the last whole period. The
- * window then ends at that ticket's period (#411), so they are read as far back from it as from a read made then
- * (#424): the milestone query's too, as pace counts only the periods both reads reach.
+ * How far back every read of a query reaches, in days, whatever the cadence or skips (#516): 16 weeks, or enough for
+ * the `TRACKER_PERIODS` periods at the longest cadence allowed, the current one and `SKIPS_WITHIN_REACH` skips, if
+ * longer. At 14 days, 182: 26 weeks. No change of cadence or skip ever needs a read further back.
  */
-export function paceReachFor(
-  { milestoneQueries, reads }: TeamQueries,
-  teamId: string,
-  readAt: string,
-  inputs: Pick<MilestoneInputs, 'cadenceDays' | 'paceWindow' | 'startDate'> | undefined,
-): string {
-  const query = milestoneQueries.comparableWorkQuery(teamId)?.query
-  const last = query === undefined ? undefined : lastFinished(reads.savedRead({ teamId, query }))
-  return finishedSinceFor(last !== undefined && inputs && endsBefore(last, readAt, inputs) ? last : readAt, inputs)
-}
+export const REACH_DAYS = Math.max(16 * 7, MAX_CADENCE_DAYS * (TRACKER_PERIODS + 1 + SKIPS_WITHIN_REACH))
 
-/** How far back each of the team's queries is read, by which it is: the milestone query's, comparable work's. */
-export type QueryReaches = Record<'milestoneQuery' | 'comparableWork', string>
+/** The UTC instant `REACH_DAYS` before `instant`. */
+const reachBefore = (instant: string): string => new Date(Date.parse(instant) - REACH_DAYS * DAY_MS).toISOString()
 
 /**
- * How far back each of the team's queries is read, as at `readAt`: both as the pace needs (`paceReachFor`); the
- * milestone query's, where its read reaches its start date (`reachesStart`, with a costing, for spent so far), from the
- * start date (`startReach`) when that is earlier. Every read of the milestone query or comparable work's reaches as this says.
+ * How far back a read of a query made at `readAt` reaches: `REACH_DAYS` from when it is made; or, where what is held of
+ * it (`held`) has ended, no ticket open, its last finished ticket over a longest period before, from that ticket, as
+ * pace's window ends at its period, which its history doesn't move past (#424); and with `startDate` (with a costing,
+ * the milestone query's), from the start date too, if earlier, for spent so far.
  */
-export function queryReachesFor(
-  queries: TeamQueries,
-  teamId: string,
-  readAt: string,
-  inputs: Pick<MilestoneInputs, 'cadenceDays' | 'paceWindow' | 'startDate'> | undefined,
-  { reachesStart = false }: { reachesStart?: boolean | undefined },
-): QueryReaches {
-  const pace = paceReachFor(queries, teamId, readAt, inputs)
-  const start = reachesStart && inputs?.startDate !== undefined ? startReach(inputs.startDate) : undefined
-  return { milestoneQuery: start !== undefined && reachesFurther(start, pace) ? start : pace, comparableWork: pace }
+function reachOf(readAt: string, held: SavedRead | undefined, startDate: string | undefined): string {
+  const last = lastFinished(held)
+  // ended within a longest period, its window ends in the last whole period anyway: as if open
+  const ended = last !== undefined && Date.parse(readAt) - Date.parse(last) > MAX_CADENCE_DAYS * DAY_MS
+  const reach = reachBefore(ended ? last : readAt)
+  const start = startDate === undefined ? undefined : startReach(startDate)
+  return start !== undefined && reachesFurther(start, reach) ? start : reach
 }
 
 /** Whether a read from `finishedSince` reaches further back than one from `than`. */
@@ -82,19 +58,7 @@ function lastFinished(read: SavedRead | undefined): string | undefined {
   return finishes.length === 0 ? undefined : new Date(Math.max(...finishes)).toISOString()
 }
 
-/**
- * Whether `last` may fall before the last whole period at `readAt`, the milestone's periods laid from its start date:
- * the window ending there is then short of what a read reaching back from `readAt` gives it. Pace lays them on the EM's
- * calendar days, which may be a day either side of UTC's, so each is taken at the day that reads it as early, or as
- * late, as can be: reaching back further than needed costs nothing the window counts.
- */
-function endsBefore(last: string, readAt: string, { startDate, cadenceDays }: Pick<MilestoneInputs, 'cadenceDays' | 'startDate'>): boolean {
-  if (startDate === undefined) return false
-  const period = (instant: string, days: number): number => Math.floor(daysBetween(startDate, addDays(instant.slice(0, 10), days)) / cadenceDays)
-  return period(last, -1) <= period(readAt, 1) - 2
-}
-
-/** How many weeks back the read counts finished tickets: "finished in the last 9 weeks". */
+/** How many weeks back the read counts finished tickets: "finished in the last 26 weeks". */
 export function weeksRead({ readAt, finishedSince }: Pick<SavedRead, 'readAt' | 'finishedSince'>): number {
   return Math.round((Date.parse(readAt) - Date.parse(finishedSince)) / (7 * DAY_MS))
 }
@@ -102,34 +66,46 @@ export function weeksRead({ readAt, finishedSince }: Pick<SavedRead, 'readAt' | 
 /** A query read and saved; or a failed read, with the read saved before it, which is kept (none if it was never read). */
 export type QueryRead = { ok: true; read: SavedRead } | ({ ok: false; saved: SavedRead | undefined } & Failure)
 
-/** A read of one of a team's queries: its tickets open, or finished at or after `finishedSince` (`finishedSinceFor`), read at `readAt`. */
+/** A read of one of a team's queries, made at `readAt`. */
 export interface QueryReading {
   teamId: string
   query: string
-  /** A UTC instant. */
-  finishedSince: string
   /** The UTC instant the read is made. */
   readAt: string
+  /** With a costing, the milestone's start date, which the milestone query's read reaches back to as well, for spent so far. */
+  startDate?: string | undefined
 }
 
 /**
- * Reads the query through the connector, open tickets and those finished at or after `finishedSince`, and saves the
- * read as made at `readAt`, each ticket once by id, replacing the query's last one. A failed read saves nothing, so
- * the last saved read stays in use.
+ * Reads the query through the connector, its open tickets and those finished as far back as the fixed reach goes
+ * (`REACH_DAYS`, from its last finished ticket once it has ended, #424), and saves the read as made at `readAt`, each
+ * ticket once by id, replacing the query's last one: a ticket no longer matched leaves it, one newly matched joins it,
+ * one closed again moves to its new finish. A read that finds the query has ended, reaching back less far than its last
+ * finished ticket needs, is read again from there. A failed read saves nothing, so the last saved read stays in use.
  */
-export async function readQuery(connector: Connector, reads: SavedReadStorage, { teamId, query, finishedSince, readAt }: QueryReading): Promise<QueryRead> {
+export async function readQuery(connector: Connector, reads: SavedReadStorage, { teamId, query, readAt, startDate }: QueryReading): Promise<QueryRead> {
   const teamQuery = { teamId, query }
+  const finishedSince = reachOf(readAt, reads.savedRead(teamQuery), startDate)
   const result = await connector.read(query, finishedSince)
   if (!result.ok) {
     const { ok: _, ...failure } = result
     return { ok: false, ...failure, saved: reads.savedRead(teamQuery) }
   }
-  // only ids and finish times are kept, each ticket once however many parts of the query match it
-  const byId = new Map(result.tickets.map(({ id, finishedAt }) => [id, finishedAt === undefined ? { id } : { id, finishedAt }]))
-  const tickets = [...byId.values()]
-  const read: SavedRead = { tickets, incomplete: result.incomplete, readAt, finishedSince }
+  let read = savedReadOf(result, readAt, finishedSince)
+  // ended since it was last read: its history reaches back from its last finished ticket
+  const ended = reachOf(readAt, read, startDate)
+  if (reachesFurther(ended, finishedSince)) {
+    const further = await connector.read(query, ended)
+    if (further.ok) read = savedReadOf(further, readAt, ended)
+  }
   reads.saveRead(teamQuery, read)
   return { ok: true, read }
+}
+
+/** A read's tickets as saved: only ids and finish times, each ticket once however many parts of the query match it. */
+function savedReadOf({ tickets, incomplete }: { tickets: Ticket[]; incomplete: boolean }, readAt: string, finishedSince: string): SavedRead {
+  const byId = new Map(tickets.map(({ id, finishedAt }) => [id, finishedAt === undefined ? { id } : { id, finishedAt }]))
+  return { tickets: [...byId.values()], incomplete, readAt, finishedSince }
 }
 
 /** A query's tickets remaining: its open tickets when it was read. */

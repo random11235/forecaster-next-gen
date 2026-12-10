@@ -5,15 +5,14 @@ import { finishedInWeeks as finishedInWeeksOf } from '../trackerScenario.js'
 import { checkoutFixture, CONNECTIONS, forecastingForTest, pick, type ForecastingForTest } from './forecastingForTest.js'
 
 // Pace following the tracker (#212): the arrangement shared by the trackerPace.*.test.ts files. A team whose
-// milestone query reads three open tickets and 3, 5, 6, 4, 7, 5, 6, 8 finished in the 8 weeks the read reaches.
+// milestone query reads three open tickets and 3, 5, 6, 4, 7, 5, 6, 8 finished in the 8 weeks pace counts.
 
-// Thursday 12 Nov, today; at the weekly cadence, with nothing skipped, the read reaches back 9 weeks, to 09:00 on
-// Thursday 10 Sep: the 8 whole weeks pace counts, and the current one.
+// Thursday 12 Nov, today; the read reaches back the fixed 26 weeks, to 09:00 on Thursday 14 May.
 export const READ_AT = '2026-11-12T09:00:00Z'
-// a Monday, long before the read reaches, so the milestone's own pace counts every week the read reaches whole
+// a Monday, before the 8 whole weeks pace counts, so the milestone's own pace counts each of them
 const START = '2026-08-31'
 
-// The weeks the read reaches whole, from Monday 14 Sep; the current week, of 9 Nov, is left out.
+// The 8 whole weeks pace counts, from Monday 14 Sep; the current week, of 9 Nov, is left out.
 export const WEEKS = ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02']
 
 /** Tickets finished `counts[i]` in the week of `WEEKS[i]`, on its Tuesday. */

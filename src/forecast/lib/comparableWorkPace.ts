@@ -3,8 +3,9 @@ import type { TeamQueries } from '../../storage/storage.js'
 import { periodName } from './cadence.js'
 import type { PeriodName } from './cadence.js'
 import { paceCalendar, paceOf, savedPaceReads, type PaceClock, type PaceFrom, type SavedPaceReads } from './pace.js'
-import { completeRead } from './queryRead.js'
+import { completeRead, TRACKER_PERIODS } from './queryRead.js'
 import { COMPARABLE_WORK } from './stepQuery.js'
+import { trackerWindow } from './trackerWindow.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 
 /** The pace in use: where it comes from, and its median and range a period. */
@@ -94,7 +95,8 @@ export function comparableWorkPace(
   const { counts: pace, sideBySide: reads } = paceOf({ ...paceCalendar(inputs, today), timeZone, reads: { saved } })
   if (!pace || !reads) return undefined
   const period = periodName(inputs.cadenceDays)
-  const counts = pace.counts
+  // the periods the tracker's pace counts, as the forecast takes them
+  const counts = trackerWindow(pace, reads, inputs.paceWindow.skippedPeriods).window.counts
   const inUse: PaceInUse | undefined =
     counts.length === 0 ? undefined : { from: reads.from, median: medianOf(counts), low: Math.min(...counts), high: Math.max(...counts) }
   const own = reads.milestone?.counts.slice(reads.beforeStart) ?? []
@@ -114,7 +116,7 @@ export function comparableWorkPace(
   return {
     ...(inUse && { inUse }),
     ...(comparison && { comparison }),
-    ...(comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(periods.length, period) }),
+    ...(comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(Math.min(TRACKER_PERIODS, periods.length), period) }),
     periods: periods.slice(-PAIRED_PERIODS),
     picks: picksPace(saved, (query) => reads.picks.find((pick) => pick.query === query)?.counts.counts.slice(-PAIRED_PERIODS) ?? []),
     said: {

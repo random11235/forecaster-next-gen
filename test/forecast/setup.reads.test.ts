@@ -36,12 +36,14 @@ describe('Read again', () => {
     return current
   }
 
-  test('reads the milestone query and comparable work’s, and the summary’s read time updates', async () => {
-    const { fixture, storage } = await setUp()
+  test('reads the milestone query and comparable work’s, both at once, and the summary’s read time updates', async () => {
+    const { fixture, storage, calls } = await setUp()
     fixture.reads[CHECKOUT.query] = { tickets: open(5), incomplete: false }
     fixture.reads[Q3_POLISH.query] = { tickets: finishedOn('q', '2026-11-11', 4), incomplete: false }
+    calls.mostAtOnce = 0
 
     await readAgain()
+    expect(calls.mostAtOnce).toBe(2)
     expect(await summary()).toMatchObject({ kind: 'summary', readOn: '12 Nov 14:30', flags: [] })
     expect(storage.savedRead({ teamId: TEAM, query: Q3_POLISH.query })).toMatchObject({ readAt: LATER, tickets: { length: 4 } })
   })
@@ -161,6 +163,16 @@ describe('a failed read', () => {
     })
     expect(await setup(current, { kind: 'change' })).toMatchObject({ kind: 'saved' })
     expect(await setupAt(current, 'connect')).toMatchObject({ kind: 'steps', step: 'connect' })
+  })
+
+  test('of a repo the token can’t see says so, and offers Change', async () => {
+    const { fixture } = await setUp()
+    fixture.reads[Q3_POLISH.query] = { failure: 'notFound' }
+
+    await readAgain()
+    expect(await summary()).toMatchObject({
+      flags: [{ flag: 'GitHub can’t see shop-team/shop with this token. Check the repo’s name, and that the token covers it.', change: 'connect' }],
+    })
   })
 
   test('with this computer’s keychain failing reads nothing, and the summary says why', async () => {

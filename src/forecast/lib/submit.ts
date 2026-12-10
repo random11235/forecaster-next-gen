@@ -5,7 +5,6 @@ import { inputsScreen, STEP_QUERIES, type InputsOpening, type InputsScreen, type
 import type { MilestoneForecastView } from './milestoneForecastView.js'
 import { followRenamedMilestone } from './milestoneRenamed.js'
 import { submitStepQuery, type StepQueryEdit } from './queryStep.js'
-import { reachBack } from './reachBack.js'
 import { submitSetup, type SetupEdit } from './setup.js'
 import { submitReadAgain } from './setupReads.js'
 import type { SetupStep } from './setupSteps.js'
@@ -90,7 +89,7 @@ export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' 
     case 'inputs':
       return inputsFormSubmitted(team, edit.edit, opening)
     case 'skip': {
-      const submitted = await submitSkip(connected(team), team, edit.edit)
+      const submitted = submitSkip(team, edit.edit)
       return submitted.saved ? { kind: 'saved', next: { kind: 'paceTracker' } } : again({ inputs: submitted.view })
     }
     case 'connection': {
@@ -103,13 +102,13 @@ export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' 
       return { kind: saved ? 'saved' : 'refusedThere', next: inputsAt(next) }
     }
     case 'readAgain':
-      if ((await submitReadAgain(connected(team), teamId, at.readAt)).kind === 'read') await milestoneRead(team)
+      if ((await submitReadAgain(connected(team), teamId, at.readAt)).kind === 'read') await recordsReadWithMilestone(team)
       return { kind: 'saved', next: { kind: 'screen', screen: 'inputs' } }
     case 'stepQuery': {
       const submitted = await submitStepQuery(connected(team), teamId, edit.edit, at.readAt, STEP_QUERIES[edit.step])
       if (submitted.kind === 'refused') return again({ refused: { step: edit.step, query: submitted } })
       if (submitted.kind === 'confirmClear') return { kind: 'confirmClear', next: { kind: 'confirmingBack', step: edit.step } }
-      if (submitted.kind === 'saved' && submitted.read?.ok) await milestoneRead(team)
+      if (submitted.kind === 'saved' && submitted.read?.ok) await recordsReadWithMilestone(team)
       // a query edited by hand stays open for editing; every other change goes back to finding
       return { kind: 'saved', next: { kind: edit.edit.kind === 'editQuery' ? 'editing' : 'step', step: edit.step } }
     }
@@ -117,9 +116,9 @@ export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' 
 }
 
 /**
- * An Inputs, Capacity or pace pattern form: its milestone renamed followed once saved; a cadence saved reading the
- * tracker further back where its periods need it (`reachBack`, #415); saved in place, the Inputs screen to show;
- * refused on the Inputs screen, that screen whole, the form as typed.
+ * An Inputs, Capacity or pace pattern form: its milestone renamed followed once saved; saved in place, the Inputs
+ * screen to show; refused on the Inputs screen, that screen whole, the form as typed. A cadence saved reads nothing:
+ * every read already reaches as far back as any cadence needs (#516).
  */
 async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: SubmitOpening): Promise<Outcome> {
   const { storage, teamId } = team
@@ -132,36 +131,9 @@ async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: Su
     return refused(team, opening, { inputs: submitted.view, unlisted: inPlace })
   }
   const followed = await renameFollowed(team, { from: named, to: milestoneName() })
-  await cadenceReachedBack(team, edit)
   const said = followed && { followed }
   if (inPlace) return { kind: 'savedInPlace', view: await inputsScreen(team, opening, { unlisted: true }), ...said }
   return { kind: 'saved', next: { kind: 'screen', screen: submitted.next }, ...said }
-}
-
-/**
- * After a cadence is saved, the pace's queries read again as far back as its periods need: a read made at a shorter
- * cadence reaches too few of them whole. With a costing, after the milestone is saved, the milestone query read again
- * from its start date, where that moved before the read's reach, for spent so far. The browser build reads nothing.
- */
-async function cadenceReachedBack(team: TeamCall, edit: InputsEdit): Promise<void> {
-  if (edit.kind === 'setCadence' || (edit.kind === 'setMilestone' && team.reading?.reachesStart)) await paceReachedBack(team, { ended: false })
-}
-
-/** After the milestone's query is read: the pace's queries read again as far back as they need, and the costing's usage records read. */
-async function milestoneRead(team: TeamCall): Promise<void> {
-  await paceReachedBack(team, { ended: true })
-  await recordsReadWithMilestone(team)
-}
-
-/**
- * After a read, the pace's queries read again as far back as comparable work's needs: ended, its window ends at its
- * last finished ticket, which a read reaching back from today may not reach 8 periods before (#424). Not `ended`, as
- * far back as the milestone's inputs need, where they changed.
- */
-async function paceReachedBack({ reading, storage, teamId, at }: TeamCall, { ended }: { ended: boolean }): Promise<void> {
-  const inputs = storage.milestoneInputs(teamId)
-  if (!reading || !inputs) return
-  await reachBack(reading, teamId, inputs, at.readAt, { ended })
 }
 
 /**

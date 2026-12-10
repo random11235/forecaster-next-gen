@@ -17,13 +17,13 @@ import {
 // Skipping a tracker period (#213): pace stays on the tracker, its window reaching back past the skipped periods to
 // keep up to 8 counted; skips belong to the milestone and outlast reads, and can be counted again.
 
-// Thursday 12 Nov, today; with nothing skipped the read reaches back 9 weeks, to Thursday 10 Sep, so whole from Monday 14 Sep
+// Thursday 12 Nov, today; every read reaches back the fixed 26 weeks, to Thursday 14 May
 const READ_AT = '2026-11-12T09:00:00Z'
 const NEXT_READ_AT = '2026-11-12T14:30:00Z'
 // a Monday, long before the reads reach
 const START = '2026-08-10'
 
-// Mondays of the weeks GitHub has finished tickets in: two before the first read reaches, then the 8 it reaches whole
+// Mondays of the weeks GitHub has finished tickets in: the 8 pace counts with nothing skipped, and the two before them
 const WEEKS = ['2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02']
 const COUNTS = [4, 6, 3, 5, 6, 4, 7, 5, 6, 8]
 // the holiday weeks, 12 and 19 Oct
@@ -56,11 +56,10 @@ const forecast = () => scenario.milestoneForecastView()
 const skip = (periods: string[]) => skipOf(scenario, periods, READ_AT)
 
 describe('skipping a period', () => {
-  test('keeps 8 counted by reaching back past the skipped weeks, reading GitHub further back to do so', async () => {
+  test('keeps 8 counted by reaching back past the skipped weeks, within the weeks already read', async () => {
     await skip(HOLIDAYS)
 
-    // 11 weeks back from Thursday 12 Nov: the 8 counted, the 2 skipped, and the current one
-    expect(asked).toEqual(['2026-08-27T09:00:00.000Z'])
+    expect(asked).toEqual([])
     expect(await reading()).toMatchObject({
       // the skipped weeks are gaps among those counted
       periods: [
@@ -106,13 +105,16 @@ describe('skipping a period', () => {
 
   test('skips outlast a read: the next one reaches back past them too, and they stay skipped', async () => {
     await skip(HOLIDAYS)
-    scenario.fixture.reads[CHECKOUT.query] = { tickets: [...finishedInWeeks(COUNTS), { id: 'late', finishedAt: '2026-11-06T10:00:00Z' }], incomplete: false }
+    scenario.fixture.reads[CHECKOUT.query] = {
+      tickets: [{ id: 'o1' }, ...finishedInWeeks(COUNTS), { id: 'late', finishedAt: '2026-11-06T10:00:00Z' }],
+      incomplete: false,
+    }
     forgetAsked()
 
     await readAgain(scenario, NEXT_READ_AT)
 
-    // the Milestone step's read reaches 11 weeks back, past the skips, as the skip's own did
-    expect(asked).toEqual(['2026-08-27T14:30:00.000Z'])
+    // the Milestone step's read reaches its fixed 26 weeks back, past the skips
+    expect(asked).toEqual(['2026-05-14T14:30:00.000Z'])
     expect(await reading()).toMatchObject({
       counts: [4, 6, 3, 5, 6, 4, 6, 9],
       line: 'last 8 weeks · read 12 Nov 14:30',
@@ -120,17 +122,24 @@ describe('skipping a period', () => {
     })
   })
 
-  test('when GitHub can’t be read further back, the skip is kept and the last read stays in use', async () => {
-    scenario.fixture.reads[CHECKOUT.query] = { failure: 'unavailable' }
+  test('skips reaching the window past the 26 weeks read leave fewer counted, and the skip line says so', async () => {
+    // fortnightly sprints from Monday 6 Apr: the read, back to Thursday 14 May, reaches 12 whole, from 18 May to 19 Oct
+    const sprints = ['2026-05-18', '2026-06-01', '2026-06-15', '2026-06-29', '2026-07-13', '2026-07-27', '2026-08-10', '2026-08-24']
+    const later = ['2026-09-07', '2026-09-21', '2026-10-05', '2026-10-19']
+    scenario.fixture.reads[CHECKOUT.query] = {
+      tickets: [{ id: 'o1' }, ...finishedInWeeksOf([...sprints, ...later], [1, 2, 3, 4, 9, 9, 9, 9, 9, 1, 2, 3])],
+      incomplete: false,
+    }
+    await submitInputs(scenario, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-04-06', ticketsRemaining: '30' })
+    await submitInputs(scenario, { kind: 'setCadence', cadenceDays: '14' })
+    await readAgain(scenario, READ_AT)
 
-    expect(await skip(HOLIDAYS)).toEqual({ kind: 'saved', next: { kind: 'paceTracker' } })
+    await skip([...sprints.slice(4), '2026-09-07'])
 
-    expect(asked).toEqual(['2026-08-27T09:00:00.000Z'])
-    // the read of 09:00 reaches whole from 14 Sep: 6 weeks counted around the 2 skipped, and the line says where it runs out
     expect(await reading()).toMatchObject({
-      counts: [3, 5, 6, 4, 6, 8],
-      line: '6 weeks · the read reaches back to w/c 14 Sep · read 12 Nov 09:00',
-      skipped: { starts: HOLIDAYS },
+      counts: [1, 2, 3, 4, 1, 2, 3],
+      line: '7 sprints · the read reaches back to the sprint of 18 May · read 12 Nov 09:00',
+      skipped: { line: '5 skipped (13 Jul, 27 Jul, 10 Aug, 24 Aug, 7 Sep), reaching past the 26 weeks read, so pace counts 7 of 8' },
     })
   })
 })

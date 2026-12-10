@@ -2,13 +2,13 @@ import { assert, beforeEach, describe, expect, test } from 'vitest'
 import type { CannedFixture } from '../../src/connectors/canned.js'
 import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import type { Candidates, InputsOpening, QueryStep } from '../../src/forecast/index.js'
-import { forecastingForTest, type ForecastingForTest } from './forecastingForTest.js'
+import { forecastingForTest, TEAM, type ForecastingForTest } from './forecastingForTest.js'
 
 // Candidates for comparable work (#205): read on demand, each grouped slower, about the same or faster than the
 // milestone's own, or nothing finished.
 
-// Today, Thursday 12 Nov, 09:00, when each read is made: it reaches back 9 weeks (8 whole weeks and the current one), to
-// 09:00 on Thursday 10 Sep, so the weeks it reaches whole start on 17 Sep. The tickets here finish from the week of 24 Sep.
+// Today, Thursday 12 Nov, 09:00, when each read is made: it reaches back the fixed 26 weeks, to 09:00 on Thursday 14 May.
+// The tickets here finish from the week of 24 Sep.
 const WEEKS = ['2026-09-24', '2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05']
 
 const checkout: Choice = { kind: 'milestone', name: 'Checkout v2', query: 'milestone:"Checkout v2"' }
@@ -104,7 +104,7 @@ describe('a candidate’s read', () => {
               median: 1,
               versus: { kind: 'slower', by: 1 },
               finished: 5,
-              weeks: 9,
+              weeks: 26,
               lastFinished: '2026-11-06',
               open: 1,
             },
@@ -168,6 +168,23 @@ describe('a candidate’s read', () => {
           { choice: partial, thisMilestone: false, failure: 'GitHub gave only part of what it matches, so it isn’t counted.' },
         ],
       },
+    ])
+  })
+
+  test('a read the tracker rejects, finds outside the repo or refuses says which', async () => {
+    const [rejected, outside, refused] = ['rejected', 'outside', 'refused'].map((name): Choice => ({ kind: 'label', name, query: `label:"${name}"` }))
+    Object.assign(team.fixture.reads, {
+      [rejected!.query]: { failure: 'invalidQuery', message: 'bad label' },
+      [outside!.query]: { failure: 'outOfScope' },
+      [refused!.query]: { failure: 'unauthorised' },
+    })
+
+    const candidates = await (await open()).read([rejected!, outside!, refused!])
+
+    expect(candidates.groups[0]?.candidates.map((each) => [each.choice.name, 'failure' in each && each.failure])).toEqual([
+      ['outside', 'This query reaches outside shop-team/shop, the connected repo. Take out what names another repo, owner or organisation.'],
+      ['refused', 'GitHub refused to read it. Check the connection.'],
+      ['rejected', 'GitHub rejected its query: bad label'],
     ])
   })
 })
@@ -260,6 +277,15 @@ describe('reading on demand', () => {
       { group: 'slower', names: ['payments'] },
       { group: 'aboutTheSame', names: ['rewards'] },
     ])
+  })
+
+  test('each is read into the store the team’s queries are read into, over the same reach', async () => {
+    await (await open()).read([payments])
+
+    expect(team.storage.teamQueries('current').reads.savedRead({ teamId: TEAM, query: payments.query })).toMatchObject({
+      finishedSince: '2026-05-14T09:00:00.000Z',
+      tickets: { length: PAYMENTS_TICKETS.length },
+    })
   })
 
   test('a new opening reads afresh', async () => {
