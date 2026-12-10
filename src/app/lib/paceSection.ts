@@ -107,16 +107,18 @@ function paceChip(trackerPace: TrackerPaceView | undefined, period: PeriodName):
 
 /**
  * The tracker's pace: its counts as bars, oldest first, a quiet period a red stub, with the periods counted and when
- * they were read, and faintly, the counts the read replaced. While pace follows it (`following`), its periods sit behind
- * Show weeks as blocks to type into, each holding its count: typing into one posts them all as typed counts, which
- * switches pace to them.
+ * they were read, a note when pace fell back to the milestone's own (#521), and faintly, the counts the read replaced.
+ * While pace follows it (`following`), its periods sit behind Show weeks as blocks to type into, each holding its
+ * count: typing into one posts them all as typed counts, which switches pace to them.
  */
 function trackerReading({ tracker, reading, incomplete, was }: TrackerPaceView, period: PeriodName, following: boolean): string {
   if (!reading)
     return `\n          <p class="reading-line">${period}s finished · ${escapeHtml(tracker)}, ${incomplete ? `read in part${incompleteMark(true)}` : 'not read yet'}</p>`
-  const { periods, counts, line, firstFinished, lastFinished, current, skipped } = reading
+  const { periods, counts, line, firstFinished, lastFinished, fellBack, current, skipped } = reading
   const lines = `
-          <p class="reading-line">${escapeHtml(line)}</p>${[firstFinished, lastFinished].map((said) => (said ? `\n          <p class="reading-line">${escapeHtml(said)}</p>` : '')).join('')}
+          <p class="reading-line">${escapeHtml(line)}</p>${[firstFinished, lastFinished].map((said) => (said ? `\n          <p class="reading-line">${escapeHtml(said)}</p>` : '')).join('')}${
+            fellBack ? `\n          <p class="note">${escapeHtml(fellBack)}</p>` : ''
+          }
           <p class="reading-line">${escapeHtml(current)}</p>${
             was ? `\n          <p class="reading-line was">was ${was.counts.join(', ')} on ${escapeHtml(was.readOn)}</p>` : ''
           }${skipped ? countAgainLine(skipped.line, skipped.starts) : ''}`

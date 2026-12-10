@@ -60,7 +60,8 @@ export interface QueryReads {
 export interface SavedPaceReads {
   milestone: QueryReads | undefined
   comparableWork: QueryReads | undefined
-  picks: { query: string; read: SavedRead | undefined }[]
+  /** Comparable work's picks, each by its name and query, with its own read. */
+  picks: { name: string; query: string; read: SavedRead | undefined }[]
 }
 
 /** Where pace's finished tickets come from: comparable work's read, or the milestone query's. */
@@ -108,7 +109,7 @@ export function savedPaceReads({ milestoneQueries, reads }: TeamQueries, teamId:
   return {
     milestone: readsOf(milestoneQueries.milestoneQuery(teamId)?.query),
     comparableWork: readsOf(comparableWork?.query),
-    picks: (comparableWork?.picks ?? []).map(({ query }) => ({ query, read: reads.savedRead({ teamId, query }) })),
+    picks: (comparableWork?.picks ?? []).map(({ name, query }) => ({ name, query, read: reads.savedRead({ teamId, query }) })),
   }
 }
 
