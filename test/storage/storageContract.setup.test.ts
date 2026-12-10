@@ -35,7 +35,7 @@ describe("SQLite storage's setup", () => {
     const { storage, reopen } = sqliteFile()
     storage.saveTeam(TEAM)
     const read: SavedRead = {
-      tickets: [{ id: 'I_1' }, { id: 'I_2', finishedAt: '2026-10-20T10:00:00Z' }],
+      tickets: [{ id: 'I_1' }, { id: 'I_2', finishedAt: '2026-10-20T10:00:00Z', choices: ['milestone:"Launch"'] }],
       incomplete: true,
       readAt: '2026-11-12T09:00:00Z',
       finishedSince: '2026-09-17T09:00:00Z',

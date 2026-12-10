@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { Choice } from '../../src/connectors/connector.js'
+import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import { finishedOn, open } from '../trackerScenario.js'
 import { CHECKOUT, pick, TEAM, type ForecastingForTest, submitInputs } from './forecastingForTest.js'
 import { READ_AT, Q3_POLISH, anyCounted, atCheck, connect, inputs, setup, setupAt, team } from './setupScenario.js'
@@ -94,8 +94,28 @@ describe('Read again', () => {
     await pick(current, READ_AT, BUG)
     await atCheck(current, LATER)
     await setup(current, { kind: 'useThese' })
-    expect(await summary()).toMatchObject({ milestone: { picks: [{ count: 3 }, { count: 2 }] } })
+    expect(await summary()).toMatchObject({ milestone: { picks: [{ counts: { open: 3, finished: 0 } }, { counts: { open: 2, finished: 0 } }] } })
     expect(await summary()).not.toHaveProperty('countsWait')
+  })
+
+  test('counts several picks again from the query’s own read, where it says which picks each ticket matches (#518)', async () => {
+    const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
+    const matching = (tickets: Ticket[], ...choices: Choice[]): Ticket[] => tickets.map((ticket) => ({ ...ticket, choices: choices.map(({ query }) => query) }))
+    const { fixture } = await setUp()
+    const both = `${CHECKOUT.query} OR ${BUG.query}`
+    fixture.reads[both] = { tickets: [...matching(open(3), CHECKOUT), ...matching(open(2, 'b'), BUG)], incomplete: false }
+    await setup(current, { kind: 'change' })
+    await pick(current, READ_AT, BUG)
+    await atCheck(current)
+    await setup(current, { kind: 'useThese' })
+    fixture.reads[both] = { tickets: [...matching(open(3), CHECKOUT, BUG), ...matching(open(4, 'b'), BUG)], incomplete: false }
+    current.calls.since.length = 0
+
+    await readAgain()
+    expect(current.calls.since).toHaveLength(2)
+    const view = await summary()
+    expect(view).toMatchObject({ milestone: { picks: [{ counts: { open: 3, finished: 0 } }, { counts: { open: 7, finished: 0 } }] } })
+    expect(view).not.toHaveProperty('countsWait')
   })
 
   test('reads nothing while setup is open again with Change', async () => {

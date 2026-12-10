@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { addSection, changeFileProblems, withVersion } from '../../scripts/changeFiles.ts'
-import { MIGRATIONS_FILE } from '../../scripts/migrationSteps.ts'
+import { FORMER_MIGRATIONS_FILE, MIGRATIONS_FILE } from '../../scripts/migrationSteps.ts'
 import { migrationsSource } from '../migrationsSource.js'
 import { changeFileText } from './releaseRepo.ts'
 
@@ -130,6 +130,15 @@ describe('the change-file check on a branch', () => {
     ])
     expect(branch({ [MIGRATIONS_FILE]: before }, { [MIGRATIONS_FILE]: after, 'changes/230.md': changeFileText('major', 'A column (#230)') })).toEqual([])
     expect(branch({ [MIGRATIONS_FILE]: before }, { [MIGRATIONS_FILE]: `${before}// after the steps\n`, 'changes/230.md': PATCH })).toEqual([])
+  })
+
+  test('a base from before the steps moved reads them where they were, so a branch that moves them adds only its new step', () => {
+    const moved = { [FORMER_MIGRATIONS_FILE]: '// the storage, its steps moved out\n', [MIGRATIONS_FILE]: migrationsSource(FIRST, ADDED) }
+
+    expect(branch({ [FORMER_MIGRATIONS_FILE]: migrationsSource(FIRST) }, { ...moved, 'changes/230.md': PATCH })).toEqual([
+      `This branch adds migration step 2, so needs \`bump: major\`, but its change files bump \`patch\` at most (changes/230.md): raise it, ${HOW}.`,
+    ])
+    expect(branch({ [FORMER_MIGRATIONS_FILE]: migrationsSource(FIRST, ADDED) }, { ...moved, 'changes/230.md': PATCH })).toEqual([])
   })
 
   test('a branch that adds a demo screenshot needs at least a minor bump: a visible change ships one', () => {

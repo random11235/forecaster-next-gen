@@ -4,7 +4,7 @@
 // (changeFileProblems in scripts/changeFiles.ts) holds a branch's change files to these floors. The bump stays the
 // author's to judge above them: a visible change with no screenshot, or a one-way door that isn't a migration step.
 import type { Need, ReadAt } from './bumps.ts'
-import { MIGRATIONS_FILE, migrationSteps } from './migrationSteps.ts'
+import { FORMER_MIGRATIONS_FILE, MIGRATIONS_FILE, migrationSteps } from './migrationSteps.ts'
 
 /** A demo screenshot, which a visible change ships (docs/agents/demos.md). */
 const DEMO = /^docs\/demos\/[^/]+\.png$/
@@ -26,11 +26,12 @@ export function bumpFloors(changed: readonly string[], read: ReadAt): Need[] {
  * The migration steps the branch adds, as "adds migration step N", or undefined where it adds none. A side whose steps
  * can't be read sets no floor: the migration check (scripts/checkMigrations.ts) fails an unreadable head, and an
  * unreadable base just sets none (that check reads released main's steps, not this base's).
+ * A side from before the steps moved to MIGRATIONS_FILE reads them from FORMER_MIGRATIONS_FILE.
  */
 function addedSteps(changed: readonly string[], read: ReadAt): string | undefined {
   if (!changed.includes(MIGRATIONS_FILE)) return undefined
   const steps = (at: 'base' | 'head'): number | undefined => {
-    const source = read(MIGRATIONS_FILE, at)
+    const source = read(MIGRATIONS_FILE, at) ?? read(FORMER_MIGRATIONS_FILE, at)
     try {
       return source === undefined ? 0 : migrationSteps(source, at).length
     } catch {

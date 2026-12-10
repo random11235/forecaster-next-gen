@@ -307,3 +307,71 @@ CREATE TABLE forecast_logs (
 export const VERSION_22_SCHEMA = `${VERSION_21_SCHEMA}
 ALTER TABLE milestone_inputs DROP COLUMN pace_cadence_days;
 `
+
+/** Version 23's tables: version 22's, with cost's as #451 shipped them. Kept verbatim: it is a past release. */
+export const VERSION_23_SCHEMA = `${VERSION_22_SCHEMA}
+CREATE TABLE agent_setups (
+  team_id TEXT NOT NULL REFERENCES teams(id),
+  id INTEGER NOT NULL,
+  harness TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  effort TEXT NOT NULL,
+  plan TEXT NOT NULL,
+  input_low INTEGER,
+  input_high INTEGER,
+  output_low INTEGER,
+  output_high INTEGER,
+  cache_write_low INTEGER,
+  cache_write_high INTEGER,
+  cache_read_low INTEGER,
+  cache_read_high INTEGER,
+  seats INTEGER,
+  fee REAL,
+  fee_as_of TEXT,
+  usage_source TEXT NOT NULL,
+  PRIMARY KEY (team_id, id)
+);
+CREATE TABLE agent_setup_numbers (
+  team_id TEXT PRIMARY KEY REFERENCES teams(id),
+  last_id INTEGER NOT NULL
+);
+CREATE TABLE model_prices (
+  team_id TEXT NOT NULL REFERENCES teams(id),
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  input_typed REAL,
+  input_typed_at TEXT,
+  input_fetched REAL,
+  output_typed REAL,
+  output_typed_at TEXT,
+  output_fetched REAL,
+  cache_write_typed REAL,
+  cache_write_typed_at TEXT,
+  cache_write_fetched REAL,
+  cache_read_typed REAL,
+  cache_read_typed_at TEXT,
+  cache_read_fetched REAL,
+  fetched_at TEXT,
+  delisted INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (team_id, provider, model)
+);
+CREATE TABLE price_fetches (
+  team_id TEXT PRIMARY KEY REFERENCES teams(id),
+  attempted_at TEXT NOT NULL,
+  succeeded_at TEXT,
+  failure TEXT
+);
+CREATE TABLE costed_setups (
+  team_id TEXT PRIMARY KEY REFERENCES teams(id),
+  setup_id INTEGER NOT NULL
+);
+CREATE TABLE usage_record_reads (
+  team_id TEXT PRIMARY KEY REFERENCES teams(id),
+  read_at TEXT,
+  failed_at TEXT,
+  failure TEXT,
+  tickets TEXT NOT NULL
+);
+ALTER TABLE forecast_logs ADD COLUMN cost_log TEXT;
+`

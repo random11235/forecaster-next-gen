@@ -161,9 +161,10 @@ describe('setup’s summary', () => {
     readOn: '12 Nov 09:00',
     milestone: {
       picks: [
-        { name: 'Checkout v2', kind: 'epic', count: 32 },
+        { name: 'Checkout v2', kind: 'epic', counts: { open: 30, finished: 2 } },
         { name: 'payments', kind: 'label' },
       ],
+      anyOf: 'A ticket counts when any pick matches it.',
     },
     note: 'Leaf tickets only. Epics include their sub-epics.',
     flags: [],
@@ -171,12 +172,16 @@ describe('setup’s summary', () => {
   const { readOn: _, ...neverRead } = summary
   const box = (view: SetupSummary) => render(setupSummaryHtml(view))
 
-  test('done: the tracker, where it reads, when, Read again and Change, a row for the milestone’s picks with their counts', () => {
+  test('done: the tracker, where it reads, when, Read again and Change, a row for the milestone’s picks with their counts, and how they combine', () => {
     const page = box(summary)
 
     expect(text(page)).toBe(
-      'GitHub · shop-team/shop read 12 Nov 09:00 Read again Change Milestone Checkout v2 (epic) · 32, payments (label) Leaf tickets only. Epics include their sub-epics.',
+      'GitHub · shop-team/shop read 12 Nov 09:00 Read again Change Milestone Checkout v2 (epic) 30 open · 2 finished payments (label) A ticket counts when any pick matches it. Leaf tickets only. Epics include their sub-epics.',
     )
+    expect(allByRole(byRole(page, 'list', { name: 'Milestone picks' }), 'listitem').map(text)).toEqual([
+      'Checkout v2 (epic) 30 open · 2 finished',
+      'payments (label)',
+    ])
     expect(postsTo(byRole(page, 'button', { name: 'Read again' }))).toBe('/inputs/setup/read-again')
     expect(postsTo(byRole(page, 'button', { name: 'Change' }))).toBe('/inputs/setup/change')
   })

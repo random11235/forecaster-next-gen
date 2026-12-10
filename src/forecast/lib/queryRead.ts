@@ -102,9 +102,17 @@ export async function readQuery(connector: Connector, reads: SavedReadStorage, {
   return { ok: true, read }
 }
 
-/** A read's tickets as saved: only ids and finish times, each ticket once however many parts of the query match it. */
+/**
+ * A read's tickets as saved: only ids, finish times and the choices each matches, each ticket once however many parts
+ * of the query match it, with the choices of each.
+ */
 function savedReadOf({ tickets, incomplete }: { tickets: Ticket[]; incomplete: boolean }, readAt: string, finishedSince: string): SavedRead {
-  const byId = new Map(tickets.map(({ id, finishedAt }) => [id, finishedAt === undefined ? { id } : { id, finishedAt }]))
+  const byId = new Map<string, Ticket>()
+  for (const { id, finishedAt, choices } of tickets) {
+    const before = byId.get(id)?.choices
+    const all = choices === undefined ? before : [...new Set([...(before ?? []), ...choices])]
+    byId.set(id, { id, ...(finishedAt !== undefined && { finishedAt }), ...(all !== undefined && { choices: all }) })
+  }
   return { tickets: [...byId.values()], incomplete, readAt, finishedSince }
 }
 

@@ -284,7 +284,7 @@ describe('GitHub connector', () => {
       const connector = githubConnector(CONNECTION, 'token', nested(children).transport, mustNotWait)
       const query = `parent-issue:${REPO}#106`
 
-      expect(await connector.read(query, FROM_THE_START)).toEqual({ ok: true, tickets: [{ id: 'I_111' }], incomplete: false })
+      expect(await connector.read(query, FROM_THE_START)).toEqual({ ok: true, tickets: [{ id: 'I_111', choices: [query] }], incomplete: false })
 
       children.set(106, [107, 111]).set(107, [108, 109])
 
@@ -327,6 +327,37 @@ describe('GitHub connector', () => {
       await connector.read('label:"checkout"', FROM_THE_START)
 
       expect(github.searched).toHaveLength(1)
+    })
+
+    test('says of each ticket which of the choices its query names it matches: its labels, its milestone, the picked epic it is beneath (#518)', async () => {
+      const epic = `parent-issue:${REPO}#106`
+      const query = `${epic} OR label:"ready-for-human" OR milestone:"Launch"`
+      const issue = (number: number, more: object) => ({ node_id: `I_${number}`, number, title: `#${number}`, state: 'open', closed_at: null, ...more })
+      const sub = (parent: number) => ({ parent_issue_url: `https://api.github.com/repos/${REPO}/issues/${parent}` })
+      const transport: Transport = async (url) => {
+        const q = searchOf(url)
+        const items = q.includes('has:sub-issue')
+          ? [issue(107, sub(106))]
+          : [
+              issue(108, { ...sub(107), labels: [{ name: 'ready-for-human' }, { name: 'bug' }] }),
+              issue(109, { ...sub(106), milestone: { title: 'Launch' } }),
+              issue(110, { labels: [{ name: 'ready-for-human' }], milestone: { title: 'Beta' } }),
+              issue(111, { ...sub(300), labels: [], milestone: null }),
+            ]
+        return new Response(JSON.stringify({ total_count: items.length, incomplete_results: false, items }), { status: 200 })
+      }
+      const connector = githubConnector(CONNECTION, 'token', transport, mustNotWait)
+
+      expect(await connector.read(query, FROM_THE_START)).toEqual({
+        ok: true,
+        tickets: [
+          { id: 'I_108', choices: ['label:"ready-for-human"', epic] },
+          { id: 'I_109', choices: ['milestone:"Launch"', epic] },
+          { id: 'I_110', choices: ['label:"ready-for-human"'] },
+          { id: 'I_111', choices: [] },
+        ],
+        incomplete: false,
+      })
     })
 
     test("in parent-issue:'s short form matches nothing, with no error, as GitHub's own search does", async () => {

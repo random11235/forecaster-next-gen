@@ -131,14 +131,27 @@ describe("SQLite storage's saved reads", () => {
     expect(reopen().savedRead({ teamId: 'team', query: OPEN_TICKETS })).toEqual(empty)
   })
 
-  test('keeps nothing of a ticket but its id and finish time, whatever else it is handed', () => {
+  test('keeps nothing of a ticket but its id, finish time and choices, whatever else it is handed', () => {
     const { storage, reopen } = sqliteFile()
     storage.saveTeam(TEAM)
-    const handed = { id: 'I_1', finishedAt: '2026-11-06T22:30:00Z', title: 'Fix checkout', assignee: 'sam' }
+    const handed = { id: 'I_1', finishedAt: '2026-11-06T22:30:00Z', choices: ['milestone:"Launch"'], title: 'Fix checkout', assignee: 'sam' }
 
     storage.saveRead({ teamId: 'team', query: OPEN_TICKETS }, { ...READ, tickets: [handed] })
 
-    expect(reopen().savedRead({ teamId: 'team', query: OPEN_TICKETS })?.tickets).toStrictEqual([{ id: 'I_1', finishedAt: '2026-11-06T22:30:00Z' }])
+    expect(reopen().savedRead({ teamId: 'team', query: OPEN_TICKETS })?.tickets).toStrictEqual([
+      { id: 'I_1', finishedAt: '2026-11-06T22:30:00Z', choices: ['milestone:"Launch"'] },
+    ])
+  })
+
+  test('keeps the choices each ticket matches, none matched apart from none said, into the previous read too (#518)', () => {
+    const { storage, reopen } = sqliteFile()
+    storage.saveTeam(TEAM)
+    const said: SavedRead = { ...READ, tickets: [{ id: 'I_1', choices: ['label:"bug"', 'milestone:"Launch"'] }, { id: 'I_2', choices: [] }, { id: 'I_3' }] }
+
+    storage.saveRead({ teamId: 'team', query: OPEN_TICKETS }, said)
+    storage.saveRead({ teamId: 'team', query: OPEN_TICKETS }, READ)
+
+    expect(reopen().previousRead({ teamId: 'team', query: OPEN_TICKETS })).toStrictEqual(said)
   })
 })
 

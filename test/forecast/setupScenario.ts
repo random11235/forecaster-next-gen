@@ -54,4 +54,4 @@ export const inputs = async (team: ForecastingForTest) => (await team.inputsScre
 
 /** Whether any of the milestone's picks on `view`, the summary, shows a count. */
 export const anyCounted = (view: InputsScreen['setup']): boolean =>
-  view?.kind === 'summary' && 'picks' in view.milestone && view.milestone.picks.some((pick) => 'count' in pick)
+  view?.kind === 'summary' && 'picks' in view.milestone && view.milestone.picks.some((pick) => 'counts' in pick)
