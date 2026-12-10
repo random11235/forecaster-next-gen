@@ -82,6 +82,52 @@ describe('Read again', () => {
     expect(anyCounted(view)).toBe(false)
   })
 
+  test('reads again, too, each of several picks whose own read is outdated (#524), so none stays in use as it was', async () => {
+    const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
+    const { fixture, storage } = await setUp()
+    fixture.reads[BUG.query] = { tickets: open(2, 'b'), incomplete: false }
+    fixture.reads[`${CHECKOUT.query} OR ${BUG.query}`] = { tickets: [...open(3), ...open(2, 'b')], incomplete: false }
+    await setup(current, { kind: 'change' })
+    await pick(current, READ_AT, BUG)
+    await atCheck(current)
+    await setup(current, { kind: 'useThese' })
+    // as step 24 marks a pick's own read made before #524
+    for (const query of [CHECKOUT.query, BUG.query]) {
+      const read = storage.savedRead({ teamId: TEAM, query })
+      if (read) storage.saveRead({ teamId: TEAM, query }, { ...read, outdated: true })
+    }
+    fixture.reads[BUG.query] = { tickets: open(4, 'b'), incomplete: false }
+    fixture.reads[`${CHECKOUT.query} OR ${BUG.query}`] = { tickets: [...open(3), ...open(4, 'b')], incomplete: false }
+
+    await readAgain()
+    for (const query of [CHECKOUT.query, BUG.query]) {
+      expect(storage.savedRead({ teamId: TEAM, query })).toMatchObject({ readAt: LATER })
+      expect(storage.savedRead({ teamId: TEAM, query })).not.toHaveProperty('outdated')
+    }
+    const view = await summary()
+    expect(view).toMatchObject({ flags: [], milestone: { picks: [{ counts: { open: 3, finished: 0 } }, { counts: { open: 4, finished: 0 } }] } })
+    expect(view).not.toHaveProperty('countsWait')
+  })
+
+  test('an outdated pick whose read again fails: said as that pick’s, until Check reads it', async () => {
+    const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
+    const { fixture, storage } = await setUp()
+    fixture.reads[BUG.query] = { tickets: open(2, 'b'), incomplete: false }
+    fixture.reads[`${CHECKOUT.query} OR ${BUG.query}`] = { tickets: [...open(3), ...open(2, 'b')], incomplete: false }
+    await setup(current, { kind: 'change' })
+    await pick(current, READ_AT, BUG)
+    await atCheck(current)
+    await setup(current, { kind: 'useThese' })
+    const read = storage.savedRead({ teamId: TEAM, query: BUG.query })
+    if (read) storage.saveRead({ teamId: TEAM, query: BUG.query }, { ...read, outdated: true })
+    fixture.reads[BUG.query] = { failure: 'notFound' }
+
+    await readAgain()
+    expect(await summary()).toMatchObject({
+      flags: [{ of: 'Milestone query', flag: 'bug couldn’t be read on its own, so it shows no count. Change, then Check, reads it again.' }],
+    })
+  })
+
   test('leaves no note on a row whose picks’ counts are as Check read them, or of one pick', async () => {
     const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
     const { fixture } = await setUp()

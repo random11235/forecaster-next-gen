@@ -70,14 +70,21 @@ function changed(failures: FailedReads | undefined, change: Record<string, Faile
 const failuresOrNone = <K extends string>(key: K, failures: FailedReads | undefined): Partial<Record<K, FailedReads>> =>
   (failures ? { [key]: failures } : {}) as Partial<Record<K, FailedReads>>
 
-/** Keeps why the team's reads failed, with the whole's (`whole`, kept as it was when not given) and each query's as `queries` changes them. */
-function keepFailed(setup: SetupStorage, teamId: string, change: { whole?: FailedRead | undefined; queries: Record<string, FailedRead | undefined> }): void {
+/**
+ * Keeps why the team's reads failed, with the whole's (`whole`, kept as it was when not given), each query's as
+ * `queries` changes them, and each pick's as `picks` does.
+ */
+function keepFailed(
+  setup: SetupStorage,
+  teamId: string,
+  change: { whole?: FailedRead | undefined; queries: Record<string, FailedRead | undefined>; picks?: Record<string, FailedRead | undefined> },
+): void {
   const { whole, queries, picks }: ReadFailures = setup.readFailures(teamId) ?? {}
   const wholeNow = 'whole' in change ? change.whole : whole
   setup.saveReadFailures(teamId, {
     ...(wholeNow && { whole: wholeNow }),
     ...failuresOrNone('queries', changed(queries, change.queries)),
-    ...failuresOrNone('picks', picks),
+    ...failuresOrNone('picks', changed(picks, change.picks ?? {})),
   })
 }
 
@@ -92,7 +99,8 @@ export type ReadAgainSubmitted = { kind: 'read' | 'unchanged' | 'failed' }
  * over the fixed reach (`readQuery`), and with a costing, the milestone query's from its start date too; each read
  * keeps its query's tickets current, dropping those it no longer matches and adding new ones. Values following the
  * tracker take each new read, typed ones stay as typed. Each of several picks is read at Check alone (`readPicks`), so
- * its count is from then, its read now older than its query's. Read only once setup is closed done, never while its
+ * its count is from then, its read now older than its query's; but one whose own read is outdated (#524) is read again
+ * here too, why one fails kept as its pick's. Read only once setup is closed done, never while its
  * steps are open, as the summary is shown only then. A read that fails saves nothing, so its saved read stays in use,
  * and why is kept, so the summary says it until a read is saved after it: for the tracker unreachable or
  * rate-limited, or the token or repo refused (offering Change), once, for both; for a query the tracker now rejects
@@ -112,9 +120,15 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
     const query = stepQuery.saved(milestoneQueries, teamId)?.query
     return query ? [{ query, startDate: stepQuery === MILESTONE_QUERY ? startDate : undefined }] : []
   })
-  const made = await Promise.all(
-    queries.map(async ({ query, startDate }) => ({ query, read: await readQuery(connector, reads, { teamId, query, readAt, startDate }) })),
-  )
+  // each of several picks whose own read is outdated (#524) too, so none stays in use as it was
+  const picks = [MILESTONE_QUERY, COMPARABLE_WORK].flatMap((stepQuery) => {
+    const saved = stepQuery.saved(milestoneQueries, teamId)
+    return (saved?.picks ?? []).filter(({ query }) => query !== saved?.query && reads.savedRead({ teamId, query })?.outdated).map(({ query }) => query)
+  })
+  const [made, picksMade] = await Promise.all([
+    Promise.all(queries.map(async ({ query, startDate }) => ({ query, read: await readQuery(connector, reads, { teamId, query, readAt, startDate }) }))),
+    Promise.all(picks.map(async (query) => ({ query, read: await readQuery(connector, reads, { teamId, query, readAt }) }))),
+  ])
   // a read made forgets why the last one failed; a query rejected is flagged as that query's, any other failure the whole's
   const flagged: Record<string, FailedRead | undefined> = {}
   let whole: FailedRead | undefined
@@ -124,7 +138,8 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
     flagged[query] = rejected ? failed : undefined
     if (!rejected) whole ??= failed
   }
-  keepFailed(reading.setup, teamId, { whole, queries: flagged })
+  const pickFailures = Object.fromEntries(picksMade.map(({ query, read }) => [query, read.ok ? undefined : failedAt(read, readAt)]))
+  keepFailed(reading.setup, teamId, { whole, queries: flagged, picks: pickFailures })
   return whole || Object.values(flagged).some((failed) => failed !== undefined) ? { kind: 'failed' } : { kind: 'read' }
 }
 
