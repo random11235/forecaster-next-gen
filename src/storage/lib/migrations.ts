@@ -431,7 +431,13 @@ ALTER TABLE forecast_logs ADD COLUMN cost_log TEXT;
 `,
   // 24: each read ticket's choices (#518): the queries of the choices its read's query names that it matches, as a JSON
   // list, so each pick is counted from the one read; NULL where the connector didn't say, as for every ticket read before.
+  // And each saved and previous read made before, outdated (#524): it holds tickets closed as not planned as finished,
+  // reaches only as far back as its cadence needed, and says no choices, so the Inputs screen offers to read it again.
   `
+ALTER TABLE saved_reads ADD COLUMN outdated INTEGER NOT NULL DEFAULT 0;
+UPDATE saved_reads SET outdated = 1;
+ALTER TABLE previous_reads ADD COLUMN outdated INTEGER NOT NULL DEFAULT 0;
+UPDATE previous_reads SET outdated = 1;
 ALTER TABLE saved_read_tickets ADD COLUMN choices TEXT;
 ALTER TABLE previous_read_tickets ADD COLUMN choices TEXT;
 ALTER TABLE setup_draft_read_tickets ADD COLUMN choices TEXT;

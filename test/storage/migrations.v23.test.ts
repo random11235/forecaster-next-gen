@@ -5,11 +5,13 @@ import { TEAM, VERSION_23_SCHEMA } from './pastSchemas.js'
 // Opening a data file an earlier release left: see migrationsHarness.ts.
 
 describe('step 24: a data file from schema version 23, from before read tickets kept their choices', () => {
-  test('keeps its reads’ tickets with no choices said, and keeps the choices of the next read, which survive reopening', () => {
+  test('keeps its reads’ tickets with no choices said, its saved read outdated, and the next read’s choices, which survive reopening', () => {
     const file = writeFile('v23.db', VERSION_23_SCHEMA, 23)
     const query = { teamId: TEAM, query: 'milestone:"Launch"' }
 
     const opened = open(file)
+    expect(opened.savedRead(query)?.outdated).toBe(true)
+    expect(opened.previousRead(query)?.outdated).toBe(true)
     expect(opened.savedRead(query)?.tickets).toStrictEqual([{ id: 'I_1', finishedAt: '2026-10-27T10:00:00Z' }, { id: 'I_2' }])
     expect(opened.previousRead(query)?.tickets).toStrictEqual([{ id: 'I_1' }])
     const next = {

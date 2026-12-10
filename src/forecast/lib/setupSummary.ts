@@ -81,7 +81,8 @@ export type SummaryReading = TeamQueries & { setup: Pick<SetupStorage, 'readFail
 /**
  * The summary of the team's setup, done, on `connection`: its tracker and where it reads, when the milestone query
  * was last read, a row for each query, and only problem flags, from the saved queries and reads and why the last reads
- * failed (`failedFlags`).
+ * failed (`failedFlags`), and where a query's read is outdated, made by a release before #524, that Read again
+ * brings it up to date.
  */
 export function summaryOf(reading: SummaryReading, teamId: string, connection: Connection): SetupSummary {
   const tracker = trackerOf(connection)
@@ -103,6 +104,7 @@ export function summaryOf(reading: SummaryReading, teamId: string, connection: C
     note: LEAF_NOTE,
     flags: [
       ...failed.whole,
+      ...(read?.outdated || comparableRead?.outdated ? [{ flag: OUTDATED }] : []),
       ...(failed.of(MILESTONE_QUERY, saved) ?? flagOf(read, tracker.name, MILESTONE_QUERY)),
       ...(failed.of(COMPARABLE_WORK, comparable) ?? flagOf(comparableRead, tracker.name, COMPARABLE_WORK)),
     ],
@@ -214,6 +216,10 @@ function failedRead(connection: Connection, { failure }: FailedRead): SummaryFla
       return { flag: `${tracker.name} can’t be reached just now, or is limiting requests, so the last read stays in use. Try again in a few minutes.` }
   }
 }
+
+/** Why a query's read, made by a release before #524, is to be read again. */
+const OUTDATED =
+  'The last read was made by an earlier version of the Forecaster, which counted tickets closed as not planned as finished and read less far back. Read again to bring it up to date.'
 
 /** Why a read by hand read nothing, when this computer's keychain couldn't give the token. */
 const KEYCHAIN_UNUSED =
