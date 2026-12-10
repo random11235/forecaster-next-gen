@@ -6,7 +6,17 @@ import type { Storage } from '../../storage/storage.js'
 import { periodName, type PeriodName } from './cadence.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
 import type { ChoiceList } from './choiceLists.js'
-import { calendarDayIn, paceOf, savedPaceReads, type DatedCounts, type PaceClock, type ReadClock } from './pace.js'
+import {
+  calendarDayIn,
+  milestoneOwnWindow,
+  paceOf,
+  periodStartOn,
+  savedPaceReads,
+  type DatedCounts,
+  type PaceClock,
+  type ReadClock,
+  type TrackerWindow,
+} from './pace.js'
 import { completeRead, readQuery, ticketsRemaining, weeksRead } from './queryRead.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 import { trackerOf } from './trackers.js'
@@ -20,18 +30,15 @@ import { trackerOf } from './trackers.js'
 /** The most candidates the EM's typing narrows the list to that are read at once. */
 export const FEW_CANDIDATES = 5
 
-/** The most periods a candidate's strip shows. */
-export const STRIP_PERIODS = 8
-
-/** A candidate's read: what the EM weighs it by. */
+/** A candidate's read: what the EM weighs it by, counted over its pace window, as comparable work's would be. */
 export interface CandidateRead {
-  /** Its finished tickets in each of the last periods the read reaches whole, up to `STRIP_PERIODS`, oldest first. */
+  /** Its finished tickets in each period of its pace window, oldest first. */
   strip: DatedCounts
   /** Its median finished a period, over the strip. */
   median: number
   /** How that median compares with the milestone's own. */
   versus: PaceVersus
-  /** Its tickets finished in the weeks the read reaches back (`weeks`). */
+  /** Its tickets finished in its pace window. */
   finished: number
   /** How many weeks back the read counts finished tickets: the fixed reach every query is read over (`readQuery`). */
   weeks: number
@@ -86,9 +93,10 @@ export function openCandidates(connecting: Connecting, storage: Pick<Storage, 'm
   const read = new Map<string, Promise<Candidate>>()
   let connected: ReturnType<typeof teamConnection> | undefined
   const inputs = storage.milestoneInputs(teamId)
-  const laid = { startDate: inputs?.startDate, cadence: inputs?.cadenceDays ?? 7 }
-  const { sideBySide: own } = paceOf({ reads: { saved }, paceWindow: NO_PACE_WINDOW, ...laid, today: at.today, timeZone: at.timeZone })
-  const ownCounts = own?.milestone?.counts.slice(own.beforeStart) ?? []
+  const laid = { startDate: inputs?.startDate, cadence: inputs?.cadenceDays ?? 7, paceWindow: inputs?.paceWindow ?? NO_PACE_WINDOW }
+  const { sideBySide: own } = paceOf({ reads: { saved }, ...laid, today: at.today, timeZone: at.timeZone })
+  // the milestone's own over its own pace window, as its pace would be
+  const ownCounts = (own && milestoneOwnWindow(own, laid.paceWindow.skippedPeriods)?.window.counts) ?? []
   const milestoneQuery = saved.milestone?.query
   const picked = finishedIds(saved.comparableWork?.latest)
   const candidate = async (choice: Choice): Promise<Candidate> => {
@@ -144,35 +152,48 @@ function finishedIds(read: SavedRead | undefined): Set<string> | undefined {
   return complete && new Set(complete.tickets.filter((ticket) => ticket.finishedAt !== undefined).map((ticket) => ticket.id))
 }
 
-/** A milestone's pace measured with no pace window: a candidate's, and the milestone's own beside it. */
+/** The pace window of a milestone without one yet: nothing skipped. */
 const NO_PACE_WINDOW: MilestoneInputs['paceWindow'] = { action: undefined, skippedPeriods: [] }
 
+/**
+ * A candidate's read, counted over its pace window as comparable work's would be (`paceOf`): from its first finished
+ * ticket, to its last once it has ended, passing over the milestone's skipped periods.
+ */
 function candidateRead(
   read: SavedRead,
   ownCounts: readonly number[],
   picked: Set<string> | undefined,
-  { startDate, cadence }: { startDate: string | undefined; cadence: number },
+  laid: { startDate: string | undefined; cadence: number; paceWindow: MilestoneInputs['paceWindow'] },
   clock: PaceClock,
 ): CandidateRead {
-  const { counts } = paceOf({ reads: { candidate: read }, paceWindow: NO_PACE_WINDOW, cadence, startDate, ...clock })
-  const all = counts ?? { counts: [], starts: [] }
-  const strip = { counts: all.counts.slice(-STRIP_PERIODS), starts: all.starts.slice(-STRIP_PERIODS) }
+  const { window } = paceOf({ reads: { candidate: read }, ...laid, ...clock })
+  const strip = window?.window ?? { counts: [], starts: [] }
   const median = strip.counts.length === 0 ? 0 : medianOf(strip.counts)
-  const finished = read.tickets.flatMap(({ id, finishedAt }) => (finishedAt === undefined ? [] : [{ id, finishedAt }]))
+  const dayOf = calendarDayIn(clock.timeZone)
+  const finished = read.tickets.flatMap(({ id, finishedAt }) => (finishedAt === undefined ? [] : [{ id, day: dayOf(finishedAt) }]))
+  const inWindow = finished.filter(
+    ({ day }) => window !== undefined && counted(window, periodStartOn(day, { startDate: laid.startDate ?? clock.today, cadence: laid.cadence })),
+  )
+  // ISO calendar dates order as strings do
   const last = finished
-    .map(({ finishedAt }) => finishedAt)
+    .map(({ day }) => day)
     .sort()
     .at(-1)
   return {
     strip,
     median,
     versus: paceVersusMilestoneOwn(median, ownCounts),
-    finished: finished.length,
+    finished: inWindow.length,
     weeks: weeksRead(read),
-    ...(picked && { adds: finished.filter((ticket) => !picked.has(ticket.id)).length }),
-    ...(last !== undefined && { lastFinished: calendarDayIn(clock.timeZone)(last) }),
+    ...(picked && { adds: inWindow.filter((ticket) => !picked.has(ticket.id)).length }),
+    ...(last !== undefined && { lastFinished: last }),
     open: ticketsRemaining(read),
   }
+}
+
+/** Whether the pace window counts the period starting on `start`: between its first and last, and not skipped. */
+function counted({ start, end, skipped }: TrackerWindow, period: string): boolean {
+  return start !== undefined && end !== undefined && period >= start && period <= end && !skipped.starts.includes(period)
 }
 
 /** The order groups are shown in. */

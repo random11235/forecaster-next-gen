@@ -2,10 +2,9 @@ import type { MilestoneInputs } from '../../model/milestoneInputs.js'
 import type { TeamQueries } from '../../storage/storage.js'
 import { periodName } from './cadence.js'
 import type { PeriodName } from './cadence.js'
-import { paceCalendar, paceOf, savedPaceReads, type PaceClock, type PaceFrom, type SavedPaceReads } from './pace.js'
+import { milestoneOwnWindow, paceCalendar, paceOf, savedPaceReads, type PaceClock, type PaceFrom, type SavedPaceReads } from './pace.js'
 import { completeRead, TRACKER_PERIODS } from './queryRead.js'
 import { COMPARABLE_WORK } from './stepQuery.js'
-import { trackerWindow } from './trackerWindow.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 
 /** The pace in use: where it comes from, and its median and range a period. */
@@ -92,14 +91,15 @@ export function comparableWorkPace(
 ): ComparableWorkPace | undefined {
   if (!inputs) return undefined
   const saved = savedPaceReads(queries, teamId)
-  const { counts: pace, sideBySide: reads } = paceOf({ ...paceCalendar(inputs, today), timeZone, reads: { saved } })
-  if (!pace || !reads) return undefined
+  const { window, sideBySide: reads } = paceOf({ ...paceCalendar(inputs, today), timeZone, reads: { saved } })
+  if (!window || !reads) return undefined
   const period = periodName(inputs.cadenceDays)
-  // the periods the tracker's pace counts, as the forecast takes them
-  const counts = trackerWindow(pace, reads, inputs.paceWindow.skippedPeriods).window.counts
+  // the pace window, as the Inputs screen and the forecast take it
+  const { counts } = window.window
   const inUse: PaceInUse | undefined =
     counts.length === 0 ? undefined : { from: reads.from, median: medianOf(counts), low: Math.min(...counts), high: Math.max(...counts) }
-  const own = reads.milestone?.counts.slice(reads.beforeStart) ?? []
+  // the milestone's own over its own window, as its pace would be
+  const own = milestoneOwnWindow(reads, inputs.paceWindow.skippedPeriods)?.window.counts ?? []
   const comparison: OwnComparison | undefined =
     inUse && reads.from === 'comparableWork' && reads.milestone
       ? { versus: paceVersusMilestoneOwn(inUse.median, own), ownPeriods: own.length, ...(own.length > 0 && { ownMedian: medianOf(own) }) }

@@ -15,7 +15,7 @@ import {
   type SideBySide,
 } from './periodCounts.js'
 import { completeRead } from './queryRead.js'
-import { skippedLine, trackerWindow, windowSaid, type BoundSaid, type TrackerWindowBound } from './trackerWindow.js'
+import { skippedLine, trackerWindow, windowSaid, type BoundSaid, type TrackerWindow, type TrackerWindowBound } from './trackerWindow.js'
 
 // The tracker's reading of pace, from the reads side by side, and the pace the latest read replaced.
 
@@ -76,17 +76,17 @@ export interface WasPace {
   readOn: string
 }
 
-/** The tracker's reading of pace, from the reads side by side: the periods it counts and how they are bounded. */
+/** The tracker's reading of pace, from the reads side by side and the pace window cut from them: the periods it counts and how they are bounded. */
 export function readingOf(
   saved: SavedPaceReads,
-  { counts, sides }: { counts: DatedCounts; sides: SideBySide },
+  { counts, sides, window: cut }: { counts: DatedCounts; sides: SideBySide; window: TrackerWindow },
   tracker: string,
   of: ReadCalendar,
 ): PaceReading | undefined {
   const fromReads = sides.from === 'milestone' ? saved.milestone : saved.comparableWork
   const paceRead = fromReads?.latest
   if (!paceRead || of.startDate === undefined) return undefined
-  const { window, skipped, bound, lastFinished } = trackerWindow(counts, sides, of.paceWindow.skippedPeriods)
+  const { window, skipped, bound, lastFinished } = cut
   const period = periodName(of.cadence)
   return {
     window,

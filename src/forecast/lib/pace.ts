@@ -2,7 +2,9 @@ import type { SavedRead } from '../../model/savedRead.js'
 import type { ForecastSettings } from './settings.js'
 import { inUseOf, notesOf, type ChosenPace, type PaceInUse, type PaceNote, type PaceWarning } from './paceInUse.js'
 import { readingOf, type PaceReading } from './paceReading.js'
+import { trackerWindow, type TrackerWindow } from './trackerWindow.js'
 import {
+  endsOf,
   finishedPerPeriod,
   latestIncomplete,
   sideBySide,
@@ -17,9 +19,11 @@ import {
 
 export { actionSaid, withAction, type PaceCounts, type PaceInUse } from './paceInUse.js'
 export { sameCounts, type PaceReading, type WasPace } from './paceReading.js'
+export { milestoneOwnWindow, type TrackerWindow } from './trackerWindow.js'
 export {
   calendarDayIn,
   paceCalendar,
+  periodStartOn,
   savedPaceReads,
   type DatedCounts,
   type PaceClock,
@@ -68,6 +72,11 @@ export interface Pace {
    * milestone has a start date, nor without a complete read to take pace from.
    */
   counts: DatedCounts | undefined
+  /**
+   * The pace window of the basis `counts` come from, which every pace shown of it is over: the Inputs screen's and the
+   * forecast's (through `reading`), the Comparable work step's and a candidate's chip. None without `counts`.
+   */
+  window: TrackerWindow | undefined
   /** The saved reads side by side; none whenever `counts` is none, and for a candidate. */
   sideBySide: SideBySide | undefined
   /** The connected tracker's reading of pace, from the saved reads; none without `counts`, nor without a tracker. */
@@ -92,7 +101,7 @@ export interface Pace {
 export function paceOf(of: PaceQuestion & Chosen): ChosenSourcePace
 export function paceOf(of: PaceQuestion): Pace
 export function paceOf(of: PaceQuestion): Pace {
-  if (of.reads !== undefined && 'candidate' in of.reads) return { ...NO_PACE, counts: candidateCounts(of.reads.candidate, of) }
+  if (of.reads !== undefined && 'candidate' in of.reads) return { ...NO_PACE, ...candidatePace(of.reads.candidate, of) }
   const tracker = of.reads?.tracker
   const measured = of.reads !== undefined ? measuredFrom(of.reads.saved, tracker, of) : NOT_MEASURED
   if (!of.chosen) return { ...NO_PACE, ...measured }
@@ -101,21 +110,36 @@ export function paceOf(of: PaceQuestion): Pace {
   return { ...measured, inUse, ...notesOf(inUse, of, of.settings) }
 }
 
-type CountedPace = Pick<Pace, 'counts' | 'sideBySide' | 'reading' | 'incomplete'>
+type CountedPace = Pick<Pace, 'counts' | 'window' | 'sideBySide' | 'reading' | 'incomplete'>
 
-const NOT_MEASURED: CountedPace = { counts: undefined, sideBySide: undefined, reading: undefined, incomplete: false }
+const NOT_MEASURED: CountedPace = { counts: undefined, window: undefined, sideBySide: undefined, reading: undefined, incomplete: false }
 
 /** Pace as the saved reads measure it, with the connected `tracker`'s reading (none without a tracker). */
 function measuredFrom(saved: SavedPaceReads, tracker: string | undefined, of: ReadCalendar): CountedPace {
   const sides = sideBySide(saved, of)
-  const reading = sides && tracker !== undefined ? readingOf(saved, sides, tracker, of) : undefined
-  return { counts: sides?.counts, sideBySide: sides?.sides, reading, incomplete: !reading && latestIncomplete(saved) }
+  const window = sides && trackerWindow(sides.counts, sides.sides, of.paceWindow.skippedPeriods)
+  const reading = sides && window && tracker !== undefined ? readingOf(saved, { ...sides, window }, tracker, of) : undefined
+  return { counts: sides?.counts, window, sideBySide: sides?.sides, reading, incomplete: !reading && latestIncomplete(saved) }
 }
 
-/** A candidate's finished tickets in every whole period its read reaches, laid from today before the milestone has a start date. */
-function candidateCounts(candidate: SavedRead, of: ReadCalendar): DatedCounts {
+/**
+ * A candidate's finished tickets in every whole period its read reaches, laid from today before the milestone has a
+ * start date, and its pace window: as comparable work's would be, to its last finished ticket once it has ended.
+ */
+function candidatePace(candidate: SavedRead, of: ReadCalendar): Pick<Pace, 'counts' | 'window'> {
   const laid = { ...of, startDate: of.startDate ?? of.today }
-  return finishedPerPeriod(candidate, { ...laid, ...wholePeriods([candidate], laid) })
+  const periods = { ...laid, ...wholePeriods([candidate], laid) }
+  const counts = finishedPerPeriod(candidate, periods)
+  return { counts, window: trackerWindow(counts, { comparableWorkEnds: endsOf(candidate, periods) }, of.paceWindow.skippedPeriods) }
 }
 
-const NO_PACE: Pace = { counts: undefined, sideBySide: undefined, reading: undefined, incomplete: false, inUse: undefined, problems: [], warnings: [] }
+const NO_PACE: Pace = {
+  counts: undefined,
+  window: undefined,
+  sideBySide: undefined,
+  reading: undefined,
+  incomplete: false,
+  inUse: undefined,
+  problems: [],
+  warnings: [],
+}
