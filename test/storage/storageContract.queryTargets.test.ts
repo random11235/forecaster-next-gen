@@ -129,7 +129,7 @@ describe("SQLite storage's query targets", () => {
     })
     storage.saveSetupDraft('team', {
       milestoneQuery: EPIC_QUERY,
-      comparableWorkQuery: BETA_QUERY,
+      comparableWorkQuery: LAUNCH_QUERY,
       reads: [
         { query: launch.query, read: SECOND },
         { query: epic.query, read: THIRD },
@@ -141,7 +141,7 @@ describe("SQLite storage's query targets", () => {
 
     const again = reopen()
     expect(again.milestoneQuery('team')).toEqual(EPIC_QUERY)
-    expect(again.comparableWorkQuery('team')).toEqual(BETA_QUERY)
+    expect(again.comparableWorkQuery('team')).toEqual(LAUNCH_QUERY)
     expect(again.savedRead(epic)).toEqual(THIRD)
     expect(again.savedRead(launch)).toEqual(SECOND)
     expect(again.previousRead(launch)).toEqual(FIRST)
@@ -155,6 +155,30 @@ describe("SQLite storage's query targets", () => {
     })
     expect(again.setupDraft('team')).toBeUndefined()
     expect(again.teamQueries('current').milestoneQueries.milestoneQuery('team')).toEqual(EPIC_QUERY)
+  })
+
+  test('applying the draft saves only the reads of the queries in use and their picks’, not a candidate’s opened', () => {
+    const { storage, reopen } = saved({ open: true, reopened: 'done' })
+    const both: MilestoneQuery = { picks: [...LAUNCH_QUERY.picks, ...EPIC_QUERY.picks], query: `${launch.query} OR ${epic.query}` }
+    const candidate = { teamId: 'team', query: 'label:"candidate"' }
+    storage.saveSetupDraft('team', {
+      milestoneQuery: both,
+      reads: [
+        { query: both.query, read: THIRD },
+        { query: epic.query, read: THIRD },
+        { query: BETA_QUERY.query, read: THIRD },
+        { query: candidate.query, read: THIRD },
+      ],
+      pickFailures: {},
+    })
+
+    reopen().applySetupDraft('team')
+
+    const again = reopen()
+    expect(again.savedRead({ teamId: 'team', query: both.query })).toEqual(THIRD)
+    expect(again.savedRead(epic)).toEqual(THIRD)
+    expect(again.savedRead({ teamId: 'team', query: BETA_QUERY.query })).toBeUndefined()
+    expect(again.savedRead(candidate)).toBeUndefined()
   })
 
   test('applying with no draft changes nothing', () => {
