@@ -47,8 +47,8 @@ const FIXTURE: CannedFixture = {
       incomplete: false,
     },
     [rewards.query]: { tickets: [{ id: 'r1' }], incomplete: false },
-    // finished only in the week the read reaches part of, and in the current week: none in a whole week pace counts
-    [edges.query]: { tickets: PAYMENTS_TICKETS.slice(3, 5), incomplete: false },
+    // finished only in the current week, which pace leaves out until it ends: none in a whole week read
+    [edges.query]: { tickets: PAYMENTS_TICKETS.slice(4, 5), incomplete: false },
   },
 }
 
@@ -158,17 +158,17 @@ describe('the milestone’s own pace', () => {
     expect(await stepPace()).toMatchObject({
       inUse: OWN,
       periods: paired({ milestone: MILESTONE_COUNTS, comparableWork: [0, 0, 0, 0, 0, 0, 0, 0] }),
-      flag: expect.stringContaining('nothing finished in the 8 whole weeks pace counts'),
+      flag: expect.stringContaining('nothing finished in the 25 whole weeks read'),
     })
   })
 
-  test('a comparable-work query finishing only outside the whole periods pace counts isn’t used either', async () => {
+  test('a comparable-work query finishing only in the current period isn’t used either', async () => {
     await addComparable(edges)
 
     expect(await stepPace()).toMatchObject({
       inUse: OWN,
       periods: paired({ milestone: MILESTONE_COUNTS, comparableWork: [0, 0, 0, 0, 0, 0, 0, 0] }),
-      flag: expect.stringContaining('nothing finished in the 8 whole weeks pace counts'),
+      flag: expect.stringContaining('nothing finished in the 25 whole weeks read'),
     })
   })
 

@@ -1,11 +1,12 @@
 import type { ThroughputRange } from '../../engine/index.js'
 import type { MilestoneInputs, PaceAction } from '../../model/milestoneInputs.js'
-import { periodName, type PeriodName } from './cadence.js'
+import { MAX_CADENCE_DAYS, periodName, type PeriodName } from './cadence.js'
 import { addDays, dayMonth, daysBetween } from './calendarDate.js'
 import { counted } from './counted.js'
 import type { ForecastSettings } from './settings.js'
 import type { DatedCounts, PaceCalendar } from './periodCounts.js'
 import type { PaceReading } from './paceReading.js'
+import { REACH_DAYS, TRACKER_PERIODS } from './queryRead.js'
 
 // The pace in use, from the source the EM chose, and what stops or warns of it.
 
@@ -98,8 +99,17 @@ export function notesOf(
 }
 
 /**
+ * A cadence saved before the cap (#516) over it, as said wherever pace from the tracker is shown: the fixed reach
+ * can't hold its periods. None at most `MAX_CADENCE_DAYS`.
+ */
+export function cadenceOverLimit(cadence: number): string | undefined {
+  if (cadence <= MAX_CADENCE_DAYS) return undefined
+  return `The cadence is ${cadence} days, over the ${MAX_CADENCE_DAYS}-day limit: pace reads only ${counted(REACH_DAYS / 7, 'week')}, too few for its ${counted(TRACKER_PERIODS, periodName(cadence))}. Enter a cadence of at most ${MAX_CADENCE_DAYS} days.`
+}
+
+/**
  * Following the tracker, what stops a forecast from the counts in its window, and the warnings, as with typed counts:
- * none read yet, or none from an incomplete read, nothing finished in the periods read, fewer than `forForecast`, or
+ * a cadence saved over the limit, none read yet, or none from an incomplete read, nothing finished in the periods read, fewer than `forForecast`, or
  * fewer than `reliable`.
  */
 function trackerPaceNotes(
@@ -111,6 +121,9 @@ function trackerPaceNotes(
   const period = periodName(cadence)
   const instead = 'Type counts, or switch pace to the range.'
   const problem = (message: string) => ({ problems: [{ input: 'pace' as const, message }], warnings: [] })
+  // saved before the cap (#516): kept, but the fixed reach can't hold its window
+  const overLimit = cadenceOverLimit(cadence)
+  if (overLimit) return problem(overLimit)
   if (!reading && incomplete) {
     return problem(
       `${tracker} gave only part of the finished tickets its queries match, so its pace isn’t known. Narrow the query, or ${instead.toLowerCase()}`,

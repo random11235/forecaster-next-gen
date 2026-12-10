@@ -61,7 +61,7 @@ describe('the step, for another of the team’s queries (#200)', () => {
     expect(current(team).comparableWorkQuery(TEAM)?.query).toBe('label:"no such label"')
     expect(current(team).milestoneQuery(TEAM)).toEqual({ picks: [payments], query: 'milestone:"Payments v2"' })
     expect(view.kind === 'comparableWorkStep' && view.pace?.flag).toBe(
-      'This query matches nothing finished in the 8 whole weeks pace counts, so pace comes from the milestone’s own tickets. Check it picks out work like the milestone’s.',
+      'This query matches nothing finished in the 25 whole weeks read, so pace comes from the milestone’s own tickets. Check it picks out work like the milestone’s.',
     )
   })
 })

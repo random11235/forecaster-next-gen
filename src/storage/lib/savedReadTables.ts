@@ -13,18 +13,18 @@ import { isListOf, isString, parseStored } from './storedJson.js'
 /** Each query's last read and previous read, kept in the SQLite file `db`. */
 export function savedReadTables(db: DatabaseSync, transaction: Transaction): SavedReadStorage {
   const deleteSavedRead = db.prepare('DELETE FROM saved_reads WHERE team_id = ? AND query = ?')
-  const insertSavedRead = db.prepare('INSERT INTO saved_reads (team_id, query, incomplete, read_at, finished_since) VALUES (?, ?, ?, ?, ?)')
+  const insertSavedRead = db.prepare('INSERT INTO saved_reads (team_id, query, incomplete, read_at, finished_since, outdated) VALUES (?, ?, ?, ?, ?, ?)')
   const insertSavedReadTicket = db.prepare('INSERT INTO saved_read_tickets (team_id, query, position, id, finished_at, choices) VALUES (?, ?, ?, ?, ?, ?)')
-  const selectSavedRead = db.prepare('SELECT incomplete, read_at, finished_since FROM saved_reads WHERE team_id = ? AND query = ?')
+  const selectSavedRead = db.prepare('SELECT incomplete, read_at, finished_since, outdated FROM saved_reads WHERE team_id = ? AND query = ?')
   const selectSavedReadTickets = db.prepare('SELECT id, finished_at, choices FROM saved_read_tickets WHERE team_id = ? AND query = ? ORDER BY position')
   const deletePreviousRead = db.prepare('DELETE FROM previous_reads WHERE team_id = ? AND query = ?')
   const keepPreviousRead = db.prepare(
-    'INSERT INTO previous_reads (team_id, query, incomplete, read_at, finished_since) SELECT team_id, query, incomplete, read_at, finished_since FROM saved_reads WHERE team_id = ? AND query = ?',
+    'INSERT INTO previous_reads (team_id, query, incomplete, read_at, finished_since, outdated) SELECT team_id, query, incomplete, read_at, finished_since, outdated FROM saved_reads WHERE team_id = ? AND query = ?',
   )
   const keepPreviousReadTickets = db.prepare(`
     INSERT INTO previous_read_tickets (team_id, query, position, id, finished_at, choices)
     SELECT team_id, query, position, id, finished_at, choices FROM saved_read_tickets WHERE team_id = ? AND query = ?`)
-  const selectPreviousRead = db.prepare('SELECT incomplete, read_at, finished_since FROM previous_reads WHERE team_id = ? AND query = ?')
+  const selectPreviousRead = db.prepare('SELECT incomplete, read_at, finished_since, outdated FROM previous_reads WHERE team_id = ? AND query = ?')
   const selectPreviousReadTickets = db.prepare('SELECT id, finished_at, choices FROM previous_read_tickets WHERE team_id = ? AND query = ? ORDER BY position')
 
   return {
@@ -35,7 +35,7 @@ export function savedReadTables(db: DatabaseSync, transaction: Transaction): Sav
         keepPreviousRead.run(teamId, query)
         keepPreviousReadTickets.run(teamId, query)
         deleteSavedRead.run(teamId, query)
-        insertSavedRead.run(teamId, query, read.incomplete ? 1 : 0, read.readAt, read.finishedSince)
+        insertSavedRead.run(teamId, query, read.incomplete ? 1 : 0, read.readAt, read.finishedSince, read.outdated ? 1 : 0)
         read.tickets.forEach((ticket, position) => {
           insertSavedReadTicket.run(teamId, query, position, ...ticketColumns(ticket))
         })
@@ -70,5 +70,6 @@ export function readRow(row: Row, tickets: Row[]): SavedRead {
     incomplete: Number(row.incomplete) === 1,
     readAt: String(row.read_at),
     finishedSince: String(row.finished_since),
+    ...(Number(row.outdated) === 1 && { outdated: true as const }),
   } satisfies SavedRead
 }

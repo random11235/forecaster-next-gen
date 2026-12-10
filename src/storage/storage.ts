@@ -159,8 +159,9 @@ export interface TeamQueryStorage {
   /** The team's queries and reads in `target`. */
   teamQueries(target: QueryTarget): TeamQueries
   /**
-   * Applies the team's setup draft ("Use these"), if it has one: its queries and reads saved over the saved ones, each
-   * read made in setup the query's latest, the saved one before it its previous; why its picks' reads failed over why
+   * Applies the team's setup draft ("Use these"), if it has one: its queries and reads saved over the saved ones, only
+   * the reads of the queries then in use and their picks, each read made in setup the query's latest, the saved one
+   * before it its previous; why its picks' reads failed over why
    * theirs did, a pick read well in it failing no longer; then the draft discarded.
    */
   applySetupDraft(teamId: string): void

@@ -2,9 +2,20 @@ import type { MilestoneInputs } from '../../model/milestoneInputs.js'
 import type { TeamQueries } from '../../storage/storage.js'
 import { periodName } from './cadence.js'
 import type { PeriodName } from './cadence.js'
-import { milestoneOwnWindow, paceCalendar, paceOf, savedPaceReads, type PaceClock, type PaceFrom, type SavedPaceReads } from './pace.js'
-import { completeRead, TRACKER_PERIODS } from './queryRead.js'
+import {
+  finishedInWindow,
+  milestoneOwnWindow,
+  paceCalendar,
+  paceOf,
+  savedPaceReads,
+  type PaceClock,
+  type PaceFrom,
+  type ReadCalendar,
+  type SavedPaceReads,
+} from './pace.js'
+import { completeRead } from './queryRead.js'
 import { COMPARABLE_WORK } from './stepQuery.js'
+import { cadenceOverLimit } from './paceInUse.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 
 /** The pace in use: where it comes from, and its median and range a period. */
@@ -31,9 +42,9 @@ export interface PairedPeriod {
 export interface PickPace {
   /** The pick's query, which names it among the picks. */
   query: string
-  /** Its finished tickets in each of the periods paired. */
+  /** Its finished tickets in each period of its own pace window, oldest first, as its candidate chip showed them. */
   strip: number[]
-  /** How many it finished in the weeks its read reaches back. */
+  /** How many it finished in that window. */
   finished: number
   /** With several picks, how many of those no other pick's read has; none while any pick has no complete read. */
   onlyHere?: number
@@ -63,9 +74,11 @@ export interface ComparableWorkPace {
   periods: PairedPeriod[]
   /**
    * Why comparable work's query isn't used, beside its read: its complete read finished nothing in the whole periods
-   * pace counts. None when it is used, or has no complete read.
+   * read. None when it is used, or has no complete read.
    */
   flag?: string
+  /** A cadence saved over the limit, as the Inputs screen says it beside pace (`cadenceOverLimit`); none within it. */
+  overLimit?: string
   /** Comparable work's picks, in the order picked, each that has a complete read of its own. */
   picks: PickPace[]
   said: {
@@ -91,9 +104,11 @@ export function comparableWorkPace(
 ): ComparableWorkPace | undefined {
   if (!inputs) return undefined
   const saved = savedPaceReads(queries, teamId)
-  const { window, sideBySide: reads } = paceOf({ ...paceCalendar(inputs, today), timeZone, reads: { saved } })
+  const calendar = { ...paceCalendar(inputs, today), timeZone }
+  const { window, sideBySide: reads } = paceOf({ ...calendar, reads: { saved } })
   if (!window || !reads) return undefined
   const period = periodName(inputs.cadenceDays)
+  const overLimit = cadenceOverLimit(inputs.cadenceDays)
   // the pace window, as the Inputs screen and the forecast take it
   const { counts } = window.window
   const inUse: PaceInUse | undefined =
@@ -116,9 +131,10 @@ export function comparableWorkPace(
   return {
     ...(inUse && { inUse }),
     ...(comparison && { comparison }),
-    ...(comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(Math.min(TRACKER_PERIODS, periods.length), period) }),
+    ...(comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(periods.length, period) }),
+    ...(overLimit && { overLimit }),
     periods: periods.slice(-PAIRED_PERIODS),
-    picks: picksPace(saved, (query) => reads.picks.find((pick) => pick.query === query)?.counts.counts.slice(-PAIRED_PERIODS) ?? []),
+    picks: picksPace(saved, calendar),
     said: {
       ...(inUse && { inUse: perPeriod(inUse.median, period), from: `pace, from ${FROM_SAID[inUse.from]}, range ${range(inUse)}` }),
       ...(comparison && { comparison: comparisonSaid(comparison, period) }),
@@ -138,10 +154,10 @@ function comparisonSaid({ versus, ownPeriods, ownMedian = 0 }: OwnComparison, pe
   }
 }
 
-/** Why comparable work's query isn't used: "…nothing finished in the 7 whole weeks pace counts…". */
+/** Why comparable work's query isn't used: "…nothing finished in the 25 whole weeks read…". */
 function notUsedFlag(periods: number, period: PeriodName): string {
   const counted = `${periods} whole ${period}${periods === 1 ? '' : 's'}`
-  return `This query matches nothing finished in the ${counted} pace counts, so pace comes from the milestone’s own tickets. Check it picks out ${COMPARABLE_WORK.picksOut}.`
+  return `This query matches nothing finished in the ${counted} read, so pace comes from the milestone’s own tickets. Check it picks out ${COMPARABLE_WORK.picksOut}.`
 }
 
 /** A number of tickets a period, to one decimal place: "1.5 a week". */
@@ -157,11 +173,12 @@ function range({ low, high }: PaceInUse): string {
 }
 
 /**
- * Each of comparable work's picks with a complete read of its own, with its `strip` of the periods paired. With several
- * picks, each one's only-here count needs every other pick's read: with any unread, it is unknown for all of them, as
- * a ticket the unread pick shares would count as only here.
+ * Each of comparable work's picks with a complete read of its own, counted over its own pace window as its candidate
+ * chip was (`finishedInWindow`), so picking it changes none of its numbers. With several picks, each one's only-here
+ * count needs every other pick's read: with any unread, it is unknown for all of them, as a ticket the unread pick
+ * shares would count as only here.
  */
-function picksPace({ picks }: SavedPaceReads, strip: (query: string) => number[]): PickPace[] {
+function picksPace({ picks }: SavedPaceReads, calendar: ReadCalendar): PickPace[] {
   const read = picks.flatMap(({ query, read: saved }) => {
     const complete = completeRead(saved)
     return complete ? [{ query, read: complete }] : []
@@ -169,12 +186,13 @@ function picksPace({ picks }: SavedPaceReads, strip: (query: string) => number[]
   const comparing = picks.length > 1 && read.length === picks.length
   return read.map(({ query, read: own }) => {
     const elsewhere = new Set(read.filter((other) => other.query !== query).flatMap((other) => other.read.tickets.map((ticket) => ticket.id)))
-    const finished = own.tickets.filter((ticket) => ticket.finishedAt !== undefined)
+    const { window } = paceOf({ ...calendar, reads: { candidate: own } })
+    const finished = finishedInWindow(own, window, calendar)
     return {
       query,
-      strip: strip(query),
+      strip: window?.window.counts ?? [],
       finished: finished.length,
-      ...(comparing && { onlyHere: finished.filter((ticket) => !elsewhere.has(ticket.id)).length }),
+      ...(comparing && { onlyHere: finished.filter((id) => !elsewhere.has(id)).length }),
     }
   })
 }

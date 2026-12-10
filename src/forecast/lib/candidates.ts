@@ -6,17 +6,7 @@ import type { Storage } from '../../storage/storage.js'
 import { periodName, type PeriodName } from './cadence.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
 import type { ChoiceList } from './choiceLists.js'
-import {
-  calendarDayIn,
-  milestoneOwnWindow,
-  paceOf,
-  periodStartOn,
-  savedPaceReads,
-  type DatedCounts,
-  type PaceClock,
-  type ReadClock,
-  type TrackerWindow,
-} from './pace.js'
+import { calendarDayIn, finishedInWindow, milestoneOwnWindow, paceOf, savedPaceReads, type DatedCounts, type PaceClock, type ReadClock } from './pace.js'
 import { completeRead, readQuery, ticketsRemaining, weeksRead } from './queryRead.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 import { trackerOf } from './trackers.js'
@@ -169,31 +159,21 @@ function candidateRead(
   const { window } = paceOf({ reads: { candidate: read }, ...laid, ...clock })
   const strip = window?.window ?? { counts: [], starts: [] }
   const median = strip.counts.length === 0 ? 0 : medianOf(strip.counts)
+  const inWindow = new Set(finishedInWindow(read, window, { ...laid, ...clock }))
   const dayOf = calendarDayIn(clock.timeZone)
-  const finished = read.tickets.flatMap(({ id, finishedAt }) => (finishedAt === undefined ? [] : [{ id, day: dayOf(finishedAt) }]))
-  const inWindow = finished.filter(
-    ({ day }) => window !== undefined && counted(window, periodStartOn(day, { startDate: laid.startDate ?? clock.today, cadence: laid.cadence })),
-  )
+  const finished = read.tickets.flatMap(({ finishedAt }) => (finishedAt === undefined ? [] : [dayOf(finishedAt)]))
   // ISO calendar dates order as strings do
-  const last = finished
-    .map(({ day }) => day)
-    .sort()
-    .at(-1)
+  const last = finished.sort().at(-1)
   return {
     strip,
     median,
     versus: paceVersusMilestoneOwn(median, ownCounts),
-    finished: inWindow.length,
+    finished: inWindow.size,
     weeks: weeksRead(read),
-    ...(picked && { adds: inWindow.filter((ticket) => !picked.has(ticket.id)).length }),
+    ...(picked && { adds: [...inWindow].filter((id) => !picked.has(id)).length }),
     ...(last !== undefined && { lastFinished: last }),
     open: ticketsRemaining(read),
   }
-}
-
-/** Whether the pace window counts the period starting on `start`: between its first and last, and not skipped. */
-function counted({ start, end, skipped }: TrackerWindow, period: string): boolean {
-  return start !== undefined && end !== undefined && period >= start && period <= end && !skipped.starts.includes(period)
 }
 
 /** The order groups are shown in. */

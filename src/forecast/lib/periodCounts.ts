@@ -2,7 +2,7 @@ import type { MilestoneInputs, PaceWindow } from '../../model/milestoneInputs.js
 import type { SavedRead } from '../../model/savedRead.js'
 import type { TeamQueries } from '../../storage/storage.js'
 import { addDays, daysBetween } from './calendarDate.js'
-import { completeRead, TRACKER_PERIODS } from './queryRead.js'
+import { completeRead } from './queryRead.js'
 
 // Pace's saved reads, and their finished tickets counted per period side by side, on the EM's calendar days.
 
@@ -218,11 +218,9 @@ export function sideBySide(
     return { ...periods, counted, ends }
   }
   const fromComparable = comparableRead && sidesFrom(comparableRead)
-  // a query matching nothing finished in the periods pace counts is flagged as not used, so pace falls back to the milestone's own
+  // comparable work that finished nothing in the periods read can't be the basis, so pace falls back to the milestone's own
   const usesComparable =
-    fromComparable !== undefined &&
-    comparableRead !== undefined &&
-    finishesInWindow(fromComparable.counted(comparableRead), fromComparable.ends, of.paceWindow.skippedPeriods)
+    fromComparable !== undefined && comparableRead !== undefined && fromComparable.counted(comparableRead).counts.some((count) => count > 0)
   const sides = (usesComparable ? fromComparable : undefined) ?? (milestoneRead && sidesFrom(milestoneRead))
   if (sides === undefined) return undefined
   const { first, periods, counted, ends } = sides
@@ -250,19 +248,6 @@ interface SidesLaid {
   periods: number
   counted: (read: SavedRead) => DatedCounts
   ends: ComparableWorkEnds | undefined
-}
-
-/**
- * Whether comparable work finished anything in the periods the tracker's window may count (`trackerWindow`): the
- * `TRACKER_PERIODS` most recent up to where it ends, and those skipped among them, which the window reaches back past.
- */
-function finishesInWindow({ counts, starts }: DatedCounts, ends: ComparableWorkEnds | undefined, skipped: readonly string[]): boolean {
-  let kept = 0
-  for (let period = ends ? starts.indexOf(ends.start) : counts.length - 1; period >= 0 && kept < TRACKER_PERIODS; period--) {
-    if (counts[period]! > 0) return true
-    if (!skipped.includes(starts[period]!)) kept++
-  }
-  return false
 }
 
 /**

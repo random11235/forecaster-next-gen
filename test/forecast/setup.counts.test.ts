@@ -252,6 +252,25 @@ describe('each pick’s open and finished counts, from its query’s one read (#
       },
     })
   })
+
+  test('for a pick the read’s choices name in other words, come from its own read at Check, not as none', async () => {
+    const RFH_AS_READ: Choice = { ...RFH, query: 'label:ready-for-human' }
+    await picked([
+      [CHECKOUT, [...matching(open(1, 'c'), CHECKOUT), ...matching(FINISHED, CHECKOUT)]],
+      [RFH, [...matching(open(2, 'b'), CHECKOUT, RFH_AS_READ), ...matching(open(1, 'r'), RFH_AS_READ)]],
+    ])
+    await change()
+    await atCheck()
+
+    expect(await summary()).toMatchObject({
+      milestone: {
+        picks: [
+          { name: 'Checkout v2', counts: { open: 3, finished: 2 } },
+          { name: 'ready-for-human', counts: { open: 3, finished: 0 } },
+        ],
+      },
+    })
+  })
 })
 
 describe('the summary’s flags', () => {

@@ -6,7 +6,8 @@ import { escapeHtml } from '../html.js'
 
 /**
  * The pace the step leads with: the pace in use as the headline, how far it is from the milestone's own beneath, and
- * the two paired per period as bars, those before the milestone started hatched. Nothing until there is a pace.
+ * the two paired per period as bars, those before the milestone started hatched; a cadence over the limit warned of
+ * beneath the headline. Nothing until there is a pace.
  */
 export function paceHtml(pace: ComparableWorkPace | undefined): string {
   if (pace?.said.inUse === undefined) return ''
@@ -17,13 +18,14 @@ export function paceHtml(pace: ComparableWorkPace | undefined): string {
       : comparing
         ? ''
         : '\n            <p class="delta">Add comparable work to measure pace from it.</p>'
+  const overLimit = pace.overLimit === undefined ? '' : `\n            <p class="note warn">⚠ ${escapeHtml(pace.overLimit)}</p>`
   const top = Math.max(1, ...pace.periods.flatMap((period) => [period.milestone ?? 0, period.comparableWork ?? 0]))
   const periods = pace.periods.map((period) => periodHtml(period, top)).join('\n')
   const own = pace.periods.some((period) => period.milestone !== undefined)
   const legend = `${comparing ? '<i class="comparable"></i> comparable work ' : ''}${own ? '<i class="own"></i> the milestone’s own' : ''}${pace.periods.some((period) => period.beforeStart) ? ' <i class="before"></i> before it started' : ''}`
   return `
           <div class="step-pace">
-            <p class="headline">${escapeHtml(pace.said.inUse)} <small>${escapeHtml(pace.said.from ?? '')}</small></p>${delta}
+            <p class="headline">${escapeHtml(pace.said.inUse)} <small>${escapeHtml(pace.said.from ?? '')}</small></p>${overLimit}${delta}
             <ol class="pairs" aria-label="Tickets finished each period, oldest first">
 ${periods}
             </ol>

@@ -50,12 +50,13 @@ describe('step 18: a data file from schema version 17, before previous reads', (
     const file = writeFile('v17.db', VERSION_17_SCHEMA, 17)
     const query = 'milestone:"Launch"'
     const storage = openSqliteStorage(file)
-    // reaching back the 8 weeks it was read with (#213)
+    // reaching back the 8 weeks it was read with (#213), and outdated (step 24)
     const saved = {
       tickets: [{ id: 'I_1', finishedAt: '2026-10-27T10:00:00Z' }, { id: 'I_2' }],
       incomplete: false,
       readAt: '2026-10-28T09:05:00Z',
       finishedSince: '2026-09-02T09:05:00.000Z',
+      outdated: true,
     }
     expect(storage.savedRead({ teamId: TEAM, query })).toEqual(saved)
     expect(storage.previousRead({ teamId: TEAM, query })).toBeUndefined()
@@ -87,6 +88,7 @@ describe('step 19: a data file from schema version 18, before reads reached back
       incomplete: false,
       readAt: '2026-10-21T09:00:00Z',
       finishedSince: '2026-08-26T09:00:00.000Z',
+      outdated: true,
     })
   })
 

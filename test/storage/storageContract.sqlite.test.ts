@@ -93,6 +93,19 @@ describe("SQLite storage's saved reads", () => {
     expect(again.savedRead({ teamId: 'another', query: OPEN_TICKETS })).toEqual(READ)
   })
 
+  test('keeps an outdated read outdated, and as the previous read once the next replaces it', () => {
+    const { storage, reopen } = sqliteFile()
+    storage.saveTeam(TEAM)
+    const outdated: SavedRead = { ...READ, outdated: true }
+    storage.saveRead({ teamId: 'team', query: OPEN_TICKETS }, outdated)
+    const reopened = reopen()
+    expect(reopened.savedRead({ teamId: 'team', query: OPEN_TICKETS })).toEqual(outdated)
+
+    reopened.saveRead({ teamId: 'team', query: OPEN_TICKETS }, READ)
+
+    expect(reopen().previousRead({ teamId: 'team', query: OPEN_TICKETS })).toEqual(outdated)
+  })
+
   // the faint previous value comes from the read the latest replaced (#214)
   test("keeps the read a query's latest replaced as its previous read, one back, apart from other queries'", () => {
     const { storage, reopen } = sqliteFile()

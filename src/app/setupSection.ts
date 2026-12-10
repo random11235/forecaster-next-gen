@@ -160,8 +160,8 @@ function ticketsRowHtml(tracker: string, { yours, reading, incomplete, source }:
 /** The names of pace's sources at Check, the tracker's aside. */
 const PACE_NAMES: Readonly<Record<Exclude<PaceMode, 'tracker'>, string>> = { range: 'Range', counts: 'Typed counts' }
 
-/** Check's pace row: the EM's range or typed counts, the tracker's counts with its line. */
-function paceRowHtml(tracker: string, { yours, period, reading, incomplete, noStartDate, source, choices }: PaceCheck): string {
+/** Check's pace row: the EM's range or typed counts, the tracker's counts with its line, and a cadence over the limit warned of beneath. */
+function paceRowHtml(tracker: string, { yours, period, reading, incomplete, overLimit, noStartDate, source, choices }: PaceCheck): string {
   const own = yours.source === 'counts' ? countsHtml(yours.counts) : yours.range === undefined ? '—' : `${yours.range.low}–${yours.range.high} a ${period}`
   const read = reading
     ? `${countsHtml(reading.counts)} <span class="muted">${escapeHtml(reading.line)}</span>`
@@ -170,11 +170,12 @@ function paceRowHtml(tracker: string, { yours, period, reading, incomplete, noSt
       : noStartDate
         ? `<span class="note">None yet: enter the milestone’s start date below.</span>`
         : '—'
+  const over = overLimit === undefined ? '' : `<br><span class="note warn">⚠ ${escapeHtml(overLimit)}</span>`
   const use = sourceFormHtml('pace', 'Pace the forecast uses', choices, source, (each) => (each === 'tracker' ? tracker : PACE_NAMES[each]))
   return `            <tr>
               <th scope="row">Pace</th>
               <td>${own}</td>
-              <td>${read}</td>
+              <td>${read}${over}</td>
               <td>${use}</td>
             </tr>`
 }

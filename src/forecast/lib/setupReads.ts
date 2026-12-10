@@ -2,7 +2,7 @@ import type { FailedRead, FailedReads, ReadFailures } from '../../model/readFail
 import type { SavedRead } from '../../model/savedRead.js'
 import type { SetupStorage } from '../../storage/storage.js'
 import { teamConnection, withTeamQueries } from './connection.js'
-import { readQuery, type QueryRead } from './queryRead.js'
+import { reachesFurther, readQuery, startReach, type QueryRead } from './queryRead.js'
 import { startDateReached, type StepReading } from './queryStep.js'
 import { rejectionOf } from './readSaid.js'
 import { chipsShow } from './stepQueryEdit.js'
@@ -17,21 +17,23 @@ export function readSince(pickRead: SavedRead | undefined, queryRead: SavedRead)
 }
 
 /**
- * Whether a query's read says which choices match each of its tickets (`Ticket.choices`), so each pick's tickets are
- * counted from it, with no read of their own (#518).
+ * Whether a query's read says which of its tickets a pick (by its query) matches (`Ticket.choices`), so the pick's
+ * tickets are counted from it, with no read of its own (#518): every ticket says which choices it matches, and one of
+ * them names the pick. A pick none names, as when the tracker words its query otherwise, is read on its own instead,
+ * rather than counted as matching nothing.
  */
-export function attributed(read: SavedRead): boolean {
-  return read.tickets.every(({ choices }) => choices !== undefined)
+export function attributed(read: SavedRead, pick: string): boolean {
+  return read.tickets.every(({ choices }) => choices !== undefined) && read.tickets.some(({ choices }) => choices?.includes(pick))
 }
 
 /**
  * At Check, reads, as at `readAt`, each pick of the milestone query and of comparable work's that has no read since
- * its query's, so the summary can give each pick its counts, where its query's read doesn't say which pick matched
- * each ticket (`attributed`: a Jira read, or one saved before reads said). A query of several picks then needs one read
- * per pick; a lone pick's read is its query's, and comparable work's picks are read when picked, so neither is read
- * again. A query written by hand has no picks to read; a read that fails leaves that pick without its counts, and why
- * is kept, for the summary. Setup is open at Check, so the queries are the draft's, and the reads, and why one failed,
- * are held in it until "Use these".
+ * its query's, so the summary can give each pick its counts, where its query's read doesn't say which tickets the pick
+ * matched (`attributed`: a Jira read, one saved before reads said, or one naming the pick on none of its tickets). A
+ * query of several picks then needs one read per pick; a lone pick's read is its query's, and comparable work's picks
+ * are read when picked, so neither is read again. A query written by hand has no picks to read; a read that fails
+ * leaves that pick without its counts, and why is kept, for the summary. Setup is open at Check, so the queries are
+ * the draft's, and the reads, and why one failed, are held in it until "Use these".
  */
 export async function readPicks(reading: StepReading, teamId: string, readAt: string): Promise<void> {
   if (!reading.setup.setupState(teamId).open) return
@@ -43,9 +45,9 @@ export async function readPicks(reading: StepReading, teamId: string, readAt: st
   for (const saved of [milestoneQueries.milestoneQuery(teamId), milestoneQueries.comparableWorkQuery(teamId)]) {
     if (!hasQuery(saved) || !chipsShow(trackerOf(connection), saved)) continue
     const queryRead = reads.savedRead({ teamId, query: saved.query })
-    if (!queryRead || attributed(queryRead)) continue
+    if (!queryRead) continue
     for (const { query } of saved.picks) {
-      if (readSince(reads.savedRead({ teamId, query }), queryRead)) continue
+      if (attributed(queryRead, query) || readSince(reads.savedRead({ teamId, query }), queryRead)) continue
       const read = await readQuery(connector, reads, { teamId, query, readAt })
       const failed = read.ok ? undefined : failedAt(read, readAt)
       setup.saveDraftPickFailures(teamId, changed(setup.setupDraft(teamId)?.pickFailures, { [query]: failed }))
@@ -68,14 +70,21 @@ function changed(failures: FailedReads | undefined, change: Record<string, Faile
 const failuresOrNone = <K extends string>(key: K, failures: FailedReads | undefined): Partial<Record<K, FailedReads>> =>
   (failures ? { [key]: failures } : {}) as Partial<Record<K, FailedReads>>
 
-/** Keeps why the team's reads failed, with the whole's (`whole`, kept as it was when not given) and each query's as `queries` changes them. */
-function keepFailed(setup: SetupStorage, teamId: string, change: { whole?: FailedRead | undefined; queries: Record<string, FailedRead | undefined> }): void {
+/**
+ * Keeps why the team's reads failed, with the whole's (`whole`, kept as it was when not given), each query's as
+ * `queries` changes them, and each pick's as `picks` does.
+ */
+function keepFailed(
+  setup: SetupStorage,
+  teamId: string,
+  change: { whole?: FailedRead | undefined; queries: Record<string, FailedRead | undefined>; picks?: Record<string, FailedRead | undefined> },
+): void {
   const { whole, queries, picks }: ReadFailures = setup.readFailures(teamId) ?? {}
   const wholeNow = 'whole' in change ? change.whole : whole
   setup.saveReadFailures(teamId, {
     ...(wholeNow && { whole: wholeNow }),
     ...failuresOrNone('queries', changed(queries, change.queries)),
-    ...failuresOrNone('picks', picks),
+    ...failuresOrNone('picks', changed(picks, change.picks ?? {})),
   })
 }
 
@@ -90,7 +99,8 @@ export type ReadAgainSubmitted = { kind: 'read' | 'unchanged' | 'failed' }
  * over the fixed reach (`readQuery`), and with a costing, the milestone query's from its start date too; each read
  * keeps its query's tickets current, dropping those it no longer matches and adding new ones. Values following the
  * tracker take each new read, typed ones stay as typed. Each of several picks is read at Check alone (`readPicks`), so
- * its count is from then, its read now older than its query's. Read only once setup is closed done, never while its
+ * its count is from then, its read now older than its query's; but one whose own read is outdated (#524) is read again
+ * here too, why one fails kept as its pick's. Read only once setup is closed done, never while its
  * steps are open, as the summary is shown only then. A read that fails saves nothing, so its saved read stays in use,
  * and why is kept, so the summary says it until a read is saved after it: for the tracker unreachable or
  * rate-limited, or the token or repo refused (offering Change), once, for both; for a query the tracker now rejects
@@ -110,9 +120,15 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
     const query = stepQuery.saved(milestoneQueries, teamId)?.query
     return query ? [{ query, startDate: stepQuery === MILESTONE_QUERY ? startDate : undefined }] : []
   })
-  const made = await Promise.all(
-    queries.map(async ({ query, startDate }) => ({ query, read: await readQuery(connector, reads, { teamId, query, readAt, startDate }) })),
-  )
+  // each of several picks whose own read is outdated (#524) too, so none stays in use as it was
+  const picks = [MILESTONE_QUERY, COMPARABLE_WORK].flatMap((stepQuery) => {
+    const saved = stepQuery.saved(milestoneQueries, teamId)
+    return (saved?.picks ?? []).filter(({ query }) => query !== saved?.query && reads.savedRead({ teamId, query })?.outdated).map(({ query }) => query)
+  })
+  const [made, picksMade] = await Promise.all([
+    Promise.all(queries.map(async ({ query, startDate }) => ({ query, read: await readQuery(connector, reads, { teamId, query, readAt, startDate }) }))),
+    Promise.all(picks.map(async (query) => ({ query, read: await readQuery(connector, reads, { teamId, query, readAt }) }))),
+  ])
   // a read made forgets why the last one failed; a query rejected is flagged as that query's, any other failure the whole's
   const flagged: Record<string, FailedRead | undefined> = {}
   let whole: FailedRead | undefined
@@ -122,6 +138,21 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
     flagged[query] = rejected ? failed : undefined
     if (!rejected) whole ??= failed
   }
-  keepFailed(reading.setup, teamId, { whole, queries: flagged })
+  const pickFailures = Object.fromEntries(picksMade.map(({ query, read }) => [query, read.ok ? undefined : failedAt(read, readAt)]))
+  keepFailed(reading.setup, teamId, { whole, queries: flagged, picks: pickFailures })
   return whole || Object.values(flagged).some((failed) => failed !== undefined) ? { kind: 'failed' } : { kind: 'read' }
+}
+
+/**
+ * After the milestone is saved, with a costing: where its start date moved before what the milestone query's saved
+ * read reaches, its queries read again (`submitReadAgain`), so spent so far counts from the new start date; a read that
+ * fails is said on the summary, as a read by hand's, with Read again to try again. Otherwise nothing is read.
+ */
+export async function readToStartDate(reading: StepReading, teamId: string, readAt: string): Promise<ReadAgainSubmitted> {
+  const startDate = startDateReached(reading, teamId)
+  const { milestoneQueries, reads } = withTeamQueries(reading, 'saved')
+  const query = milestoneQueries.milestoneQuery(teamId)?.query
+  const read = query === undefined ? undefined : reads.savedRead({ teamId, query })
+  if (startDate === undefined || read === undefined || !reachesFurther(startReach(startDate), read.finishedSince)) return { kind: 'unchanged' }
+  return submitReadAgain(reading, teamId, readAt)
 }

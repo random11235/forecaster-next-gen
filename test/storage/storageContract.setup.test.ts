@@ -45,7 +45,11 @@ describe("SQLite storage's setup", () => {
       comparableWorkQuery: { picks: [], query: 'label:"beta"' },
       reads: [
         { query: 'milestone:"Launch"', read },
-        { query: 'label:"beta"', read: { tickets: [], incomplete: false, readAt: '2026-11-12T09:01:00Z', finishedSince: '2026-09-17T09:01:00Z' } },
+        // made by a release before #524 (migration step 24)
+        {
+          query: 'label:"beta"',
+          read: { tickets: [], incomplete: false, readAt: '2026-11-12T09:01:00Z', finishedSince: '2026-09-17T09:01:00Z', outdated: true as const },
+        },
       ],
       sources: { ticketsRemaining: 'tracker' as const, pace: 'range' as const },
       pickFailures: {

@@ -16,7 +16,7 @@ export function readLine(read: SavedRead, { kind }: StepQuery): string {
 /**
  * A read's flag: incomplete, asking to narrow the query; or, for the milestone query, whose open tickets count, matching nothing.
  * None for a read with all its tickets. Whether comparable work's is used is its pace's to flag (`comparableWorkPace`),
- * over the periods pace counts.
+ * over the periods read.
  */
 export function readFlag(read: SavedRead, trackerName: string, { picksOut, kind }: StepQuery): { flag: string } | undefined {
   if (read.incomplete) {

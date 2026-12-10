@@ -4,8 +4,10 @@ import { inUseOf, notesOf, type ChosenPace, type PaceInUse, type PaceNote, type 
 import { readingOf, type PaceReading } from './paceReading.js'
 import { trackerWindow, type TrackerWindow } from './trackerWindow.js'
 import {
+  calendarDayIn,
   endsOf,
   finishedPerPeriod,
+  periodStartOn,
   latestIncomplete,
   sideBySide,
   wholePeriods,
@@ -28,6 +30,7 @@ export {
   type DatedCounts,
   type PaceClock,
   type PaceFrom,
+  type ReadCalendar,
   type ReadClock,
   type SavedPaceReads,
 } from './periodCounts.js'
@@ -131,6 +134,26 @@ function candidatePace(candidate: SavedRead, of: ReadCalendar): Pick<Pace, 'coun
   const periods = { ...laid, ...wholePeriods([candidate], laid) }
   const counts = finishedPerPeriod(candidate, periods)
   return { counts, window: trackerWindow(counts, { comparableWorkEnds: endsOf(candidate, periods) }, of.paceWindow.skippedPeriods) }
+}
+
+/**
+ * The ids of a read's finished tickets that its pace `window` counts: in a period between its first and last, not
+ * skipped, each on its calendar day in the EM's time zone, laid from today before the milestone has a start date.
+ */
+export function finishedInWindow(
+  read: SavedRead,
+  window: TrackerWindow | undefined,
+  of: Pick<ReadCalendar, 'startDate' | 'cadence' | 'today' | 'timeZone'>,
+): string[] {
+  if (window?.start === undefined || window.end === undefined) return []
+  const { start, end, skipped } = window
+  const dayOf = calendarDayIn(of.timeZone)
+  const laid = { startDate: of.startDate ?? of.today, cadence: of.cadence }
+  return read.tickets.flatMap(({ id, finishedAt }) => {
+    if (finishedAt === undefined) return []
+    const period = periodStartOn(dayOf(finishedAt), laid)
+    return period >= start && period <= end && !skipped.starts.includes(period) ? [id] : []
+  })
 }
 
 const NO_PACE: Pace = {

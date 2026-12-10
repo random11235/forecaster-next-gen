@@ -20,4 +20,9 @@ export interface SavedRead {
   readAt: string
   /** The UTC instant it counts finished tickets from: how far back it reaches, which differs with cadence and skips (#213). */
   finishedSince: string
+  /**
+   * Made by a release before #524, so holding tickets closed as not planned as finished, reaching only as far back as
+   * its cadence needed, and saying no choices: kept in use until the next read replaces it, which is never outdated.
+   */
+  outdated?: true
 }

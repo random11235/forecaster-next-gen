@@ -375,3 +375,9 @@ CREATE TABLE usage_record_reads (
 );
 ALTER TABLE forecast_logs ADD COLUMN cost_log TEXT;
 `
+
+/** An open setup draft at schema version 23, with its milestone query's read, as Check left it before #524. */
+export const VERSION_23_SETUP_DRAFT = `
+INSERT INTO setup_drafts (team_id, milestone_query, milestone_picks) VALUES ('${TEAM}', 'milestone:"Beta"', '[]');
+INSERT INTO setup_draft_reads VALUES ('${TEAM}', 'milestone:"Beta"', 0, '2026-10-28T09:05:00Z', '2026-09-02T09:05:00.000Z');
+`

@@ -10,6 +10,7 @@ import { readPicks } from './setupReads.js'
 import { summaryOf, type SetupSummary } from './setupSummary.js'
 import { SETUP_STEPS, setupStepOf, type SetupStep } from './setupSteps.js'
 import { hasQuery } from './stepQuery.js'
+import { cadenceOverLimit } from './paceInUse.js'
 import { measure, paceReadingView, trackerPace, type PaceReadingView } from './trackerReads.js'
 
 export type { SetupStep } from './setupSteps.js'
@@ -93,6 +94,8 @@ export interface PaceCheck {
   reading?: PaceReadingView
   /** No reading, as a read pace would come from is incomplete. */
   incomplete: boolean
+  /** A cadence saved over the limit, as the Inputs screen says it beside pace (`cadenceOverLimit`); none within it. */
+  overLimit?: string
   /** No reading, as the milestone has no start date yet to count pace's periods from: none entered, on a first setup. */
   noStartDate: boolean
   /** A new milestone's, the range, with no milestone entered yet. */
@@ -199,6 +202,7 @@ function checkOf(settingUp: SetupContext, teamId: string): SetupCheck | undefine
   const { reading: pace, incomplete } = trackerPace(inputs, settingUp.today, measured)
   const paceSource = chosen?.pace ?? inputs.paceMode
   const own = paceSource === 'tracker' ? inputs.paceMode : paceSource
+  const overLimit = cadenceOverLimit(inputs.cadenceDays)
   return {
     tracker: measured.tracker,
     ticketsRemaining: {
@@ -212,6 +216,7 @@ function checkOf(settingUp: SetupContext, teamId: string): SetupCheck | undefine
       period: periodName(inputs.cadenceDays),
       ...(pace && { reading: paceReadingView(pace) }),
       incomplete,
+      ...(overLimit && { overLimit }),
       noStartDate: !pace && !incomplete && inputs.startDate === undefined,
       source: paceSource,
       choices: paceChoices(inputs),

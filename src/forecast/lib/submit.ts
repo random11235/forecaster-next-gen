@@ -7,7 +7,7 @@ import type { MilestoneForecastView } from './milestoneForecastView.js'
 import { followRenamedMilestone } from './milestoneRenamed.js'
 import { submitStepQuery, type StepQueryEdit } from './queryStep.js'
 import { submitSetup, type SetupEdit } from './setup.js'
-import { submitReadAgain } from './setupReads.js'
+import { readToStartDate, submitReadAgain } from './setupReads.js'
 import type { SetupStep } from './setupSteps.js'
 import { submitSkip, type SkipEdit } from './skippedPeriods.js'
 import { connected, type TeamCall } from './teamCall.js'
@@ -103,7 +103,7 @@ export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' 
       return { kind: saved ? 'saved' : 'refusedThere', next: inputsAt(next) }
     }
     case 'readAgain':
-      if ((await submitReadAgain(connected(team), teamId, at.readAt)).kind === 'read') await recordsReadWithMilestone(team)
+      await readWithRecords(team, submitReadAgain)
       return { kind: 'saved', next: { kind: 'screen', screen: 'inputs' } }
     case 'stepQuery': {
       const submitted = await submitStepQuery(connected(team), teamId, edit.edit, at.readAt, STEP_QUERIES[edit.step])
@@ -117,9 +117,18 @@ export async function submit(team: TeamCall, edit: Exclude<Edit, { form: 'cost' 
 }
 
 /**
- * An Inputs, Capacity or pace pattern form: its milestone renamed followed once saved; saved in place, the Inputs
- * screen to show; refused on the Inputs screen, that screen whole, the form as typed. A cadence saved reads nothing:
- * every read already reaches as far back as any cadence needs (#516).
+ * The milestone's queries read by `read` (Read again, or to a start date moved before the read), and once one is
+ * read, the costing's usage records with it (`recordsReadWithMilestone`).
+ */
+async function readWithRecords(team: TeamCall, read: typeof submitReadAgain): Promise<void> {
+  if ((await read(connected(team), team.teamId, team.at.readAt)).kind === 'read') await recordsReadWithMilestone(team)
+}
+
+/**
+ * An Inputs, Capacity or pace pattern form: its milestone renamed followed once saved, and with a costing, read again
+ * from a start date moved before its read (`readToStartDate`); saved in place, the Inputs screen to show; refused on
+ * the Inputs screen, that screen whole, the form as typed. A cadence saved reads nothing: every read already reaches as
+ * far back as any cadence needs (#516).
  */
 async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: SubmitOpening): Promise<Outcome> {
   const { storage, teamId } = team
@@ -132,6 +141,7 @@ async function inputsFormSubmitted(team: TeamCall, edit: InputsEdit, opening: Su
     return refused(team, opening, { inputs: submitted.view, unlisted: inPlace })
   }
   const followed = await renameFollowed(team, { from: named, to: milestoneName() })
+  if (edit.kind === 'setMilestone' && team.reading) await readWithRecords(team, readToStartDate)
   const said = followed && { followed }
   const cleared = submitted.countsCleared && { countsCleared: submitted.countsCleared }
   if (inPlace) return { kind: 'savedInPlace', view: await inputsScreen(team, { ...opening, ...cleared }, { unlisted: true }), ...said }

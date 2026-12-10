@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { checkStepHtml, setupSkippedHtml, setupStepHtml, setupSummaryHtml } from '../../../src/app/setupSection.js'
 import type { PaceCheck, SetupCheck, SetupSteps, SetupSummary } from '../../../src/forecast/index.js'
-import { allByRole, byRole, hasRole, postsTo, radios, render, text } from '../dom.js'
+import { allByRole, byRole, hasRole, one, postsTo, radios, render, text } from '../dom.js'
 
 // Setup on the Inputs screen (#236), rendered from views built by hand: its steps' list and navigation, Check's rows
 // with each source, its summary once done with its flags, and connecting skipped. Which step is shown, what Check
@@ -144,6 +144,14 @@ describe('the Check step', () => {
       'Tickets remaining 30 42 GitHub gave only part of what the query matches GitHub Typed Choose',
       'Pace 2–4 a week None: GitHub gave only part of what the query matches GitHub Range Choose',
     ])
+  })
+
+  test('a cadence over the limit: warned of beneath the tracker’s pace', () => {
+    const over = 'The cadence is 21 days, over the 14-day limit: pace reads only 26 weeks, too few for its 8 sprints. Enter a cadence of at most 14 days.'
+    const row = allByRole(render(checkStepHtml({ ...check, pace: { ...pace, overLimit: over } })), 'row')[2]!
+
+    expect(text(row)).toContain(`⚠ ${over}`)
+    expect(text(one(row, '.note.warn'))).toBe(`⚠ ${over}`)
   })
 
   test('no start date yet: asks for it', () => {
