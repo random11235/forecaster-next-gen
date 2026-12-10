@@ -15,6 +15,7 @@ import {
 } from './pace.js'
 import { completeRead } from './queryRead.js'
 import { COMPARABLE_WORK } from './stepQuery.js'
+import { cadenceOverLimit } from './paceInUse.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 
 /** The pace in use: where it comes from, and its median and range a period. */
@@ -76,6 +77,8 @@ export interface ComparableWorkPace {
    * read. None when it is used, or has no complete read.
    */
   flag?: string
+  /** A cadence saved over the limit, as the Inputs screen says it beside pace (`cadenceOverLimit`); none within it. */
+  overLimit?: string
   /** Comparable work's picks, in the order picked, each that has a complete read of its own. */
   picks: PickPace[]
   said: {
@@ -105,6 +108,7 @@ export function comparableWorkPace(
   const { window, sideBySide: reads } = paceOf({ ...calendar, reads: { saved } })
   if (!window || !reads) return undefined
   const period = periodName(inputs.cadenceDays)
+  const overLimit = cadenceOverLimit(inputs.cadenceDays)
   // the pace window, as the Inputs screen and the forecast take it
   const { counts } = window.window
   const inUse: PaceInUse | undefined =
@@ -128,6 +132,7 @@ export function comparableWorkPace(
     ...(inUse && { inUse }),
     ...(comparison && { comparison }),
     ...(comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(periods.length, period) }),
+    ...(overLimit && { overLimit }),
     periods: periods.slice(-PAIRED_PERIODS),
     picks: picksPace(saved, calendar),
     said: {

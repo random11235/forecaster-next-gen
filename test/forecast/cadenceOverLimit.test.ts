@@ -14,6 +14,13 @@ const OVER = 'The cadence is 21 days, over the 14-day limit: pace reads only 26 
 let team: ForecastingForTest
 const edit = (edit: InputsEdit) => team.submit({ form: 'inputs', edit })
 
+/** The pace the Comparable work step leads with, setup reopened to show it. */
+async function stepPace() {
+  await team.submit({ form: 'setup', edit: { kind: 'change' } })
+  const { step } = await team.inputsScreen({ step: 'comparableWork' })
+  return step?.kind === 'comparableWorkStep' ? step.pace : undefined
+}
+
 beforeEach(async () => {
   team = await forecastingForTest({ fixture: checkoutFixture([{ id: 'o1' }, ...finishedInWeeks(WEEKS, [1, 2, 1, 3, 1, 2, 1, 2])]) })
   await team.submit({ form: 'connection', edit: CONNECTIONS.github })
@@ -32,6 +39,10 @@ describe('a saved cadence over 14 days, with pace from the tracker', () => {
     expect(milestone.notes).toContainEqual({ input: 'pace', message: OVER })
   })
 
+  test('the Comparable work step says it too, beside the pace it leads with', async () => {
+    expect((await stepPace())?.overLimit).toBe(OVER)
+  })
+
   test('the forecast stops, saying so', async () => {
     expect(await team.milestoneForecastView()).toMatchObject({ kind: 'problems', problems: [{ input: 'pace', message: OVER }] })
   })
@@ -40,6 +51,9 @@ describe('a saved cadence over 14 days, with pace from the tracker', () => {
     await edit({ kind: 'setCadence', cadenceDays: '14' })
 
     expect((await team.inputsScreen()).inputs.milestone.notes).not.toContainEqual(expect.objectContaining({ message: OVER }))
+    const pace = await stepPace()
+    expect(pace?.inUse).toBeDefined()
+    expect(pace).not.toHaveProperty('overLimit')
   })
 })
 

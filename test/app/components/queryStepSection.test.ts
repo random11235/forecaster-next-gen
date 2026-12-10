@@ -214,6 +214,14 @@ describe('the Comparable work step', () => {
     expect(text(page)).toContain('0 finished in the last 8 weeks ⚠ Comparable work finished nothing, so it isn’t used.')
   })
 
+  test('a cadence over the limit: said beneath the headline, as a warning', () => {
+    const over = 'The cadence is 21 days, over the 14-day limit: pace reads only 26 weeks, too few for its 8 sprints. Enter a cadence of at most 14 days.'
+    const page = comparable({ picks: [payments], query: payments.query, pace: { ...pace, overLimit: over } })
+
+    expect(text(one(page, '.step-pace .warn'))).toBe(`⚠ ${over}`)
+    expect(text(page)).toMatch(/^5 a week pace, from comparable work ⚠ The cadence is 21 days/)
+  })
+
   test('no pace to lead with: nothing in its place', () => {
     expect(all(comparable({ pace: { periods: [], picks: [], said: {} } }), '.step-pace')).toEqual([])
   })

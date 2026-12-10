@@ -99,6 +99,15 @@ export function notesOf(
 }
 
 /**
+ * A cadence saved before the cap (#516) over it, as said wherever pace from the tracker is shown: the fixed reach
+ * can't hold its periods. None at most `MAX_CADENCE_DAYS`.
+ */
+export function cadenceOverLimit(cadence: number): string | undefined {
+  if (cadence <= MAX_CADENCE_DAYS) return undefined
+  return `The cadence is ${cadence} days, over the ${MAX_CADENCE_DAYS}-day limit: pace reads only ${counted(REACH_DAYS / 7, 'week')}, too few for its ${counted(TRACKER_PERIODS, periodName(cadence))}. Enter a cadence of at most ${MAX_CADENCE_DAYS} days.`
+}
+
+/**
  * Following the tracker, what stops a forecast from the counts in its window, and the warnings, as with typed counts:
  * a cadence saved over the limit, none read yet, or none from an incomplete read, nothing finished in the periods read, fewer than `forForecast`, or
  * fewer than `reliable`.
@@ -113,11 +122,8 @@ function trackerPaceNotes(
   const instead = 'Type counts, or switch pace to the range.'
   const problem = (message: string) => ({ problems: [{ input: 'pace' as const, message }], warnings: [] })
   // saved before the cap (#516): kept, but the fixed reach can't hold its window
-  if (cadence > MAX_CADENCE_DAYS) {
-    return problem(
-      `The cadence is ${cadence} days, over the ${MAX_CADENCE_DAYS}-day limit: pace reads only ${counted(REACH_DAYS / 7, 'week')}, too few for its ${counted(TRACKER_PERIODS, period)}. Enter a cadence of at most ${MAX_CADENCE_DAYS} days.`,
-    )
-  }
+  const overLimit = cadenceOverLimit(cadence)
+  if (overLimit) return problem(overLimit)
   if (!reading && incomplete) {
     return problem(
       `${tracker} gave only part of the finished tickets its queries match, so its pace isn’t known. Narrow the query, or ${instead.toLowerCase()}`,
