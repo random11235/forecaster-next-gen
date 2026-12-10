@@ -1,5 +1,6 @@
 import type { Ambiguity } from '../../model/ambiguity.js'
 import { editCapacity, isCapacityEdit, type CapacityEdit, type CapacityForm, type CapacityView } from './capacity.js'
+import { countsClearedBy, countsClearedNotice, type CountsCleared } from './countsCleared.js'
 import type { EditResult } from './editResult.js'
 import { editPaceAction, isPaceActionEdit, type PaceActionEdit } from './pacePattern.js'
 import { milestoneForecastView, type CapacityShown, type MilestoneForecastView } from './milestoneForecastView.js'
@@ -42,6 +43,8 @@ export interface InputsView {
   forms: TypedForms
   /** Why the form just submitted was refused; none until one is. */
   refusal?: FormRefusal
+  /** Beside the cadence, the notice that a new cadence cleared the typed counts, and why; none unless one just did. */
+  countsCleared?: string
 }
 
 /** A screen a form goes to: the Inputs screen, or the Milestone forecast screen. */
@@ -53,17 +56,23 @@ export type NextScreen = 'inputs' | 'forecast'
  */
 export type RefusedScreen = { screen: 'inputs'; view: InputsView & { refusal: FormRefusal } } | { screen: 'forecast'; view: MilestoneForecastView }
 
-/** A submitted form saved, and the screen to go to next; or refused, naming the screen to show again. */
-export type Submitted = { saved: true; next: NextScreen } | ({ saved: false } & RefusedScreen)
+/**
+ * A submitted form saved, and the screen to go to next, with the typed counts a new cadence cleared, if it did; or
+ * refused, naming the screen to show again.
+ */
+export type Submitted = { saved: true; next: NextScreen; countsCleared?: CountsCleared } | ({ saved: false } & RefusedScreen)
 
 /**
  * Seam B: the Inputs screen for the team, its notes judged against `settings`, on `today`, the start date's default.
- * With the team's `tracker` reads (the local server build), the values it measures can follow it.
+ * With the team's `tracker` reads (the local server build), the values it measures can follow it. With the typed
+ * counts a new cadence just cleared (`cleared`), it says so while they still are.
  */
-export function inputsView({ storage, teamId, settings, at, tracker }: TeamContext): InputsView {
-  const milestone = milestoneInputsView(storage, teamId, settings, at.today, measureSaved(tracker, teamId))
+export function inputsView({ storage, teamId, settings, at, tracker }: TeamContext, cleared?: CountsCleared): InputsView {
+  const measured = measureSaved(tracker, teamId)
+  const milestone = milestoneInputsView(storage, teamId, settings, at.today, measured)
   const growth = growthView(storage, teamId)
-  return { milestone, growth, forms: savedForms(milestone, growth) }
+  const countsCleared = countsClearedNotice(cleared, storage.milestoneInputs(teamId), measured?.tracker)
+  return { milestone, growth, forms: savedForms(milestone, growth), ...(countsCleared && { countsCleared }) }
 }
 
 /**
@@ -77,9 +86,13 @@ export async function submitInputs(team: TeamContext, edit: InputsEdit, shown: C
   if (isPaceActionEdit(edit)) return submitPaceAction(team, edit, shown)
   const { storage, teamId, at, tracker } = team
   const { form, next, typed } = submission(edit)
+  const before = storage.milestoneInputs(teamId)
   const result: EditResult =
     edit.kind === 'setAmbiguityRanges' ? editGrowth(storage, teamId, edit) : editMilestoneInputs(storage, teamId, edit, at.today, measureSaved(tracker, teamId))
-  if (result.ok) return { saved: true, next }
+  if (result.ok) {
+    const countsCleared = countsClearedBy(before, storage.milestoneInputs(teamId))
+    return { saved: true, next, ...(countsCleared && { countsCleared }) }
+  }
   const screen = inputsView(team)
   const view = { ...screen, forms: { ...screen.forms, ...typed(screen.forms) }, refusal: { form, error: result.error } }
   return { saved: false, screen: 'inputs', view }

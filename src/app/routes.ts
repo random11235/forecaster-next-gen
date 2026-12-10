@@ -1,5 +1,5 @@
 import { choiceKindOf } from '../model/choice.js'
-import type { Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
+import type { CountsCleared, Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
 import { CONNECT_FORMS } from './connectSection.js'
 import {
   AGENT_SETUP_FORMS,
@@ -78,7 +78,27 @@ function openingOf(searchParams: URLSearchParams): InputsOpening {
     find: Object.fromEntries(find),
     // the Capacity section's open state travels in the URL, and its forms carry it
     capacityOpen: searchParams.get(CAPACITY_OPEN.name) === CAPACITY_OPEN.value,
+    ...countsClearedOf(searchParams),
   }
+}
+
+/** The typed counts a new cadence cleared, as the URL the save went to names them: how many, and the cadence they were typed at. */
+const COUNTS_CLEARED = { counts: 'cleared', typedAtDays: 'typedAt' } as const
+
+function countsClearedOf(searchParams: URLSearchParams): Pick<InputsOpening, 'countsCleared'> {
+  const counts = wholeAbove0(searchParams.get(COUNTS_CLEARED.counts))
+  const typedAtDays = wholeAbove0(searchParams.get(COUNTS_CLEARED.typedAtDays))
+  return counts && typedAtDays ? { countsCleared: { counts, typedAtDays } } : {}
+}
+
+/** A URL's value as a whole number, 1 or more; none for anything else. */
+function wholeAbove0(value: string | null): number | undefined {
+  return value !== null && /^[1-9]\d{0,5}$/.test(value) ? Number(value) : undefined
+}
+
+/** The Inputs screen, saying the typed counts a new cadence cleared, at its cadence. */
+function countsClearedPath({ counts, typedAtDays }: CountsCleared): string {
+  return `${SCREEN_PATHS.inputs}?${new URLSearchParams({ [COUNTS_CLEARED.counts]: String(counts), [COUNTS_CLEARED.typedAtDays]: String(typedAtDays) })}#cadence`
 }
 
 /**
@@ -166,6 +186,7 @@ async function searchedChoices(forecasting: Forecasting, searchParams: URLSearch
 function placePath(place: Place, capacityOpen: boolean): string {
   switch (place.kind) {
     case 'screen':
+      if (place.countsCleared) return countsClearedPath(place.countsCleared)
       return place.screen === 'forecast' && capacityOpen ? CAPACITY_OPEN_PATH : SCREEN_PATHS[place.screen]
     case 'step':
       return SETUP_STEP_PATHS[place.step]

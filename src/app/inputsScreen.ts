@@ -91,7 +91,7 @@ export function renderInputsScreen(view: InputsScreen, keep: KeepOpening, sideba
   const sections = [
     ...setupStepSection(view, picker),
     milestoneSection(screen, error),
-    cadenceSection(forms.cadence, error('cadence')),
+    cadenceSection(forms.cadence, error('cadence'), screen.countsCleared),
     paceSection(screen, error, milestone.period),
     ambiguitySection(milestone.ambiguity, screen.growth, error('ambiguity')),
     growthSection(forms.growth, screen.growth.names, error('growth')),
@@ -152,7 +152,9 @@ function setupStepSection({ setup, connection }: Pick<InputsScreen, 'setup' | 'c
   }
 }
 
-function cadenceSection(form: TypedForms['cadence'], error: string | undefined): Section {
+/** The Cadence section: its length in days, and the notice that a new one cleared the typed counts, when it just did. */
+function cadenceSection(form: TypedForms['cadence'], error: string | undefined, countsCleared: string | undefined): Section {
+  const cleared = countsCleared ? `\n          <p class="note" role="status">${escapeHtml(countsCleared)}</p>` : ''
   return inputSection(
     'Cadence',
     'Cadence',
@@ -163,7 +165,7 @@ function cadenceSection(form: TypedForms['cadence'], error: string | undefined):
             <span class="unit">days</span>
           </div>
           <div class="actions"><button type="submit">Save cadence</button></div>
-        </form>`,
+        </form>${cleared}`,
   )
 }
 
