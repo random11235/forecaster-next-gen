@@ -16,7 +16,7 @@ Part of the test seams; see [`architecture-test-seams.md`](architecture-test-sea
 
 The migration tests are not a forecasting seam either: they write a data file as an earlier release left it, open it through `openSqliteStorage`, and check what reads back, through storage or through Seam B's views.
 
-A branch into main that changes the schema appends at most one step to `MIGRATIONS` in `src/storage/sqliteStorage.ts`, never editing a released one. Tickets on an integration branch extend that branch's one unreleased step rather than appending their own. The step's test, in a `test/storage/migrations.*.test.ts`:
+A branch into main that changes the schema appends at most one step to `MIGRATIONS` in `src/storage/lib/migrations.ts`, never editing a released one. Tickets on an integration branch extend that branch's one unreleased step rather than appending their own. The step's test, in a `test/storage/migrations.*.test.ts`:
 
 - names its step in a plain `describe('step N: …')` at the top level of its file, at column 0 (`test/storage/migrationStep.ts` holds the label);
 - arranges through the harness (`migrationsHarness.ts`), writing a data file at version N - 1 (step 1's, from before schema versions, at 0);

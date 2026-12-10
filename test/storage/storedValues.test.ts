@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { MAIN_REF, MAIN_REF_HINT, mergeBase } from '../../scripts/mergeBase.ts'
+import { FORMER_MIGRATIONS_FILE } from '../../scripts/migrationSteps.ts'
 import { migrationsSource } from '../migrationsSource.js'
 import { STORED_UNIONS } from './storedUnions.js'
 import { FILES, storedValueProblems, type Branch, type Column, type Head, type StoredUnion } from './storedValues.js'
@@ -19,9 +20,12 @@ function required(read: (path: string) => string | undefined, path: string): str
   return text
 }
 
-/** The branch as `read` gives each of its files, undefined for one it doesn't have: only the snapshot may be missing. */
+/**
+ * The branch as `read` gives each of its files, undefined for one it doesn't have: only the snapshot may be missing. A
+ * branch from before the steps moved holds them in FORMER_MIGRATIONS_FILE.
+ */
 function branchOf(read: (path: string) => string | undefined): Branch {
-  return { snapshot: read(FILES.snapshot), migrations: required(read, FILES.migrations) }
+  return { snapshot: read(FILES.snapshot), migrations: read(FILES.migrations) ?? required(read, FORMER_MIGRATIONS_FILE) }
 }
 
 /** The branch at its merge-base with released main (MAIN_REF), as the migration check diffs from: only released values can be in saved data. */
@@ -72,7 +76,7 @@ describe('stored values', () => {
 
     expect(storedValueProblems(listed, before, released)).toEqual([])
     expect(storedValueProblems({ ...listed, SetupClosed: setupClosed('done') }, before, released)).toEqual([
-      "SetupClosed 'skipped' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/sqliteStorage.ts) on this branch names 'skipped' in a statement on setups.closed.",
+      "SetupClosed 'skipped' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/lib/migrations.ts) on this branch names 'skipped' in a statement on setups.closed.",
     ])
   })
 
@@ -92,7 +96,7 @@ describe('stored values', () => {
 
     test('with no migration fails, naming the value and saying a migration must map it', () => {
       expect(storedValueProblems(renamed, released, { ...released, snapshot: snapshotRenamed })).toEqual([
-        "SetupClosed 'skipped' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/sqliteStorage.ts) on this branch names 'skipped' in a statement on setups.closed.",
+        "SetupClosed 'skipped' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/lib/migrations.ts) on this branch names 'skipped' in a statement on setups.closed.",
       ])
     })
 
@@ -108,7 +112,7 @@ describe('stored values', () => {
       const commented = stepsWith("SELECT 1; -- 'typed'").replace('// 2: a change', "// 2: 'typed' goes -- and 'typed' again")
 
       expect(storedValueProblems(typedGone, released, { ...released, snapshot: snapshotOf('tracker', 'done, skipped'), migrations: commented })).toEqual([
-        "TicketsSource 'typed' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/sqliteStorage.ts) on this branch names 'typed' in a statement on tickets.source.",
+        "TicketsSource 'typed' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/lib/migrations.ts) on this branch names 'typed' in a statement on tickets.source.",
       ])
     })
 
@@ -123,7 +127,7 @@ describe('stored values', () => {
       ])
       expect(storedValueProblems(typedManual, released, { ...migrated, webStorage: read })).toEqual([])
       expect(storedValueProblems(typedManual, released, { ...head, webStorage: read })).toEqual([
-        "TicketsSource 'typed' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/sqliteStorage.ts) on this branch names 'typed' in a statement on tickets.source.",
+        "TicketsSource 'typed' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/lib/migrations.ts) on this branch names 'typed' in a statement on tickets.source.",
       ])
     })
 
@@ -151,7 +155,7 @@ describe('stored values', () => {
       }
 
       expect(storedValueProblems({ ...withPaceMode, TicketsSource: ticketsSource('read', 'typed') }, base, head)).toEqual([
-        "TicketsSource 'tracker' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/sqliteStorage.ts) on this branch names 'tracker' in a statement on tickets.source.",
+        "TicketsSource 'tracker' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/lib/migrations.ts) on this branch names 'tracker' in a statement on tickets.source.",
       ])
     })
 
@@ -173,7 +177,7 @@ describe('stored values', () => {
       const drafts = "UPDATE drafts SET closed = 'passed' WHERE closed = 'skipped';"
 
       expect(storedValueProblems(twoColumns('done', 'passed'), base, { ...head, migrations: stepsWith(setups) })).toEqual([
-        "SetupClosed 'skipped' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/sqliteStorage.ts) on this branch names 'skipped' in a statement on drafts.closed.",
+        "SetupClosed 'skipped' is no longer a value, but saved data may hold it: a migration must map it, and no step in MIGRATIONS (src/storage/lib/migrations.ts) on this branch names 'skipped' in a statement on drafts.closed.",
       ])
       expect(storedValueProblems(twoColumns('done', 'passed'), base, { ...head, migrations: stepsWith(`${setups}\n${drafts}`) })).toEqual([])
     })

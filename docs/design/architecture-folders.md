@@ -92,7 +92,8 @@ src/
     ledger.ts
 
   storage/                # interface and its v1 SQLite file, with the schema's migrations; the web build's browser storage
-    sqliteStorage.ts      # the SQLite file: the schema's steps (MIGRATIONS), opening and migrating it, its parts in lib/ put together
+    sqliteStorage.ts      # the SQLite file: opening and migrating it, its parts in lib/ put together
+    lib/migrations.ts     # behind sqliteStorage.ts: the schema's steps (MIGRATIONS), released history, only appended to
     lib/sqliteDatabase.ts # behind sqliteStorage.ts: the open SQLite file, its rows, and a transaction over it
     lib/teamTables.ts     # behind sqliteStorage.ts: the teams, each team's milestone inputs, ambiguity ranges and capacity
     lib/connectionTable.ts # behind sqliteStorage.ts: the team's connection
