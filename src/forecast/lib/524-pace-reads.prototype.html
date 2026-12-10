@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pace reads and the pace window: prototype</title>
+    <meta
+      name="claude:search"
+      content="A throwaway prototype of a forecasting app's Inputs screen, today's version beside a proposed one. Press buttons or follow guided walkthroughs to change the cadence, go offline, close tickets as duplicates or add comparable work, and watch how pace, its notes and the stored reads change in each version."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="524-pace-reads.prototype/style.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <aside class="rail" id="rail"></aside>
+      <main>
+        <h1>Pace reads and the pace window</h1>
+        <p class="intro">
+          Epic #524: what changes when each query is read once over a fixed reach and kept current, only tickets closed as completed count, each pick shows its
+          own counts, every screen uses the one pace window, a fallback says so, and a cadence change clears typed counts. Both screens below read the same
+          made-up tracker: today's app on the left, the app after the epic on the right. Press a button and compare.
+        </p>
+        <p class="assume">
+          Prototype, throwaway. Today is 10 Dec 2026; the milestone started 5 Oct. Sample tickets, made up: milestone MLP, label ready-for-human, closed epic
+          #152 Checkout, open epic #201 Search, label spike. Today's column follows the issues' description of the current code, simplified. The settings under
+          "Calls still open" are the epic's undecided questions: change them and watch.
+        </p>
+        <div class="what" id="what"></div>
+        <div class="cols" id="cols"></div>
+        <footer>Single file, no persistence: reload to start over. Branch prototype/524-pace-reads.</footer>
+      </main>
+    </div>
+    <script src="524-pace-reads.prototype/reads.js"></script>
+    <script src="524-pace-reads.prototype/view.js"></script>
+    <script src="524-pace-reads.prototype/act.js"></script>
+    <script src="524-pace-reads.prototype/scenarios.js"></script>
+
+    <script src="524-pace-reads.prototype/page.js"></script>
+  </body>
+</html>
