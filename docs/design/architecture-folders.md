@@ -49,7 +49,7 @@ src/
       calendarDate.ts     # ISO calendar dates: checking and counting days between
       counted.ts          # a count with its words: "1 ticket", "40 tickets"
       editResult.ts       # an edit saved, or refused saying why
-      skippedPeriods.ts   # the tracker's periods skipped or counted again, read further back where a skip needs it
+      skippedPeriods.ts   # the tracker's periods skipped or counted again
       setup.ts            # the setup steps, Connect → Milestone → Comparable work → Check, one at a time; closed with "Use these" to a summary, or skipped to the inputs typed; Change opens them again; Cancel, refused once the steps changed the connection; one SetupContext
       setupSteps.ts       # the four setup steps in order, and the step a URL asks for
       setupSummary.ts     # setup's summary view: its rows, their picks' counts and note, and problem flags

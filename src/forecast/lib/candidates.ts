@@ -7,7 +7,7 @@ import { periodName, type PeriodName } from './cadence.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
 import type { ChoiceList } from './choiceLists.js'
 import { calendarDayIn, paceOf, savedPaceReads, type DatedCounts, type PaceClock, type ReadClock } from './pace.js'
-import { completeRead, finishedSinceFor, ticketsRemaining, weeksRead } from './queryRead.js'
+import { completeRead, readQuery, ticketsRemaining, weeksRead } from './queryRead.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 import { trackerOf } from './trackers.js'
 
@@ -33,7 +33,7 @@ export interface CandidateRead {
   versus: PaceVersus
   /** Its tickets finished in the weeks the read reaches back (`weeks`). */
   finished: number
-  /** How many weeks back the read counts finished tickets, as far as the milestone query's reads reach (`finishedSinceFor`). */
+  /** How many weeks back the read counts finished tickets: the fixed reach every query is read over (`readQuery`). */
   weeks: number
   /** Of those, how many comparable work's read doesn't already count; none until comparable work is read. */
   adds?: number
@@ -74,13 +74,15 @@ export interface CandidateOpening {
 }
 
 /**
- * Seam B: opens the team's candidates for comparable work, reading none yet. Each is read through the connector once,
- * as the comparable-work query is, as far back (`finishedSinceFor`), and kept only by this opening, never saved. Its
- * periods are laid on the milestone's cadence from its start date (from today before it has one).
+ * Seam B: opens the team's candidates for comparable work, reading none yet. Each is read once in the opening through
+ * the same store every query is read into (`readQuery`), over the same fixed reach, from its last finished ticket once
+ * it has ended, so a candidate shows what it would as comparable work. Its periods are laid on the milestone's cadence
+ * from its start date (from today before it has one).
  */
 export function openCandidates(connecting: Connecting, storage: Pick<Storage, 'milestoneInputs'>, teamId: string, at: ReadClock): CandidateOpening {
   // the milestone's and comparable work's queries as setup's steps hold them
-  const saved = savedPaceReads(withTeamQueries(connecting, 'current'), teamId)
+  const current = withTeamQueries(connecting, 'current')
+  const saved = savedPaceReads(current, teamId)
   const read = new Map<string, Promise<Candidate>>()
   let connected: ReturnType<typeof teamConnection> | undefined
   const inputs = storage.milestoneInputs(teamId)
@@ -94,12 +96,10 @@ export function openCandidates(connecting: Connecting, storage: Pick<Storage, 'm
     const team = await (connected ??= teamConnection(connecting, teamId))
     if (!team) return { ...marked, failure: NOT_CONNECTED }
     if (team.connector === 'keychainFailed') return { ...marked, failure: KEYCHAIN_FAILED }
-    const finishedSince = finishedSinceFor(at.readAt, inputs)
-    const result = await team.connector.read(choice.query, finishedSince)
+    const result = await readQuery(team.connector, current.reads, { teamId, query: choice.query, readAt: at.readAt })
     if (!result.ok) return { ...marked, failure: failureOf(team.connection, result) }
-    if (result.incomplete) return { ...marked, failure: `${trackerOf(team.connection).name} gave only part of what it matches, so it isn’t counted.` }
-    const byId = new Map(result.tickets.map((ticket) => [ticket.id, ticket]))
-    return { ...marked, read: candidateRead({ tickets: [...byId.values()], incomplete: false, readAt: at.readAt, finishedSince }, ownCounts, picked, laid, at) }
+    if (result.read.incomplete) return { ...marked, failure: `${trackerOf(team.connection).name} gave only part of what it matches, so it isn’t counted.` }
+    return { ...marked, read: candidateRead(result.read, ownCounts, picked, laid, at) }
   }
   return {
     async read(choices) {

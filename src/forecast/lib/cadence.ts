@@ -5,3 +5,9 @@ export type PeriodName = 'week' | 'sprint'
 export function periodName(cadenceDays: number): PeriodName {
   return cadenceDays === 7 ? 'week' : 'sprint'
 }
+
+/**
+ * The longest cadence allowed: two-week sprints. Every read reaches back far enough for its periods (`REACH_DAYS`), so
+ * no cadence change needs a read further back (#516).
+ */
+export const MAX_CADENCE_DAYS = 14

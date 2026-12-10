@@ -3,7 +3,7 @@ import type { Storage, TeamQueries } from '../../storage/storage.js'
 import { narrowedToAFew, openCandidates, type CandidateOpening, type Candidates } from './candidates.js'
 import { comparableWorkPace, type ComparableWorkPace } from './comparableWorkPace.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
-import { paceReachFor, queryReachesFor, readQuery, type QueryRead } from './queryRead.js'
+import { readQuery, type QueryRead } from './queryRead.js'
 import { MILESTONE_QUERY, type QueryName, type StepQuery } from './stepQuery.js'
 import type { ReadClock } from './pace.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
@@ -142,12 +142,16 @@ export interface QueryStepOpening {
 
 /**
  * What a query step reads with, in the local server build: what it connects with, and the milestone's inputs, whose
- * cadence and skipped periods set how far back a read reaches (`finishedSinceFor`), and, with a costing
- * (`reachesStart`), whose start date the milestone query's read reaches back to, for spent so far (`queryReachesFor`).
+ * start date, with a costing (`reachesStart`), the milestone query's read reaches back to, for spent so far.
  */
 export interface StepReading extends Connecting {
   milestoneInputs: Pick<Storage, 'milestoneInputs'>
   reachesStart?: boolean
+}
+
+/** The start date the milestone query's reads reach back to, with a costing, for spent so far; none without one. */
+export function startDateReached({ milestoneInputs, reachesStart }: StepReading, teamId: string): string | undefined {
+  return reachesStart ? milestoneInputs.milestoneInputs(teamId)?.startDate : undefined
 }
 
 /**
@@ -267,7 +271,7 @@ export type StepQueryEdit = PicksEdit | { kind: 'editQuery'; query: string } | {
 
 /**
  * Seam B: changes the milestone query and saves it, then reads it once, as at `readAt`, open tickets and those
- * finished as far back as the milestone's cadence, skips and comparable work's read need (`paceReachFor`). A change of the picks saves them with the query they join into (with
+ * finished over the fixed reach (`readQuery`). A change of the picks saves them with the query they join into (with
  * OR, in the order picked); a query edited by hand is saved as written. A change that changes nothing (a pick already
  * picked, a removal of none, the query as it was) saves and reads nothing; nor does an empty query read anything.
  * Before any of that, a hand-edited query with free text or an empty qualifier is refused, changing nothing. The
@@ -328,16 +332,14 @@ export async function changeStepQuery(
     save()
     return { kind: 'saved' }
   }
-  const inputs = connecting.milestoneInputs.milestoneInputs(teamId)
-  const finishedSince = queryReachesFor(connecting, teamId, readAt, inputs, connecting)[stepQuery.kind]
-  const read = await readQuery(connector, connecting.reads, { teamId, query: after.query, finishedSince, readAt })
+  const startDate = stepQuery.kind === 'milestoneQuery' ? startDateReached(connecting, teamId) : undefined
+  const read = await readQuery(connector, connecting.reads, { teamId, query: after.query, readAt, startDate })
   const rejection = read.ok ? undefined : rejectionOf(connection, read)
   if (rejection) return { kind: 'refused', query: after.query, refusal: rejection, ...(edit.kind !== 'editQuery' && { fromPicks: true as const }) }
   save()
   // one pick's read is the query's; a pick's own read failing leaves its chip without its pace, and nothing else
   if (stepQuery.kind === 'comparableWork' && after.picks.length > 1 && chipsShow(tracker, after)) {
-    const since = paceReachFor(connecting, teamId, readAt, inputs)
-    for (const pick of after.picks) await readQuery(connector, connecting.reads, { teamId, query: pick.query, finishedSince: since, readAt })
+    for (const pick of after.picks) await readQuery(connector, connecting.reads, { teamId, query: pick.query, readAt })
   }
   return { kind: 'saved', read }
 }

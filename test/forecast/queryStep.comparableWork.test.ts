@@ -103,7 +103,7 @@ describe('the Comparable work step', () => {
 
     const view = await comparableStep(team)
 
-    expect(view).toMatchObject({ read: '2 finished in the last 9 weeks' })
+    expect(view).toMatchObject({ read: '2 finished in the last 26 weeks' })
   })
 
   test('written by hand, is saved as written and read', async () => {

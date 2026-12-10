@@ -5,22 +5,22 @@ import { CHECKOUT, checkoutFixture, forecastingForTest, pick, type ForecastingFo
 import { edit, enter } from './forecastViewScenario.js'
 
 // Seam B's wiring of a metered setup's spent so far (ticket #464): with a costing, the milestone query's read reaches
-// back to the start date where that is earlier than its usual reach, and the forecast passes the milestone's tickets
+// back to the start date where that is earlier than its usual reach, a start date saved at the next read (#516), and the forecast passes the milestone's tickets
 // finished since the start date to the costing; none where the milestone isn't connected or its read is incomplete.
 
-// Thursday 12 Nov; at the weekly cadence the read usually reaches back 9 weeks, to Thursday 10 Sep
+// Thursday 12 Nov; the read usually reaches back the fixed 26 weeks, to Thursday 14 May
 const READ_AT = '2026-11-12T09:00:00Z'
-const USUAL_REACH = '2026-09-10T09:00:00.000Z'
+const USUAL_REACH = '2026-05-14T09:00:00.000Z'
 // a Monday, before the usual reach; the read reaches from the day before it, so no time zone loses a ticket of that day
-const START = '2026-08-31'
-const FROM_START = '2026-08-30T00:00:00.000Z'
+const START = '2026-04-27'
+const FROM_START = '2026-04-26T00:00:00.000Z'
 
 const OPEN: Ticket[] = [{ id: 'o1' }, { id: 'o2' }]
 const FINISHED: Ticket[] = [
   // the day before the start date: not the milestone's
-  { id: 'f0', finishedAt: '2026-08-30T10:00:00Z' },
+  { id: 'f0', finishedAt: '2026-04-26T10:00:00Z' },
   // after the start date, before the usual reach
-  { id: 'f1', finishedAt: '2026-09-02T10:00:00Z' },
+  { id: 'f1', finishedAt: '2026-04-29T10:00:00Z' },
   { id: 'f2', finishedAt: '2026-10-20T10:00:00Z' },
 ]
 
@@ -84,14 +84,19 @@ describe('with a costing, the milestone query’s read', () => {
     expect(team.calls.since).toEqual([USUAL_REACH])
   })
 
-  test('is read again from an earlier start date once one is saved', async () => {
+  test('reaches an earlier start date once one is saved at the next Read again, not before', async () => {
     const team = await connectedTeam()
     await pick(team, READ_AT)
     team.calls.since = []
 
-    await edit(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-08-17', ticketsRemaining: '30' })
+    await edit(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-04-13', ticketsRemaining: '30' })
+    expect(team.calls.since).toEqual([])
+    expect(await spent(team)).toBeUndefined()
 
-    expect(team.calls.since).toEqual(['2026-08-16T00:00:00.000Z'])
+    await team.submit({ form: 'readAgain' })
+    expect(team.calls.since).toEqual(['2026-04-12T00:00:00.000Z'])
+    // f0 too, finished since the new start date
+    expect(await spent(team)).toMatchObject({ finished: 3, measured: 1 })
   })
 })
 
@@ -126,11 +131,12 @@ describe('the milestone’s finished tickets', () => {
   test('reach it not at all from a read that doesn’t reach back to the start date', async () => {
     const team = await connectedTeam()
     await pick(team, READ_AT)
-    // the start date moved earlier while the tracker is out of reach: the read kept stops short of it
+    // the start date moved earlier, and the tracker out of reach for Read again: the read kept stops short of it
     team.fixture.reads = {}
     team.fails.token = true
 
-    await edit(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-08-17', ticketsRemaining: '30' })
+    await edit(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-04-13', ticketsRemaining: '30' })
+    await team.submit({ form: 'readAgain' })
 
     expect(await spent(team)).toBeUndefined()
   })

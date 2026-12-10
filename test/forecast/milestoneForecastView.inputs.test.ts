@@ -119,7 +119,7 @@ describe('refused edits change nothing and say why', () => {
     [{ kind: 'setCadence', cadenceDays: '10.5' }, 'Enter the cadence as a whole number of days, 1 or more.'],
     [{ kind: 'setCadence', cadenceDays: '' }, 'Enter the cadence as a whole number of days, 1 or more.'],
     [{ kind: 'setCadence', cadenceDays: 'two weeks' }, 'Enter the cadence as a whole number of days, 1 or more.'],
-    [{ kind: 'setCadence', cadenceDays: '366' }, 'Enter a cadence of at most 365 days.'],
+    [{ kind: 'setCadence', cadenceDays: '15' }, 'Enter a cadence of at most 14 days.'],
   ] satisfies [InputsEdit, string][])('%j: %s', async (change, error) => {
     const team = await newTeam()
     await enter(team, { startDate: '2026-09-01', ticketsRemaining: '100' }, { low: '4', high: '8' })

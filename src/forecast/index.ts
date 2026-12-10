@@ -64,7 +64,8 @@ export type {
 export type { Rerun } from './lib/forecastLedger.js'
 
 // The limits each field is given: the screens' inputs say them, and the forms are refused past them.
-export { MAX_CADENCE_DAYS, MAX_TICKETS_PER_PERIOD, MAX_TICKETS_REMAINING } from './lib/milestoneInputs.js'
+export { MAX_CADENCE_DAYS } from './lib/cadence.js'
+export { MAX_TICKETS_PER_PERIOD, MAX_TICKETS_REMAINING } from './lib/milestoneInputs.js'
 export { MAX_GROWTH } from './lib/growth.js'
 export { MAX_CAPACITY_PERCENT } from './lib/capacity.js'
 

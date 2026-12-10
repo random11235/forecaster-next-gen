@@ -35,7 +35,7 @@ describe('a query the tracker rejects', () => {
     expect(view).toMatchObject({
       picks: [payments],
       query: 'milestone:"Payments v2"',
-      read: '2 open · 1 finished in the last 9 weeks',
+      read: '2 open · 2 finished in the last 26 weeks',
       editing: { typed: 'closed:>2026-13-45', readIn: 'shop-team/shop', refusal },
     })
   })
@@ -50,7 +50,7 @@ describe('a query the tracker rejects', () => {
 
     const refusal = `GitHub rejected this query: ${message}`
     expect(current(team).milestoneQuery(TEAM)).toEqual({ picks: [payments], query: 'milestone:"Payments v2"' })
-    expect(view).toMatchObject({ picks: [payments], query: 'milestone:"Payments v2"', read: '2 open · 1 finished in the last 9 weeks', refusal })
+    expect(view).toMatchObject({ picks: [payments], query: 'milestone:"Payments v2"', read: '2 open · 2 finished in the last 26 weeks', refusal })
     expect(view.editing).toBeUndefined()
   })
 
@@ -101,8 +101,8 @@ describe('a read flagged', () => {
     expect(submitted).toEqual(savedEditing())
     expect(current(team).milestoneQuery(TEAM)?.query).toBe('label:"no such label"')
     expect(view).toMatchObject({
-      read: '0 open · 0 finished in the last 9 weeks',
-      flag: 'This query matches nothing: no open tickets, and none finished in the last 9 weeks. Check it picks out the milestone’s tickets.',
+      read: '0 open · 0 finished in the last 26 weeks',
+      flag: 'This query matches nothing: no open tickets, and none finished in the last 26 weeks. Check it picks out the milestone’s tickets.',
     })
   })
 
@@ -139,7 +139,7 @@ describe('the Comparable work step, flagged', () => {
     expect(submitted).toEqual(savedEditing('comparableWork'))
     expect(current(team).comparableWorkQuery(TEAM)?.query).toBe('label:"wip"')
     expect(view).toMatchObject({
-      read: '0 finished in the last 9 weeks',
+      read: '0 finished in the last 26 weeks',
     })
     expect(view.flag).toBeUndefined()
   })
@@ -162,7 +162,7 @@ describe('the Comparable work step, flagged', () => {
 
     const view = await stepView(team, '', {}, 'comparableWork')
 
-    expect(view).toMatchObject({ read: '1 finished in the last 9 weeks' })
+    expect(view).toMatchObject({ read: '2 finished in the last 26 weeks' })
     expect(view.flag).toBeUndefined()
   })
 
@@ -181,7 +181,7 @@ describe('the Comparable work step, flagged', () => {
     expect(view).toMatchObject({
       picks: [payments],
       query: 'milestone:"Payments v2"',
-      read: '1 finished in the last 9 weeks',
+      read: '2 finished in the last 26 weeks',
       editing: { typed: 'closed:>2026-13-45', readIn: 'shop-team/shop', refusal },
     })
   })
@@ -197,7 +197,7 @@ describe('the Comparable work step, flagged', () => {
 
     const refusal = `GitHub rejected this query: ${message}`
     expect(current(team).comparableWorkQuery(TEAM)).toEqual({ picks: [payments], query: 'milestone:"Payments v2"' })
-    expect(view).toMatchObject({ picks: [payments], query: 'milestone:"Payments v2"', read: '1 finished in the last 9 weeks', refusal })
+    expect(view).toMatchObject({ picks: [payments], query: 'milestone:"Payments v2"', read: '2 finished in the last 26 weeks', refusal })
     expect(view.editing).toBeUndefined()
   })
 
@@ -212,7 +212,7 @@ describe('the Comparable work step, flagged', () => {
     const refusal = 'This query reaches outside shop-team/shop, the connected repo. Take out what names another repo, owner or organisation.'
     expect(refusalOf(submitted)).toEqual({ query: 'repo:someone/else', refusal })
     expect(current(team).comparableWorkQuery(TEAM)).toEqual({ picks: [payments], query: 'milestone:"Payments v2"' })
-    expect(view).toMatchObject({ picks: [payments], read: '1 finished in the last 9 weeks', editing: { typed: 'repo:someone/else', refusal } })
+    expect(view).toMatchObject({ picks: [payments], read: '2 finished in the last 26 weeks', editing: { typed: 'repo:someone/else', refusal } })
   })
 
   test('reaching outside the connection as joined from a pick, keeps the EM finding, with the chips that worked', async () => {

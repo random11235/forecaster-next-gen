@@ -7,7 +7,7 @@ import { forecastingForTest, pick, TEAM, type ForecastingForTest, submitInputs }
 // Where pace's finished tickets come from (#203): comparable work alone once it is added, else the milestone's own,
 // as the Comparable work step pairs the two reads period by period and leads with the pace in use.
 
-// Thursday; each read reaches back 9 weeks (8 whole weeks and the current one), to 09:00 on Thursday 10 Sep.
+// Thursday; each read reaches back the fixed 26 weeks, to 09:00 on Thursday 14 May.
 const READ_AT = '2026-11-12T09:00:00Z'
 
 const checkout: Choice = { kind: 'milestone', name: 'Checkout v2', query: 'milestone:"Checkout v2"' }
@@ -28,7 +28,7 @@ const PAYMENTS_TICKETS = [
   { id: 'c1', finishedAt: '2026-09-25T10:00:00Z' },
   { id: 'c2', finishedAt: '2026-10-02T10:00:00Z' },
   { id: 'c3', finishedAt: '2026-10-20T10:00:00Z' },
-  { id: 'c4', finishedAt: '2026-09-11T10:00:00Z' }, // read, but in a week the read reaches only part of
+  { id: 'c4', finishedAt: '2026-09-11T10:00:00Z' }, // read, but in a week before pace's 8
   { id: 'c5', finishedAt: '2026-11-12T08:00:00Z' }, // the current week
   { id: 'c9' }, // open: comparable work's open tickets are ignored
 ]
@@ -172,7 +172,7 @@ describe('the milestone’s own pace', () => {
     })
   })
 
-  test('a milestone started before the reads reach counts every period they reach whole', async () => {
+  test('a milestone started weeks before its first finished ticket counts from that ticket, as the forecast does', async () => {
     await submitInputs(team, {
       kind: 'setMilestone',
       name: 'Checkout v2',
@@ -181,7 +181,8 @@ describe('the milestone’s own pace', () => {
     })
 
     expect(await stepPace()).toMatchObject({
-      inUse: { from: 'milestone', median: 0, low: 0, high: 2 },
+      // the weeks from 1 Oct, of its first finished ticket: 2, 1, 0, 0, 0, 1
+      inUse: { from: 'milestone', median: 0.5, low: 0, high: 2 },
       periods: paired({ milestone: MILESTONE_COUNTS }, 0),
     })
   })

@@ -2,7 +2,7 @@ import type { ThroughputRange } from '../../engine/index.js'
 import { AMBIGUITIES, type Ambiguity } from '../../model/ambiguity.js'
 import { PACE_MODES, type MilestoneInputs, type PaceMode, type TicketsSource } from '../../model/milestoneInputs.js'
 import type { Storage } from '../../storage/storage.js'
-import { periodName, type PeriodName } from './cadence.js'
+import { MAX_CADENCE_DAYS, periodName, type PeriodName } from './cadence.js'
 import { isCalendarDate } from './calendarDate.js'
 import { refuse, type EditResult, type Refusal } from './editResult.js'
 import { sameCounts, type PaceReading, type WasPace } from './pace.js'
@@ -13,9 +13,6 @@ import { milestonePace, paceReadingView, trackerPace, type Measured, type PaceRe
 
 /** Far above any real team's pace in one period; keeps typos like 1000000 out of the forecast. */
 export const MAX_TICKETS_PER_PERIOD = 1000
-
-/** Far above any real team's sprint; keeps typos out of the forecast, and its 156-period horizon within the calendar. */
-export const MAX_CADENCE_DAYS = 365
 
 /** Far above any real milestone; keeps typos out of the forecast. */
 export const MAX_TICKETS_REMAINING = 100_000

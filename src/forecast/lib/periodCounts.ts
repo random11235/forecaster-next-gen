@@ -2,7 +2,7 @@ import type { MilestoneInputs, PaceWindow } from '../../model/milestoneInputs.js
 import type { SavedRead } from '../../model/savedRead.js'
 import type { TeamQueries } from '../../storage/storage.js'
 import { addDays, daysBetween } from './calendarDate.js'
-import { completeRead } from './queryRead.js'
+import { completeRead, TRACKER_PERIODS } from './queryRead.js'
 
 // Pace's saved reads, and their finished tickets counted per period side by side, on the EM's calendar days.
 
@@ -168,14 +168,19 @@ export function currentPeriod(read: SavedRead, windowReads: readonly SavedRead[]
 export type CurrentPeriod = { start: string } & ({ finished: number } | { waiting: { from: string; periods: number; readOn: string } })
 
 /**
- * The periods the reads all reach whole: the `first`, counted from the start date (negative before it), and how many
- * (`periods`), up to the current one, which is left out, or the earlier one a read was made in, which it reaches only
- * part of. A period a read reaches only part of would pass for a quieter one.
+ * The periods the reads reach whole: the `first`, counted from the start date (negative before it), the first the
+ * read pace comes from (`from`, by default each of them) reaches whole, and how many (`periods`), up to the current
+ * one, which is left out, or the earlier one any of the reads was made in, which it reaches only part of. A period a
+ * read reaches only part of would pass for a quieter one.
  */
-export function wholePeriods(reads: readonly SavedRead[], of: ReadCalendar & { startDate: string }): { first: number; periods: number } {
+export function wholePeriods(
+  reads: readonly SavedRead[],
+  of: ReadCalendar & { startDate: string },
+  from: readonly SavedRead[] = reads,
+): { first: number; periods: number } {
   const dayOf = calendarDayIn(of.timeZone)
   const last = Math.min(periodOn(of.today, of), ...reads.map((read) => periodOn(dayOf(read.readAt), of)))
-  const first = Math.max(...reads.map((read) => Math.ceil((daysBetween(of.startDate, dayOf(read.finishedSince)) + 1) / of.cadence)))
+  const first = Math.max(...from.map((read) => Math.ceil((daysBetween(of.startDate, dayOf(read.finishedSince)) + 1) / of.cadence)))
   return { first, periods: Math.max(0, last - first) }
 }
 
@@ -186,7 +191,8 @@ export function latestIncomplete({ milestone, comparableWork }: SavedPaceReads):
 
 /**
  * The saved reads side by side, and the counts pace comes from; none before the milestone has a start date, nor
- * without a complete read to take pace from.
+ * without a complete read to take pace from. Both are laid from where the read pace comes from reaches whole: each
+ * read reaches its own way back, comparable work's from its last finished ticket once it has ended (#516).
  */
 export function sideBySide(
   { milestone: milestoneReads, comparableWork: comparableReads, picks }: SavedPaceReads,
@@ -199,27 +205,58 @@ export function sideBySide(
   const reads = [milestoneRead, comparableRead].filter((read) => read !== undefined)
   if (reads.length === 0) return undefined
   const laid = { ...of, startDate }
-  const { first, periods } = wholePeriods(reads, laid)
-  const counted = (read: SavedRead): DatedCounts => finishedPerPeriod(read, { ...laid, first, periods })
+  const sidesFrom = (from: SavedRead): SidesLaid => {
+    const periods = { ...laid, ...wholePeriods(reads, laid, [from]) }
+    const counted = (read: SavedRead): DatedCounts => finishedPerPeriod(read, periods)
+    const ends = comparableRead && endsOf(comparableRead, periods)
+    return { ...periods, counted, ends }
+  }
+  const fromComparable = comparableRead && sidesFrom(comparableRead)
+  // a query matching nothing finished in the periods pace counts is flagged as not used, so pace falls back to the milestone's own
+  const usesComparable =
+    fromComparable !== undefined &&
+    comparableRead !== undefined &&
+    finishesInWindow(fromComparable.counted(comparableRead), fromComparable.ends, of.paceWindow.skippedPeriods)
+  const sides = (usesComparable ? fromComparable : undefined) ?? (milestoneRead && sidesFrom(milestoneRead))
+  if (sides === undefined) return undefined
+  const { first, periods, counted, ends } = sides
   const milestone = milestoneRead && counted(milestoneRead)
   const comparableWork = comparableRead && counted(comparableRead)
-  // a query matching nothing finished in the periods counted is flagged as not used, so pace falls back to the milestone's own
-  const usesComparable = comparableWork !== undefined && comparableWork.counts.some((count) => count > 0)
   const beforeStart = Math.min(periods, Math.max(0, -first))
   const picked = picks.flatMap(({ query, read }) => {
     const own = completeRead(read)
     return own ? [{ query, counts: counted(own) }] : []
   })
   const both = { milestone, beforeStart, comparableWork, picks: picked, comparableWorkEnds: undefined }
-  if (usesComparable) {
-    const comparableWorkEnds = comparableRead && endsOf(comparableRead, { ...laid, first, periods })
-    return { counts: comparableWork, sides: { ...both, from: 'comparableWork', comparableWork, comparableWorkEnds } }
+  if (usesComparable && comparableWork) {
+    return { counts: comparableWork, sides: { ...both, from: 'comparableWork', comparableWork, comparableWorkEnds: ends } }
   }
   if (milestone === undefined) return undefined
   return {
     counts: { counts: milestone.counts.slice(beforeStart), starts: milestone.starts.slice(beforeStart) },
     sides: { ...both, from: 'milestone', milestone },
   }
+}
+
+/** The whole periods laid from one read, a read's finishes counted in them, and where comparable work ends among them. */
+interface SidesLaid {
+  first: number
+  periods: number
+  counted: (read: SavedRead) => DatedCounts
+  ends: ComparableWorkEnds | undefined
+}
+
+/**
+ * Whether comparable work finished anything in the periods the tracker's window may count (`trackerWindow`): the
+ * `TRACKER_PERIODS` most recent up to where it ends, and those skipped among them, which the window reaches back past.
+ */
+function finishesInWindow({ counts, starts }: DatedCounts, ends: ComparableWorkEnds | undefined, skipped: readonly string[]): boolean {
+  let kept = 0
+  for (let period = ends ? starts.indexOf(ends.start) : counts.length - 1; period >= 0 && kept < TRACKER_PERIODS; period--) {
+    if (counts[period]! > 0) return true
+    if (!skipped.includes(starts[period]!)) kept++
+  }
+  return false
 }
 
 /**

@@ -162,7 +162,7 @@ describe('picking', () => {
     const view = await stepView(team)
 
     expect(team.calls.reads).toEqual(['milestone:"Payments v2"'])
-    expect(view).toMatchObject({ picks: [payments], query: 'milestone:"Payments v2"', read: '2 open · 1 finished in the last 9 weeks' })
+    expect(view).toMatchObject({ picks: [payments], query: 'milestone:"Payments v2"', read: '2 open · 2 finished in the last 26 weeks' })
   })
 
   test('picks are joined with OR into one query, read once for the lot, and leave the lists', async () => {
@@ -176,7 +176,7 @@ describe('picking', () => {
     expect(view).toMatchObject({
       picks: [payments, bug],
       query: 'milestone:"Payments v2" OR label:"bug"',
-      read: '3 open · 2 finished in the last 9 weeks',
+      read: '3 open · 2 finished in the last 26 weeks',
       lists: [
         { kind: 'milestone', choices: [checkout], searchedInTracker: false },
         { kind: 'label', choices: [repay], searchedInTracker: false },
@@ -193,7 +193,7 @@ describe('picking', () => {
     const view = await stepView(team)
 
     expect(team.calls.reads.at(-1)).toBe('milestone:"Payments v2"')
-    expect(view).toMatchObject({ picks: [payments], query: 'milestone:"Payments v2"', read: '2 open · 1 finished in the last 9 weeks' })
+    expect(view).toMatchObject({ picks: [payments], query: 'milestone:"Payments v2"', read: '2 open · 2 finished in the last 26 weeks' })
   })
 
   test('removing the last chip leaves no query, and nothing to read', async () => {
@@ -229,7 +229,7 @@ describe('picking', () => {
     expect(view).toMatchObject({
       picks: [payments, bug],
       query: 'milestone:"Payments v2" OR label:"bug"',
-      read: '3 open · 2 finished in the last 9 weeks',
+      read: '3 open · 2 finished in the last 26 weeks',
     })
   })
 

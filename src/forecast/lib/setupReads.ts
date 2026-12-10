@@ -2,8 +2,8 @@ import type { FailedRead, FailedReads, ReadFailures } from '../../model/readFail
 import type { SavedRead } from '../../model/savedRead.js'
 import type { SetupStorage } from '../../storage/storage.js'
 import { teamConnection, withTeamQueries } from './connection.js'
-import { paceReachFor, queryReachesFor, readQuery, type QueryRead } from './queryRead.js'
-import type { StepReading } from './queryStep.js'
+import { readQuery, type QueryRead } from './queryRead.js'
+import { startDateReached, type StepReading } from './queryStep.js'
 import { rejectionOf } from './readSaid.js'
 import { chipsShow } from './stepQueryEdit.js'
 import { COMPARABLE_WORK, hasQuery, MILESTONE_QUERY } from './stepQuery.js'
@@ -29,17 +29,15 @@ export async function readPicks(reading: StepReading, teamId: string, readAt: st
   const connected = await teamConnection(reading, teamId)
   if (!connected || connected.connector === 'keychainFailed') return
   const { connection, connector } = connected
-  const { milestoneInputs, setup } = reading
-  const current = withTeamQueries(reading, 'current')
-  const { milestoneQueries, reads } = current
-  const finishedSince = paceReachFor(current, teamId, readAt, milestoneInputs.milestoneInputs(teamId))
+  const { setup } = reading
+  const { milestoneQueries, reads } = withTeamQueries(reading, 'current')
   for (const saved of [milestoneQueries.milestoneQuery(teamId), milestoneQueries.comparableWorkQuery(teamId)]) {
     if (!hasQuery(saved) || !chipsShow(trackerOf(connection), saved)) continue
     const queryRead = reads.savedRead({ teamId, query: saved.query })
     if (!queryRead) continue
     for (const { query } of saved.picks) {
       if (readSince(reads.savedRead({ teamId, query }), queryRead)) continue
-      const read = await readQuery(connector, reads, { teamId, query, finishedSince, readAt })
+      const read = await readQuery(connector, reads, { teamId, query, readAt })
       const failed = read.ok ? undefined : failedAt(read, readAt)
       setup.saveDraftPickFailures(teamId, changed(setup.setupDraft(teamId)?.pickFailures, { [query]: failed }))
     }
@@ -79,14 +77,15 @@ function keepFailed(setup: SetupStorage, teamId: string, change: { whole?: Faile
 export type ReadAgainSubmitted = { kind: 'read' | 'unchanged' | 'failed' }
 
 /**
- * Seam B: reads the milestone query again, and comparable work's when it has one, as at `readAt`, as far back as the
- * milestone's inputs and comparable work's read need (`paceReachFor`), and with a costing, the milestone query's from its start date (`queryReachesFor`); values following the tracker take each new read, typed ones stay as
- * typed. Each of several picks is read at Check alone (`readPicks`), so its count is from then, its read now older
- * than its query's. Read only once setup is closed done, never while its steps are open, as the summary is shown only
- * then. A read that fails saves nothing, so its saved read stays in use, and why is kept, so the summary says it until
- * a read is saved after it: for the tracker unreachable or rate-limited, or the token or repo refused (offering
- * Change), once, reading no further; for a query the tracker now rejects or that reaches outside the connection, as
- * that query's flag, the other still read.
+ * Seam B: reads the milestone query again, and comparable work's when it has one, as at `readAt`, both at once, each
+ * over the fixed reach (`readQuery`), and with a costing, the milestone query's from its start date too; each read
+ * keeps its query's tickets current, dropping those it no longer matches and adding new ones. Values following the
+ * tracker take each new read, typed ones stay as typed. Each of several picks is read at Check alone (`readPicks`), so
+ * its count is from then, its read now older than its query's. Read only once setup is closed done, never while its
+ * steps are open, as the summary is shown only then. A read that fails saves nothing, so its saved read stays in use,
+ * and why is kept, so the summary says it until a read is saved after it: for the tracker unreachable or
+ * rate-limited, or the token or repo refused (offering Change), once, for both; for a query the tracker now rejects
+ * or that reaches outside the connection, as that query's flag.
  */
 export async function submitReadAgain(reading: StepReading, teamId: string, readAt: string): Promise<ReadAgainSubmitted> {
   const state = reading.setup.setupState(teamId)
@@ -96,21 +95,24 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
   const { connection, connector } = connected
   if (connector === 'keychainFailed')
     return (keepFailed(reading.setup, teamId, { whole: { failure: 'keychainFailed', at: readAt }, queries: {} }), { kind: 'failed' })
-  const saved = withTeamQueries(reading, 'saved')
-  const { milestoneQueries, reads } = saved
-  const reach = queryReachesFor(saved, teamId, readAt, reading.milestoneInputs.milestoneInputs(teamId), reading)
-  // a read made forgets why the last one failed; one failing whole stops there, the queries left as they were
-  const queries: Record<string, FailedRead | undefined> = {}
-  for (const stepQuery of [MILESTONE_QUERY, COMPARABLE_WORK]) {
+  const { milestoneQueries, reads } = withTeamQueries(reading, 'saved')
+  const startDate = startDateReached(reading, teamId)
+  const queries = [MILESTONE_QUERY, COMPARABLE_WORK].flatMap((stepQuery) => {
     const query = stepQuery.saved(milestoneQueries, teamId)?.query
-    if (!query) continue
-    const read = await readQuery(connector, reads, { teamId, query, finishedSince: reach[stepQuery.kind], readAt })
-    queries[query] = read.ok ? undefined : failedAt(read, readAt)
-    if (!read.ok && rejectionOf(connection, read) === undefined) {
-      keepFailed(reading.setup, teamId, { whole: failedAt(read, readAt), queries: { ...queries, [query]: undefined } })
-      return { kind: 'failed' }
-    }
+    return query ? [{ query, startDate: stepQuery === MILESTONE_QUERY ? startDate : undefined }] : []
+  })
+  const made = await Promise.all(
+    queries.map(async ({ query, startDate }) => ({ query, read: await readQuery(connector, reads, { teamId, query, readAt, startDate }) })),
+  )
+  // a read made forgets why the last one failed; a query rejected is flagged as that query's, any other failure the whole's
+  const flagged: Record<string, FailedRead | undefined> = {}
+  let whole: FailedRead | undefined
+  for (const { query, read } of made) {
+    const failed = read.ok ? undefined : failedAt(read, readAt)
+    const rejected = !read.ok && rejectionOf(connection, read) !== undefined
+    flagged[query] = rejected ? failed : undefined
+    if (!rejected) whole ??= failed
   }
-  keepFailed(reading.setup, teamId, { whole: undefined, queries })
-  return Object.values(queries).some((failed) => failed !== undefined) ? { kind: 'failed' } : { kind: 'read' }
+  keepFailed(reading.setup, teamId, { whole, queries: flagged })
+  return whole || Object.values(flagged).some((failed) => failed !== undefined) ? { kind: 'failed' } : { kind: 'read' }
 }

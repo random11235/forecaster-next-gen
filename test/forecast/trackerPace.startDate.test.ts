@@ -7,12 +7,12 @@ import { CHECKOUT, checkoutFixture, CONNECTIONS, forecastingForTest, pick, type 
 // Pace following the tracker from the milestone's own finished tickets, which count only in the periods since its
 // start date: what the reading and its problem say of those before it (#405).
 
-// Thursday 12 Nov, today; at the weekly cadence the read reaches back 9 weeks, to Thursday 10 Sep.
+// Thursday 12 Nov, today; the read reaches back the fixed 26 weeks, to Thursday 14 May.
 const READ_AT = '2026-11-12T09:00:00Z'
-// a Monday, long before the read reaches
+// a Monday, before the 8 weeks pace counts
 const START = '2026-08-31'
 
-// The weeks the read reaches whole, from Monday 14 Sep; the current week, of 9 Nov, is left out.
+// The 8 whole weeks pace counts, from Monday 14 Sep; the current week, of 9 Nov, is left out.
 const WEEKS = ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02']
 
 /** Tickets finished `counts[i]` in the week of `WEEKS[i]`, on its Tuesday. */

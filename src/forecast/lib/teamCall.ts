@@ -6,7 +6,6 @@ import type { Connecting } from './connection.js'
 import { calendarDayIn, type ReadClock } from './pace.js'
 import { DEFAULT_SETTINGS, type ForecastSettings } from './settings.js'
 import type { SetupContext } from './setup.js'
-import type { Skipping } from './skippedPeriods.js'
 import type { TeamContext } from './teamContext.js'
 import type { TrackerReads } from './trackerReads.js'
 
@@ -40,11 +39,11 @@ export interface TeamCall extends TeamContext {
    * screen, a search, a renamed milestone followed. Code only the local server build's screens reach takes it through
    * `connected`, which throws without it: setup's forms, a skip, the candidates.
    */
-  reading: (SetupContext & Skipping) | undefined
+  reading: SetupContext | undefined
 }
 
 /** What setup and its steps read and save with: a submit of one in the browser build, which never sends one, throws. */
-export function connected({ reading }: TeamCall): SetupContext & Skipping {
+export function connected({ reading }: TeamCall): SetupContext {
   if (!reading) throw new Error('The browser build connects no tracker.')
   return reading
 }

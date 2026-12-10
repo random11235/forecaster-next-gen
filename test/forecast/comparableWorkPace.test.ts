@@ -7,8 +7,7 @@ import { forecastingForTest, type ForecastingForTest, submitInputs } from './for
 // The Comparable work step's pace (#204): the pace in use, how far it is from the milestone's own, the two paired
 // period by period, and each pick's own counts.
 
-// Today, Thursday 12 Nov, 09:00, when each read is made: it reaches back 9 weeks (8 whole weeks and the current one), to
-// 09:00 on Thursday 10 Sep.
+// Today, Thursday 12 Nov, 09:00, when each read is made: it reaches back the fixed 26 weeks, to 09:00 on Thursday 14 May.
 
 // The weeks both reads reach whole, from the milestone's start on Thursday 1 Oct: the weeks of 17 and 24 Sep, before
 // it started, then six of its own; the current week, of 12 Nov, is left out.
@@ -270,7 +269,8 @@ describe('what the tracker is asked', () => {
 
     await addComparable(shared)
 
-    expect(asked).toEqual([`${slow.query} OR ${shared.query}`, slow.query, shared.query])
+    // shared, no ticket open, has ended: read again from its last finished ticket
+    expect(asked).toEqual([`${slow.query} OR ${shared.query}`, slow.query, shared.query, shared.query])
   })
 
   test('with one pick, its read is comparable work’s, read once', async () => {
