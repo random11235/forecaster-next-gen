@@ -2,7 +2,7 @@ import type { FailedRead, FailedReads, ReadFailures } from '../../model/readFail
 import type { SavedRead } from '../../model/savedRead.js'
 import type { SetupStorage } from '../../storage/storage.js'
 import { teamConnection, withTeamQueries } from './connection.js'
-import { readQuery, type QueryRead } from './queryRead.js'
+import { reachesFurther, readQuery, startReach, type QueryRead } from './queryRead.js'
 import { startDateReached, type StepReading } from './queryStep.js'
 import { rejectionOf } from './readSaid.js'
 import { chipsShow } from './stepQueryEdit.js'
@@ -126,4 +126,18 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
   }
   keepFailed(reading.setup, teamId, { whole, queries: flagged })
   return whole || Object.values(flagged).some((failed) => failed !== undefined) ? { kind: 'failed' } : { kind: 'read' }
+}
+
+/**
+ * After the milestone is saved, with a costing: where its start date moved before what the milestone query's saved
+ * read reaches, its queries read again (`submitReadAgain`), so spent so far counts from the new start date; a read that
+ * fails is said on the summary, as a read by hand's, with Read again to try again. Otherwise nothing is read.
+ */
+export async function readToStartDate(reading: StepReading, teamId: string, readAt: string): Promise<ReadAgainSubmitted> {
+  const startDate = startDateReached(reading, teamId)
+  const { milestoneQueries, reads } = withTeamQueries(reading, 'saved')
+  const query = milestoneQueries.milestoneQuery(teamId)?.query
+  const read = query === undefined ? undefined : reads.savedRead({ teamId, query })
+  if (startDate === undefined || read === undefined || !reachesFurther(startReach(startDate), read.finishedSince)) return { kind: 'unchanged' }
+  return submitReadAgain(reading, teamId, readAt)
 }
