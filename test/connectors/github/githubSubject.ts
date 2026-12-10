@@ -41,9 +41,10 @@ export const githubSubject = replayedSubject({
     checkout: [
       ...Array.from({ length: 105 }, (_, k) => `leaf-${String(k + 1).padStart(3, '0')}`),
       ...['child-1', 'child-2', 'child-3', 'epic-leaf'],
-      ...['reopened-finished', 'reopened-open', 'not-planned-1', 'not-planned-2', 'duplicate', 'both-queries'],
+      ...['reopened-finished', 'reopened-open', 'both-queries'],
     ],
     parents: ['epic', 'parent'],
+    closedNotCompleted: ['not-planned-1', 'not-planned-2', 'duplicate'],
     // #106 has the sub-epic #107 (with #108 to #110) and the leaf #111.
     nestedEpic: { leaves: ['child-1', 'child-2', 'child-3', 'epic-leaf'], underSubEpic: ['child-1', 'child-2', 'child-3'] },
   },

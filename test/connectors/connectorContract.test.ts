@@ -141,6 +141,14 @@ describe.each(subjects)('%s connector', (_, subject) => {
       expect(ids).toContain(subject.idOf('epic-leaf'))
     })
 
+    test.runIf(subject.roles.closedNotCompleted)('never returns a ticket closed as not planned or as a duplicate', async () => {
+      const result = await subject.synthetic().read(queries.checkout, FROM_THE_START)
+
+      if (!result.ok) throw new Error(`read failed: ${result.failure}`)
+      const ids = result.tickets.map((ticket) => ticket.id)
+      for (const role of subject.roles.closedNotCompleted ?? []) expect(ids).not.toContain(subject.idOf(role))
+    })
+
     test('leaves out tickets finished before finishedSince, and keeps those finished since and those open', async () => {
       const result = await subject.synthetic().read(queries.checkout, batches.cut)
 
