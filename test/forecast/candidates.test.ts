@@ -89,7 +89,7 @@ const comparableWorkStep = async (opening: InputsOpening = {}): Promise<QuerySte
 const named = (candidates: Candidates) => candidates.groups.map(({ group, candidates }) => ({ group, names: candidates.map((each) => each.choice.name) }))
 
 describe('a candidate’s read', () => {
-  test('its last periods as a strip, its median and how it compares with the milestone’s own, finished, open and last finished', async () => {
+  test('its pace window as a strip, from its first finished ticket, its median and how it compares with the milestone’s own, finished, open and last finished', async () => {
     const candidates = await (await open()).read([payments])
 
     expect(candidates.groups).toEqual([
@@ -100,7 +100,7 @@ describe('a candidate’s read', () => {
             choice: payments,
             thisMilestone: false,
             read: {
-              strip: { counts: [0, 1, 1, 0, 1, 1, 0, 1], starts: ['2026-09-17', ...WEEKS] },
+              strip: { counts: [1, 1, 0, 1, 1, 0, 1], starts: WEEKS },
               median: 1,
               versus: { kind: 'slower', by: 1 },
               finished: 5,

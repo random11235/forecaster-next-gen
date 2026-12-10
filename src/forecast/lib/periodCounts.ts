@@ -120,6 +120,11 @@ export function calendarDayIn(timeZone: string): (instant: string) => string {
   return (instant) => format.format(new Date(instant))
 }
 
+/** The first day of the period a calendar day falls in, laid from the start date. */
+export function periodStartOn(day: string, of: { startDate: string; cadence: number }): string {
+  return addDays(of.startDate, periodOn(day, of) * of.cadence)
+}
+
 /** The period a calendar day falls in, counted from the start date (negative before it). */
 function periodOn(day: string, { startDate, cadence }: { startDate: string; cadence: number }): number {
   return Math.floor(daysBetween(startDate, day) / cadence)
@@ -264,7 +269,7 @@ function finishesInWindow({ counts, starts }: DatedCounts, ends: ComparableWorkE
  * Where a read with no open tickets ends (`ComparableWorkEnds`), among the `periods` from the `first`: none with a
  * ticket open, or with its last ticket finished in the last of them or after.
  */
-function endsOf(read: SavedRead, of: ReadCalendar & { startDate: string; first: number; periods: number }): ComparableWorkEnds | undefined {
+export function endsOf(read: SavedRead, of: ReadCalendar & { startDate: string; first: number; periods: number }): ComparableWorkEnds | undefined {
   if (read.tickets.some(({ finishedAt }) => finishedAt === undefined)) return undefined
   // ISO calendar dates order as strings do
   const day = read.tickets

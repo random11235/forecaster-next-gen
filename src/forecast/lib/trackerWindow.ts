@@ -29,14 +29,21 @@ export interface BoundSaid {
 }
 
 /**
- * The tracker's window: the periods counted, the skipped ones it reaches back past, and what bounds it; and with
- * finished comparable work ending it, the day of its last finished ticket.
+ * The pace window of a basis (the milestone's own, comparable work, or a candidate for it), which every pace the app
+ * shows of it is over: the periods counted, the skipped ones it reaches back past, and what bounds it; with it ending
+ * at an ended basis's last finished ticket, that ticket's day; and where it starts, ends and reaches back to.
  */
 export interface TrackerWindow {
   window: DatedCounts
   skipped: DatedCounts
   bound: TrackerWindowBound
   lastFinished: string | undefined
+  /** The first day of its first period counted; none with none counted. */
+  start: string | undefined
+  /** The first day of its last period counted; none with none counted. */
+  end: string | undefined
+  /** The first day of the earliest whole period the reads reach, which it can reach back to; none with none read. */
+  reach: string | undefined
 }
 
 /**
@@ -63,12 +70,27 @@ export function trackerWindow(pace: DatedCounts, { comparableWorkEnds }: Pick<Si
   }
   const dated = (periods: number[]): DatedCounts => ({ counts: periods.map((period) => counts[period]!), starts: periods.map((period) => starts[period]!) })
   const skips = dated(passed)
+  const reach = starts[0]
   if (first < 0) {
     const bound = passed.length > 0 && passed.length === last + 1 ? 'everySkipped' : passed.some(finishedIn) ? 'everyFinishedSkipped' : 'nothingFinished'
-    return { window: dated([]), skipped: skips, bound, lastFinished: undefined }
+    return { window: dated([]), skipped: skips, bound, lastFinished: undefined, start: undefined, end: undefined, reach }
   }
   const bound = kept.length === TRACKER_PERIODS ? 'full' : first > 0 ? 'firstFinished' : 'reach'
-  return { window: dated(kept), skipped: skips, bound, lastFinished: ends?.day }
+  const window = dated(kept)
+  return { window, skipped: skips, bound, lastFinished: ends?.day, start: window.starts[0], end: window.starts.at(-1), reach }
+}
+
+/**
+ * The milestone's own pace window, beside the reads (`sides`): over the periods since its start date, as when pace is
+ * its own, whichever read pace comes from. None while the milestone query's read is incomplete.
+ */
+export function milestoneOwnWindow(
+  { milestone, beforeStart }: Pick<SideBySide, 'milestone' | 'beforeStart'>,
+  skipped: readonly string[],
+): TrackerWindow | undefined {
+  if (!milestone) return undefined
+  const own = { counts: milestone.counts.slice(beforeStart), starts: milestone.starts.slice(beforeStart) }
+  return trackerWindow(own, { comparableWorkEnds: undefined }, skipped)
 }
 
 /** What a bound is said from: the tracker, the milestone's period, the window, the reads side by side and the counts pace comes from. */
