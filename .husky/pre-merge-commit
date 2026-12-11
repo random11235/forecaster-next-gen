@@ -1,0 +1,3 @@
+# A merge's commit holds what the merge brings in, so it gets the pre-commit checks (formatting, file size) too: git
+# runs no pre-commit hook for a merge that commits itself.
+node scripts/checkChanges.ts

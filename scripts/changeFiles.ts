@@ -41,14 +41,16 @@ export function readChangeFile(path: string, text: string): Change | { problem: 
 export const VERSIONED = ['package.json', 'package-lock.json']
 
 /**
- * Why a branch, given the files it changes since its base and how to read each, can't be released as it stands: it
+ * Why the branch named `branch`, given the files it changes since its base and how to read each, can't be released as it stands: it
  * needs a bump but adds no change file (editing one already on its base adds none), the bump its change files set is
  * below what it needs, a change file it holds can't be read, or it sets the version or edits CHANGELOG.md's entries,
  * which the release writes. Any app change needs a patch; scripts/bumpFloors.ts sets the bigger floors a diff shows, a
  * new migration step's major and a new demo screenshot's minor, so a branch adding only a screenshot needs a change file
- * too. None, it can.
+ * too. None, it can. A `prototype/` branch has none: it holds a throwaway prototype and never merges (the /prototype
+ * skill), so it releases nothing.
  */
-export function changeFileProblems(changed: readonly string[], read: ReadAt): string[] {
+export function changeFileProblems(changed: readonly string[], read: ReadAt, branch: string): string[] {
+  if (branch.startsWith('prototype/')) return []
   const changeFiles = changed.flatMap((path) => {
     const text = CHANGE_FILE.test(path) ? read(path, 'head') : undefined
     return text === undefined ? [] : [{ path, text, added: read(path, 'base') === undefined }]
