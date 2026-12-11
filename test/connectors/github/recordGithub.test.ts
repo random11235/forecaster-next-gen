@@ -62,6 +62,25 @@ const github: Transport = async (url, init) => {
   })
 }
 
+/** GitHub's answer when the search rate limit is spent: a 403, with the limit's reset a minute from now. */
+const rateLimited = (): Response =>
+  jsonResponse(
+    403,
+    { message: 'API rate limit exceeded for user ID 1.' },
+    { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 60) },
+  )
+
+/** The stand-in GitHub, its rate limit spent on the first try of each search, as a run of more than 30 searches finds it. */
+const limitingFirstTries =
+  (tried: Set<string>): Transport =>
+  async (url, init) => {
+    if (url.includes('/search/issues?') && !tried.has(url)) {
+      tried.add(url)
+      return rateLimited()
+    }
+    return github(url, init)
+  }
+
 describe('the GitHub recording script', () => {
   test('keeps only the fields the connector reads, and no headers', async () => {
     const result = await recordGithub(TOKEN, github, githubConnector)
@@ -119,12 +138,36 @@ describe('the GitHub recording script', () => {
     expect(result.recordings.unknown.map((recording) => recording.response.status)).toEqual([422, 422, 422, 422, 422, 422])
   })
 
+  test('waits out the rate limit, then records the answer after it, never the limit itself', async () => {
+    const tried = new Set<string>()
+    const waits: number[] = []
+    const result = await recordGithub(TOKEN, limitingFirstTries(tried), githubConnector, async (ms) => void waits.push(ms))
+
+    if (!result.ok) throw new Error(result.message)
+    expect(JSON.stringify(result.recordings)).not.toMatch(/rate limit/)
+    expect(result.recordings.unknown.map((recording) => recording.response.status)).toEqual([422, 422, 422, 422, 422, 422])
+    expect(waits.length).toBeGreaterThan(0)
+    for (const ms of waits) expect(ms).toBeGreaterThan(0)
+    for (const ms of waits) expect(ms).toBeLessThanOrEqual(61_000)
+  })
+
+  test('records nothing when the rate limit never lifts, saying so', async () => {
+    const result = await recordGithub(
+      TOKEN,
+      async () => rateLimited(),
+      githubConnector,
+      async () => {},
+    )
+
+    expect(result).toEqual({ ok: false, message: expect.stringMatching(/rate limit.*Nothing was recorded/s) })
+  })
+
   test('says plainly when the recording token is refused, and records nothing', async () => {
     const result = await recordGithub('github_pat_expired', github, githubConnector)
 
     expect(result).toEqual({ ok: false, message: expect.stringContaining('GitHub refused the recording token') })
     if (result.ok) return
     expect(result.message).toContain('forecaster-github-recording')
-    expect(result.message).toContain('2026-12-07')
+    expect(result.message).toContain('2027-03-11')
   })
 })
