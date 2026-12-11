@@ -3,7 +3,7 @@ import type { Ticket } from '../../src/connectors/connector.js'
 import { CHECKOUT, TEAM, checkoutFixture, forecastingForTest, pick, readAgain, skip, type ForecastingForTest } from './forecastingForTest.js'
 
 // Finished tickets per period and tickets remaining, from a query's saved read (#187): read by the Milestone step,
-// counted as the Comparable work step pairs the periods, and how far back each read asks the tracker.
+// counted as the Comparable work step pairs the periods of the pace window, and how far back each read asks the tracker.
 
 // Monday 26 Oct, in the week of 24 Oct from a Saturday start, which is left out
 const READ_AT = '2026-10-26T09:00:00Z'
@@ -50,11 +50,12 @@ describe('finished tickets per period', () => {
     // 02:30 UTC on Saturday 17 Oct is 22:30 on Friday 16 Oct in New York
     const finished = [{ id: 'a', finishedAt: '2026-10-17T02:30:00Z' }]
 
-    expect(await periods(await readOf(finished, { timeZone: 'America/New_York' }))).toEqual(dated(WEEKS, [0, 0, 0, 0, 0, 0, 1, 0]))
-    expect(await periods(await readOf(finished))).toEqual(dated(WEEKS, [0, 0, 0, 0, 0, 0, 0, 1]))
+    // the pace window starts at the week of the first finished ticket
+    expect(await periods(await readOf(finished, { timeZone: 'America/New_York' }))).toEqual(dated(WEEKS.slice(6), [1, 0]))
+    expect(await periods(await readOf(finished))).toEqual(dated(WEEKS.slice(7), [1]))
   })
 
-  test('at a 7-day cadence, each finish counts in its week; quiet weeks are 0 and the current week is left out', async () => {
+  test('at a 7-day cadence, each finish counts in its week, from the start date; quiet weeks are 0 and the current week is left out', async () => {
     const team = await readOf([
       { id: 'a', finishedAt: '2026-09-27T12:00:00Z' }, // before the milestone's start
       { id: 'b', finishedAt: '2026-10-03T00:00:00Z' }, // first day of the week of 3 Oct
@@ -64,7 +65,7 @@ describe('finished tickets per period', () => {
       { id: 'f' },
     ])
 
-    expect(await periods(team)).toEqual(dated(WEEKS, [0, 0, 0, 0, 1, 2, 0, 1]))
+    expect(await periods(team)).toEqual(dated(WEEKS.slice(5), [2, 0, 1]))
   })
 
   test('at a 14-day cadence, each finish counts in its sprint, laid back from the current sprint', async () => {
@@ -80,7 +81,7 @@ describe('finished tickets per period', () => {
     )
 
     const SPRINTS = ['2026-06-27', '2026-07-11', '2026-07-25', '2026-08-08', '2026-08-22', '2026-09-05', '2026-09-19', '2026-10-03']
-    expect(await periods(team)).toEqual(dated(SPRINTS, [0, 0, 0, 0, 0, 1, 0, 2]))
+    expect(await periods(team)).toEqual(dated(SPRINTS.slice(5), [1, 0, 2]))
   })
 })
 
