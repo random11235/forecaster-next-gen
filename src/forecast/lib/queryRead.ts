@@ -1,7 +1,7 @@
 import type { Connector, Failure, Ticket } from '../../connectors/connector.js'
 import type { SavedRead } from '../../model/savedRead.js'
 import { DAY_MS } from '../../model/time.js'
-import type { SavedReadStorage } from '../../storage/storage.js'
+import type { SavedReadStorage, Storage, TeamQueries } from '../../storage/storage.js'
 import { addDays } from './calendarDate.js'
 import { MAX_CADENCE_DAYS } from './cadence.js'
 
@@ -39,6 +39,27 @@ function reachOf(readAt: string, held: SavedRead | undefined, startDate: string 
   const reach = reachBefore(ended ? last : readAt)
   const start = startDate === undefined ? undefined : startReach(startDate)
   return start !== undefined && reachesFurther(start, reach) ? start : reach
+}
+
+/** What a read's reach back to the milestone's start date is decided by: its inputs, and whether there is a costing. */
+export interface StartDateReaching {
+  milestoneInputs: Pick<Storage, 'milestoneInputs'>
+  /** With a costing, the milestone query's reads reach back to the start date, for spent so far. */
+  reachesStart?: boolean
+}
+
+/** The start date the milestone query's reads reach back to, with a costing, for spent so far; none without one. */
+export function startDateReached({ milestoneInputs, reachesStart }: StartDateReaching, teamId: string): string | undefined {
+  return reachesStart ? milestoneInputs.milestoneInputs(teamId)?.startDate : undefined
+}
+
+/**
+ * The start date a read of `query` reaches back to: the milestone's, with a costing (`startDateReached`), where `query`
+ * is the milestone query `reading` holds, however it is read (as the query, a pick or a candidate), so no read of it
+ * replaces the saved one with one stopping short of the start date; none for any other query.
+ */
+export function startDateFor(reading: StartDateReaching & Pick<TeamQueries, 'milestoneQueries'>, teamId: string, query: string): string | undefined {
+  return query === reading.milestoneQueries.milestoneQuery(teamId)?.query ? startDateReached(reading, teamId) : undefined
 }
 
 /** Whether a read from `finishedSince` reaches further back than one from `than`. */

@@ -1,9 +1,9 @@
 import type { Choice } from '../../connectors/connector.js'
-import type { Storage, TeamQueries } from '../../storage/storage.js'
+import type { TeamQueries } from '../../storage/storage.js'
 import { narrowedToAFew, openCandidates, type CandidateOpening, type Candidates } from './candidates.js'
 import { comparableWorkPace, type ComparableWorkPace } from './comparableWorkPace.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
-import { readQuery, type QueryRead } from './queryRead.js'
+import { readQuery, startDateFor, startDateReached, type QueryRead, type StartDateReaching } from './queryRead.js'
 import { MILESTONE_QUERY, type QueryName, type StepQuery } from './stepQuery.js'
 import type { ReadClock } from './pace.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
@@ -144,15 +144,7 @@ export interface QueryStepOpening {
  * What a query step reads with, in the local server build: what it connects with, and the milestone's inputs, whose
  * start date, with a costing (`reachesStart`), the milestone query's read reaches back to, for spent so far.
  */
-export interface StepReading extends Connecting {
-  milestoneInputs: Pick<Storage, 'milestoneInputs'>
-  reachesStart?: boolean
-}
-
-/** The start date the milestone query's reads reach back to, with a costing, for spent so far; none without one. */
-export function startDateReached({ milestoneInputs, reachesStart }: StepReading, teamId: string): string | undefined {
-  return reachesStart ? milestoneInputs.milestoneInputs(teamId)?.startDate : undefined
-}
+export interface StepReading extends Connecting, StartDateReaching {}
 
 /**
  * What a query step opens with: what it reads with, the milestone's inputs also laying out the Comparable work step's
@@ -332,14 +324,16 @@ export async function changeStepQuery(
     save()
     return { kind: 'saved' }
   }
-  const startDate = stepQuery.kind === 'milestoneQuery' ? startDateReached(connecting, teamId) : undefined
+  // the milestone query being changed isn't saved yet: its new query reaches the start date as it will be
+  const startDate = stepQuery.kind === 'milestoneQuery' ? startDateReached(connecting, teamId) : startDateFor(connecting, teamId, after.query)
   const read = await readQuery(connector, connecting.reads, { teamId, query: after.query, readAt, startDate })
   const rejection = read.ok ? undefined : rejectionOf(connection, read)
   if (rejection) return { kind: 'refused', query: after.query, refusal: rejection, ...(edit.kind !== 'editQuery' && { fromPicks: true as const }) }
   save()
   // one pick's read is the query's; a pick's own read failing leaves its chip without its pace, and nothing else
   if (stepQuery.kind === 'comparableWork' && after.picks.length > 1 && chipsShow(tracker, after)) {
-    for (const pick of after.picks) await readQuery(connector, connecting.reads, { teamId, query: pick.query, readAt })
+    for (const { query } of after.picks)
+      await readQuery(connector, connecting.reads, { teamId, query, readAt, startDate: startDateFor(connecting, teamId, query) })
   }
   return { kind: 'saved', read }
 }

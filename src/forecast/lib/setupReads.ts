@@ -2,8 +2,8 @@ import type { FailedRead, FailedReads, ReadFailures } from '../../model/readFail
 import type { SavedRead } from '../../model/savedRead.js'
 import type { SetupStorage } from '../../storage/storage.js'
 import { teamConnection, withTeamQueries } from './connection.js'
-import { reachesFurther, readQuery, startReach, type QueryRead } from './queryRead.js'
-import { startDateReached, type StepReading } from './queryStep.js'
+import { reachesFurther, readQuery, startDateFor, startDateReached, startReach, type QueryRead } from './queryRead.js'
+import type { StepReading } from './queryStep.js'
 import { rejectionOf } from './readSaid.js'
 import { chipsShow } from './stepQueryEdit.js'
 import { COMPARABLE_WORK, hasQuery, MILESTONE_QUERY } from './stepQuery.js'
@@ -41,14 +41,15 @@ export async function readPicks(reading: StepReading, teamId: string, readAt: st
   if (!connected || connected.connector === 'keychainFailed') return
   const { connection, connector } = connected
   const { setup } = reading
-  const { milestoneQueries, reads } = withTeamQueries(reading, 'current')
+  const current = withTeamQueries(reading, 'current')
+  const { milestoneQueries, reads } = current
   for (const saved of [milestoneQueries.milestoneQuery(teamId), milestoneQueries.comparableWorkQuery(teamId)]) {
     if (!hasQuery(saved) || !chipsShow(trackerOf(connection), saved)) continue
     const queryRead = reads.savedRead({ teamId, query: saved.query })
     if (!queryRead) continue
     for (const { query } of saved.picks) {
       if (attributed(queryRead, query) || readSince(reads.savedRead({ teamId, query }), queryRead)) continue
-      const read = await readQuery(connector, reads, { teamId, query, readAt })
+      const read = await readQuery(connector, reads, { teamId, query, readAt, startDate: startDateFor(current, teamId, query) })
       const failed = read.ok ? undefined : failedAt(read, readAt)
       setup.saveDraftPickFailures(teamId, changed(setup.setupDraft(teamId)?.pickFailures, { [query]: failed }))
     }
@@ -114,11 +115,11 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
   const { connection, connector } = connected
   if (connector === 'keychainFailed')
     return (keepFailed(reading.setup, teamId, { whole: { failure: 'keychainFailed', at: readAt }, queries: {} }), { kind: 'failed' })
-  const { milestoneQueries, reads } = withTeamQueries(reading, 'saved')
-  const startDate = startDateReached(reading, teamId)
+  const saved = withTeamQueries(reading, 'saved')
+  const { milestoneQueries, reads } = saved
   const queries = [MILESTONE_QUERY, COMPARABLE_WORK].flatMap((stepQuery) => {
     const query = stepQuery.saved(milestoneQueries, teamId)?.query
-    return query ? [{ query, startDate: stepQuery === MILESTONE_QUERY ? startDate : undefined }] : []
+    return query ? [query] : []
   })
   // each of several picks whose own read is outdated (#524) too, so none stays in use as it was
   const picks = [MILESTONE_QUERY, COMPARABLE_WORK].flatMap((stepQuery) => {
@@ -126,8 +127,18 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
     return (saved?.picks ?? []).filter(({ query }) => query !== saved?.query && reads.savedRead({ teamId, query })?.outdated).map(({ query }) => query)
   })
   const [made, picksMade] = await Promise.all([
-    Promise.all(queries.map(async ({ query, startDate }) => ({ query, read: await readQuery(connector, reads, { teamId, query, readAt, startDate }) }))),
-    Promise.all(picks.map(async (query) => ({ query, read: await readQuery(connector, reads, { teamId, query, readAt }) }))),
+    Promise.all(
+      queries.map(async (query) => ({
+        query,
+        read: await readQuery(connector, reads, { teamId, query, readAt, startDate: startDateFor(saved, teamId, query) }),
+      })),
+    ),
+    Promise.all(
+      picks.map(async (query) => ({
+        query,
+        read: await readQuery(connector, reads, { teamId, query, readAt, startDate: startDateFor(saved, teamId, query) }),
+      })),
+    ),
   ])
   // a read made forgets why the last one failed; a query rejected is flagged as that query's, any other failure the whole's
   const flagged: Record<string, FailedRead | undefined> = {}

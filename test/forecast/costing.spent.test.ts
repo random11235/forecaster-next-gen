@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { Ticket } from '../../src/connectors/connector.js'
+import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import type { CostEdit, Forecasting, MarkedTicket } from '../../src/forecast/index.js'
 import { CHECKOUT, checkoutFixture, forecastingForTest, pick, type ForecastingForTest } from './forecastingForTest.js'
 import { edit, enter } from './forecastViewScenario.js'
@@ -15,6 +15,8 @@ const USUAL_REACH = '2026-05-14T09:00:00.000Z'
 // a Monday, before the usual reach; the read reaches from the day before it, so no time zone loses a ticket of that day
 const START = '2026-04-27'
 const FROM_START = '2026-04-26T00:00:00.000Z'
+
+const PAYMENTS: Choice = { kind: 'label', name: 'payments', query: 'label:"payments"' }
 
 const OPEN: Ticket[] = [{ id: 'o1' }, { id: 'o2' }]
 const FINISHED: Ticket[] = [
@@ -95,6 +97,29 @@ describe('with a costing, the milestone query’s read', () => {
     expect(team.calls.since).toEqual(['2026-04-12T00:00:00.000Z'])
     // f0 too, finished since the new start date
     expect(await spent(team)).toMatchObject({ finished: 3, measured: 1 })
+  })
+
+  test('read as a candidate for comparable work, still reaches back to the start date', async () => {
+    const team = await connectedTeam()
+    await pick(team, READ_AT)
+
+    await (await team.openCandidates()).read([CHECKOUT])
+
+    expect(team.calls.since).toEqual([FROM_START, FROM_START])
+    expect(await spent(team)).toMatchObject({ finished: 2, measured: 1 })
+  })
+
+  test('read as one of comparable work’s several picks, still reaches back to the start date', async () => {
+    const team = await connectedTeam()
+    await pick(team, READ_AT)
+    team.calls.since = []
+    team.calls.reads = []
+
+    await pick(team, READ_AT, PAYMENTS, 'comparableWork')
+    await pick(team, READ_AT, CHECKOUT, 'comparableWork')
+
+    expect(team.calls.since[team.calls.reads.lastIndexOf(CHECKOUT.query)]).toBe(FROM_START)
+    expect(await spent(team)).toMatchObject({ finished: 2, measured: 1 })
   })
 
   test('failing at an earlier start date, the summary says why and offers to try again', async () => {
