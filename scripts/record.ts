@@ -32,6 +32,8 @@ type Body = Record<string, unknown>
 
 /** A response body cut to the fields the connector reads from `url`, asked for with `requestBody`, if it had one. */
 type Trim = (url: string, status: number, body: unknown, requestBody: string | undefined) => unknown
+/** Waits `ms` milliseconds: `sleep`, or a stand-in in tests. */
+type Wait = (ms: number) => Promise<void>
 
 function pick(body: unknown, fields: string[]): Body {
   if (typeof body !== 'object' || body === null) return {}
@@ -39,13 +41,50 @@ function pick(body: unknown, fields: string[]): Body {
   return Object.fromEntries(fields.filter((field) => field in source).map((field) => [field, source[field]]))
 }
 
-/** `transport`, keeping each request (without its headers) and its response, trimmed to what the connector reads. */
-function recording(transport: Transport, trim: Trim): { transport: Transport; recordings: Recording[] } {
+/** Waits `ms` milliseconds, saying so: a wait for the rate limit can take a minute. */
+async function sleep(ms: number): Promise<void> {
+  console.log(`Waiting ${Math.ceil(ms / 1000)}s for the tracker's rate limit`)
+  await new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/** How many times a request is tried while the tracker's rate limit refuses it. */
+const RATE_LIMIT_TRIES = 5
+
+/**
+ * How long the tracker asks to wait before trying `response`'s request again, when its rate limit refused it (a 429,
+ * or GitHub's 403 with its limit spent); otherwise undefined. GitHub's search allows 30 requests a minute, fewer than a
+ * recording makes, and says when its limit resets.
+ */
+function rateLimitWait(response: Response): number | undefined {
+  const retryAfter = response.headers.get('retry-after')
+  const spent = response.status === 429 || (response.status === 403 && (retryAfter !== null || response.headers.get('x-ratelimit-remaining') === '0'))
+  if (!spent) return undefined
+  if (retryAfter !== null) return Number(retryAfter) * 1000
+  const reset = Number(response.headers.get('x-ratelimit-reset'))
+  return reset > 0 ? Math.min(Math.max(reset * 1000 - Date.now(), 0) + 1000, 61_000) : 60_000
+}
+
+/**
+ * `transport`, keeping each request (without its headers) and its response, trimmed to what the connector reads. A
+ * request the rate limit refuses is tried again after `wait`ing as the tracker asks, so the limit is never recorded as
+ * the tracker's answer; `limited` says whether one was still refused after RATE_LIMIT_TRIES tries.
+ */
+function recording(transport: Transport, trim: Trim, wait: Wait): { transport: Transport; recordings: Recording[]; limited: () => boolean } {
   const recordings: Recording[] = []
+  let limited = false
   return {
     recordings,
+    limited: () => limited,
     transport: async (url, init) => {
-      const response = await transport(url, init)
+      let response = await transport(url, init)
+      for (let tries = 1, ms = rateLimitWait(response); ms !== undefined; tries++, ms = rateLimitWait(response)) {
+        if (tries === RATE_LIMIT_TRIES) {
+          limited = true
+          break
+        }
+        await wait(ms)
+        response = await transport(url, init)
+      }
       const body = await bodyOf(response.clone())
       const request = requestOf(url, init)
       if (!recordings.some((each) => describeRequest(each.request) === describeRequest(request))) {
@@ -79,26 +118,35 @@ interface Tracker<C extends Connection> {
  * choices, and its first for text that finds nothing; then each of its reads, from the start and from the manifest's
  * cut, the `finishedSince`s the contract cases read from; then its reads of marked comments.
  * Records nothing, saying why, when the synthetic tracker refuses the recording credential, can't give its choices, or
- * fails a search or a read for any reason but the query being one it rejects: a recording with a gap fails the suite
- * later, less plainly.
+ * fails a search or a read for any reason but the query being one it rejects, or its rate limit stays spent: a recording
+ * with a gap, or with the limit as an answer, fails the suite later, less plainly.
  */
-async function recordTracker<C extends Connection>(tracker: Tracker<C>, credential: string, transport: Transport, connect: Connect<C>): Promise<Recorded> {
+async function recordTracker<C extends Connection>(
+  tracker: Tracker<C>,
+  credential: string,
+  transport: Transport,
+  connect: Connect<C>,
+  wait: Wait,
+): Promise<Recorded> {
   const recordings = {} as Record<Scenario, Recording[]>
   for (const [scenario, { connection, refused, searches, reads, marked }] of Object.entries(tracker.cases.scenarios) as [
     Scenario,
     TrackerCases<C>['scenarios'][Scenario],
   ][]) {
-    const recorder = recording(transport, tracker.trim)
+    const recorder = recording(transport, tracker.trim, wait)
+    const limited: Recorded = {
+      ok: false,
+      message: `The tracker's rate limit still refused a request after ${RATE_LIMIT_TRIES} tries. Nothing was recorded: wait a few minutes and run it again.`,
+    }
     const connector = connect(connection, refused ? tracker.refusedCredential : credential, recorder.transport)
     const choices = await connector.milestoneChoices()
+    if (recorder.limited()) return limited
     if (scenario === 'synthetic' && !choices.ok) {
       if (choices.failure === 'unauthorised') return { ok: false, message: tracker.refusedMessage }
       return { ok: false, message: `The synthetic tracker's milestone choices failed as ${choices.failure}. Nothing was recorded.` }
     }
-    const failed = (what: string, failure: string): Recorded => ({
-      ok: false,
-      message: `The synthetic tracker's ${what} failed as ${failure}. Nothing was recorded.`,
-    })
+    const failed = (what: string, failure: string): Recorded =>
+      recorder.limited() ? limited : { ok: false, message: `The synthetic tracker's ${what} failed as ${failure}. Nothing was recorded.` }
     const nothing = searches.slice(0, 1).map(({ kind }) => ({ kind, text: NO_SUCH_CHOICE }))
     for (const { kind, text } of [...searches, ...nothing]) {
       const found = await connector.searchChoices(kind, text)
@@ -114,6 +162,7 @@ async function recordTracker<C extends Connection>(tracker: Tracker<C>, credenti
       const read = await connector.markedTickets?.(marker, cap)
       if (scenario === 'synthetic' && read && !read.ok) return failed(`read of comments marked "${marker}"`, read.failure)
     }
+    if (recorder.limited()) return limited
     recordings[scenario] = recorder.recordings
   }
   return { ok: true, recordings }
@@ -159,9 +208,12 @@ const GITHUB: Tracker<GithubConnection> = {
   ].join('\n'),
 }
 
-/** Records the GitHub scenarios through `transport`; or says plainly that the token was refused. */
-export function recordGithub(token: string, transport: Transport, github: Connect<GithubConnection>): Promise<Recorded> {
-  return recordTracker(GITHUB, token, transport, github)
+/**
+ * Records the GitHub scenarios through `transport`, `wait`ing out its rate limit; or says plainly that the token was
+ * refused, or the limit never lifted.
+ */
+export function recordGithub(token: string, transport: Transport, github: Connect<GithubConnection>, wait: Wait = sleep): Promise<Recorded> {
+  return recordTracker(GITHUB, token, transport, github, wait)
 }
 
 // Jira
@@ -243,12 +295,12 @@ const JIRA: Tracker<JiraConnection> = {
   ].join('\n'),
 }
 
-/** Records the Jira scenarios through `transport`, as the account `email`; or says plainly that the token was refused. */
-export function recordJira(email: string, token: string, transport: Transport, jira: Connect<JiraConnection>): Promise<Recorded> {
+/** Records the Jira scenarios through `transport`, as the account `email`, `wait`ing out its rate limit; or says plainly why it can't. */
+export function recordJira(email: string, token: string, transport: Transport, jira: Connect<JiraConnection>, wait: Wait = sleep): Promise<Recorded> {
   const scenarios = Object.fromEntries(
     Object.entries(JIRA.cases.scenarios).map(([scenario, setup]) => [scenario, { ...setup, connection: { ...setup.connection, email } }]),
   ) as TrackerCases<JiraConnection>['scenarios']
-  return recordTracker({ ...JIRA, cases: { ...JIRA.cases, scenarios } }, token, transport, jira)
+  return recordTracker({ ...JIRA, cases: { ...JIRA.cases, scenarios } }, token, transport, jira, wait)
 }
 
 // The command line
