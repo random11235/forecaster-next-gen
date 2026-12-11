@@ -81,25 +81,38 @@ export interface QueryReading {
  * (`REACH_DAYS`, from its last finished ticket once it has ended, #424), and saves the read as made at `readAt`, each
  * ticket once by id, replacing the query's last one: a ticket no longer matched leaves it, one newly matched joins it,
  * one closed again moves to its new finish. A read that finds the query has ended, reaching back less far than its last
- * finished ticket needs, is read again from there. A failed read saves nothing, so the last saved read stays in use.
+ * finished ticket needs, is read again from there; one that finds nothing, open or finished, may have ended before the
+ * reach, so its whole history is read, and kept from the reach back from its last finished ticket. A failed read, the
+ * first or the one further back, saves nothing, so the last saved read stays in use.
  */
 export async function readQuery(connector: Connector, reads: SavedReadStorage, { teamId, query, readAt, startDate }: QueryReading): Promise<QueryRead> {
   const teamQuery = { teamId, query }
   const finishedSince = reachOf(readAt, reads.savedRead(teamQuery), startDate)
+  const failed = ({ ok: _, ...failure }: Failure & { ok: false }): QueryRead => ({ ok: false, ...failure, saved: reads.savedRead(teamQuery) })
   const result = await connector.read(query, finishedSince)
-  if (!result.ok) {
-    const { ok: _, ...failure } = result
-    return { ok: false, ...failure, saved: reads.savedRead(teamQuery) }
-  }
+  if (!result.ok) return failed(result)
   let read = savedReadOf(result, readAt, finishedSince)
-  // ended since it was last read: its history reaches back from its last finished ticket
-  const ended = reachOf(readAt, read, startDate)
-  if (reachesFurther(ended, finishedSince)) {
-    const further = await connector.read(query, ended)
-    if (further.ok) read = savedReadOf(further, readAt, ended)
+  // ended since it was last read, its history reaches back from its last finished ticket; with nothing in the reach, it
+  // may have ended before it, so all of it is read
+  const further = read.tickets.length === 0 ? WHOLE_HISTORY : reachOf(readAt, read, startDate)
+  if (reachesFurther(further, finishedSince)) {
+    const more = await connector.read(query, further)
+    if (!more.ok) return failed(more)
+    const whole = savedReadOf(more, readAt, further)
+    if (!whole.incomplete) read = from(whole, reachOf(readAt, whole, startDate))
   }
   reads.saveRead(teamQuery, read)
   return { ok: true, read }
+}
+
+/** Where a read of a query's whole history reaches back from: before any tracker's first ticket. */
+const WHOLE_HISTORY = '1970-01-01T00:00:00.000Z'
+
+/** `read` as if read from `finishedSince`: the tickets finished before it left out. */
+function from(read: SavedRead, finishedSince: string): SavedRead {
+  const since = Date.parse(finishedSince)
+  const tickets = read.tickets.filter(({ finishedAt }) => finishedAt === undefined || Date.parse(finishedAt) >= since)
+  return { ...read, tickets, finishedSince }
 }
 
 /**

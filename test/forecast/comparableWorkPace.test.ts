@@ -301,6 +301,7 @@ describe('what the tracker is asked', () => {
 
     await pickIn('milestone', shared)
 
-    expect(asked).toEqual([`${checkout.query} OR ${shared.query}`])
+    // the fixture holds no read of the joined query, so it matches nothing and is read over its whole history too
+    expect(asked).toEqual([`${checkout.query} OR ${shared.query}`, `${checkout.query} OR ${shared.query}`])
   })
 })

@@ -147,6 +147,20 @@ describe('how far back a read reaches', () => {
     expect(team.calls.since).toEqual([REACH, '2026-03-03T10:00:00.000Z', '2026-03-03T10:00:00.000Z'])
   })
 
+  test('a read that finds the work ended, whose read further back fails, fails whole: the saved read stays in use', async () => {
+    const team = await readOf([{ id: 'a', finishedAt: '2026-09-01T10:00:00Z' }, { id: 'b' }], { startDate: '2026-08-10', readAt: AT })
+    // b leaves the query, so it has ended; the tracker answers from today, then fails reading further back
+    let asked = 0
+    Object.defineProperty(team.fixture.reads, CHECKOUT.query, {
+      get: () => (++asked === 1 ? { tickets: [{ id: 'a', finishedAt: '2026-09-01T10:00:00Z' }], incomplete: false } : { failure: 'unavailable' }),
+    })
+
+    await readAgain(team, AT)
+
+    expect(asked).toBe(2)
+    expect(await readLine(team)).toBe('1 open · 1 finished in the last 26 weeks')
+  })
+
   test('read late on the EM’s Sunday, still Sunday in their time zone, pace counts the 8 whole weeks before it there, the first from its first hour', async () => {
     // 02:00 UTC on Monday 9 Nov is 21:00 on Sunday 8 Nov in New York, in the week of 2 Nov there, left out; the 8 whole
     // weeks before it start with the week of 7 Sep, and a finish at 00:30 on Monday 7 Sep counts in it

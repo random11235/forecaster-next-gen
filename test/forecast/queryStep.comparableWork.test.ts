@@ -89,7 +89,14 @@ describe('the Comparable work step', () => {
     await change(team, add(bug), 'comparableWork')
     const view = await comparableStep(team)
 
-    expect(team.calls.reads).toEqual(['milestone:"Payments v2"', 'milestone:"Payments v2" OR label:"bug"', 'milestone:"Payments v2"', 'label:"bug"'])
+    // bug matches nothing, so its read is made over its whole history too
+    expect(team.calls.reads).toEqual([
+      'milestone:"Payments v2"',
+      'milestone:"Payments v2" OR label:"bug"',
+      'milestone:"Payments v2"',
+      'label:"bug"',
+      'label:"bug"',
+    ])
     expect(current(team).comparableWorkQuery(TEAM)).toEqual({ picks: [payments, bug], query: 'milestone:"Payments v2" OR label:"bug"' })
     expect(current(team).milestoneQuery(TEAM)).toEqual({ picks: [checkout], query: 'milestone:"Checkout"' })
     expect(view).toMatchObject({ picks: [payments, bug], query: 'milestone:"Payments v2" OR label:"bug"' })
