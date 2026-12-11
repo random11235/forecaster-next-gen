@@ -171,7 +171,7 @@ async function recordTracker<C extends Connection>(
 // GitHub
 
 const GITHUB_KEYCHAIN = 'forecaster-github-recording'
-const GITHUB_TOKEN_EXPIRES = '2026-12-07'
+const GITHUB_TOKEN_EXPIRES = '2027-03-11'
 
 const GITHUB: Tracker<GithubConnection> = {
   cases: GITHUB_CASES,

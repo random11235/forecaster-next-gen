@@ -168,6 +168,6 @@ describe('the GitHub recording script', () => {
     expect(result).toEqual({ ok: false, message: expect.stringContaining('GitHub refused the recording token') })
     if (result.ok) return
     expect(result.message).toContain('forecaster-github-recording')
-    expect(result.message).toContain('2026-12-07')
+    expect(result.message).toContain('2027-03-11')
   })
 })
