@@ -9,6 +9,7 @@
 # a UI prototype's canvas for comments (npm run prototype:canvas), and the ledger on its ticket
 !.claude/skills/prototype/
 .agents/
+.claude/worktrees/
 .DS_Store
 node_modules/
 dist/
