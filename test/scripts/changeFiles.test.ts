@@ -8,9 +8,9 @@ import { changeFileText } from './releaseRepo.ts'
 const [FIRST, ADDED] = ['SELECT 1;', 'SELECT 2;']
 
 /** A branch as the check reads it: each file at its base and at its head, a file missing from one absent there. */
-function branch(base: Record<string, string>, head: Record<string, string>) {
+function branch(base: Record<string, string>, head: Record<string, string>, name = 'agent/230') {
   const changed = [...new Set([...Object.keys(base), ...Object.keys(head)])].filter((path) => base[path] !== head[path])
-  return changeFileProblems(changed, (path, at) => (at === 'base' ? base : head)[path])
+  return changeFileProblems(changed, (path, at) => (at === 'base' ? base : head)[path], name)
 }
 
 /** Where each of the check's messages points the developer. */
@@ -45,6 +45,11 @@ describe('the change-file check on a branch', () => {
         { 'src/app/html.ts': 'after', 'changes/230.md': changeFileText('minor', 'Bigger (#230)') },
       ),
     ).toEqual([noChangeFile('src/app/html.ts')])
+  })
+
+  test('a prototype/ branch, which never merges, needs no change file however it changes the app', () => {
+    expect(branch({ 'src/app/routes.ts': 'before' }, { 'src/app/routes.ts': 'after', 'package.json': '{}' }, 'prototype/524-pace-reads')).toEqual([])
+    expect(branch({ 'src/app/routes.ts': 'before' }, { 'src/app/routes.ts': 'after' }, 'agent/prototype-routes')).toEqual([noChangeFile('src/app/routes.ts')])
   })
 
   test('a README in changes/ is not a change file: it neither counts as one nor is read as one', () => {

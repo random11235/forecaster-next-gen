@@ -6,7 +6,7 @@
 - **Coding standards**: `CODING_STANDARDS.md`, when writing or reviewing code.
 - **Code review**: when running `/code-review`, or `/implement-spec`'s review loop, follow `docs/agents/review.md`. Its rules override both skills'.
 - **Module layout**: `src/README.md`. Import a module only through its root files; `npm run lint:boundaries` checks it.
-- **Checks for a merged branch** (`/implement-spec`'s merger): `npm run typecheck`, `npm test`, `npm run check:migrations` and `npm run coverage:folders` (each module's coverage by its own tests, which CI's `check` job fails on a drop).
+- **Checks for a merged branch** (`/implement-spec`'s merger): `npm run check`, the pre-push hook's checks, and `npm run coverage:folders` (each module's coverage by its own tests, which CI's `check` job fails on a drop).
 - **Production code**: test-first via `/tdd`, at the seams in `docs/design/architecture-test-seams.md`.
 - **Demos**: a ticket with a visible change ships screenshots in its PR. When writing, building or reviewing one, follow `docs/agents/demos.md`.
 - **Browser**: to check a change in the running app, or reproduce a reported UI bug, follow `docs/agents/browser.md`.

@@ -7,7 +7,7 @@ None of `test/scripts/` is a forecasting seam. Each test file tests one script, 
 ## Local app and checks
 
 - **`restartLocal.test.ts`** runs `scripts/restartLocal.sh` against the built app on a spare `PORT`, with a stand-in `open` on `PATH`, writing the app's launch agent to its own directory (`LAUNCH_AGENTS_DIR`), so the app runs under launchd, in the login session, where it can read the keychain (#290). The script runs only on macOS, as the runner does, so the test skips on CI's Linux and runs in the pre-push hook. The restart workflow (`.github/workflows/restart-local.yml`) and the runner setup wizard (`scripts/setupRunner.sh`) are checked by a real merge.
-- **`prePush.test.ts`** runs the pre-push hook (`.husky/pre-push`) in a stand-in clone whose `npm run check` passes or fails.
+- **`prePush.test.ts`** runs the pre-push hook (`.husky/pre-push`) in a stand-in clone whose `npm run check` passes or fails, given the refs pushed on stdin as git gives them.
 - **`changeFiles.test.ts`** tests `changeFileProblems` in `scripts/changeFiles.ts`, the change-file check `check:static` runs, on a branch's files at its base and head. `scripts/bumpFloors.ts` is tested through it, with the `MIGRATIONS` source built by `test/migrationsSource.ts`, which `test/storage/storedValues.test.ts` shares.
 - **`mergeBase.test.ts`** tests `scripts/mergeBase.ts`, how those checks find the commit they diff from.
 - **`lintBoundaries.test.ts`** and **`lintBoundaries.layering.test.ts`** run the module-boundary check (`scripts/lintBoundaries.ts`) over the real repo and over the stand-in repos of `test/scripts/boundariesRepo.ts`.

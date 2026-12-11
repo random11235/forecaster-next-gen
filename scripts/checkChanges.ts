@@ -49,9 +49,12 @@ if (baseCommit !== undefined) {
     const listed = git('ls-tree', '--name-only', ref, '--', path).toString('utf8').trim()
     return listed === path ? git('show', `${ref}:${path}`).toString('utf8') : undefined
   }
+  // the branch checked out; none (a detached HEAD, as CI checks out a PR) is held to the check
+  const branch = execFileSync('git', ['branch', '--show-current'], { cwd: root, encoding: 'utf8' }).trim()
   const problems = changeFileProblems(
     changed.map(({ path }) => path),
     (path, at) => fileAt(at === 'base' ? baseCommit : 'HEAD', path),
+    branch,
   )
   if (problems.length > 0) {
     console.error(`Change file:\n${problems.map((problem) => `  ${problem}`).join('\n')}\n`)
