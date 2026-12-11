@@ -14,6 +14,7 @@ import {
   type SavedPaceReads,
 } from './pace.js'
 import { completeRead } from './queryRead.js'
+import type { TrackerWindow } from './trackerWindow.js'
 import { COMPARABLE_WORK } from './stepQuery.js'
 import { cadenceOverLimit } from './paceInUse.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
@@ -36,6 +37,8 @@ export interface PairedPeriod {
   comparableWork?: number
   /** The period comes before the milestone's start date, so its own count isn't its pace. */
   beforeStart: boolean
+  /** The EM skipped it: the pace window reaches back past it, and it shows as a gap. */
+  skipped?: true
 }
 
 /** One of comparable work's picks, by its own read: what its chip shows. */
@@ -50,7 +53,7 @@ export interface PickPace {
   onlyHere?: number
 }
 
-/** How many periods the step pairs, the most recent. */
+/** How many periods the step pairs, the most recent, with nothing finished in them: no pace window to pair. */
 export const PAIRED_PERIODS = 8
 
 /** How the pace in use compares with the milestone's own so far: `versus` it, over how many periods of its own, at what median. */
@@ -70,7 +73,10 @@ export interface ComparableWorkPace {
   inUse?: PaceInUse
   /** How the pace in use compares with the milestone's own; none when it is the milestone's own, or that is unknown. */
   comparison?: OwnComparison
-  /** The last `PAIRED_PERIODS` whole periods the reads reach, oldest first. */
+  /**
+   * The pace window's periods, and the skipped ones it reaches back past, oldest first, as the Inputs screen's bars show
+   * them; with nothing finished, and so no window, the last `PAIRED_PERIODS` whole periods the reads reach.
+   */
   periods: PairedPeriod[]
   /**
    * Why comparable work's query isn't used, beside its read: its complete read finished nothing in the whole periods
@@ -133,13 +139,24 @@ export function comparableWorkPace(
     ...(comparison && { comparison }),
     ...(comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(periods.length, period) }),
     ...(overLimit && { overLimit }),
-    periods: periods.slice(-PAIRED_PERIODS),
+    periods: inWindow(periods, window),
     picks: picksPace(saved, calendar),
     said: {
       ...(inUse && { inUse: perPeriod(inUse.median, period), from: `pace, from ${FROM_SAID[inUse.from]}, range ${range(inUse)}` }),
       ...(comparison && { comparison: comparisonSaid(comparison, period) }),
     },
   }
+}
+
+/**
+ * The periods `window` counts and the skipped ones it reaches back past, each skipped one marked; with none, the last
+ * `PAIRED_PERIODS` of `periods`.
+ */
+function inWindow(periods: PairedPeriod[], { window, skipped }: TrackerWindow): PairedPeriod[] {
+  const passed = new Set(skipped.starts)
+  const shown = new Set([...window.starts, ...passed])
+  if (shown.size === 0) return periods.slice(-PAIRED_PERIODS)
+  return periods.filter(({ start }) => shown.has(start)).map((period) => (passed.has(period.start) ? { ...period, skipped: true } : period))
 }
 
 /** The comparison as the step says it: "↓ 1.5 a week slower than the milestone’s own so far (3.5 a week)". */

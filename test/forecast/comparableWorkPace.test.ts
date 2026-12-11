@@ -212,8 +212,27 @@ describe('the periods paired', () => {
     expect((await paceOf())?.periods).toEqual(WEEKS.map((start, at) => ({ start, milestone: OWN[at], comparableWork: SLOW[at], beforeStart: at <= 1 })))
   })
 
-  test('with no comparable-work query, the milestone’s own alone', async () => {
-    expect((await paceOf())?.periods).toEqual(WEEKS.map((start, at) => ({ start, milestone: OWN[at], beforeStart: at <= 1 })))
+  test('with no comparable-work query, the milestone’s own alone, over its own pace window', async () => {
+    expect((await paceOf())?.periods).toEqual(WEEKS.slice(2).map((start, at) => ({ start, milestone: OWN[at + 2], beforeStart: false })))
+  })
+
+  test('over the pace window: comparable work that has ended stops at its last finished ticket’s week', async () => {
+    await addComparable(shared)
+
+    // shared finished 2 in the week of 17 Sep and 1 in the week of 15 Oct, none since
+    const counts = [2, 0, 0, 0, 1]
+    expect((await paceOf())?.periods).toEqual(
+      WEEKS.slice(0, 5).map((start, at) => ({ start, milestone: OWN[at], comparableWork: counts[at], beforeStart: at <= 1 })),
+    )
+  })
+
+  test('a skipped week the pace window reaches back past is marked, as a gap', async () => {
+    await addComparable(slow)
+    await team.submit({ form: 'skip', edit: { kind: 'skip', periods: ['2026-10-15'] } })
+
+    expect((await paceOf())?.periods).toEqual(
+      WEEKS.map((start, at) => ({ start, milestone: OWN[at], comparableWork: SLOW[at], beforeStart: at <= 1, ...(at === 4 && { skipped: true }) })),
+    )
   })
 
   test('the last 8 periods at most', async () => {
@@ -301,6 +320,7 @@ describe('what the tracker is asked', () => {
 
     await pickIn('milestone', shared)
 
-    expect(asked).toEqual([`${checkout.query} OR ${shared.query}`])
+    // the fixture holds no read of the joined query, so it matches nothing and is read over its whole history too
+    expect(asked).toEqual([`${checkout.query} OR ${shared.query}`, `${checkout.query} OR ${shared.query}`])
   })
 })

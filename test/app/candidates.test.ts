@@ -132,7 +132,8 @@ describe('candidates for comparable work', () => {
     await page(running, candidatesPath(opening, [payments]))
     const html = await page(running, candidatesPath(opening, [payments, bug]))
 
-    expect(reads).toEqual([payments.query, bug.query])
+    // bug matches nothing, so its one read is made over its whole history too
+    expect(reads).toEqual([payments.query, bug.query, bug.query])
     expect(shown(html)).toEqual([bug.query, payments.query].sort())
   })
 

@@ -21,6 +21,7 @@ const partial: Choice = { kind: 'label', name: 'partial', query: 'label:"partial
 const loyalty: Choice = { kind: 'label', name: 'loyalty', query: 'label:"loyalty"' }
 const release: Choice = { kind: 'label', name: 'release', query: 'label:"release"' }
 const refunds: Choice = { kind: 'label', name: 'refunds', query: 'label:"refunds"' }
+const archive: Choice = { kind: 'epic', name: 'Archive', query: 'parent-issue:"acme/shop#40"' }
 
 /** Tickets `prefix`1… finished at 10:00 on the Friday of each week in `WEEKS`, `counts[week]` of them. */
 function finishedIn(prefix: string, counts: number[]): Ticket[] {
@@ -40,6 +41,14 @@ const PAYMENTS_TICKETS = [{ id: 'p-open' }, ...finishedIn('p', [1, 1, 0, 1, 1, 0
 const REWARDS_TICKETS = finishedIn('r', [2, 2, 2, 3, 1, 2, 2])
 // three of rewards' tickets, and two of its own
 const LOYALTY_TICKETS = [...REWARDS_TICKETS.slice(0, 3), ...finishedIn('l', [0, 0, 0, 0, 0, 1, 1])]
+// an epic that ended in March, its last ticket finished more than the fixed 26 weeks before today: 2, 1, 3 and 2 in
+// the weeks of 5, 12, 19 and 26 Mar, laid from the milestone's Thursday start
+const ARCHIVE_TICKETS = [
+  ...['2026-03-06', '2026-03-06', '2026-03-13', '2026-03-20', '2026-03-20', '2026-03-20', '2026-03-27', '2026-03-27'].map((day, n) => ({
+    id: `a${n + 1}`,
+    finishedAt: `${day}T10:00:00Z`,
+  })),
+]
 const BUG_TICKETS = [{ id: 'b-open1' }, { id: 'b-open2' }, { id: 'b-open3' }, ...finishedIn('b', [4, 4, 5, 4, 3, 4, 4])]
 
 const FIXTURE: CannedFixture = {
@@ -56,6 +65,7 @@ const FIXTURE: CannedFixture = {
     [broken.query]: { failure: 'unavailable' },
     [partial.query]: { tickets: REWARDS_TICKETS, incomplete: true },
     [loyalty.query]: { tickets: LOYALTY_TICKETS, incomplete: false },
+    [archive.query]: { tickets: ARCHIVE_TICKETS, incomplete: false },
   },
 }
 
@@ -128,6 +138,21 @@ describe('a candidate’s read', () => {
     expect(candidates.groups[2]?.candidates[0]).toMatchObject({ read: { median: 4, versus: { kind: 'faster', by: 2 }, open: 3 } })
     expect(candidates.groups[3]?.candidates[0]).toMatchObject({ read: { finished: 0, open: 2 } })
     expect(candidates.groups[3]?.candidates[0]).not.toHaveProperty(['read', 'lastFinished'])
+  })
+
+  test('an epic that ended before the fixed reach is counted back from its last finished ticket, not seen as finishing nothing', async () => {
+    const candidates = await (await open()).read([archive])
+
+    expect(candidates.groups.flatMap(({ candidates }) => candidates)).toMatchObject([
+      {
+        read: {
+          strip: { counts: [2, 1, 3, 2], starts: ['2026-03-05', '2026-03-12', '2026-03-19', '2026-03-26'] },
+          finished: 8,
+          lastFinished: '2026-03-27',
+          open: 0,
+        },
+      },
+    ])
   })
 
   test('how many it adds that the picks don’t already count', async () => {
@@ -239,7 +264,8 @@ describe('reading on demand', () => {
   test('the step’s view reads those its find box narrows its lists to, when they are a few', async () => {
     const candidates = await shownBy('r')
 
-    expect(reads).toEqual([rewards.query, broken.query, partial.query, release.query, refunds.query])
+    // release and refunds match nothing, so each is read over its whole history too
+    expect(new Set(reads)).toEqual(new Set([rewards.query, broken.query, partial.query, release.query, refunds.query]))
     expect(candidates && named(candidates.shown).map(({ group }) => group)).toEqual(['aboutTheSame', 'nothingFinished', 'readFailed'])
   })
 

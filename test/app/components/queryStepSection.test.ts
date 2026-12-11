@@ -201,6 +201,22 @@ describe('the Comparable work step', () => {
     expect(text(chip)).toBe('payments label 10 finished, +2 only here ×')
   })
 
+  test('a skipped period: a gap in the bars, said skipped, and the legend saying so', () => {
+    const skipped: ComparableWorkPace = {
+      ...pace,
+      periods: [pace.periods[0]!, { start: '2026-11-02', milestone: 3, comparableWork: 6, beforeStart: false, skipped: true }],
+    }
+    const page = comparable({ picks: [payments], query: payments.query, pace: skipped })
+
+    const periods = allByRole(byRole(page, 'list', { name: 'Tickets finished each period, oldest first' }), 'listitem')
+    expect(periods.map((period) => period.getAttribute('title'))).toEqual([
+      '26 Oct: comparable work 4, the milestone’s own 0, before it started',
+      '2 Nov: comparable work 6, the milestone’s own 3, skipped',
+    ])
+    expect(all(periods[1]!, '.bar').map((bar) => bar.className)).toEqual(['bar gap'])
+    expect(text(one(page, '.step-pace .legend'))).toMatch(/– skipped$/)
+  })
+
   test('its pace with no comparable work yet: asks for some; its flag beside the read when it is unused', () => {
     const own: ComparableWorkPace = {
       periods: [{ start: '2026-11-02', milestone: 3, beforeStart: false }],
