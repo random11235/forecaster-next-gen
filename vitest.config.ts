@@ -7,6 +7,8 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, '.claude/**', '.stryker-tmp/**'],
     // `npm run build:web` once, before any test file: the smoke and web build tests read what it writes
     globalSetup: ['test/buildOnce.ts'],
+    // before each test file: none of git's own variables, which name the real repo when a git hook runs the tests
+    setupFiles: ['test/withoutGitHookEnv.ts'],
     // with --coverage (`npm run test:coverage`): what the tests run, failing a little below the figures at #101
     coverage: {
       // the web build's page script too: its tests run it in happy-dom, in Vitest's own process (#237)
