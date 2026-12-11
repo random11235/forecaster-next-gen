@@ -47,7 +47,7 @@ The factory's spec PR, from `spec/<n>`, is generated and follows its own rules i
 
 ## A PR merges only on a green `check` and `browser`
 
-A PR merges only when CI's `check` and `browser` jobs are both green: the two the release after a merge to `main` waits on. Nothing on GitHub enforces it (branch protection needs the repo public or on GitHub Pro), so the merger checks. Locally, the pre-push hook (`.husky/pre-push`, installed by `npm install`) runs `npm run check`, the checks CI's `check` job runs (the typecheck, the migration check, Prettier, the file-size limit and the change-file check on the branch's changes since `origin/main`, then the tests), and refuses a push that fails it. A push whose commits a remote already holds, like restoring `main` to an earlier commit, has nothing new to check and goes ahead. Don't bypass it with `--no-verify`.
+A PR merges only when CI's `check` and `browser` jobs are both green: the two the release after a merge to `main` waits on. GitHub doesn't enforce it: `main`'s ruleset blocks direct pushes, force-pushes and deletion, and lets the repo's admin bypass it only to merge a PR and the `release` deploy key (the release job's) always, but requires no checks, so the merger checks. Locally, the pre-push hook (`.husky/pre-push`, installed by `npm install`) runs `npm run check`, the checks CI's `check` job runs (the typecheck, the migration check, Prettier, the file-size limit and the change-file check on the branch's changes since `origin/main`, then the tests), and refuses a push that fails it. A push whose commits a remote already holds, like restoring `main` to an earlier commit (with the ruleset disabled first), has nothing new to check and goes ahead. Don't bypass it with `--no-verify`.
 
 ## After a PR merges
 
