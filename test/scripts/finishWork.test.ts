@@ -95,6 +95,29 @@ describe('on a branch other than main', () => {
     expect(stop({ stop_hook_active: true })).toBe('')
   })
 
+  test('blocks a session once for work it has been told of, so work it did not make nags it once, not every turn', () => {
+    const session = { stop_hook_active: false, session_id: 'session-1' }
+    writeFileSync(join(clone, 'b.txt'), 'b\n')
+    git('add', '.')
+    git('commit', '-qm', 'second')
+    expect(JSON.parse(stop(session))).toMatchObject({ decision: 'block' })
+
+    expect(stop(session)).toBe('')
+    expect(JSON.parse(stop({ ...session, session_id: 'session-2' }))).toMatchObject({ decision: 'block' })
+  })
+
+  test('blocks the same session again once its work changes', () => {
+    const session = { stop_hook_active: false, session_id: 'session-1' }
+    writeFileSync(join(clone, 'b.txt'), 'b\n')
+    expect(JSON.parse(stop(session))).toMatchObject({ decision: 'block' })
+
+    writeFileSync(join(clone, 'b.txt'), 'b, edited\n')
+    expect(JSON.parse(stop(session))).toMatchObject({ decision: 'block' })
+    git('add', '.')
+    git('commit', '-qm', 'second')
+    expect(JSON.parse(stop(session))).toMatchObject({ decision: 'block' })
+  })
+
   test('lets a session with no GitHub token stop, as the factory pushes for its agent', () => {
     ghToken(false)
     writeFileSync(join(clone, 'b.txt'), 'b\n')
