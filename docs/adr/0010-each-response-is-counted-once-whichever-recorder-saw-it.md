@@ -16,13 +16,13 @@ No code does this yet. The build implements it and writes it into [`cost-usage-r
 - **Headless sessions are read too.** The transcript readers don't skip `claude -p` sessions. Their records count wherever no command-line record names the same session, such as a `claude -p` run nobody piped into the recorder.
 - **A session the hook missed is swept.** The sweep reads every session with turns past its cursor, not only when recording is turned on but whenever the app starts. A session whose hook never ran is recorded then: one that crashed or was killed, one run with `--bare`, one in a workspace not yet trusted, one under managed settings that block user hooks (finding 6, [section 1](https://github.com/random11235/forecaster-next-gen/blob/research/claude-code-recording-hook/docs/research/claude-code-recording-hook.md#1-sessionend-input-reasons-time-limit-coverage-network)).
 
-| Who saw the run | Records posted | Counted |
-| --- | --- | --- |
-| `claude -p` piped into the recorder, on a machine with the hook | `S`, and `S/…` from the hook | `S` |
-| The factory on a runner, with a team's CI step in the same job | `S`, and `S/…` from the CI step | `S` |
-| A past `claude -p` run already posted, swept when recording is turned on | `S` earlier, `S/…` now | `S` |
-| `claude -p` with no recorder | `S/…` | `S/…` |
-| A session forked with `/branch` into `F` | `S/…`, and `F/…` without the copied turns | both |
+| Who saw the run                                                          | Records posted                            | Counted |
+| ------------------------------------------------------------------------ | ----------------------------------------- | ------- |
+| `claude -p` piped into the recorder, on a machine with the hook          | `S`, and `S/…` from the hook              | `S`     |
+| The factory on a runner, with a team's CI step in the same job           | `S`, and `S/…` from the CI step           | `S`     |
+| A past `claude -p` run already posted, swept when recording is turned on | `S` earlier, `S/…` now                    | `S`     |
+| `claude -p` with no recorder                                             | `S/…`                                     | `S/…`   |
+| A session forked with `/branch` into `F`                                 | `S/…`, and `F/…` without the copied turns | both    |
 
 ## Considered Options
 
