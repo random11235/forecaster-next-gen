@@ -18,7 +18,7 @@ export function paceHtml(pace: ComparableWorkPace | undefined): string {
       : comparing
         ? ''
         : '\n            <p class="delta">Add comparable work to measure pace from it.</p>'
-  const overLimit = pace.overLimit === undefined ? '' : `\n            <p class="note warn">⚠ ${escapeHtml(pace.overLimit)}</p>`
+  const overLimit = pace.said.overLimit === undefined ? '' : `\n            <p class="note warn">⚠ ${escapeHtml(pace.said.overLimit)}</p>`
   const counted = pace.periods.filter((period) => !period.skipped)
   const top = Math.max(1, ...counted.flatMap((period) => [ownCount(period.own) ?? 0, period.comparableWork ?? 0]))
   const periods = pace.periods.map((period) => periodHtml(period, top)).join('\n')

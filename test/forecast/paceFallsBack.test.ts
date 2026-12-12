@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import type { InputsEdit } from '../../src/forecast/index.js'
 import { finishedInWeeks as finishedInWeeksOf } from '../trackerScenario.js'
-import { CHECKOUT, checkoutFixture, CONNECTIONS, forecastingForTest, pick, type ForecastingForTest } from './forecastingForTest.js'
+import { CHECKOUT, checkoutFixture, CONNECTIONS, forecastingForTest, pick, type ForecastingForTest, readingShown } from './forecastingForTest.js'
 
 // Pace falling back to the milestone's own (#521): with comparable work finishing no tickets in the periods read, the
 // milestone's own is the pace basis, and wherever pace is shown, it says so, and why.
@@ -39,7 +39,7 @@ async function comparableWork(choice: Choice, tickets: Ticket[]): Promise<void> 
   await pick(team, READ_AT, choice, 'comparableWork')
 }
 
-const reading = async () => (await team.inputsScreen()).inputs.milestone.trackerPace?.reading
+const reading = async () => readingShown((await team.inputsScreen()).inputs.milestone.trackerPace)
 
 describe('comparable work finishing no tickets in the periods read', () => {
   beforeEach(async () => {
@@ -51,7 +51,7 @@ describe('comparable work finishing no tickets in the periods read', () => {
   })
 
   test('the forecast’s pace says so too', async () => {
-    expect(await team.milestoneForecastView()).toMatchObject({ kind: 'forecast', pace: { source: 'tracker', fellBack: FELL_BACK } })
+    expect(await team.milestoneForecastView()).toMatchObject({ kind: 'forecast', pace: { source: 'tracker', said: { fellBack: FELL_BACK } } })
   })
 })
 
@@ -79,7 +79,7 @@ test('with comparable work finishing tickets, pace is its own, and nothing says 
 
   expect(await reading()).toMatchObject({ counts: [1, 1, 1, 1, 1, 1, 1, 1], fellBack: undefined })
   const view = await team.milestoneForecastView()
-  expect(view.kind === 'forecast' && view.pace).not.toHaveProperty('fellBack')
+  expect(view.kind === 'forecast' && view.pace.source === 'tracker' && view.pace.said.fellBack).toBeUndefined()
 })
 
 test('comparable work, open, finishing only before the last 8 weeks read, stays the basis: its 8 quiet weeks', async () => {

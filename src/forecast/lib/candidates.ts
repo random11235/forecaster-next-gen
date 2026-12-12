@@ -6,7 +6,7 @@ import type { Storage } from '../../storage/storage.js'
 import { periodName, type PeriodName } from './cadence.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
 import type { ChoiceList } from './choiceLists.js'
-import { milestoneOwnWindow, readWindow, savedPaceReads, type DatedCounts, type ReadCalendar, type ReadClock } from './pace.js'
+import { milestoneOwnWindow, paceOf, readWindow, savedPaceReads, type DatedCounts, type ReadCalendar, type ReadClock } from './pace.js'
 import { completeRead, readQuery, ticketsRemaining, weeksRead, type StartDateReaching } from './queryRead.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 import { trackerOf } from './trackers.js'
@@ -62,6 +62,8 @@ export interface Candidates {
   groups: CandidateGroup[]
   /** What each strip counts by: the milestone's cadence, a week before it has one. */
   period: PeriodName
+  /** A cadence saved over the limit, as pace says it (`PaceSaid`): the strips can't hold their periods. None within it. */
+  overLimit?: string
 }
 
 /** One opening of the Comparable work step's candidates, which reads each at most once. */
@@ -98,6 +100,7 @@ export function openCandidates(
   }
   // the milestone's own over its own pace window, as its pace would be
   const ownCounts = milestoneOwnWindow(saved, calendar)?.periods.counts ?? []
+  const { overLimit } = paceOf({ ...calendar, reads: { saved } }).said
   const milestoneQuery = saved.milestone?.query
   const picked = finishedIds(saved.comparableWork?.latest)
   const candidate = async (choice: Choice): Promise<Candidate> => {
@@ -113,7 +116,8 @@ export function openCandidates(
   return {
     async read(choices) {
       for (const choice of choices) if (!read.has(choice.query)) read.set(choice.query, candidate(choice))
-      return grouped(await Promise.all(read.values()), ownCounts, periodName(calendar.cadence))
+      const candidates = grouped(await Promise.all(read.values()), ownCounts, periodName(calendar.cadence))
+      return { ...candidates, ...(overLimit !== undefined && { overLimit }) }
     },
   }
 }

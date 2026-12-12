@@ -5,7 +5,7 @@ import type { Storage } from '../../storage/storage.js'
 import { MAX_CADENCE_DAYS, periodName, type PeriodName } from './cadence.js'
 import { isCalendarDate } from './calendarDate.js'
 import { refuse, type EditResult, type Refusal } from './editResult.js'
-import { sameCounts, type PaceReading, type WasPace } from './pace.js'
+import { sameCounts, type PaceReading, type PaceSaid, type WasPace } from './pace.js'
 import { assessMilestone, type InputNote, type MilestoneAssessment } from './milestoneAssessment.js'
 import { paceTrend, type PaceTrend } from './paceTrend.js'
 import type { ForecastSettings } from './settings.js'
@@ -107,6 +107,8 @@ export interface TrackerPaceView {
   reading: PaceReadingView | undefined
   /** No reading, as a read pace would come from is incomplete: marked so, not as unread. */
   incomplete: boolean
+  /** What pace says beside its reading (`PaceSaid`). */
+  said: PaceSaid
   /** While pace follows the tracker, the counts its latest read replaced, shown faintly; none otherwise. */
   was: WasPace | undefined
   /** The typed counts or the range in use, different from the reading: the chip. None otherwise. */
@@ -144,6 +146,7 @@ export function milestoneInputsView(storage: Storage, teamId: string, settings: 
       tracker: measured.tracker,
       reading: pace.reading && paceReadingView(pace.reading),
       incomplete: pace.incomplete,
+      said: pace.said,
       was: inputs.paceMode === 'tracker' ? pace.reading?.was : undefined,
       readsDifferently: paceReadDifferently(inputs, pace.reading),
     },

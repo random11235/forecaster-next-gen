@@ -20,6 +20,9 @@ const steps = (view: Partial<SetupSteps>): SetupSteps => ({
 })
 const stepPage = (view: Partial<SetupSteps>) => render(setupStepHtml(steps(view), '<p>The step itself</p>'))
 
+/** Nothing said beside pace, but what a test adds. */
+const NOTHING_SAID = { fellBack: undefined, firstFinished: undefined, lastFinished: undefined, current: undefined }
+
 describe('the setup steps', () => {
   test('the steps listed, each done one a link back to it and the current one marked, around the step', () => {
     const page = stepPage({ back: 'connect' })
@@ -67,12 +70,9 @@ describe('the Check step', () => {
       periods: [],
       counts: [4, 6, 5],
       line: 'last 3 weeks · read 12 Nov 09:00',
-      firstFinished: undefined,
-      lastFinished: undefined,
-      fellBack: undefined,
-      current: 'This week, from 9 Nov, counts once it ends: 2 finished so far.',
       skipped: undefined,
     },
+    said: { ...NOTHING_SAID, current: 'This week, from 9 Nov, counts once it ends: 2 finished so far.' },
     incomplete: false,
     noStartDate: false,
     source: 'tracker',
@@ -148,7 +148,7 @@ describe('the Check step', () => {
 
   test('a cadence over the limit: warned of beneath the tracker’s pace', () => {
     const over = 'The cadence is 21 days, over the 14-day limit: pace reads only 26 weeks, too few for its 8 sprints. Enter a cadence of at most 14 days.'
-    const row = allByRole(render(checkStepHtml({ ...check, pace: { ...pace, overLimit: over } })), 'row')[2]!
+    const row = allByRole(render(checkStepHtml({ ...check, pace: { ...pace, said: { ...pace.said, overLimit: over } } })), 'row')[2]!
 
     expect(text(row)).toContain(`⚠ ${over}`)
     expect(text(one(row, '.note.warn'))).toBe(`⚠ ${over}`)

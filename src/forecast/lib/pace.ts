@@ -1,5 +1,5 @@
 import type { ForecastSettings } from './settings.js'
-import { inUseOf, notesOf, type ChosenPace, type PaceInUse, type PaceNote, type PaceWarning } from './paceInUse.js'
+import { cadenceOverLimit, inUseOf, notesOf, type ChosenPace, type PaceInUse, type PaceNote, type PaceWarning } from './paceInUse.js'
 import { readingOf, type PaceReading } from './paceReading.js'
 import { inUseWindow, type TrackerWindow } from './paceWindow.js'
 import {
@@ -57,6 +57,20 @@ export type PaceQuestion = PaceCalendar & (Counted<PaceReads> | NoneCounted) & (
 /** Pace, as `paceOf` measures it with a source chosen: with the pace in use. */
 export type ChosenSourcePace = Pace & { inUse: PaceInUse }
 
+/**
+ * What is said about pace beside its counts, wherever it is shown: with comparable work finishing nothing, that pace
+ * fell back to the milestone's own (#521); with quiet periods left out, from the first finished ticket; ended at
+ * finished comparable work, to its last; the current period, left out until it ends; and a cadence saved over the limit
+ * (#516). Each none when it doesn't apply, or, but the cadence, without a reading.
+ */
+export interface PaceSaid {
+  fellBack: string | undefined
+  firstFinished: string | undefined
+  lastFinished: string | undefined
+  current: string | undefined
+  overLimit?: string
+}
+
 /** Pace, as `paceOf` measures it. */
 export interface Pace {
   /**
@@ -78,6 +92,8 @@ export interface Pace {
   incomplete: boolean
   /** The pace in use, from the source chosen; none with none chosen. */
   inUse: PaceInUse | undefined
+  /** Everything said about pace beside its counts, wherever it is shown. */
+  said: PaceSaid
   /** What stops a forecast from the pace in use; then the warnings about it. */
   problems: PaceNote[]
   warnings: PaceWarning[]
@@ -96,10 +112,23 @@ export function paceOf(of: PaceQuestion): Pace
 export function paceOf(of: PaceQuestion): Pace {
   const tracker = of.reads?.tracker
   const measured = of.reads !== undefined ? measuredFrom(of.reads.saved, tracker, of) : NOT_MEASURED
-  if (!of.chosen) return { ...NO_PACE, ...measured }
+  const said = paceSaid(measured.reading, of.cadence)
+  if (!of.chosen) return { ...NO_PACE, ...measured, said }
   const { reading, incomplete } = measured
   const inUse = inUseOf(of.chosen, tracker !== undefined ? { tracker, reading, incomplete } : undefined, of)
-  return { ...measured, inUse, ...notesOf(inUse, of, of.settings) }
+  return { ...measured, inUse, said, ...notesOf(inUse, of, of.settings, said.overLimit) }
+}
+
+/** What is said about pace (`PaceSaid`), from its reading, if any, and the milestone's cadence. */
+function paceSaid(reading: PaceReading | undefined, cadence: number): PaceSaid {
+  const overLimit = cadenceOverLimit(cadence)
+  return {
+    fellBack: reading?.fellBack,
+    firstFinished: reading?.said.firstFinished,
+    lastFinished: reading?.said.lastFinished,
+    current: reading?.current,
+    ...(overLimit !== undefined && { overLimit }),
+  }
 }
 
 type CountedPace = Pick<Pace, 'counts' | 'window' | 'sideBySide' | 'reading' | 'incomplete'>
@@ -121,6 +150,7 @@ const NO_PACE: Pace = {
   reading: undefined,
   incomplete: false,
   inUse: undefined,
+  said: { fellBack: undefined, firstFinished: undefined, lastFinished: undefined, current: undefined },
   problems: [],
   warnings: [],
 }
