@@ -2,6 +2,19 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 4.0.0 (2026-12-12)
+
+- Each query is read once over a fixed 26 weeks and kept current by Read again: a skip or a cadence change reads nothing, cadence is capped at 14 days, and skips reaching past the read say how many periods pace counts (#516, PR #526)
+- A GitHub ticket closed as not planned or as a duplicate no longer counts as finished: it drops out of pace, remaining work and spent so far alike; only a ticket closed as completed counts (#517, PR #526)
+- The setup summary shows each pick's open and finished tickets, counted from its query's one read, and says a ticket counts when any pick matches it (#518, PR #526)
+- The Comparable work step and the candidate chips count pace over the pace window, as the Inputs screen does: a candidate from its first finished ticket, a closed epic to its last, skipped periods passed over, and the milestone's own beside them over its own window (#520, PR #526)
+- Pace says when it falls back to the milestone's own: comparable work finished no tickets in the periods read (#521, PR #526)
+- A new cadence clears the typed counts, which were counts of the old periods, and the Inputs screen says so beside the cadence (#522, PR #526)
+- The Comparable work step's candidates warn, as its pace does, when the cadence is saved over the 14-day limit; pace's window, its paired periods, what is said of it and the team's reads of the tracker are each worked out in one place (#524, PR #526)
+- Comparable work or a candidate epic that ended over 26 weeks ago is read from its last finished ticket, a failed read further back says so, the milestone query reaches back to its start date however it is read, and the Comparable work step's bars show the pace window with skipped periods as gaps (#524, PR #526)
+- An earlier start date saved while setup is open is read to in the draft too, periods the milestone query's read doesn't reach are shown as not read rather than as none finished, and a pick of an incomplete read is counted from its own read, its failed read no longer flagged once its query's read counts it (#524, PR #526)
+- Reads saved before this release are flagged on the Inputs screen with Read again, a cadence over 14 days says pace from the tracker reads too few periods, on the Inputs screen, the Comparable work step and Check, and with a costing an earlier start date reads back to it, saying so if that read fails (#524, PR #526)
+
 ## 3.4.1 (2026-12-09)
 
 - With pace from comparable work, the tracker's window starts at comparable work's first finished ticket, no longer padded with zeros where only the milestone query finished something (#509, PR #512)
