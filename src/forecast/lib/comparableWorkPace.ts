@@ -3,18 +3,18 @@ import type { TeamQueries } from '../../storage/storage.js'
 import { periodName } from './cadence.js'
 import type { PeriodName } from './cadence.js'
 import {
-  finishedInWindow,
   milestoneOwnWindow,
   paceCalendar,
   paceOf,
+  readWindow,
   savedPaceReads,
   type PaceClock,
   type PaceFrom,
   type ReadCalendar,
   type SavedPaceReads,
+  type TrackerWindow,
 } from './pace.js'
 import { completeRead } from './queryRead.js'
-import type { TrackerWindow } from './trackerWindow.js'
 import { COMPARABLE_WORK } from './stepQuery.js'
 import { cadenceOverLimit } from './paceInUse.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
@@ -118,11 +118,11 @@ export function comparableWorkPace(
   const period = periodName(inputs.cadenceDays)
   const overLimit = cadenceOverLimit(inputs.cadenceDays)
   // the pace window, as the Inputs screen and the forecast take it
-  const { counts } = window.window
+  const { counts } = window.periods
   const inUse: PaceInUse | undefined =
     counts.length === 0 ? undefined : { from: reads.from, median: medianOf(counts), low: Math.min(...counts), high: Math.max(...counts) }
   // the milestone's own over its own window, as its pace would be
-  const own = milestoneOwnWindow(reads, inputs.paceWindow.skippedPeriods)?.window.counts ?? []
+  const own = milestoneOwnWindow(saved, calendar)?.periods.counts ?? []
   const comparison: OwnComparison | undefined =
     inUse && reads.from === 'comparableWork' && reads.milestone
       ? { versus: paceVersusMilestoneOwn(inUse.median, own), ownPeriods: own.length, ...(own.length > 0 && { ownMedian: medianOf(own) }) }
@@ -154,9 +154,9 @@ export function comparableWorkPace(
  * The periods `window` counts and the skipped ones it reaches back past, each skipped one marked; with none, the last
  * `PAIRED_PERIODS` of `periods`.
  */
-function inWindow(periods: PairedPeriod[], { window, skipped }: TrackerWindow): PairedPeriod[] {
+function inWindow(periods: PairedPeriod[], { periods: counted, skipped }: TrackerWindow): PairedPeriod[] {
   const passed = new Set(skipped.starts)
-  const shown = new Set([...window.starts, ...passed])
+  const shown = new Set([...counted.starts, ...passed])
   if (shown.size === 0) return periods.slice(-PAIRED_PERIODS)
   return periods.filter(({ start }) => shown.has(start)).map((period) => (passed.has(period.start) ? { ...period, skipped: true } : period))
 }
@@ -193,7 +193,7 @@ function range({ low, high }: PaceInUse): string {
 
 /**
  * Each of comparable work's picks with a complete read of its own, counted over its own pace window as its candidate
- * chip was (`finishedInWindow`), so picking it changes none of its numbers. With several picks, each one's only-here
+ * chip was (`readWindow`), so picking it changes none of its numbers. With several picks, each one's only-here
  * count needs every other pick's read: with any unread, it is unknown for all of them, as a ticket the unread pick
  * shares would count as only here.
  */
@@ -205,11 +205,10 @@ function picksPace({ picks }: SavedPaceReads, calendar: ReadCalendar): PickPace[
   const comparing = picks.length > 1 && read.length === picks.length
   return read.map(({ query, read: own }) => {
     const elsewhere = new Set(read.filter((other) => other.query !== query).flatMap((other) => other.read.tickets.map((ticket) => ticket.id)))
-    const { window } = paceOf({ ...calendar, reads: { candidate: own } })
-    const finished = finishedInWindow(own, window, calendar)
+    const { periods, ids: finished } = readWindow(own, calendar)
     return {
       query,
-      strip: window?.window.counts ?? [],
+      strip: periods.counts,
       finished: finished.length,
       ...(comparing && { onlyHere: finished.filter((id) => !elsewhere.has(id)).length }),
     }

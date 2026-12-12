@@ -15,7 +15,8 @@ import {
   type SideBySide,
 } from './periodCounts.js'
 import { completeRead } from './queryRead.js'
-import { skippedLine, trackerWindow, windowSaid, type BoundSaid, type TrackerWindow, type TrackerWindowBound } from './trackerWindow.js'
+import { inUseWindow, type TrackerWindow, type TrackerWindowBound } from './paceWindow.js'
+import { skippedLine, windowSaid, type BoundSaid } from './windowSaid.js'
 
 // The tracker's reading of pace, from the reads side by side, and the pace the latest read replaced.
 
@@ -86,7 +87,7 @@ export function readingOf(
   const fromReads = sides.from === 'milestone' ? saved.milestone : saved.comparableWork
   const paceRead = fromReads?.latest
   if (!paceRead || of.startDate === undefined) return undefined
-  const { window, skipped, bound, lastFinished } = cut
+  const { periods: window, skipped, bound, endsOn } = cut
   const period = periodName(of.cadence)
   return {
     window,
@@ -96,7 +97,7 @@ export function readingOf(
     fellBack: fellBackSaid(sides, saved.picks, period),
     milestone: sides.milestone && reached(sides.milestone, sides.unread),
     comparableWork: sides.comparableWork,
-    said: windowSaid(bound, { tracker, period, window, sides, counts }, lastFinished),
+    said: windowSaid(bound, { tracker, period, window, sides, counts }, endsOn),
     skippedLine: skippedLine(skipped, { window, bound, sides }, period, tracker),
     current: currentSaid(currentPeriod(paceRead, windowReads(saved), { ...of, startDate: of.startDate }), period),
     readOn: readOn(paceRead.readAt, of.timeZone),
@@ -158,7 +159,7 @@ function countsAsThen(saved: SavedPaceReads, query: string, read: SavedRead, fro
     { ...saved, milestone: asThen(saved.milestone), comparableWork: asThen(saved.comparableWork) },
     { ...of, today: calendarDayIn(of.timeZone)(read.readAt) },
   )
-  return then && then.sides.from === from ? trackerWindow(then.counts, then.sides, of.paceWindow.skippedPeriods).window.counts : undefined
+  return then && then.sides.from === from ? inUseWindow(then.counts, then.sides, of.paceWindow.skippedPeriods).periods.counts : undefined
 }
 
 /** The milestone's own counts in the periods its read reaches whole: those after the first `unread`. */
