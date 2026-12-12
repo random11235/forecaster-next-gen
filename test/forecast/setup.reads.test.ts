@@ -109,6 +109,25 @@ describe('Read again', () => {
     expect(view).not.toHaveProperty('countsWait')
   })
 
+  test('reads again each of comparable work’s several picks, read alone, so their counts and pace are from this read', async () => {
+    const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
+    const { fixture, storage } = await setUp()
+    fixture.reads[BUG.query] = { tickets: open(2, 'b'), incomplete: false }
+    fixture.reads[`${Q3_POLISH.query} OR ${BUG.query}`] = { tickets: [...finishedOn('q', '2026-11-10', 2), ...open(2, 'b')], incomplete: false }
+    await setup(current, { kind: 'change' })
+    await pick(current, READ_AT, BUG, 'comparableWork')
+    await atCheck(current)
+    await setup(current, { kind: 'useThese' })
+    fixture.reads[BUG.query] = { tickets: open(4, 'b'), incomplete: false }
+    fixture.reads[`${Q3_POLISH.query} OR ${BUG.query}`] = { tickets: [...finishedOn('q', '2026-11-10', 2), ...open(4, 'b')], incomplete: false }
+
+    await readAgain()
+    for (const query of [Q3_POLISH.query, BUG.query]) expect(storage.savedRead({ teamId: TEAM, query })).toMatchObject({ readAt: LATER })
+    const view = await summary()
+    expect(view).toMatchObject({ comparable: { picks: [{ counts: { open: 0, finished: 2 } }, { counts: { open: 4, finished: 0 } }] } })
+    expect(view).not.toHaveProperty('countsWait')
+  })
+
   test('an outdated pick whose read again fails: said as that pick’s, until Check reads it', async () => {
     const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
     const { fixture, storage } = await setUp()

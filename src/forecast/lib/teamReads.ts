@@ -48,13 +48,14 @@ export function picksReadAlone(tracker: TrackerFacts, stepQuery: StepQuery, save
   return saved.picks.filter(alone).map(({ query }) => query)
 }
 
-/** Each step's query and the picks read alone of it (`picksReadAlone`), from the team's queries and reads. */
+/** Each step, its query and the picks read alone of it (`picksReadAlone`), from the team's queries and reads. */
 function stepsOf({ milestoneQueries, reads }: TeamQueries, teamId: string, tracker: TrackerFacts) {
   return [MILESTONE_QUERY, COMPARABLE_WORK].flatMap((stepQuery) => {
     const saved = stepQuery.saved(milestoneQueries, teamId)
     if (!hasQuery(saved)) return []
     const queryRead = reads.savedRead({ teamId, query: saved.query })
-    return [{ query: saved.query, queryRead, all: saved.picks.map(({ query }) => query), picks: picksReadAlone(tracker, stepQuery, saved, queryRead) }]
+    const picks = picksReadAlone(tracker, stepQuery, saved, queryRead)
+    return [{ stepQuery, query: saved.query, queryRead, all: saved.picks.map(({ query }) => query), picks }]
   })
 }
 
@@ -183,8 +184,8 @@ export type ReadAgainSubmitted = { kind: 'read' | 'unchanged' | 'failed' }
  * over the fixed reach (`readQuery`), and with a costing, the milestone query's from its start date too; each read
  * keeps its query's tickets current, dropping those it no longer matches and adding new ones. Values following the
  * tracker take each new read, typed ones stay as typed. Each pick read alone is read at Check (`readPicks`), so its
- * count is from then, its read now older than its query's; but one whose own read is outdated (#524) is read again
- * here too, why one fails kept as its pick's. Read only once setup is closed done, never while its steps are open, as
+ * count is from then, its read now older than its query's; but comparable work's, each counted and paced from its own
+ * read, and one whose own read is outdated (#524) are read again here too, why one fails kept as its pick's. Read only once setup is closed done, never while its steps are open, as
  * the summary is shown only then. A read that fails saves nothing, so its saved read stays in use, and why is kept
  * (`failuresOf`), so the summary says it until a read is saved after it.
  */
@@ -197,8 +198,9 @@ export async function submitReadAgain(reading: ReadsReading, teamId: string, rea
   const { connection, connector } = connected
   const saved = withTeamQueries(reading, 'saved')
   const steps = stepsOf(saved, teamId, trackerOf(connection))
-  // each pick read alone whose own read is outdated (#524) too, so none stays in use as it was
-  const picks = steps.flatMap(({ picks }) => picks.filter((query) => saved.reads.savedRead({ teamId, query })?.outdated))
+  // comparable work's picks too, each counted and paced from its own read; the milestone query's whose read is outdated (#524)
+  const again = (stepQuery: StepQuery, query: string) => stepQuery.kind === 'comparableWork' || saved.reads.savedRead({ teamId, query })?.outdated
+  const picks = steps.flatMap(({ stepQuery, picks }) => picks.filter((query) => again(stepQuery, query)))
   const read = (query: string): Promise<Made> => readQuery(connector, saved, { teamId, query, readAt }).then((made) => ({ query, read: made }))
   const [made, picksMade] = await Promise.all([Promise.all(steps.map(({ query }) => read(query))), Promise.all(picks.map(read))])
   const { whole, queries } = failuresOf(connection, made, readAt)
