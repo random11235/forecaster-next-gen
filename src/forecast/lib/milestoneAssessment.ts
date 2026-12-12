@@ -3,7 +3,7 @@ import type { MilestoneInputs } from '../../model/milestoneInputs.js'
 import { periodName } from './cadence.js'
 import { daysBetween } from './calendarDate.js'
 import { counted } from './counted.js'
-import type { Pace, PaceInUse } from './pace.js'
+import type { Pace, PaceInUse, PaceSaid } from './pace.js'
 import type { Measured } from './trackerReads.js'
 
 /** An input of the milestone on the Inputs screen. */
@@ -29,7 +29,7 @@ export interface Warning extends InputNote {
 export type ForecastPace =
   | ({ source: 'range' } & ThroughputRange)
   | { source: 'counts'; counts: number[] }
-  | { source: 'tracker'; tracker: string; counts: number[]; skipped: number; lastFinished?: string; fellBack?: string }
+  | { source: 'tracker'; tracker: string; counts: number[]; skipped: number; said: PaceSaid }
 
 /** A milestone with every input its forecast needs, its tickets remaining the ones in use, from the source the EM chose. */
 export type ForecastableInputs = MilestoneInputs & { startDate: string; ticketsRemaining: number }
@@ -58,10 +58,10 @@ export type MilestoneAssessment =
 export function assessMilestone(
   inputs: MilestoneInputs,
   today: string,
-  { inUse, problems: paceProblems, warnings: paceNotes }: Pick<Pace, 'problems' | 'warnings'> & { inUse: PaceInUse },
+  { inUse, said, problems: paceProblems, warnings: paceNotes }: Pick<Pace, 'said' | 'problems' | 'warnings'> & { inUse: PaceInUse },
   measured: Measured | undefined,
 ): MilestoneAssessment {
-  const pace = forecastPace(inUse)
+  const pace = forecastPace(inUse, said)
   const tickets = ticketsInUse(inputs, measured)
   const warnings = [...startDateWarnings(inputs, today), ...paceWarnings(inputs, tickets.count, pace), ...paceNotes]
   const problems = [
@@ -102,7 +102,7 @@ function ticketsInUse(inputs: MilestoneInputs, measured: Measured | undefined): 
 }
 
 /** The pace the forecast runs on, from the pace in use, or undefined until the range chosen is entered. */
-function forecastPace(inUse: PaceInUse): ForecastPace | undefined {
+function forecastPace(inUse: PaceInUse, said: PaceSaid): ForecastPace | undefined {
   if (inUse.source === 'counts') return { source: 'counts', counts: inUse.window.counts }
   if (inUse.source === 'tracker')
     return {
@@ -110,8 +110,7 @@ function forecastPace(inUse: PaceInUse): ForecastPace | undefined {
       tracker: inUse.tracker,
       counts: inUse.window.counts,
       skipped: inUse.reading?.skipped.starts.length ?? 0,
-      ...(inUse.reading?.said.lastFinished !== undefined && { lastFinished: inUse.reading.said.lastFinished }),
-      ...(inUse.reading?.fellBack !== undefined && { fellBack: inUse.reading.fellBack }),
+      said,
     }
   return inUse.range && { source: 'range', ...inUse.range }
 }

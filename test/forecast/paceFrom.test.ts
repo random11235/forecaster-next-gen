@@ -99,9 +99,8 @@ const ticketsSource = async () => (await team.inputsScreen()).inputs.milestone
 function paired({ milestone, comparableWork }: { milestone?: number[]; comparableWork?: number[] }, beforeStart = 2, from = 0) {
   return WEEKS.map((start, at) => ({
     start,
-    ...(milestone && { milestone: milestone[at] }),
+    ...(milestone && { own: { kind: at < beforeStart ? 'beforeStart' : 'counted', count: milestone[at] } }),
     ...(comparableWork && { comparableWork: comparableWork[at] }),
-    beforeStart: at < beforeStart,
   })).slice(from)
 }
 
@@ -204,7 +203,7 @@ describe('the milestone’s own pace', () => {
     const pace = await stepPace()
     expect(pace?.inUse).toBeUndefined()
     expect(pace?.periods).toHaveLength(8)
-    expect(pace?.periods.every((period) => period.beforeStart)).toBe(true)
+    expect(pace?.periods.every((period) => period.own?.kind === 'beforeStart')).toBe(true)
   })
 })
 

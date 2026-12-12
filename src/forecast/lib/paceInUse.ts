@@ -87,20 +87,24 @@ function datedTypedCounts(typed: readonly number[], { startDate, cadence, today 
 
 type TypedCountsNeeded = ForecastSettings['typedCounts']
 
-/** What stops a forecast from the pace in use, and the warnings about it, judged against `typedCounts`. */
+/**
+ * What stops a forecast from the pace in use, and the warnings about it, judged against `typedCounts`; following the
+ * tracker, a cadence saved over the limit (`overLimit`, as pace says it) first.
+ */
 export function notesOf(
   inUse: PaceInUse,
   of: PaceCalendar,
   { typedCounts: needed }: Pick<ForecastSettings, 'typedCounts'>,
+  overLimit: string | undefined,
 ): { problems: PaceNote[]; warnings: PaceWarning[] } {
   if (inUse.source === 'range') return { problems: inUse.range ? [] : [{ input: 'pace', message: 'Enter a pace range.' }], warnings: [] }
-  if (inUse.source === 'tracker') return trackerPaceNotes(inUse, of, needed)
+  if (inUse.source === 'tracker') return trackerPaceNotes(inUse, of, needed, overLimit)
   return typedCountsNotes(inUse.window.counts.length, of, needed)
 }
 
 /**
- * A cadence saved before the cap (#516) over it, as said wherever pace from the tracker is shown: the fixed reach
- * can't hold its periods. None at most `MAX_CADENCE_DAYS`.
+ * A cadence saved before the cap (#516) over it, as pace says it (`PaceSaid`) wherever pace from the tracker is shown:
+ * the fixed reach can't hold its periods. None at most `MAX_CADENCE_DAYS`.
  */
 export function cadenceOverLimit(cadence: number): string | undefined {
   if (cadence <= MAX_CADENCE_DAYS) return undefined
@@ -116,13 +120,13 @@ function trackerPaceNotes(
   { tracker, reading, incomplete, window }: Extract<PaceInUse, { source: 'tracker' }>,
   { cadence }: PaceCalendar,
   { forForecast, reliable }: TypedCountsNeeded,
+  overLimit: string | undefined,
 ): { problems: PaceNote[]; warnings: PaceWarning[] } {
   const inUse = window.counts.length
   const period = periodName(cadence)
   const instead = 'Type counts, or switch pace to the range.'
   const problem = (message: string) => ({ problems: [{ input: 'pace' as const, message }], warnings: [] })
   // saved before the cap (#516): kept, but the fixed reach can't hold its window
-  const overLimit = cadenceOverLimit(cadence)
   if (overLimit) return problem(overLimit)
   if (!reading && incomplete) {
     return problem(

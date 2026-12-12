@@ -143,10 +143,10 @@ describe('each source of tickets remaining and pace', () => {
     const pace = view.inputs.milestone.trackerPace
     const lastFinished = 'To the last finished ticket, 13 Oct: comparable work has no open tickets.'
     if (!pace?.reading) throw new Error('Expected GitHub’s pace')
-    const milestone = { ...view.inputs.milestone, trackerPace: { ...pace, reading: { ...pace.reading, lastFinished } } }
+    const milestone = { ...view.inputs.milestone, trackerPace: { ...pace, said: { ...pace.said, lastFinished } } }
     const following = one(section(drawn({ ...view, inputs: { ...view.inputs, milestone } }), 'Pace'), '#pace-tracker')
 
-    expect(all(following, '.reading-line').map(text).slice(0, 3)).toEqual([pace.reading.line, pace.reading.firstFinished, lastFinished])
+    expect(all(following, '.reading-line').map(text).slice(0, 3)).toEqual([pace.reading.line, pace.said.firstFinished, lastFinished])
   })
 
   test('pace following GitHub, fallen back to the milestone’s own: under its lines, a note saying so, and why (#521)', async () => {
@@ -155,7 +155,7 @@ describe('each source of tickets remaining and pace', () => {
     const pace = view.inputs.milestone.trackerPace
     const fellBack = 'Pace is the milestone’s own: comparable work (spike) finished no tickets in the 8 weeks read, so its pace can’t be the basis.'
     if (!pace?.reading) throw new Error('Expected GitHub’s pace')
-    const milestone = { ...view.inputs.milestone, trackerPace: { ...pace, reading: { ...pace.reading, fellBack } } }
+    const milestone = { ...view.inputs.milestone, trackerPace: { ...pace, said: { ...pace.said, fellBack } } }
     const following = one(section(drawn({ ...view, inputs: { ...view.inputs, milestone } }), 'Pace'), '#pace-tracker')
 
     expect(text(one(following, '.note'))).toBe(fellBack)

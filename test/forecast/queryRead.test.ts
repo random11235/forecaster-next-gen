@@ -24,7 +24,7 @@ async function readOf(tickets: Ticket[], { startDate = '2026-10-03', cadenceDays
 async function periods(team: ForecastingForTest) {
   const { step } = await team.inputsScreen({ step: 'comparableWork' })
   if (step?.kind !== 'comparableWorkStep') throw new Error(`no Comparable work step: ${step?.kind}`)
-  return step.pace?.periods.map(({ start, milestone }) => ({ start, milestone }))
+  return step.pace?.periods.map(({ start, own }) => ({ start, milestone: own?.kind === 'notRead' ? undefined : own?.count }))
 }
 
 /** `starts` paired with `counts`, as `periods` gives them. */

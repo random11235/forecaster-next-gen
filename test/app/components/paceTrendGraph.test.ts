@@ -8,7 +8,17 @@ import { accessibleName, all, byRole, one, render, text } from '../dom.js'
 
 const graph = (trend: PaceTrend | undefined, period: PeriodName = 'week') => render(renderPaceTrend(trend, period, '  '))
 const typed = (counts: number[], start: number, end: number): PaceTrend => ({ counts, start, end, paired: undefined })
-const paired = (pairing: PairedPace, start = 4, end = 6): PaceTrend => ({ counts: pairing[pairing.from], start, end, paired: pairing })
+const paired = (pairing: PairedPace, start = 4, end = 6): PaceTrend => ({ counts: inUse(pairing), start, end, paired: pairing })
+/** The counts of the series pace comes from. */
+const inUse = ({ from, periods }: PairedPace): number[] =>
+  periods.map(({ own, comparableWork }) => (from === 'comparableWork' ? (comparableWork ?? 0) : own?.kind === 'notRead' ? 0 : (own?.count ?? 0)))
+/** Each period's two counts, the milestone's own before its start date for the first `beforeStart`, and not read for the first `unread`. */
+const periodsOf = (comparableWork: number[], milestone: number[], beforeStart = 0, unread = 0): PairedPace['periods'] =>
+  comparableWork.map((count, at) => ({
+    start: `2026-11-${String(at + 1).padStart(2, '0')}`,
+    comparableWork: count,
+    own: at < unread ? { kind: 'notRead' } : { kind: at < beforeStart ? 'beforeStart' : 'counted', count: milestone[at]! },
+  }))
 /** Each bar's height, in SVG units, drawn with `kind` (every bar without). */
 const heights = (trend: PaceTrend, kind = 'rect') => all(graph(trend), `.trend-bars ${kind}`).map((bar) => Number(bar.getAttribute('height')))
 
@@ -41,8 +51,8 @@ describe('the pace trend graph', () => {
   })
 
   describe('paired with comparable work', () => {
-    const fromComparable: PairedPace = { from: 'comparableWork', comparableWork: [4, 6, 8], milestone: [1, 2, 3], beforeStart: 0, unread: 0 }
-    const fromOwn: PairedPace = { from: 'milestone', comparableWork: [4, 6, 8, 2], milestone: [0, 0, 5, 7], beforeStart: 2, unread: 0 }
+    const fromComparable: PairedPace = { from: 'comparableWork', periods: periodsOf([4, 6, 8], [1, 2, 3]) }
+    const fromOwn: PairedPace = { from: 'milestone', periods: periodsOf([4, 6, 8, 2], [0, 0, 5, 7], 2) }
 
     test('pace from comparable work: says both series, marking comparable work’s as the pace', () => {
       const page = graph(paired(fromComparable))
@@ -107,7 +117,7 @@ describe('the pace trend graph', () => {
     })
 
     test('periods the milestone’s read doesn’t reach: comparable work’s bar alone, its own said not read', () => {
-      const page = graph(paired({ ...fromComparable, milestone: [0, 0, 3], unread: 2 }))
+      const page = graph(paired({ ...fromComparable, periods: periodsOf([4, 6, 8], [0, 0, 3], 0, 2) }))
 
       expect(accessibleName(byRole(page, 'img'))).toBe(
         "Pace trend, oldest first: comparable work's finished tickets each week, the pace, 4, 6, 8; the milestone's own, not read, not read, 3, with a straight line fitted through comparable work’s from 4 to 6 tickets a week.",

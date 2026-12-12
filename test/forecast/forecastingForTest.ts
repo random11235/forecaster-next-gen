@@ -11,6 +11,7 @@ import {
   type InputsEdit,
   type Outcome,
   type QuerySetupStep,
+  type TrackerPaceView,
 } from '../../src/forecast/index.js'
 import type { GrowthRange } from '../../src/model/ambiguity.js'
 import type { Connection } from '../../src/model/connection.js'
@@ -243,6 +244,14 @@ export function skip(team: ForecastingForTest, periods: string[], readAt: string
 export function countAgain(team: ForecastingForTest, periods: string[], readAt: string): Promise<Outcome> {
   team.at(readAt)
   return team.submit({ form: 'skip', edit: { kind: 'countAgain', periods } })
+}
+
+/**
+ * The tracker's pace as the Inputs screen shows it: its reading's periods and line, with what pace says beside them
+ * (`PaceSaid`); none until it is read.
+ */
+export function readingShown(trackerPace: TrackerPaceView | undefined) {
+  return trackerPace?.reading && { ...trackerPace.reading, ...trackerPace.said }
 }
 
 /** An Inputs form, as the Inputs screen posts it: with the capacity form open, if `capacityOpen`. */

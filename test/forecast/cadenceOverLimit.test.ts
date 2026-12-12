@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { InputsEdit } from '../../src/forecast/index.js'
 import { finishedInWeeks } from '../trackerScenario.js'
-import { checkoutFixture, CONNECTIONS, forecastingForTest, pick, TEAM, type ForecastingForTest } from './forecastingForTest.js'
+import { CHECKOUT, checkoutFixture, CONNECTIONS, forecastingForTest, pick, TEAM, type ForecastingForTest } from './forecastingForTest.js'
 
 // A cadence saved before #516 capped it at 14 days: kept as saved, but pace from the tracker, which reads only the
 // fixed 26 weeks, says it is over the limit, wherever pace is shown, until a cadence of at most 14 days is saved.
@@ -40,14 +40,20 @@ describe('a saved cadence over 14 days, with pace from the tracker', () => {
   })
 
   test('the Comparable work step says it too, beside the pace it leads with', async () => {
-    expect((await stepPace())?.overLimit).toBe(OVER)
+    expect((await stepPace())?.said.overLimit).toBe(OVER)
   })
 
   test('Check’s pace row says it too, beside the tracker’s pace', async () => {
     await team.submit({ form: 'setup', edit: { kind: 'change' } })
     const setup = (await team.inputsScreen({ step: 'check' })).setup
 
-    expect(setup?.kind === 'steps' && setup.check?.pace).toMatchObject({ reading: expect.anything(), overLimit: OVER })
+    expect(setup?.kind === 'steps' && setup.check?.pace).toMatchObject({ reading: expect.anything(), said: { overLimit: OVER } })
+  })
+
+  test('the candidates for comparable work say it too, above their strips', async () => {
+    const candidates = await (await team.openCandidates()).read([CHECKOUT])
+
+    expect(candidates.overLimit).toBe(OVER)
   })
 
   test('the forecast stops, saying so', async () => {
@@ -60,9 +66,10 @@ describe('a saved cadence over 14 days, with pace from the tracker', () => {
     expect((await team.inputsScreen()).inputs.milestone.notes).not.toContainEqual(expect.objectContaining({ message: OVER }))
     const pace = await stepPace()
     expect(pace?.inUse).toBeDefined()
-    expect(pace).not.toHaveProperty('overLimit')
+    expect(pace?.said).not.toHaveProperty('overLimit')
     const setup = (await team.inputsScreen({ step: 'check' })).setup
-    expect(setup?.kind === 'steps' && setup.check?.pace).not.toHaveProperty('overLimit')
+    expect(setup?.kind === 'steps' && setup.check?.pace.said).not.toHaveProperty('overLimit')
+    expect(await (await team.openCandidates()).read([CHECKOUT])).not.toHaveProperty('overLimit')
   })
 })
 

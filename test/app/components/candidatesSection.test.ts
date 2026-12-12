@@ -77,6 +77,14 @@ describe('the candidates', () => {
     expect(text(byRole(page, 'listitem'))).toBe('payments label 3 a sprint 12 finished · last finished 10 Nov · 5 open')
   })
 
+  test('a cadence over the limit: warned of above the strips, once candidates are read', () => {
+    const overLimit = 'The cadence is 21 days, over the 14-day limit: pace reads only 26 weeks, too few for its 8 sprints. Enter a cadence of at most 14 days.'
+    const groups: Candidates['groups'] = [{ group: 'byMedian', candidates: [read('payments', { kind: 'tooFewToCompare' })] }]
+
+    expect(text(one(shown({ period: 'sprint', groups, overLimit }), '.candidates .warn'))).toBe(`⚠ ${overLimit}`)
+    expect(all(shown({ period: 'sprint', groups: [], overLimit }), '.warn')).toEqual([])
+  })
+
   test('nothing finished, the milestone itself, and one whose read failed', () => {
     const nothing = read('stale', { kind: 'tooFewToCompare' }, { finished: 0, strip: { counts: [0, 0], starts: ['2026-10-26', '2026-11-02'] } })
     const { lastFinished: _, ...noneFinished } = nothing.read

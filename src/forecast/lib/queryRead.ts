@@ -33,10 +33,11 @@ const reachBefore = (instant: string): string => new Date(Date.parse(instant) - 
  * the milestone query's), from the start date too, if earlier, for spent so far.
  */
 function reachOf(readAt: string, held: SavedRead | undefined, startDate: string | undefined): string {
-  const last = lastFinished(held)
+  const whole = completeRead(held)
+  const last = whole && lastFinish(whole)
   // ended within a longest period, its window ends in the last whole period anyway: as if open
-  const ended = last !== undefined && Date.parse(readAt) - Date.parse(last) > MAX_CADENCE_DAYS * DAY_MS
-  const reach = reachBefore(ended ? last : readAt)
+  const endedAt = last?.ended && Date.parse(readAt) - Date.parse(last.at) > MAX_CADENCE_DAYS * DAY_MS ? last.at : undefined
+  const reach = reachBefore(endedAt ?? readAt)
   const start = startDate === undefined ? undefined : startReach(startDate)
   return start !== undefined && reachesFurther(start, reach) ? start : reach
 }
@@ -76,12 +77,14 @@ export const reachesFurther = (finishedSince: string, than: string): boolean => 
  */
 export const startReach = (startDate: string): string => `${addDays(startDate, -1)}T00:00:00.000Z`
 
-/** The instant of the last ticket a complete read finished, with none open; none with one open, or none finished. */
-function lastFinished(read: SavedRead | undefined): string | undefined {
-  const whole = completeRead(read)
-  if (!whole || whole.tickets.some(({ finishedAt }) => finishedAt === undefined)) return undefined
-  const finishes = whole.tickets.flatMap(({ finishedAt }) => (finishedAt === undefined ? [] : [Date.parse(finishedAt)]))
-  return finishes.length === 0 ? undefined : new Date(Math.max(...finishes)).toISOString()
+/**
+ * Where a read's finished tickets end, the one rule for a query having ended: the instant its last ticket finished,
+ * and whether it has `ended`, no ticket open. None with none finished.
+ */
+export function lastFinish(read: SavedRead): { at: string; ended: boolean } | undefined {
+  const finishes = read.tickets.flatMap(({ finishedAt }) => (finishedAt === undefined ? [] : [Date.parse(finishedAt)]))
+  if (finishes.length === 0) return undefined
+  return { at: new Date(Math.max(...finishes)).toISOString(), ended: finishes.length === read.tickets.length }
 }
 
 /** How many weeks back the read counts finished tickets: "finished in the last 26 weeks". */

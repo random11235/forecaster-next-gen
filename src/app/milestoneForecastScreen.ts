@@ -256,7 +256,7 @@ function renderPaceSide(view: Forecast): string {
         <div class="heading"><h2>Pace</h2><a href="/inputs#pace">Change</a></div>
         <p class="note">${escapeHtml(view.paceSaid)}</p>${
           view.pace.source === 'tracker'
-            ? [view.pace.fellBack, view.pace.lastFinished].map((said) => (said ? `\n        <p class="note">${escapeHtml(said)}</p>` : '')).join('')
+            ? [view.pace.said.fellBack, view.pace.said.lastFinished].map((said) => (said ? `\n        <p class="note">${escapeHtml(said)}</p>` : '')).join('')
             : ''
         }${renderPaceTrend(view.paceTrend, period, '        ')}${renderPacePattern(view.pacePattern, view.paceActionRefusal, view.horizonDate)}${renderCapacity(view.capacity, period)}${renderCostSide(view.cost)}
       </aside>`

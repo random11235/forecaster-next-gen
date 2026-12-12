@@ -2,7 +2,7 @@ import type { MilestoneInputs, PaceWindow } from '../../model/milestoneInputs.js
 import type { SavedRead } from '../../model/savedRead.js'
 import type { TeamQueries } from '../../storage/storage.js'
 import { addDays, daysBetween } from './calendarDate.js'
-import { completeRead } from './queryRead.js'
+import { completeRead, lastFinish } from './queryRead.js'
 
 // Pace's saved reads, and their finished tickets counted per period side by side, on the EM's calendar days.
 
@@ -125,33 +125,34 @@ export function calendarDayIn(timeZone: string): (instant: string) => string {
   return (instant) => format.format(new Date(instant))
 }
 
-/** The first day of the period a calendar day falls in, laid from the start date. */
-export function periodStartOn(day: string, of: { startDate: string; cadence: number }): string {
-  return addDays(of.startDate, periodOn(day, of) * of.cadence)
-}
-
 /** The period a calendar day falls in, counted from the start date (negative before it). */
 function periodOn(day: string, { startDate, cadence }: { startDate: string; cadence: number }): number {
   return Math.floor(daysBetween(startDate, day) / cadence)
 }
 
+/** The whole periods a read's finishes are placed in: laid from the start date, the `first` of them and how many. */
+export type LaidPeriods = Pick<ReadCalendar, 'cadence' | 'timeZone'> & { startDate: string; first: number; periods: number }
+
 /**
- * The tickets the read finished in each of the `periods` from the `first` (`wholePeriods`), oldest first, each finish
- * counted on its calendar day in the EM's time zone. A quiet period counts 0.
+ * The tickets the read finished in each of the `periods` from the `first` (`wholePeriods`), oldest first, by id, each
+ * finish placed on its calendar day in the EM's time zone: the one placement of finishes into periods. A quiet period
+ * has none.
  */
-export function finishedPerPeriod(
-  read: SavedRead,
-  { startDate, cadence, timeZone, first, periods }: Pick<ReadCalendar, 'cadence' | 'timeZone'> & { startDate: string; first: number; periods: number },
-): DatedCounts {
-  const counts = Array.from({ length: periods }, () => 0)
+export function finishesPerPeriod(read: SavedRead, { startDate, cadence, timeZone, first, periods }: LaidPeriods): { ids: string[][]; starts: string[] } {
+  const ids = Array.from({ length: periods }, (): string[] => [])
   const dayOf = calendarDayIn(timeZone)
-  for (const { finishedAt } of read.tickets) {
+  for (const { id, finishedAt } of read.tickets) {
     if (finishedAt === undefined) continue
     const period = periodOn(dayOf(finishedAt), { startDate, cadence }) - first
-    if (period >= 0 && period < periods) counts[period]! += 1
+    if (period >= 0 && period < periods) ids[period]!.push(id)
   }
-  const starts = counts.map((_, period) => addDays(startDate, (first + period) * cadence))
-  return { counts, starts }
+  return { ids, starts: ids.map((_, period) => addDays(startDate, (first + period) * cadence)) }
+}
+
+/** The tickets the read finished in each of the `periods` (`finishesPerPeriod`), counted. A quiet period counts 0. */
+export function finishedPerPeriod(read: SavedRead, periods: LaidPeriods): DatedCounts {
+  const { ids, starts } = finishesPerPeriod(read, periods)
+  return { counts: ids.map((each) => each.length), starts }
 }
 
 /**
@@ -258,17 +259,13 @@ interface SidesLaid {
 }
 
 /**
- * Where a read with no open tickets ends (`ComparableWorkEnds`), among the `periods` from the `first`: none with a
- * ticket open, or with its last ticket finished in the last of them or after.
+ * Where a read with no open tickets ends (`ComparableWorkEnds`, by `lastFinish`), among the `periods` from the
+ * `first`: none with a ticket open, or with its last ticket finished in the last of them or after.
  */
-export function endsOf(read: SavedRead, of: ReadCalendar & { startDate: string; first: number; periods: number }): ComparableWorkEnds | undefined {
-  if (read.tickets.some(({ finishedAt }) => finishedAt === undefined)) return undefined
-  // ISO calendar dates order as strings do
-  const day = read.tickets
-    .flatMap(({ finishedAt }) => (finishedAt === undefined ? [] : [calendarDayIn(of.timeZone)(finishedAt)]))
-    .sort()
-    .at(-1)
-  if (day === undefined) return undefined
+export function endsOf(read: SavedRead, of: LaidPeriods): ComparableWorkEnds | undefined {
+  const last = lastFinish(read)
+  if (!last?.ended) return undefined
+  const day = calendarDayIn(of.timeZone)(last.at)
   const period = periodOn(day, of) - of.first
   if (period < 0 || period >= of.periods - 1) return undefined
   return { start: addDays(of.startDate, (of.first + period) * of.cadence), day }

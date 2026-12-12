@@ -201,19 +201,24 @@ describe('the milestone query’s read incomplete', () => {
 
     expect(pace).toMatchObject({ inUse: { from: 'comparableWork', median: 2 }, said: { inUse: '2 a week' } })
     expect(pace?.comparison).toBeUndefined()
-    expect(pace?.periods).toEqual(WEEKS.map((start, at) => ({ start, comparableWork: SLOW[at], beforeStart: at <= 1 })))
+    expect(pace?.periods).toEqual(WEEKS.map((start, at) => ({ start, comparableWork: SLOW[at] })))
   })
 })
+
+/** The milestone's own count in a period, as the step labels it: before its start date, or counted. */
+function own(count: number | undefined, beforeStart: boolean) {
+  return { kind: beforeStart ? 'beforeStart' : 'counted', count }
+}
 
 describe('the periods paired', () => {
   test('comparable work beside the milestone’s own in each period, those before the milestone started marked', async () => {
     await addComparable(slow)
 
-    expect((await paceOf())?.periods).toEqual(WEEKS.map((start, at) => ({ start, milestone: OWN[at], comparableWork: SLOW[at], beforeStart: at <= 1 })))
+    expect((await paceOf())?.periods).toEqual(WEEKS.map((start, at) => ({ start, own: own(OWN[at], at <= 1), comparableWork: SLOW[at] })))
   })
 
   test('with no comparable-work query, the milestone’s own alone, over its own pace window', async () => {
-    expect((await paceOf())?.periods).toEqual(WEEKS.slice(2).map((start, at) => ({ start, milestone: OWN[at + 2], beforeStart: false })))
+    expect((await paceOf())?.periods).toEqual(WEEKS.slice(2).map((start, at) => ({ start, own: own(OWN[at + 2], false) })))
   })
 
   test('over the pace window: comparable work that has ended stops at its last finished ticket’s week', async () => {
@@ -221,9 +226,7 @@ describe('the periods paired', () => {
 
     // shared finished 2 in the week of 17 Sep and 1 in the week of 15 Oct, none since
     const counts = [2, 0, 0, 0, 1]
-    expect((await paceOf())?.periods).toEqual(
-      WEEKS.slice(0, 5).map((start, at) => ({ start, milestone: OWN[at], comparableWork: counts[at], beforeStart: at <= 1 })),
-    )
+    expect((await paceOf())?.periods).toEqual(WEEKS.slice(0, 5).map((start, at) => ({ start, own: own(OWN[at], at <= 1), comparableWork: counts[at] })))
   })
 
   test('a skipped week the pace window reaches back past is marked, as a gap', async () => {
@@ -231,7 +234,7 @@ describe('the periods paired', () => {
     await team.submit({ form: 'skip', edit: { kind: 'skip', periods: ['2026-10-15'] } })
 
     expect((await paceOf())?.periods).toEqual(
-      WEEKS.map((start, at) => ({ start, milestone: OWN[at], comparableWork: SLOW[at], beforeStart: at <= 1, ...(at === 4 && { skipped: true }) })),
+      WEEKS.map((start, at) => ({ start, own: own(OWN[at], at <= 1), comparableWork: SLOW[at], ...(at === 4 && { skipped: true }) })),
     )
   })
 

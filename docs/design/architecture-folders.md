@@ -35,7 +35,9 @@ src/
       trackerReads.ts     # behind both views: what the tracker measures from its saved reads: tickets remaining (through queryRead.ts), and the milestone's pace through pace.ts
       pace.ts             # the pace module, `paceOf`: the only place pace is worked out, and the only import pace's callers use; tested only through Seam B
       periodCounts.ts     # behind pace.ts: the saved reads pace is measured from, their finished tickets counted per period side by side in the EM's time zone
-      trackerWindow.ts    # behind pace.ts: the tracker's pace window, the skipped periods it reaches back past, and what its bound says
+      paceWindow.ts       # behind pace.ts: each basis's pace window (in use, milestone's own, candidate or pick), the skipped periods it reaches back past
+      windowSaid.ts       # behind pace.ts: what a pace window says, its bound's line and problem
+      pairedPeriods.ts    # behind pace.ts: the reads side by side as periods, the milestone's own labelled once (counted, before start, not read)
       paceReading.ts      # behind pace.ts: the tracker's reading of pace, and the pace the latest read replaced
       paceInUse.ts        # behind pace.ts: the pace in use, from the source the EM chose, and its notes
       growth.ts           # behind inputs.ts: the ambiguity ranges view and edit; the milestone's growth range
@@ -53,7 +55,7 @@ src/
       setup.ts            # the setup steps, Connect → Milestone → Comparable work → Check, one at a time; closed with "Use these" to a summary, or skipped to the inputs typed; Change opens them again; Cancel, refused once the steps changed the connection; one SetupContext
       setupSteps.ts       # the four setup steps in order, and the step a URL asks for
       setupSummary.ts     # setup's summary view: its rows, their picks' counts and note, and problem flags
-      setupReads.ts       # setup's reads: each pick read at Check for its count (`readPicks`, from `openSetup`), Read again, why a read failed
+      teamReads.ts        # the team's reads per trigger (Check, Read again, start date moved, query saved, Use these): one pick rule (`picksReadAlone`), one failure rule
       queryRead.ts        # reading a query and saving the read, how far back a read reaches (finishedSince, the tracker's periods), whether it is complete, its tickets remaining and weeks read; tested through Seam B
       queryStep.ts        # a query step's view, whole (the Milestone step, or the Comparable work step with its pace and candidates); its searched choices; its submits
       choiceLists.ts      # behind queryStep.ts: each kind's choices as the picker lists them, filtered here or searched in the tracker

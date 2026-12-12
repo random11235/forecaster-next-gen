@@ -208,7 +208,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     ambiguity: { level: forecastInputs.ambiguity, ...growth },
     warnings: assessment.warnings.map(({ input, message }) => ({ input, message })),
     finishGraph: finishGraph(result, simulationCase),
-    paceTrend: paceTrend(inUse, settings, assessment.inputs.startDate),
+    paceTrend: paceTrend(inUse, settings),
     pacePattern:
       inUse.source !== 'range'
         ? pacePattern(inUse, forecastInputs.paceWindow.action, periodDays, {
@@ -259,7 +259,7 @@ function comparedDate(percent: number, withCapacity: ForecastResult, atUsual: Fo
 function paceSaid(pace: ForecastPace, period: PeriodName): string {
   if (pace.source === 'tracker')
     // ending at finished comparable work's last ticket, its periods aren't the last
-    return `${pace.tracker}’s ${pace.lastFinished === undefined ? 'last ' : ''}${pace.counts.length === 1 && pace.lastFinished === undefined ? period : counted(pace.counts.length, period)}${pace.skipped > 0 ? `, ${pace.skipped} skipped` : ''}`
+    return `${pace.tracker}’s ${pace.said.lastFinished === undefined ? 'last ' : ''}${pace.counts.length === 1 && pace.said.lastFinished === undefined ? period : counted(pace.counts.length, period)}${pace.skipped > 0 ? `, ${pace.skipped} skipped` : ''}`
   return pace.source === 'counts' ? `typed counts, ${counted(pace.counts.length, period)}` : `${pace.low}–${pace.high} tickets per ${period} (range)`
 }
 

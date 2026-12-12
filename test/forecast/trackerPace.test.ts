@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import { finishedOn } from '../trackerScenario.js'
-import { CHECKOUT, pick } from './forecastingForTest.js'
+import { CHECKOUT, pick, readingShown } from './forecastingForTest.js'
 import { finishedInWeeks, OFFLINE, OPEN, READ_AT, trackerPaceScenario } from './trackerPaceScenario.js'
 
 // Pace following the tracker (#212): up to the 8 most recent whole periods it reads, the current one left out, quiet
@@ -38,9 +38,9 @@ describe('following GitHub', () => {
           ],
           counts: [3, 5, 6, 4, 7, 5, 6, 8],
           line: 'last 8 weeks · read 12 Nov 09:00',
-          firstFinished: undefined,
           skipped: undefined,
         },
+        said: { firstFinished: undefined },
       },
     })
     expect(await forecast()).toMatchObject({
@@ -77,7 +77,7 @@ describe('the window', () => {
       { cadenceDays: '5' },
     )
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       periods: sprints.map((start, sprint) => ({ start, count: counts[sprint], skipped: false })),
       counts,
       line: 'last 8 sprints · read 12 Nov 09:00',
@@ -98,7 +98,7 @@ describe('the window', () => {
     // of 20 Oct, 27 Oct and 3 Nov each in one, the typed counts not among them
     const sprints = ['2026-10-18', '2026-10-21', '2026-10-24', '2026-10-27', '2026-10-30', '2026-11-02', '2026-11-05', '2026-11-08']
     const counts = [5, 0, 0, 6, 0, 8, 0, 0]
-    expect(milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown(milestone.trackerPace)).toMatchObject({
       periods: sprints.map((start, sprint) => ({ start, count: counts[sprint], skipped: false })),
       counts,
       line: 'last 8 sprints · read 12 Nov 09:00',
@@ -113,7 +113,7 @@ describe('the window', () => {
     // finished on Tuesday 10 Nov, in the current week of 9 Nov, before the read at 09:00 on Thursday 12 Nov
     await following([...finishedInWeeks([3, 5, 6, 4, 7, 5, 6, 8]), ...finishedOn('current', '2026-11-10', 2)])
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       counts: [3, 5, 6, 4, 7, 5, 6, 8],
       current: 'This week, from 9 Nov, counts once it ends: 2 finished so far.',
     })
@@ -125,7 +125,7 @@ describe('the window', () => {
     // Tuesday 17 Nov: the week of 9 Nov has ended since the read, on Thursday 12 Nov, which saw only its first days
     scenario.team.at('2026-11-17T09:00:00Z')
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       counts: [3, 5, 6, 4, 7, 5, 6, 8],
       line: 'last 8 weeks · read 12 Nov 09:00',
       current: 'This week, from 16 Nov, counts once it ends. The week of 9 Nov counts once read again: the last read, on 12 Nov, came before it ended.',
@@ -151,7 +151,7 @@ describe('the window', () => {
     scenario.team.at('2026-11-17T09:00:00Z')
     await pick(scenario.team, '2026-11-17T09:00:00Z', like, 'comparableWork')
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       // comparable work's, read on 17 Nov, up to w/c 2 Nov, where the milestone's, read on 12 Nov, ends
       counts: [2, 3, 2, 3, 2, 3, 2, 3],
       current: 'This week, from 16 Nov, counts once it ends. The week of 9 Nov counts once read again: the last read, on 12 Nov, came before it ended.',
@@ -164,7 +164,7 @@ describe('the window', () => {
     // Thursday 10 Dec: the sprints of 9 and 23 Nov have ended since the read on 12 Nov, and that of 7 Dec is the current one
     scenario.team.at('2026-12-10T09:00:00Z')
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       counts: [8, 10, 12, 14],
       current: 'This sprint, from 7 Dec, counts once it ends. The sprints from 9 Nov count once read again: the last read, on 12 Nov, came before they ended.',
     })
@@ -173,7 +173,7 @@ describe('the window', () => {
   test('with nothing finished yet in the current sprint, it says so', async () => {
     await following(finishedInWeeks([3, 5, 6, 4, 7, 5, 6, 8]), { cadenceDays: '14' })
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       current: 'This sprint, from 9 Nov, counts once it ends: none finished so far.',
     })
   })
@@ -181,7 +181,7 @@ describe('the window', () => {
   test('quiet weeks before the first finished ticket are left out, and those after it count 0', async () => {
     await following(finishedInWeeks([0, 0, 0, 0, 2, 3, 0, 4]))
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       periods: [
         { start: '2026-10-12', count: 2, skipped: false },
         { start: '2026-10-19', count: 3, skipped: false },
@@ -213,7 +213,7 @@ describe('the window', () => {
     await following(finishedInWeeks([0, 0, 1, 0, 0, 0, 0, 0]))
     await pick(scenario.team, READ_AT, like, 'comparableWork')
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       counts: [2, 3, 2, 3],
       line: '4 weeks · read 12 Nov 09:00',
       firstFinished: 'From the first finished ticket, 12 Oct.',
@@ -229,7 +229,7 @@ describe('the window', () => {
     await submit({ kind: 'setCadence', cadenceDays: '14' })
 
     expect(scenario.team.calls.since).toEqual([])
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       counts: [2, 8, 10, 12, 14],
       line: '5 sprints · since the start date · read 12 Nov 09:00',
     })
@@ -247,7 +247,7 @@ describe('the window', () => {
   test('with nothing finished in the weeks read, there is no pace to follow', async () => {
     await following([])
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       periods: [],
       counts: [],
       line: 'nothing finished in the 10 weeks since the start date · GitHub finished none before it · read 12 Nov 09:00',
@@ -263,7 +263,7 @@ describe('the window', () => {
     await submit({ kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-04-06', ticketsRemaining: '30' })
 
     // the read reaches back to Thursday 14 May, whole from the week of 18 May up to the current week, of 9 Nov
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       periods: [],
       line: 'nothing finished in the 25 weeks GitHub reads · read 12 Nov 09:00',
     })
