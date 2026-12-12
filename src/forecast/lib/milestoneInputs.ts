@@ -2,10 +2,10 @@ import type { ThroughputRange } from '../../engine/index.js'
 import { AMBIGUITIES, type Ambiguity } from '../../model/ambiguity.js'
 import { PACE_MODES, type MilestoneInputs, type PaceMode, type TicketsSource } from '../../model/milestoneInputs.js'
 import type { Storage } from '../../storage/storage.js'
-import { periodName, type PeriodName } from './cadence.js'
+import { MAX_CADENCE_DAYS, periodName, type PeriodName } from './cadence.js'
 import { isCalendarDate } from './calendarDate.js'
 import { refuse, type EditResult, type Refusal } from './editResult.js'
-import { sameCounts, type PaceReading, type WasPace } from './pace.js'
+import { sameCounts, type PaceReading, type PaceSaid, type WasPace } from './pace.js'
 import { assessMilestone, type InputNote, type MilestoneAssessment } from './milestoneAssessment.js'
 import { paceTrend, type PaceTrend } from './paceTrend.js'
 import type { ForecastSettings } from './settings.js'
@@ -13,9 +13,6 @@ import { milestonePace, paceReadingView, trackerPace, type Measured, type PaceRe
 
 /** Far above any real team's pace in one period; keeps typos like 1000000 out of the forecast. */
 export const MAX_TICKETS_PER_PERIOD = 1000
-
-/** Far above any real team's sprint; keeps typos out of the forecast, and its 156-period horizon within the calendar. */
-export const MAX_CADENCE_DAYS = 365
 
 /** Far above any real milestone; keeps typos out of the forecast. */
 export const MAX_TICKETS_REMAINING = 100_000
@@ -110,6 +107,8 @@ export interface TrackerPaceView {
   reading: PaceReadingView | undefined
   /** No reading, as a read pace would come from is incomplete: marked so, not as unread. */
   incomplete: boolean
+  /** What pace says beside its reading (`PaceSaid`). */
+  said: PaceSaid
   /** While pace follows the tracker, the counts its latest read replaced, shown faintly; none otherwise. */
   was: WasPace | undefined
   /** The typed counts or the range in use, different from the reading: the chip. None otherwise. */
@@ -147,12 +146,13 @@ export function milestoneInputsView(storage: Storage, teamId: string, settings: 
       tracker: measured.tracker,
       reading: pace.reading && paceReadingView(pace.reading),
       incomplete: pace.incomplete,
+      said: pace.said,
       was: inputs.paceMode === 'tracker' ? pace.reading?.was : undefined,
       readsDifferently: paceReadDifferently(inputs, pace.reading),
     },
     typedCountsNeeded: settings.typedCounts,
     notes: assessment ? notesBeside(assessment) : [],
-    paceTrend: paceTrend(pace.inUse, settings, inputs.startDate),
+    paceTrend: paceTrend(pace.inUse, settings),
   }
 }
 
@@ -281,9 +281,17 @@ function edited(
       const days = wholeNumber(edit.cadenceDays)
       if (days === undefined || days < 1) return refuse('Enter the cadence as a whole number of days, 1 or more.')
       if (days > MAX_CADENCE_DAYS) return refuse(`Enter a cadence of at most ${MAX_CADENCE_DAYS} days.`)
-      return { ...saved, cadenceDays: days }
+      return withCadence(saved, days)
     }
   }
+}
+
+/**
+ * The milestone at a cadence of `days`. A new cadence clears the typed counts, counts of the old periods, which read
+ * as the new ones would be false (ADR 0007); the same cadence saved again clears nothing.
+ */
+function withCadence(saved: MilestoneInputs, days: number): MilestoneInputs {
+  return days === saved.cadenceDays ? saved : { ...saved, cadenceDays: days, paceCounts: [] }
 }
 
 /** Refuses a pace above `MAX_TICKETS_PER_PERIOD` tickets in one period of the milestone's cadence. */

@@ -2,17 +2,17 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import type { InputsEdit } from '../../src/forecast/index.js'
 import { finishedInWeeks as finishedInWeeksOf } from '../trackerScenario.js'
-import { CHECKOUT, checkoutFixture, CONNECTIONS, forecastingForTest, pick, type ForecastingForTest } from './forecastingForTest.js'
+import { CHECKOUT, checkoutFixture, CONNECTIONS, forecastingForTest, pick, type ForecastingForTest, readingShown } from './forecastingForTest.js'
 
 // Pace following the tracker from the milestone's own finished tickets, which count only in the periods since its
 // start date: what the reading and its problem say of those before it (#405).
 
-// Thursday 12 Nov, today; at the weekly cadence the read reaches back 9 weeks, to Thursday 10 Sep.
+// Thursday 12 Nov, today; the read reaches back the fixed 26 weeks, to Thursday 14 May.
 const READ_AT = '2026-11-12T09:00:00Z'
-// a Monday, long before the read reaches
+// a Monday, before the 8 weeks pace counts
 const START = '2026-08-31'
 
-// The weeks the read reaches whole, from Monday 14 Sep; the current week, of 9 Nov, is left out.
+// The 8 whole weeks pace counts, from Monday 14 Sep; the current week, of 9 Nov, is left out.
 const WEEKS = ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02']
 
 /** Tickets finished `counts[i]` in the week of `WEEKS[i]`, on its Tuesday. */
@@ -48,7 +48,7 @@ describe('the milestone’s own pace from its start date', () => {
 
     await submit({ kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-10-05', ticketsRemaining: '30' })
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       counts: [4, 7, 5, 6, 8],
       line: '5 weeks · since the start date · read 12 Nov 09:00',
       firstFinished: undefined,
@@ -61,7 +61,7 @@ describe('the milestone’s own pace from its start date', () => {
 
     await submit({ kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-11-09', ticketsRemaining: '30' })
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       counts: [],
       line: 'no week since the start date has ended · GitHub finished 44 before it · read 12 Nov 09:00',
     })
@@ -82,7 +82,7 @@ describe('the milestone’s own pace from its start date', () => {
 
     await submit({ kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-10-26', ticketsRemaining: '30' })
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       counts: [],
       line: 'nothing finished in the 2 weeks since the start date · GitHub finished 30 before it · read 12 Nov 09:00',
     })
@@ -103,7 +103,7 @@ describe('the milestone’s own pace from its start date', () => {
 
     await submit({ kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-11-09', ticketsRemaining: '30' })
 
-    expect((await inputs()).milestone.trackerPace?.reading).toMatchObject({
+    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       line: 'no week since the start date has ended · GitHub finished none before it · read 12 Nov 09:00',
     })
     expect(await forecast()).toMatchObject({

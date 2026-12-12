@@ -54,6 +54,11 @@ export interface ContractSubject {
     checkout: string[]
     /** The tickets in "Checkout v2" with children of their own, which are never returned. */
     parents: string[]
+    /**
+     * The tickets in "Checkout v2" closed as not planned or as duplicates, which are never returned: no work finished
+     * them. Only a tracker that says why a ticket closed has them; on another they are among `checkout`.
+     */
+    closedNotCompleted?: string[]
     /** The leaves beneath `queries.nestedEpic`'s epic, at any depth, and those beneath its sub-epic. */
     nestedEpic: { leaves: string[]; underSubEpic: string[] }
   }

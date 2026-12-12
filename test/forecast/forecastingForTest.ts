@@ -11,6 +11,7 @@ import {
   type InputsEdit,
   type Outcome,
   type QuerySetupStep,
+  type TrackerPaceView,
 } from '../../src/forecast/index.js'
 import type { GrowthRange } from '../../src/model/ambiguity.js'
 import type { Connection } from '../../src/model/connection.js'
@@ -64,11 +65,15 @@ export interface ForecastingForTestOptions {
 export interface ForecastingForTest extends Forecasting {
   readonly storage: TeamStorage
   fixture: CannedFixture
-  /** What the canned connector was asked: the choices listed, each query read and how far back, each search, each read of marked comments. */
+  /**
+   * What the canned connector was asked: the choices listed, each query read and how far back, the most reads made at
+   * once, each search, each read of marked comments.
+   */
   calls: {
     choices: number
     reads: string[]
     since: string[]
+    mostAtOnce: number
     searches: [ChoiceKind, string][]
     built: { connection: Connection; token: string }[]
     marked: { marker: string; cap: number }[]
@@ -89,7 +94,7 @@ export interface ForecastingForTest extends Forecasting {
 export async function forecastingForTest(options: ForecastingForTestOptions = {}): Promise<ForecastingForTest> {
   const { fixture = checkoutFixture(), clock = {}, connected = false, setupOpen = false, settings = DEFAULT_SETTINGS } = options
   const storage: TeamStorage = openSqliteStorage(':memory:')
-  const calls: ForecastingForTest['calls'] = { choices: 0, reads: [], since: [], searches: [], built: [], marked: [] }
+  const calls: ForecastingForTest['calls'] = { choices: 0, reads: [], since: [], mostAtOnce: 0, searches: [], built: [], marked: [] }
   const secrets = openMemorySecrets()
   const fails: Fails = {}
   const connecting = options.browser ? undefined : failing(cannedConnecting(storage, secrets, fixture, calls), fails)
@@ -112,7 +117,7 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
   if (!setupOpen) storage.saveSetupState(TEAM, { open: false, closed: 'done' })
   if (connected) {
     await team.submit({ form: 'connection', edit: CONNECTIONS[connected === true ? 'github' : connected] })
-    Object.assign(calls, { choices: 0, reads: [], since: [], searches: [], built: [], marked: [] })
+    Object.assign(calls, { choices: 0, reads: [], since: [], mostAtOnce: 0, searches: [], built: [], marked: [] })
   }
   return team
 }
@@ -172,10 +177,20 @@ function cannedConnecting(storage: TeamStorage, secrets: Connecting['secrets'], 
     connector: (connection, token) => {
       calls.built.push({ connection, token })
       const canned = cannedConnector(fixture)
+      let atOnce = 0
       return {
         milestoneChoices: () => ((calls.choices += 1), canned.milestoneChoices()),
         searchChoices: (kind, text) => (calls.searches.push([kind, text]), canned.searchChoices(kind, text)),
-        read: (query, since) => (calls.reads.push(query), calls.since.push(since), canned.read(query, since)),
+        read: async (query, since) => {
+          calls.reads.push(query)
+          calls.since.push(since)
+          calls.mostAtOnce = Math.max(calls.mostAtOnce, ++atOnce)
+          try {
+            return await canned.read(query, since)
+          } finally {
+            atOnce -= 1
+          }
+        },
         markedTickets: (marker, cap) => (calls.marked.push({ marker, cap }), canned.markedTickets(marker, cap)),
       }
     },
@@ -229,6 +244,14 @@ export function skip(team: ForecastingForTest, periods: string[], readAt: string
 export function countAgain(team: ForecastingForTest, periods: string[], readAt: string): Promise<Outcome> {
   team.at(readAt)
   return team.submit({ form: 'skip', edit: { kind: 'countAgain', periods } })
+}
+
+/**
+ * The tracker's pace as the Inputs screen shows it: its reading's periods and line, with what pace says beside them
+ * (`PaceSaid`); none until it is read.
+ */
+export function readingShown(trackerPace: TrackerPaceView | undefined) {
+  return trackerPace?.reading && { ...trackerPace.reading, ...trackerPace.said }
 }
 
 /** An Inputs form, as the Inputs screen posts it: with the capacity form open, if `capacityOpen`. */

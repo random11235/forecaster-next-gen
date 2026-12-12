@@ -9,6 +9,9 @@ import { drawn, forecast, dateSaid, problems, whatToFix } from './milestoneForec
 // milestoneForecastScreenHarness.ts's. What each view holds is Seam B's (test/forecast/milestoneForecastView*.test.ts,
 // capacity*.test.ts, newUsual.test.ts, pacePattern.*.test.ts).
 
+/** Nothing said beside pace, but what a test adds. */
+const NOTHING_SAID = { fellBack: undefined, firstFinished: undefined, lastFinished: undefined, current: undefined }
+
 describe('the Milestone forecast screen: the pace pattern', () => {
   test('typed counts: their trend beside the pace, and the pattern they show, its action and its dates both ways', async () => {
     const view = forecast(await (await withTypedCounts(STEPPED_UP)).milestoneForecastView())
@@ -95,10 +98,30 @@ describe('the Milestone forecast screen: pace from finished comparable work (#41
   test('under what the pace is, where it stops', async () => {
     const view = forecast(await (await withTypedCounts(STEPPED_UP)).milestoneForecastView())
     const lastFinished = 'To the last finished ticket, 13 Oct: comparable work has no open tickets.'
-    const pace = byRole(drawn({ ...view, pace: { source: 'tracker', tracker: 'GitHub', counts: STEPPED_UP, skipped: 0, lastFinished } }), 'complementary', {
-      name: 'Pace',
-    })
+    const pace = byRole(
+      drawn({ ...view, pace: { source: 'tracker', tracker: 'GitHub', counts: STEPPED_UP, skipped: 0, said: { ...NOTHING_SAID, lastFinished } } }),
+      'complementary',
+      {
+        name: 'Pace',
+      },
+    )
 
     expect(all(pace, '.note').map(text).slice(0, 2)).toEqual([view.paceSaid, lastFinished])
+  })
+})
+
+describe('the Milestone forecast screen: pace fallen back to the milestone’s own (#521)', () => {
+  test('under what the pace is, that it fell back, and why', async () => {
+    const view = forecast(await (await withTypedCounts(STEPPED_UP)).milestoneForecastView())
+    const fellBack = 'Pace is the milestone’s own: comparable work (spike) finished no tickets in the 8 weeks read, so its pace can’t be the basis.'
+    const pace = byRole(
+      drawn({ ...view, pace: { source: 'tracker', tracker: 'GitHub', counts: STEPPED_UP, skipped: 0, said: { ...NOTHING_SAID, fellBack } } }),
+      'complementary',
+      {
+        name: 'Pace',
+      },
+    )
+
+    expect(all(pace, '.note').map(text).slice(0, 2)).toEqual([view.paceSaid, fellBack])
   })
 })

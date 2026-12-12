@@ -61,7 +61,7 @@ describe('the step, for another of the team’s queries (#200)', () => {
     expect(current(team).comparableWorkQuery(TEAM)?.query).toBe('label:"no such label"')
     expect(current(team).milestoneQuery(TEAM)).toEqual({ picks: [payments], query: 'milestone:"Payments v2"' })
     expect(view.kind === 'comparableWorkStep' && view.pace?.flag).toBe(
-      'This query matches nothing finished in the 8 whole weeks pace counts, so pace comes from the milestone’s own tickets. Check it picks out work like the milestone’s.',
+      'This query matches nothing finished in the 25 whole weeks read, so pace comes from the milestone’s own tickets. Check it picks out work like the milestone’s.',
     )
   })
 })
@@ -89,7 +89,14 @@ describe('the Comparable work step', () => {
     await change(team, add(bug), 'comparableWork')
     const view = await comparableStep(team)
 
-    expect(team.calls.reads).toEqual(['milestone:"Payments v2"', 'milestone:"Payments v2" OR label:"bug"', 'milestone:"Payments v2"', 'label:"bug"'])
+    // bug matches nothing, so its read is made over its whole history too
+    expect(team.calls.reads).toEqual([
+      'milestone:"Payments v2"',
+      'milestone:"Payments v2" OR label:"bug"',
+      'milestone:"Payments v2"',
+      'label:"bug"',
+      'label:"bug"',
+    ])
     expect(current(team).comparableWorkQuery(TEAM)).toEqual({ picks: [payments, bug], query: 'milestone:"Payments v2" OR label:"bug"' })
     expect(current(team).milestoneQuery(TEAM)).toEqual({ picks: [checkout], query: 'milestone:"Checkout"' })
     expect(view).toMatchObject({ picks: [payments, bug], query: 'milestone:"Payments v2" OR label:"bug"' })
@@ -103,7 +110,7 @@ describe('the Comparable work step', () => {
 
     const view = await comparableStep(team)
 
-    expect(view).toMatchObject({ read: '2 finished in the last 9 weeks' })
+    expect(view).toMatchObject({ read: '2 finished in the last 26 weeks' })
   })
 
   test('written by hand, is saved as written and read', async () => {

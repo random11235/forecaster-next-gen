@@ -1,4 +1,4 @@
-import { assert, describe, expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import type { Choice } from '../../src/connectors/connector.js'
 import type { QuerySetupStep, StepQueryEdit } from '../../src/forecast/index.js'
 import { finishedOn, open } from '../trackerScenario.js'
@@ -106,7 +106,7 @@ describe('the draft', () => {
     expect(await inputs(current)).toEqual(before.inputs)
     expect(await forecast()).toEqual(before.forecast)
     await setup(current, { kind: 'change' })
-    expect(await stepInSetup()).toMatchObject({ query: CHECKOUT.query, picks: [CHECKOUT], read: '3 open · 4 finished in the last 9 weeks' })
+    expect(await stepInSetup()).toMatchObject({ query: CHECKOUT.query, picks: [CHECKOUT], read: '3 open · 4 finished in the last 26 weeks' })
   })
 
   test('Cancel in a first setup discards the draft and the connection made in it: the team is as it was before setup opened', async () => {
@@ -131,7 +131,7 @@ describe('the draft', () => {
     current.fixture.reads['is:open'] = { tickets: open(2), incomplete: true }
 
     expect(await inSetup({ kind: 'editQuery', query: BOTH })).toEqual({ kind: 'saved', next: { kind: 'editing', step: 'milestone' } })
-    expect(await stepInSetup()).toMatchObject({ query: BOTH, read: '7 open · 0 finished in the last 9 weeks' })
+    expect(await stepInSetup()).toMatchObject({ query: BOTH, read: '7 open · 0 finished in the last 26 weeks' })
 
     await inSetup({ kind: 'editQuery', query: 'is:open' })
     expect(await stepInSetup()).toMatchObject({ query: 'is:open', flag: expect.stringContaining('gave only part') })
@@ -156,18 +156,16 @@ describe('the draft', () => {
     await submitInputs(current, { kind: 'setMilestone', name: choice.name, startDate: '2026-11-16', ticketsRemaining: '30' })
   }
 
-  test('a skip in setup reads the draft’s queries back too, into the draft, as well as the saved ones', async () => {
+  test('a skip in setup reads nothing, the draft’s queries or the saved ones: their reads already reach past it', async () => {
     const { storage } = await setUpThenChange()
-    await submitInputs(current, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-09-07', ticketsRemaining: '30' })
     await inSetup({ kind: 'editQuery', query: BOTH })
+    const draft = storage.setupDraft(TEAM)?.reads
     current.calls.since.length = 0
 
     await skip(current, ['2026-11-02'], NEXT_READ_AT)
 
-    expect(current.calls.since).toEqual(['2026-09-04T10:00:00.000Z', '2026-09-04T10:00:00.000Z'])
-    expect(storage.savedRead({ teamId: TEAM, query: BOTH })).toBeUndefined()
-    expect(storage.savedRead({ teamId: TEAM, query: CHECKOUT.query })?.finishedSince).toBe('2026-09-04T10:00:00.000Z')
-    expect(storage.setupDraft(TEAM)?.reads.find(({ query }) => query === BOTH)?.read.finishedSince).toBe('2026-09-04T10:00:00.000Z')
+    expect(current.calls.since).toEqual([])
+    expect(storage.setupDraft(TEAM)?.reads).toEqual(draft)
   })
 
   test('a milestone renamed in setup follows in the draft as well as the saved query', async () => {
@@ -182,7 +180,7 @@ describe('the draft', () => {
 
     expect(storage.milestoneQuery(TEAM)).toEqual({ picks: [V3], query: V3.query })
     expect(storage.setupDraft(TEAM)?.milestoneQuery).toEqual({ picks: [V3], query: V3.query })
-    expect(await stepInSetup()).toMatchObject({ picks: [V3], read: '4 open · 0 finished in the last 9 weeks' })
+    expect(await stepInSetup()).toMatchObject({ picks: [V3], read: '4 open · 0 finished in the last 26 weeks' })
     // the draft reads the query it follows to, as the step does
     expect(storage.setupDraft(TEAM)?.reads.map(({ query }) => query)).toContain(V3.query)
   })
@@ -198,23 +196,7 @@ describe('the draft', () => {
     await renameTo(V3)
 
     expect(storage.milestoneQuery(TEAM)).toEqual({ picks: [], query: CHECKOUT.query })
-    expect(await stepInSetup()).toMatchObject({ picks: [V3], query: V3.query, read: '4 open · 0 finished in the last 9 weeks' })
-  })
-
-  test('a skip in setup leaves a draft read that already reaches back far enough as it was', async () => {
-    const { storage } = await setUpThenChange()
-    await submitInputs(current, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-09-07', ticketsRemaining: '30' })
-    const saved = storage.savedRead({ teamId: TEAM, query: CHECKOUT.query })
-    assert(saved, 'the draft read is saved')
-    const reachingFar = { ...saved, finishedSince: '2026-06-01T00:00:00.000Z' }
-    storage.saveSetupDraft(TEAM, { reads: [{ query: CHECKOUT.query, read: reachingFar }] })
-    current.calls.since.length = 0
-
-    await skip(current, ['2026-11-02'], NEXT_READ_AT)
-
-    expect(current.calls.since).toEqual(['2026-09-04T10:00:00.000Z'])
-    expect(storage.savedRead({ teamId: TEAM, query: CHECKOUT.query })?.finishedSince).toBe('2026-09-04T10:00:00.000Z')
-    expect(storage.setupDraft(TEAM)?.reads).toEqual([{ query: CHECKOUT.query, read: reachingFar }])
+    expect(await stepInSetup()).toMatchObject({ picks: [V3], query: V3.query, read: '4 open · 0 finished in the last 26 weeks' })
   })
 })
 

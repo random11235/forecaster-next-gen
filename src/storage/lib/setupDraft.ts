@@ -1,6 +1,6 @@
 import type { SavedRead, TeamQuery } from '../../model/savedRead.js'
 import type { SetupDraft } from '../../model/setupDraft.js'
-import type { MilestoneQueryStorage, QueryTarget, SavedReadStorage, SetupStorage, TeamQueries } from '../storage.js'
+import type { KeptFromDraft, MilestoneQueryStorage, QueryTarget, SavedReadStorage, SetupStorage, TeamQueries } from '../storage.js'
 
 /*
  * The team's setup draft, behind sqliteStorage.ts: the team's queries and reads in each target, the draft over what's
@@ -78,18 +78,16 @@ function current({ milestoneQueries: saved, reads: savedReads, setup }: TeamQuer
 }
 
 /**
- * Applies the team's setup draft ("Use these"), if it has one: its queries and reads saved over the saved ones, and why
- * its picks' reads failed over why theirs did, a pick read well in it failing no longer; then discards it.
+ * Applies the team's setup draft ("Use these"), if it has one, as `kept` says (`TeamQueryStorage.applySetupDraft`):
+ * its queries saved over the saved ones, the reads `kept` names, why reads failed as `kept` has it; then discards it.
  */
-export function applySetupDraft({ milestoneQueries, reads, setup }: TeamQueriesWithDraft, teamId: string): void {
+export function applySetupDraft({ milestoneQueries, reads, setup }: TeamQueriesWithDraft, teamId: string, kept: KeptFromDraft): void {
   const draft = setup.setupDraft(teamId)
   if (!draft) return
   if (draft.milestoneQuery) milestoneQueries.saveMilestoneQuery(teamId, draft.milestoneQuery)
   if (draft.comparableWorkQuery) milestoneQueries.saveComparableWorkQuery(teamId, draft.comparableWorkQuery)
-  for (const { query, read } of draft.reads) reads.saveRead({ teamId, query }, read)
-  const failures = setup.readFailures(teamId) ?? {}
-  const readWell = new Set(draft.reads.map(({ query }) => query))
-  const picks = { ...Object.fromEntries(Object.entries(failures.picks ?? {}).filter(([query]) => !readWell.has(query))), ...draft.pickFailures }
-  setup.saveReadFailures(teamId, { ...failures, picks })
+  const savedReads = new Set(kept.reads)
+  for (const { query, read } of draft.reads) if (savedReads.has(query)) reads.saveRead({ teamId, query }, read)
+  setup.saveReadFailures(teamId, kept.readFailures)
   setup.discardSetupDraft(teamId)
 }

@@ -15,7 +15,8 @@
             "number": 106,
             "title": "Epic: payment methods",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/106"
           }
         ]
       }
@@ -104,7 +105,8 @@
             "number": 106,
             "title": "Epic: payment methods",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/106"
           }
         ]
       }
@@ -172,7 +174,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Search%20revamp%22)%20(is%3Aopen%20OR%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Search%20revamp%22)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
@@ -185,35 +187,40 @@
             "number": 137,
             "title": "Search leaf 5",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/137"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fhMQ",
             "number": 136,
             "title": "Search leaf 4",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/136"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ffdQ",
             "number": 135,
             "title": "Search leaf 3",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/135"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fdjA",
             "number": 134,
             "title": "Search leaf 2",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:40Z"
+            "closed_at": "2026-11-06T08:47:40Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/134"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fbqw",
             "number": 133,
             "title": "Search leaf 1",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:38Z"
+            "closed_at": "2026-11-06T08:47:38Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/133"
           }
         ]
       }
@@ -222,7 +229,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Search%20revamp%22)%20(is%3Aopen%20OR%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Search%20revamp%22)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
@@ -235,35 +242,40 @@
             "number": 137,
             "title": "Search leaf 5",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/137"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fhMQ",
             "number": 136,
             "title": "Search leaf 4",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/136"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ffdQ",
             "number": 135,
             "title": "Search leaf 3",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/135"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fdjA",
             "number": 134,
             "title": "Search leaf 2",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:40Z"
+            "closed_at": "2026-11-06T08:47:40Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/134"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fbqw",
             "number": 133,
             "title": "Search leaf 1",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:38Z"
+            "closed_at": "2026-11-06T08:47:38Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/133"
           }
         ]
       }
@@ -272,12 +284,12 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Checkout%20v2%22)%20(is%3Aopen%20OR%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Checkout%20v2%22)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
       "body": {
-        "total_count": 115,
+        "total_count": 112,
         "incomplete_results": false,
         "items": [
           {
@@ -285,42 +297,24 @@
             "number": 117,
             "title": "In the milestone and comparable work",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:35Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-e_Aw",
-            "number": 116,
-            "title": "Closed as duplicate",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:47:30Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-e9Jw",
-            "number": 115,
-            "title": "Closed as not planned 2",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:47:28Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-e7AA",
-            "number": 114,
-            "title": "Closed as not planned 1",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:47:25Z"
+            "closed_at": "2026-11-06T08:47:35Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/117"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-e5EA",
             "number": 113,
             "title": "Reopened and still open",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/113"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-e3Gw",
             "number": 112,
             "title": "Reopened then finished again",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:53Z"
+            "closed_at": "2026-11-06T08:47:53Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/112"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-epqA",
@@ -328,7 +322,8 @@
             "title": "Payment methods direct leaf",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:23Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/111"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eneg",
@@ -336,7 +331,8 @@
             "title": "Card payments child 3",
             "state": "open",
             "closed_at": null,
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/110"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-elJQ",
@@ -344,7 +340,8 @@
             "title": "Card payments child 2",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:20Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/109"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ei9g",
@@ -352,757 +349,752 @@
             "title": "Card payments child 1",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:18Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/108"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ecrg",
             "number": 105,
             "title": "Checkout leaf 105",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/105"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eauw",
             "number": 104,
             "title": "Checkout leaf 104",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/104"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eY3A",
             "number": 103,
             "title": "Checkout leaf 103",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/103"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eW6g",
             "number": 102,
             "title": "Checkout leaf 102",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/102"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eU0g",
             "number": 101,
             "title": "Checkout leaf 101",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/101"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eSrw",
             "number": 100,
             "title": "Checkout leaf 100",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/100"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eQsQ",
             "number": 99,
             "title": "Checkout leaf 099",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/99"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eOxg",
             "number": 98,
             "title": "Checkout leaf 098",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/98"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eMsA",
             "number": 97,
             "title": "Checkout leaf 097",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/97"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eKpQ",
             "number": 96,
             "title": "Checkout leaf 096",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/96"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eIpA",
             "number": 95,
             "title": "Checkout leaf 095",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/95"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eG2A",
             "number": 94,
             "title": "Checkout leaf 094",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/94"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eFDA",
             "number": 93,
             "title": "Checkout leaf 093",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/93"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eDHg",
             "number": 92,
             "title": "Checkout leaf 092",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/92"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eBTg",
             "number": 91,
             "title": "Checkout leaf 091",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/91"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d_bQ",
             "number": 90,
             "title": "Checkout leaf 090",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/90"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d9nQ",
             "number": 89,
             "title": "Checkout leaf 089",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/89"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d7wQ",
             "number": 88,
             "title": "Checkout leaf 088",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/88"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d5rQ",
             "number": 87,
             "title": "Checkout leaf 087",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/87"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d3vQ",
             "number": 86,
             "title": "Checkout leaf 086",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/86"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d14w",
             "number": 85,
             "title": "Checkout leaf 085",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/85"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d0FA",
             "number": 84,
             "title": "Checkout leaf 084",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/84"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dyGA",
             "number": 83,
             "title": "Checkout leaf 083",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/83"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dv5w",
             "number": 82,
             "title": "Checkout leaf 082",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/82"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dtrg",
             "number": 81,
             "title": "Checkout leaf 081",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/81"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-drtA",
             "number": 80,
             "title": "Checkout leaf 080",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/80"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dpmw",
             "number": 79,
             "title": "Checkout leaf 079",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/79"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dnmw",
             "number": 78,
             "title": "Checkout leaf 078",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/78"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dlrw",
             "number": 77,
             "title": "Checkout leaf 077",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/77"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-djyA",
             "number": 76,
             "title": "Checkout leaf 076",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/76"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-diFQ",
             "number": 75,
             "title": "Checkout leaf 075",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/75"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dgSw",
             "number": 74,
             "title": "Checkout leaf 074",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/74"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-deOw",
             "number": 73,
             "title": "Checkout leaf 073",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/73"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dcSg",
             "number": 72,
             "title": "Checkout leaf 072",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/72"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dadg",
             "number": 71,
             "title": "Checkout leaf 071",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/71"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dYpA",
             "number": 70,
             "title": "Checkout leaf 070",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/70"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dWyQ",
             "number": 69,
             "title": "Checkout leaf 069",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/69"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dU-w",
             "number": 68,
             "title": "Checkout leaf 068",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/68"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dTOw",
             "number": 67,
             "title": "Checkout leaf 067",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/67"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dRNA",
             "number": 66,
             "title": "Checkout leaf 066",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/66"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dPaA",
             "number": 65,
             "title": "Checkout leaf 065",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/65"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dNcg",
             "number": 64,
             "title": "Checkout leaf 064",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/64"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dLhw",
             "number": 63,
             "title": "Checkout leaf 063",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/63"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dJTw",
             "number": 62,
             "title": "Checkout leaf 062",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/62"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dHPQ",
             "number": 61,
             "title": "Checkout leaf 061",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/61"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dFFg",
             "number": 60,
             "title": "Checkout leaf 060",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:01Z"
+            "closed_at": "2026-11-06T08:47:01Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/60"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dDAg",
             "number": 59,
             "title": "Checkout leaf 059",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:58Z"
+            "closed_at": "2026-11-06T08:46:58Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/59"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dA6Q",
             "number": 58,
             "title": "Checkout leaf 058",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:56Z"
+            "closed_at": "2026-11-06T08:46:56Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/58"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c-1w",
             "number": 57,
             "title": "Checkout leaf 057",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:53Z"
+            "closed_at": "2026-11-06T08:46:53Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/57"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c8nA",
             "number": 56,
             "title": "Checkout leaf 056",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:51Z"
+            "closed_at": "2026-11-06T08:46:51Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/56"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c6Xg",
             "number": 55,
             "title": "Checkout leaf 055",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:48Z"
+            "closed_at": "2026-11-06T08:46:48Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/55"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c4cQ",
             "number": 54,
             "title": "Checkout leaf 054",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:46Z"
+            "closed_at": "2026-11-06T08:46:46Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/54"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c2bQ",
             "number": 53,
             "title": "Checkout leaf 053",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:43Z"
+            "closed_at": "2026-11-06T08:46:43Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/53"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c0Kg",
             "number": 52,
             "title": "Checkout leaf 052",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:41Z"
+            "closed_at": "2026-11-06T08:46:41Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/52"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cyMA",
             "number": 51,
             "title": "Checkout leaf 051",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:38Z"
+            "closed_at": "2026-11-06T08:46:38Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/51"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cwLA",
             "number": 50,
             "title": "Checkout leaf 050",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:36Z"
+            "closed_at": "2026-11-06T08:46:36Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/50"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cuMw",
             "number": 49,
             "title": "Checkout leaf 049",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:33Z"
+            "closed_at": "2026-11-06T08:46:33Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/49"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cr-Q",
             "number": 48,
             "title": "Checkout leaf 048",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:31Z"
+            "closed_at": "2026-11-06T08:46:31Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/48"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cpog",
             "number": 47,
             "title": "Checkout leaf 047",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:28Z"
+            "closed_at": "2026-11-06T08:46:28Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/47"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cnwA",
             "number": 46,
             "title": "Checkout leaf 046",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:26Z"
+            "closed_at": "2026-11-06T08:46:26Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/46"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-clrQ",
             "number": 45,
             "title": "Checkout leaf 045",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:23Z"
+            "closed_at": "2026-11-06T08:46:23Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/45"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cjsA",
             "number": 44,
             "title": "Checkout leaf 044",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:21Z"
+            "closed_at": "2026-11-06T08:46:21Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/44"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ch6w",
             "number": 43,
             "title": "Checkout leaf 043",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:18Z"
+            "closed_at": "2026-11-06T08:46:18Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/43"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cf0Q",
             "number": 42,
             "title": "Checkout leaf 042",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:16Z"
+            "closed_at": "2026-11-06T08:46:16Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/42"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ceBQ",
             "number": 41,
             "title": "Checkout leaf 041",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:13Z"
+            "closed_at": "2026-11-06T08:46:13Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/41"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cb5Q",
             "number": 40,
             "title": "Checkout leaf 040",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:11Z"
+            "closed_at": "2026-11-06T08:46:11Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/40"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-caHw",
             "number": 39,
             "title": "Checkout leaf 039",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:08Z"
+            "closed_at": "2026-11-06T08:46:08Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/39"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cYCQ",
             "number": 38,
             "title": "Checkout leaf 038",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:06Z"
+            "closed_at": "2026-11-06T08:46:06Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/38"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cWCQ",
             "number": 37,
             "title": "Checkout leaf 037",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:04Z"
+            "closed_at": "2026-11-06T08:46:04Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/37"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cUMg",
             "number": 36,
             "title": "Checkout leaf 036",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:01Z"
+            "closed_at": "2026-11-06T08:46:01Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/36"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cSAg",
             "number": 35,
             "title": "Checkout leaf 035",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:59Z"
+            "closed_at": "2026-11-06T08:45:59Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/35"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cQGA",
             "number": 34,
             "title": "Checkout leaf 034",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:56Z"
+            "closed_at": "2026-11-06T08:45:56Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/34"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cOKA",
             "number": 33,
             "title": "Checkout leaf 033",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:54Z"
+            "closed_at": "2026-11-06T08:45:54Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/33"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cMCQ",
             "number": 32,
             "title": "Checkout leaf 032",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:51Z"
+            "closed_at": "2026-11-06T08:45:51Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/32"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cJ-A",
             "number": 31,
             "title": "Checkout leaf 031",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:49Z"
+            "closed_at": "2026-11-06T08:45:49Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/31"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cIPA",
             "number": 30,
             "title": "Checkout leaf 030",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:46Z"
+            "closed_at": "2026-11-06T08:45:46Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/30"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cGbw",
             "number": 29,
             "title": "Checkout leaf 029",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:44Z"
+            "closed_at": "2026-11-06T08:45:44Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/29"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cERQ",
             "number": 28,
             "title": "Checkout leaf 028",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:42Z"
+            "closed_at": "2026-11-06T08:45:42Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/28"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cB_w",
             "number": 27,
             "title": "Checkout leaf 027",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:39Z"
+            "closed_at": "2026-11-06T08:45:39Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/27"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b_7A",
             "number": 26,
             "title": "Checkout leaf 026",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:36Z"
+            "closed_at": "2026-11-06T08:45:36Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/26"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b-DQ",
             "number": 25,
             "title": "Checkout leaf 025",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:34Z"
+            "closed_at": "2026-11-06T08:45:34Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/25"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b8IA",
             "number": 24,
             "title": "Checkout leaf 024",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:31Z"
+            "closed_at": "2026-11-06T08:45:31Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/24"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b6Iw",
             "number": 23,
             "title": "Checkout leaf 023",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:29Z"
+            "closed_at": "2026-11-06T08:45:29Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/23"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b4NA",
             "number": 22,
             "title": "Checkout leaf 022",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:26Z"
+            "closed_at": "2026-11-06T08:45:26Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/22"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b2Kw",
             "number": 21,
             "title": "Checkout leaf 021",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:24Z"
+            "closed_at": "2026-11-06T08:45:24Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/21"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-bz9Q",
             "number": 20,
             "title": "Checkout leaf 020",
             "state": "closed",
-            "closed_at": "2026-11-06T08:42:04Z"
+            "closed_at": "2026-11-06T08:42:04Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/20"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-bx_w",
             "number": 19,
             "title": "Checkout leaf 019",
             "state": "closed",
-            "closed_at": "2026-11-06T08:42:02Z"
+            "closed_at": "2026-11-06T08:42:02Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/19"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-bv-w",
             "number": 18,
             "title": "Checkout leaf 018",
             "state": "closed",
-            "closed_at": "2026-11-06T08:41:59Z"
+            "closed_at": "2026-11-06T08:41:59Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/18"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-buCQ",
             "number": 17,
             "title": "Checkout leaf 017",
             "state": "closed",
-            "closed_at": "2026-11-06T08:41:57Z"
+            "closed_at": "2026-11-06T08:41:57Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/17"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-bsMQ",
             "number": 16,
             "title": "Checkout leaf 016",
             "state": "closed",
-            "closed_at": "2026-11-06T08:41:55Z"
-          }
-        ]
-      }
-    }
-  },
-  {
-    "request": {
-      "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Checkout%20v2%22)%20(is%3Aopen%20OR%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00)&advanced_search=true&per_page=100&page=2"
-    },
-    "response": {
-      "status": 200,
-      "body": {
-        "total_count": 115,
-        "incomplete_results": false,
-        "items": [
+            "closed_at": "2026-11-06T08:41:55Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/16"
+          },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-bp7A",
             "number": 15,
             "title": "Checkout leaf 015",
             "state": "closed",
-            "closed_at": "2026-11-06T08:41:52Z"
+            "closed_at": "2026-11-06T08:41:52Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/15"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-bnqQ",
             "number": 14,
             "title": "Checkout leaf 014",
             "state": "closed",
-            "closed_at": "2026-11-06T08:41:50Z"
+            "closed_at": "2026-11-06T08:41:50Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/14"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-blnw",
             "number": 13,
             "title": "Checkout leaf 013",
             "state": "closed",
-            "closed_at": "2026-11-06T08:41:47Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bjcA",
-            "number": 12,
-            "title": "Checkout leaf 012",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:45Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bhfg",
-            "number": 11,
-            "title": "Checkout leaf 011",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:42Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bfpg",
-            "number": 10,
-            "title": "Checkout leaf 010",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:40Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bdnA",
-            "number": 9,
-            "title": "Checkout leaf 009",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:37Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bbjg",
-            "number": 8,
-            "title": "Checkout leaf 008",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:35Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bZnQ",
-            "number": 7,
-            "title": "Checkout leaf 007",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:32Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bX2A",
-            "number": 6,
-            "title": "Checkout leaf 006",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:30Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bV1A",
-            "number": 5,
-            "title": "Checkout leaf 005",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:27Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bTnw",
-            "number": 4,
-            "title": "Checkout leaf 004",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:25Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bRWA",
-            "number": 3,
-            "title": "Checkout leaf 003",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:22Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bPKA",
-            "number": 2,
-            "title": "Checkout leaf 002",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:20Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-bNUg",
-            "number": 1,
-            "title": "Checkout leaf 001",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:41:18Z"
+            "closed_at": "2026-11-06T08:41:47Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/13"
           }
         ]
       }
@@ -1111,12 +1103,123 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Checkout%20v2%22)%20(is%3Aopen%20OR%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Checkout%20v2%22)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00))&advanced_search=true&per_page=100&page=2"
     },
     "response": {
       "status": 200,
       "body": {
-        "total_count": 95,
+        "total_count": 112,
+        "incomplete_results": false,
+        "items": [
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bjcA",
+            "number": 12,
+            "title": "Checkout leaf 012",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:45Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/12"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bhfg",
+            "number": 11,
+            "title": "Checkout leaf 011",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:42Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/11"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bfpg",
+            "number": 10,
+            "title": "Checkout leaf 010",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:40Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/10"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bdnA",
+            "number": 9,
+            "title": "Checkout leaf 009",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:37Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/9"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bbjg",
+            "number": 8,
+            "title": "Checkout leaf 008",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:35Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/8"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bZnQ",
+            "number": 7,
+            "title": "Checkout leaf 007",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:32Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/7"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bX2A",
+            "number": 6,
+            "title": "Checkout leaf 006",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:30Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/6"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bV1A",
+            "number": 5,
+            "title": "Checkout leaf 005",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:27Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/5"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bTnw",
+            "number": 4,
+            "title": "Checkout leaf 004",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:25Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/4"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bRWA",
+            "number": 3,
+            "title": "Checkout leaf 003",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:22Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/3"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bPKA",
+            "number": 2,
+            "title": "Checkout leaf 002",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:20Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/2"
+          },
+          {
+            "node_id": "I_kwDOVk8DV88AAAABc-bNUg",
+            "number": 1,
+            "title": "Checkout leaf 001",
+            "state": "closed",
+            "closed_at": "2026-11-06T08:41:18Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/1"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(milestone%3A%22Checkout%20v2%22)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00))&advanced_search=true&per_page=100&page=1"
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "total_count": 92,
         "incomplete_results": false,
         "items": [
           {
@@ -1124,42 +1227,24 @@
             "number": 117,
             "title": "In the milestone and comparable work",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:35Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-e_Aw",
-            "number": 116,
-            "title": "Closed as duplicate",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:47:30Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-e9Jw",
-            "number": 115,
-            "title": "Closed as not planned 2",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:47:28Z"
-          },
-          {
-            "node_id": "I_kwDOVk8DV88AAAABc-e7AA",
-            "number": 114,
-            "title": "Closed as not planned 1",
-            "state": "closed",
-            "closed_at": "2026-11-06T08:47:25Z"
+            "closed_at": "2026-11-06T08:47:35Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/117"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-e5EA",
             "number": 113,
             "title": "Reopened and still open",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/113"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-e3Gw",
             "number": 112,
             "title": "Reopened then finished again",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:53Z"
+            "closed_at": "2026-11-06T08:47:53Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/112"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-epqA",
@@ -1167,7 +1252,8 @@
             "title": "Payment methods direct leaf",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:23Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/111"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eneg",
@@ -1175,7 +1261,8 @@
             "title": "Card payments child 3",
             "state": "open",
             "closed_at": null,
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/110"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-elJQ",
@@ -1183,7 +1270,8 @@
             "title": "Card payments child 2",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:20Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/109"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ei9g",
@@ -1191,602 +1279,688 @@
             "title": "Card payments child 1",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:18Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/108"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ecrg",
             "number": 105,
             "title": "Checkout leaf 105",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/105"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eauw",
             "number": 104,
             "title": "Checkout leaf 104",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/104"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eY3A",
             "number": 103,
             "title": "Checkout leaf 103",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/103"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eW6g",
             "number": 102,
             "title": "Checkout leaf 102",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/102"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eU0g",
             "number": 101,
             "title": "Checkout leaf 101",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/101"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eSrw",
             "number": 100,
             "title": "Checkout leaf 100",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/100"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eQsQ",
             "number": 99,
             "title": "Checkout leaf 099",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/99"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eOxg",
             "number": 98,
             "title": "Checkout leaf 098",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/98"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eMsA",
             "number": 97,
             "title": "Checkout leaf 097",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/97"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eKpQ",
             "number": 96,
             "title": "Checkout leaf 096",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/96"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eIpA",
             "number": 95,
             "title": "Checkout leaf 095",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/95"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eG2A",
             "number": 94,
             "title": "Checkout leaf 094",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/94"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eFDA",
             "number": 93,
             "title": "Checkout leaf 093",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/93"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eDHg",
             "number": 92,
             "title": "Checkout leaf 092",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/92"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eBTg",
             "number": 91,
             "title": "Checkout leaf 091",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/91"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d_bQ",
             "number": 90,
             "title": "Checkout leaf 090",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/90"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d9nQ",
             "number": 89,
             "title": "Checkout leaf 089",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/89"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d7wQ",
             "number": 88,
             "title": "Checkout leaf 088",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/88"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d5rQ",
             "number": 87,
             "title": "Checkout leaf 087",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/87"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d3vQ",
             "number": 86,
             "title": "Checkout leaf 086",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/86"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d14w",
             "number": 85,
             "title": "Checkout leaf 085",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/85"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d0FA",
             "number": 84,
             "title": "Checkout leaf 084",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/84"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dyGA",
             "number": 83,
             "title": "Checkout leaf 083",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/83"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dv5w",
             "number": 82,
             "title": "Checkout leaf 082",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/82"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dtrg",
             "number": 81,
             "title": "Checkout leaf 081",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/81"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-drtA",
             "number": 80,
             "title": "Checkout leaf 080",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/80"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dpmw",
             "number": 79,
             "title": "Checkout leaf 079",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/79"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dnmw",
             "number": 78,
             "title": "Checkout leaf 078",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/78"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dlrw",
             "number": 77,
             "title": "Checkout leaf 077",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/77"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-djyA",
             "number": 76,
             "title": "Checkout leaf 076",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/76"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-diFQ",
             "number": 75,
             "title": "Checkout leaf 075",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/75"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dgSw",
             "number": 74,
             "title": "Checkout leaf 074",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/74"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-deOw",
             "number": 73,
             "title": "Checkout leaf 073",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/73"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dcSg",
             "number": 72,
             "title": "Checkout leaf 072",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/72"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dadg",
             "number": 71,
             "title": "Checkout leaf 071",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/71"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dYpA",
             "number": 70,
             "title": "Checkout leaf 070",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/70"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dWyQ",
             "number": 69,
             "title": "Checkout leaf 069",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/69"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dU-w",
             "number": 68,
             "title": "Checkout leaf 068",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/68"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dTOw",
             "number": 67,
             "title": "Checkout leaf 067",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/67"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dRNA",
             "number": 66,
             "title": "Checkout leaf 066",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/66"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dPaA",
             "number": 65,
             "title": "Checkout leaf 065",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/65"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dNcg",
             "number": 64,
             "title": "Checkout leaf 064",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/64"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dLhw",
             "number": 63,
             "title": "Checkout leaf 063",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/63"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dJTw",
             "number": 62,
             "title": "Checkout leaf 062",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/62"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dHPQ",
             "number": 61,
             "title": "Checkout leaf 061",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/61"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dFFg",
             "number": 60,
             "title": "Checkout leaf 060",
             "state": "closed",
-            "closed_at": "2026-11-06T08:47:01Z"
+            "closed_at": "2026-11-06T08:47:01Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/60"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dDAg",
             "number": 59,
             "title": "Checkout leaf 059",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:58Z"
+            "closed_at": "2026-11-06T08:46:58Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/59"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dA6Q",
             "number": 58,
             "title": "Checkout leaf 058",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:56Z"
+            "closed_at": "2026-11-06T08:46:56Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/58"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c-1w",
             "number": 57,
             "title": "Checkout leaf 057",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:53Z"
+            "closed_at": "2026-11-06T08:46:53Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/57"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c8nA",
             "number": 56,
             "title": "Checkout leaf 056",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:51Z"
+            "closed_at": "2026-11-06T08:46:51Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/56"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c6Xg",
             "number": 55,
             "title": "Checkout leaf 055",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:48Z"
+            "closed_at": "2026-11-06T08:46:48Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/55"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c4cQ",
             "number": 54,
             "title": "Checkout leaf 054",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:46Z"
+            "closed_at": "2026-11-06T08:46:46Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/54"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c2bQ",
             "number": 53,
             "title": "Checkout leaf 053",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:43Z"
+            "closed_at": "2026-11-06T08:46:43Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/53"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-c0Kg",
             "number": 52,
             "title": "Checkout leaf 052",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:41Z"
+            "closed_at": "2026-11-06T08:46:41Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/52"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cyMA",
             "number": 51,
             "title": "Checkout leaf 051",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:38Z"
+            "closed_at": "2026-11-06T08:46:38Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/51"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cwLA",
             "number": 50,
             "title": "Checkout leaf 050",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:36Z"
+            "closed_at": "2026-11-06T08:46:36Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/50"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cuMw",
             "number": 49,
             "title": "Checkout leaf 049",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:33Z"
+            "closed_at": "2026-11-06T08:46:33Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/49"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cr-Q",
             "number": 48,
             "title": "Checkout leaf 048",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:31Z"
+            "closed_at": "2026-11-06T08:46:31Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/48"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cpog",
             "number": 47,
             "title": "Checkout leaf 047",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:28Z"
+            "closed_at": "2026-11-06T08:46:28Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/47"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cnwA",
             "number": 46,
             "title": "Checkout leaf 046",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:26Z"
+            "closed_at": "2026-11-06T08:46:26Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/46"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-clrQ",
             "number": 45,
             "title": "Checkout leaf 045",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:23Z"
+            "closed_at": "2026-11-06T08:46:23Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/45"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cjsA",
             "number": 44,
             "title": "Checkout leaf 044",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:21Z"
+            "closed_at": "2026-11-06T08:46:21Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/44"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ch6w",
             "number": 43,
             "title": "Checkout leaf 043",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:18Z"
+            "closed_at": "2026-11-06T08:46:18Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/43"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cf0Q",
             "number": 42,
             "title": "Checkout leaf 042",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:16Z"
+            "closed_at": "2026-11-06T08:46:16Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/42"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ceBQ",
             "number": 41,
             "title": "Checkout leaf 041",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:13Z"
+            "closed_at": "2026-11-06T08:46:13Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/41"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cb5Q",
             "number": 40,
             "title": "Checkout leaf 040",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:11Z"
+            "closed_at": "2026-11-06T08:46:11Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/40"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-caHw",
             "number": 39,
             "title": "Checkout leaf 039",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:08Z"
+            "closed_at": "2026-11-06T08:46:08Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/39"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cYCQ",
             "number": 38,
             "title": "Checkout leaf 038",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:06Z"
+            "closed_at": "2026-11-06T08:46:06Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/38"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cWCQ",
             "number": 37,
             "title": "Checkout leaf 037",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:04Z"
+            "closed_at": "2026-11-06T08:46:04Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/37"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cUMg",
             "number": 36,
             "title": "Checkout leaf 036",
             "state": "closed",
-            "closed_at": "2026-11-06T08:46:01Z"
+            "closed_at": "2026-11-06T08:46:01Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/36"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cSAg",
             "number": 35,
             "title": "Checkout leaf 035",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:59Z"
+            "closed_at": "2026-11-06T08:45:59Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/35"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cQGA",
             "number": 34,
             "title": "Checkout leaf 034",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:56Z"
+            "closed_at": "2026-11-06T08:45:56Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/34"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cOKA",
             "number": 33,
             "title": "Checkout leaf 033",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:54Z"
+            "closed_at": "2026-11-06T08:45:54Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/33"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cMCQ",
             "number": 32,
             "title": "Checkout leaf 032",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:51Z"
+            "closed_at": "2026-11-06T08:45:51Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/32"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cJ-A",
             "number": 31,
             "title": "Checkout leaf 031",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:49Z"
+            "closed_at": "2026-11-06T08:45:49Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/31"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cIPA",
             "number": 30,
             "title": "Checkout leaf 030",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:46Z"
+            "closed_at": "2026-11-06T08:45:46Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/30"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cGbw",
             "number": 29,
             "title": "Checkout leaf 029",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:44Z"
+            "closed_at": "2026-11-06T08:45:44Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/29"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cERQ",
             "number": 28,
             "title": "Checkout leaf 028",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:42Z"
+            "closed_at": "2026-11-06T08:45:42Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/28"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-cB_w",
             "number": 27,
             "title": "Checkout leaf 027",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:39Z"
+            "closed_at": "2026-11-06T08:45:39Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/27"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b_7A",
             "number": 26,
             "title": "Checkout leaf 026",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:36Z"
+            "closed_at": "2026-11-06T08:45:36Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/26"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b-DQ",
             "number": 25,
             "title": "Checkout leaf 025",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:34Z"
+            "closed_at": "2026-11-06T08:45:34Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/25"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b8IA",
             "number": 24,
             "title": "Checkout leaf 024",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:31Z"
+            "closed_at": "2026-11-06T08:45:31Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/24"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b6Iw",
             "number": 23,
             "title": "Checkout leaf 023",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:29Z"
+            "closed_at": "2026-11-06T08:45:29Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/23"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b4NA",
             "number": 22,
             "title": "Checkout leaf 022",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:26Z"
+            "closed_at": "2026-11-06T08:45:26Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/22"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-b2Kw",
             "number": 21,
             "title": "Checkout leaf 021",
             "state": "closed",
-            "closed_at": "2026-11-06T08:45:24Z"
+            "closed_at": "2026-11-06T08:45:24Z",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/21"
           }
         ]
       }
@@ -1795,7 +1969,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(is%3Aopen)%20(is%3Aopen%20OR%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(is%3Aopen)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
@@ -1808,56 +1982,64 @@
             "number": 137,
             "title": "Search leaf 5",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/137"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fhMQ",
             "number": 136,
             "title": "Search leaf 4",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/136"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ffdQ",
             "number": 135,
             "title": "Search leaf 3",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/135"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-faAw",
             "number": 132,
             "title": "KTLO 3",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/132"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fYkA",
             "number": 131,
             "title": "KTLO 2",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/131"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fVRQ",
             "number": 129,
             "title": "Comparable work 12",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/129"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fTng",
             "number": 128,
             "title": "Comparable work 11",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/128"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-e5EA",
             "number": 113,
             "title": "Reopened and still open",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/113"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eneg",
@@ -1865,322 +2047,368 @@
             "title": "Card payments child 3",
             "state": "open",
             "closed_at": null,
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/110"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ecrg",
             "number": 105,
             "title": "Checkout leaf 105",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/105"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eauw",
             "number": 104,
             "title": "Checkout leaf 104",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/104"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eY3A",
             "number": 103,
             "title": "Checkout leaf 103",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/103"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eW6g",
             "number": 102,
             "title": "Checkout leaf 102",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/102"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eU0g",
             "number": 101,
             "title": "Checkout leaf 101",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/101"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eSrw",
             "number": 100,
             "title": "Checkout leaf 100",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/100"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eQsQ",
             "number": 99,
             "title": "Checkout leaf 099",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/99"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eOxg",
             "number": 98,
             "title": "Checkout leaf 098",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/98"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eMsA",
             "number": 97,
             "title": "Checkout leaf 097",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/97"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eKpQ",
             "number": 96,
             "title": "Checkout leaf 096",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/96"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eIpA",
             "number": 95,
             "title": "Checkout leaf 095",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/95"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eG2A",
             "number": 94,
             "title": "Checkout leaf 094",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/94"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eFDA",
             "number": 93,
             "title": "Checkout leaf 093",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/93"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eDHg",
             "number": 92,
             "title": "Checkout leaf 092",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/92"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eBTg",
             "number": 91,
             "title": "Checkout leaf 091",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/91"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d_bQ",
             "number": 90,
             "title": "Checkout leaf 090",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/90"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d9nQ",
             "number": 89,
             "title": "Checkout leaf 089",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/89"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d7wQ",
             "number": 88,
             "title": "Checkout leaf 088",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/88"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d5rQ",
             "number": 87,
             "title": "Checkout leaf 087",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/87"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d3vQ",
             "number": 86,
             "title": "Checkout leaf 086",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/86"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d14w",
             "number": 85,
             "title": "Checkout leaf 085",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/85"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d0FA",
             "number": 84,
             "title": "Checkout leaf 084",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/84"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dyGA",
             "number": 83,
             "title": "Checkout leaf 083",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/83"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dv5w",
             "number": 82,
             "title": "Checkout leaf 082",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/82"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dtrg",
             "number": 81,
             "title": "Checkout leaf 081",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/81"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-drtA",
             "number": 80,
             "title": "Checkout leaf 080",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/80"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dpmw",
             "number": 79,
             "title": "Checkout leaf 079",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/79"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dnmw",
             "number": 78,
             "title": "Checkout leaf 078",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/78"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dlrw",
             "number": 77,
             "title": "Checkout leaf 077",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/77"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-djyA",
             "number": 76,
             "title": "Checkout leaf 076",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/76"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-diFQ",
             "number": 75,
             "title": "Checkout leaf 075",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/75"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dgSw",
             "number": 74,
             "title": "Checkout leaf 074",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/74"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-deOw",
             "number": 73,
             "title": "Checkout leaf 073",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/73"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dcSg",
             "number": 72,
             "title": "Checkout leaf 072",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/72"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dadg",
             "number": 71,
             "title": "Checkout leaf 071",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/71"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dYpA",
             "number": 70,
             "title": "Checkout leaf 070",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/70"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dWyQ",
             "number": 69,
             "title": "Checkout leaf 069",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/69"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dU-w",
             "number": 68,
             "title": "Checkout leaf 068",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/68"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dTOw",
             "number": 67,
             "title": "Checkout leaf 067",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/67"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dRNA",
             "number": 66,
             "title": "Checkout leaf 066",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/66"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dPaA",
             "number": 65,
             "title": "Checkout leaf 065",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/65"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dNcg",
             "number": 64,
             "title": "Checkout leaf 064",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/64"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dLhw",
             "number": 63,
             "title": "Checkout leaf 063",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/63"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dJTw",
             "number": 62,
             "title": "Checkout leaf 062",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/62"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dHPQ",
             "number": 61,
             "title": "Checkout leaf 061",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/61"
           }
         ]
       }
@@ -2189,7 +2417,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(is%3Aopen)%20(is%3Aopen%20OR%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(is%3Aopen)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
@@ -2202,56 +2430,64 @@
             "number": 137,
             "title": "Search leaf 5",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/137"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fhMQ",
             "number": 136,
             "title": "Search leaf 4",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/136"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ffdQ",
             "number": 135,
             "title": "Search leaf 3",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/135"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-faAw",
             "number": 132,
             "title": "KTLO 3",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/132"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fYkA",
             "number": 131,
             "title": "KTLO 2",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/131"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fVRQ",
             "number": 129,
             "title": "Comparable work 12",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/129"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-fTng",
             "number": 128,
             "title": "Comparable work 11",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/128"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-e5EA",
             "number": 113,
             "title": "Reopened and still open",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/113"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eneg",
@@ -2259,322 +2495,368 @@
             "title": "Card payments child 3",
             "state": "open",
             "closed_at": null,
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/110"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ecrg",
             "number": 105,
             "title": "Checkout leaf 105",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/105"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eauw",
             "number": 104,
             "title": "Checkout leaf 104",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/104"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eY3A",
             "number": 103,
             "title": "Checkout leaf 103",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/103"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eW6g",
             "number": 102,
             "title": "Checkout leaf 102",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/102"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eU0g",
             "number": 101,
             "title": "Checkout leaf 101",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/101"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eSrw",
             "number": 100,
             "title": "Checkout leaf 100",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/100"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eQsQ",
             "number": 99,
             "title": "Checkout leaf 099",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/99"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eOxg",
             "number": 98,
             "title": "Checkout leaf 098",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/98"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eMsA",
             "number": 97,
             "title": "Checkout leaf 097",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/97"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eKpQ",
             "number": 96,
             "title": "Checkout leaf 096",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/96"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eIpA",
             "number": 95,
             "title": "Checkout leaf 095",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/95"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eG2A",
             "number": 94,
             "title": "Checkout leaf 094",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/94"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eFDA",
             "number": 93,
             "title": "Checkout leaf 093",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/93"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eDHg",
             "number": 92,
             "title": "Checkout leaf 092",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/92"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eBTg",
             "number": 91,
             "title": "Checkout leaf 091",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/91"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d_bQ",
             "number": 90,
             "title": "Checkout leaf 090",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/90"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d9nQ",
             "number": 89,
             "title": "Checkout leaf 089",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/89"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d7wQ",
             "number": 88,
             "title": "Checkout leaf 088",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/88"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d5rQ",
             "number": 87,
             "title": "Checkout leaf 087",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/87"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d3vQ",
             "number": 86,
             "title": "Checkout leaf 086",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/86"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d14w",
             "number": 85,
             "title": "Checkout leaf 085",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/85"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-d0FA",
             "number": 84,
             "title": "Checkout leaf 084",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/84"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dyGA",
             "number": 83,
             "title": "Checkout leaf 083",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/83"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dv5w",
             "number": 82,
             "title": "Checkout leaf 082",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/82"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dtrg",
             "number": 81,
             "title": "Checkout leaf 081",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/81"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-drtA",
             "number": 80,
             "title": "Checkout leaf 080",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/80"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dpmw",
             "number": 79,
             "title": "Checkout leaf 079",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/79"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dnmw",
             "number": 78,
             "title": "Checkout leaf 078",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/78"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dlrw",
             "number": 77,
             "title": "Checkout leaf 077",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/77"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-djyA",
             "number": 76,
             "title": "Checkout leaf 076",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/76"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-diFQ",
             "number": 75,
             "title": "Checkout leaf 075",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/75"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dgSw",
             "number": 74,
             "title": "Checkout leaf 074",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/74"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-deOw",
             "number": 73,
             "title": "Checkout leaf 073",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/73"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dcSg",
             "number": 72,
             "title": "Checkout leaf 072",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/72"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dadg",
             "number": 71,
             "title": "Checkout leaf 071",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/71"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dYpA",
             "number": 70,
             "title": "Checkout leaf 070",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/70"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dWyQ",
             "number": 69,
             "title": "Checkout leaf 069",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/69"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dU-w",
             "number": 68,
             "title": "Checkout leaf 068",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/68"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dTOw",
             "number": 67,
             "title": "Checkout leaf 067",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/67"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dRNA",
             "number": 66,
             "title": "Checkout leaf 066",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/66"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dPaA",
             "number": 65,
             "title": "Checkout leaf 065",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/65"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dNcg",
             "number": 64,
             "title": "Checkout leaf 064",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/64"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dLhw",
             "number": 63,
             "title": "Checkout leaf 063",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/63"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dJTw",
             "number": 62,
             "title": "Checkout leaf 062",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/62"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-dHPQ",
             "number": 61,
             "title": "Checkout leaf 061",
             "state": "open",
-            "closed_at": null
+            "closed_at": null,
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/61"
           }
         ]
       }
@@ -2583,7 +2865,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(label%3A%22no%20such%20label%22)%20(is%3Aopen%20OR%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(label%3A%22no%20such%20label%22)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
@@ -2597,7 +2879,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(label%3A%22no%20such%20label%22)%20(is%3Aopen%20OR%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(label%3A%22no%20such%20label%22)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
@@ -2611,7 +2893,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(closed%3A%3E2026-13-45)%20(is%3Aopen%20OR%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(closed%3A%3E2026-13-45)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 422,
@@ -2628,7 +2910,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(closed%3A%3E2026-13-45)%20(is%3Aopen%20OR%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(closed%3A%3E2026-13-45)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 422,
@@ -2659,7 +2941,8 @@
             "title": "Parent: card payments",
             "state": "open",
             "closed_at": null,
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/107"
           }
         ]
       }
@@ -2682,7 +2965,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20((parent-issue%3Arandom11235%2Fforecaster-synthetic%23106%20OR%20parent-issue%3Arandom11235%2Fforecaster-synthetic%23107))%20(is%3Aopen%20OR%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20((parent-issue%3Arandom11235%2Fforecaster-synthetic%23106%20OR%20parent-issue%3Arandom11235%2Fforecaster-synthetic%23107))%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
@@ -2696,7 +2979,8 @@
             "title": "Payment methods direct leaf",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:23Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/111"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eneg",
@@ -2704,7 +2988,8 @@
             "title": "Card payments child 3",
             "state": "open",
             "closed_at": null,
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/110"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-elJQ",
@@ -2712,7 +2997,8 @@
             "title": "Card payments child 2",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:20Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/109"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ei9g",
@@ -2720,7 +3006,8 @@
             "title": "Card payments child 1",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:18Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/108"
           }
         ]
       }
@@ -2729,7 +3016,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20((parent-issue%3Arandom11235%2Fforecaster-synthetic%23106%20OR%20parent-issue%3Arandom11235%2Fforecaster-synthetic%23107))%20(is%3Aopen%20OR%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20((parent-issue%3Arandom11235%2Fforecaster-synthetic%23106%20OR%20parent-issue%3Arandom11235%2Fforecaster-synthetic%23107))%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
@@ -2743,7 +3030,8 @@
             "title": "Payment methods direct leaf",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:23Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/106",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/111"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-eneg",
@@ -2751,7 +3039,8 @@
             "title": "Card payments child 3",
             "state": "open",
             "closed_at": null,
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/110"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-elJQ",
@@ -2759,7 +3048,8 @@
             "title": "Card payments child 2",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:20Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/109"
           },
           {
             "node_id": "I_kwDOVk8DV88AAAABc-ei9g",
@@ -2767,7 +3057,8 @@
             "title": "Card payments child 1",
             "state": "closed",
             "closed_at": "2026-11-06T08:47:18Z",
-            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107"
+            "parent_issue_url": "https://api.github.com/repos/random11235/forecaster-synthetic/issues/107",
+            "html_url": "https://github.com/random11235/forecaster-synthetic/issues/108"
           }
         ]
       }
@@ -2776,7 +3067,7 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(parent-issue%3A%23106)%20(is%3Aopen%20OR%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(parent-issue%3A%23106)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D1970-01-01T00%3A00%3A00%2B00%3A00))&advanced_search=true&per_page=100&page=1"
     },
     "response": {
       "status": 200,
@@ -2790,7 +3081,35 @@
   {
     "request": {
       "method": "GET",
-      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(parent-issue%3A%23106)%20(is%3Aopen%20OR%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00)&advanced_search=true&per_page=100&page=1"
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20no%3Asub-issue%20(parent-issue%3A%23106)%20(is%3Aopen%20OR%20(reason%3Acompleted%20closed%3A%3E%3D2026-11-06T08%3A44%3A52%2B00%3A00))&advanced_search=true&per_page=100&page=1"
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "total_count": 0,
+        "incomplete_results": false,
+        "items": []
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20is%3Aclosed%20in%3Acomments%20%22Forecaster%20usage%20record%20v1%22&advanced_search=true&sort=updated&order=desc&per_page=100&page=1"
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "total_count": 0,
+        "incomplete_results": false,
+        "items": []
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.github.com/search/issues?q=repo%3Arandom11235%2Fforecaster-synthetic%20is%3Aissue%20is%3Aclosed%20in%3Acomments%20%22Forecaster%20no%20such%20marker%20v0%22&advanced_search=true&sort=updated&order=desc&per_page=100&page=1"
     },
     "response": {
       "status": 200,

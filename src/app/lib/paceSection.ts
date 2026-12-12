@@ -107,17 +107,20 @@ function paceChip(trackerPace: TrackerPaceView | undefined, period: PeriodName):
 
 /**
  * The tracker's pace: its counts as bars, oldest first, a quiet period a red stub, with the periods counted and when
- * they were read, and faintly, the counts the read replaced. While pace follows it (`following`), its periods sit behind
- * Show weeks as blocks to type into, each holding its count: typing into one posts them all as typed counts, which
- * switches pace to them.
+ * they were read, a note when pace fell back to the milestone's own (#521), and faintly, the counts the read replaced.
+ * While pace follows it (`following`), its periods sit behind Show weeks as blocks to type into, each holding its
+ * count: typing into one posts them all as typed counts, which switches pace to them.
  */
-function trackerReading({ tracker, reading, incomplete, was }: TrackerPaceView, period: PeriodName, following: boolean): string {
+function trackerReading({ tracker, reading, incomplete, said, was }: TrackerPaceView, period: PeriodName, following: boolean): string {
   if (!reading)
     return `\n          <p class="reading-line">${period}s finished · ${escapeHtml(tracker)}, ${incomplete ? `read in part${incompleteMark(true)}` : 'not read yet'}</p>`
-  const { periods, counts, line, firstFinished, lastFinished, current, skipped } = reading
+  const { periods, counts, line, skipped } = reading
+  const { firstFinished, lastFinished, fellBack, current } = said
   const lines = `
-          <p class="reading-line">${escapeHtml(line)}</p>${[firstFinished, lastFinished].map((said) => (said ? `\n          <p class="reading-line">${escapeHtml(said)}</p>` : '')).join('')}
-          <p class="reading-line">${escapeHtml(current)}</p>${
+          <p class="reading-line">${escapeHtml(line)}</p>${[firstFinished, lastFinished].map((said) => (said ? `\n          <p class="reading-line">${escapeHtml(said)}</p>` : '')).join('')}${
+            fellBack ? `\n          <p class="note">${escapeHtml(fellBack)}</p>` : ''
+          }
+          ${current === undefined ? '' : `<p class="reading-line">${escapeHtml(current)}</p>`}${
             was ? `\n          <p class="reading-line was">was ${was.counts.join(', ')} on ${escapeHtml(was.readOn)}</p>` : ''
           }${skipped ? countAgainLine(skipped.line, skipped.starts) : ''}`
   if (periods.length === 0) return lines
@@ -131,9 +134,9 @@ function trackerReading({ tracker, reading, incomplete, was }: TrackerPaceView, 
           : `<span class="bar" style="height: ${Math.round((count / tallest) * 100)}%" title="${period} of ${dayMonth(start)}: ${count}"><span class="v">${count}</span></span>`,
     )
     .join('')
-  const said = periods.map(({ count, skipped }) => (skipped ? 'skipped' : String(count))).join(', ')
+  const barsSaid = periods.map(({ count, skipped }) => (skipped ? 'skipped' : String(count))).join(', ')
   const graph = `
-          <div class="pace-bars" role="img" aria-label="Finished tickets per ${period}, oldest first: ${said}">${bars}</div>`
+          <div class="pace-bars" role="img" aria-label="Finished tickets per ${period}, oldest first: ${barsSaid}">${bars}</div>`
   if (!following) return graph + lines
   const button = (path: string, start: string, label: string): string =>
     `<button type="submit" formaction="${path}#pace-tracker" formnovalidate name="period" value="${start}" class="linkish">${label}</button>`

@@ -134,7 +134,7 @@ describe('string value rules', () => {
     const files = srcFilesIn('storage')
     const values = files.flatMap(({ file, source }) => checkValues(source).map((value) => ({ file, value })))
 
-    const schema = files.find(({ file }) => file === 'storage/sqliteStorage.ts')
+    const schema = files.find(({ file }) => file === 'storage/lib/migrations.ts')
     const tables = sqlOf(schema?.source ?? '').flatMap((sql) => [...sql.matchAll(/\bCREATE TABLE (?:IF NOT EXISTS )?(\w+)/g)].map(([, table]) => table))
 
     // The schema has no CHECK constraint yet, so no value can show the scan reads it: the SQL it reads must hold the

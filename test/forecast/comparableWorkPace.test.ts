@@ -7,8 +7,7 @@ import { forecastingForTest, type ForecastingForTest, submitInputs } from './for
 // The Comparable work step's pace (#204): the pace in use, how far it is from the milestone's own, the two paired
 // period by period, and each pick's own counts.
 
-// Today, Thursday 12 Nov, 09:00, when each read is made: it reaches back 9 weeks (8 whole weeks and the current one), to
-// 09:00 on Thursday 10 Sep.
+// Today, Thursday 12 Nov, 09:00, when each read is made: it reaches back the fixed 26 weeks, to 09:00 on Thursday 14 May.
 
 // The weeks both reads reach whole, from the milestone's start on Thursday 1 Oct: the weeks of 17 and 24 Sep, before
 // it started, then six of its own; the current week, of 12 Nov, is left out.
@@ -27,13 +26,15 @@ const fast: Choice = { kind: 'label', name: 'fast', query: 'label:"fast"' }
 const even: Choice = { kind: 'label', name: 'even', query: 'label:"even"' }
 const idle: Choice = { kind: 'label', name: 'idle', query: 'label:"idle"' }
 const shared: Choice = { kind: 'label', name: 'shared', query: 'label:"shared"' }
+const older: Choice = { kind: 'label', name: 'older', query: 'label:"older"' }
 
 // the milestone's own: 0 before it started, then 3.5 a week over its six weeks
 const OWN = [0, 0, 3, 4, 3, 4, 3, 4]
 const SLOW = [2, 2, 2, 1, 2, 2, 1, 2]
 const FAST = [5, 5, 6, 5, 6, 5, 6, 5]
 const EVEN = [3, 3, 4, 3, 3, 4, 4, 3]
-// two of slow's tickets, s1 and s2 (in the week of 17 Sep), and one of its own in the week of 15 Oct
+// two of slow's tickets, s1 and s2 (in the week of 17 Sep), and one of its own in the week of 15 Oct; none open, so
+// its pace window ends there
 const SHARED_TICKETS = [...finished('s', SLOW).slice(0, 2), { id: 'h1', finishedAt: '2026-10-16T10:00:00Z' }]
 
 const FIXTURE: CannedFixture = {
@@ -48,6 +49,8 @@ const FIXTURE: CannedFixture = {
     [even.query]: { tickets: finished('e', EVEN), incomplete: false },
     [idle.query]: { tickets: [{ id: 'i-open' }], incomplete: false },
     [shared.query]: { tickets: SHARED_TICKETS, incomplete: false },
+    // slow's weeks, and one finished in July, read but before its pace window's 8 weeks
+    [older.query]: { tickets: [{ id: 'o-open' }, ...finished('o', SLOW), { id: 'o-july', finishedAt: '2026-07-10T10:00:00Z' }], incomplete: false },
     [`${slow.query} OR ${shared.query}`]: { tickets: [{ id: 's-open' }, ...finished('s', SLOW), ...SHARED_TICKETS.slice(2)], incomplete: false },
   },
 }
@@ -157,11 +160,11 @@ describe('the pace in use', () => {
     expect((await paceOf())?.comparison).toBeUndefined()
   })
 
-  test('a comparable-work query finishing nothing in the periods pace counts is flagged as not used', async () => {
+  test('a comparable-work query finishing nothing in the periods read is flagged as not used', async () => {
     await addComparable(idle)
 
     expect((await paceOf())?.flag).toBe(
-      'This query matches nothing finished in the 8 whole weeks pace counts, so pace comes from the milestone’s own tickets. Check it picks out work like the milestone’s.',
+      'This query matches nothing finished in the 25 whole weeks read, so pace comes from the milestone’s own tickets. Check it picks out work like the milestone’s.',
     )
   })
 
@@ -198,19 +201,41 @@ describe('the milestone query’s read incomplete', () => {
 
     expect(pace).toMatchObject({ inUse: { from: 'comparableWork', median: 2 }, said: { inUse: '2 a week' } })
     expect(pace?.comparison).toBeUndefined()
-    expect(pace?.periods).toEqual(WEEKS.map((start, at) => ({ start, comparableWork: SLOW[at], beforeStart: at <= 1 })))
+    expect(pace?.periods).toEqual(WEEKS.map((start, at) => ({ start, comparableWork: SLOW[at] })))
   })
 })
+
+/** The milestone's own count in a period, as the step labels it: before its start date, or counted. */
+function own(count: number | undefined, beforeStart: boolean) {
+  return { kind: beforeStart ? 'beforeStart' : 'counted', count }
+}
 
 describe('the periods paired', () => {
   test('comparable work beside the milestone’s own in each period, those before the milestone started marked', async () => {
     await addComparable(slow)
 
-    expect((await paceOf())?.periods).toEqual(WEEKS.map((start, at) => ({ start, milestone: OWN[at], comparableWork: SLOW[at], beforeStart: at <= 1 })))
+    expect((await paceOf())?.periods).toEqual(WEEKS.map((start, at) => ({ start, own: own(OWN[at], at <= 1), comparableWork: SLOW[at] })))
   })
 
-  test('with no comparable-work query, the milestone’s own alone', async () => {
-    expect((await paceOf())?.periods).toEqual(WEEKS.map((start, at) => ({ start, milestone: OWN[at], beforeStart: at <= 1 })))
+  test('with no comparable-work query, the milestone’s own alone, over its own pace window', async () => {
+    expect((await paceOf())?.periods).toEqual(WEEKS.slice(2).map((start, at) => ({ start, own: own(OWN[at + 2], false) })))
+  })
+
+  test('over the pace window: comparable work that has ended stops at its last finished ticket’s week', async () => {
+    await addComparable(shared)
+
+    // shared finished 2 in the week of 17 Sep and 1 in the week of 15 Oct, none since
+    const counts = [2, 0, 0, 0, 1]
+    expect((await paceOf())?.periods).toEqual(WEEKS.slice(0, 5).map((start, at) => ({ start, own: own(OWN[at], at <= 1), comparableWork: counts[at] })))
+  })
+
+  test('a skipped week the pace window reaches back past is marked, as a gap', async () => {
+    await addComparable(slow)
+    await team.submit({ form: 'skip', edit: { kind: 'skip', periods: ['2026-10-15'] } })
+
+    expect((await paceOf())?.periods).toEqual(
+      WEEKS.map((start, at) => ({ start, own: own(OWN[at], at <= 1), comparableWork: SLOW[at], ...(at === 4 && { skipped: true }) })),
+    )
   })
 
   test('the last 8 periods at most', async () => {
@@ -221,7 +246,7 @@ describe('the periods paired', () => {
 })
 
 describe('each pick', () => {
-  test('one pick: its strip of the periods paired, and how many it finished', async () => {
+  test('one pick: its strip over its pace window, and how many it finished there', async () => {
     await addComparable(slow)
 
     expect((await paceOf())?.picks).toEqual([{ query: slow.query, strip: SLOW, finished: 14 }])
@@ -233,7 +258,7 @@ describe('each pick', () => {
 
     expect((await paceOf())?.picks).toEqual([
       { query: slow.query, strip: SLOW, finished: 14, onlyHere: 12 },
-      { query: shared.query, strip: [2, 0, 0, 0, 1, 0, 0, 0], finished: 3, onlyHere: 1 },
+      { query: shared.query, strip: [2, 0, 0, 0, 1], finished: 3, onlyHere: 1 },
     ])
   })
 
@@ -245,12 +270,25 @@ describe('each pick', () => {
     expect((await paceOf())?.picks).toEqual([{ query: slow.query, strip: SLOW, finished: 14 }])
   })
 
+  test('a pick’s chip counts its pace window, as its candidate chip did: not what finished before it', async () => {
+    const candidates = await (await team.openCandidates()).read([older])
+    const asCandidate = candidates.groups.flatMap((group) => group.candidates).find((candidate) => 'read' in candidate)
+    await addComparable(older)
+
+    const picks = (await paceOf())?.picks
+    expect(picks).toEqual([{ query: older.query, strip: SLOW, finished: 14 }])
+    expect(asCandidate && 'read' in asCandidate && { strip: asCandidate.read.strip.counts, finished: asCandidate.read.finished }).toEqual({
+      strip: picks?.[0]?.strip,
+      finished: picks?.[0]?.finished,
+    })
+  })
+
   test('removing a pick leaves the rest', async () => {
     await addComparable(slow)
     await addComparable(shared)
     await removeFrom('comparableWork', slow)
 
-    expect((await paceOf())?.picks).toEqual([{ query: shared.query, strip: [2, 0, 0, 0, 1, 0, 0, 0], finished: 3 }])
+    expect((await paceOf())?.picks).toEqual([{ query: shared.query, strip: [2, 0, 0, 0, 1], finished: 3 }])
   })
 })
 
@@ -270,7 +308,8 @@ describe('what the tracker is asked', () => {
 
     await addComparable(shared)
 
-    expect(asked).toEqual([`${slow.query} OR ${shared.query}`, slow.query, shared.query])
+    // shared, no ticket open, has ended: read again from its last finished ticket
+    expect(asked).toEqual([`${slow.query} OR ${shared.query}`, slow.query, shared.query, shared.query])
   })
 
   test('with one pick, its read is comparable work’s, read once', async () => {
@@ -284,6 +323,7 @@ describe('what the tracker is asked', () => {
 
     await pickIn('milestone', shared)
 
-    expect(asked).toEqual([`${checkout.query} OR ${shared.query}`])
+    // the fixture holds no read of the joined query, so it matches nothing and is read over its whole history too
+    expect(asked).toEqual([`${checkout.query} OR ${shared.query}`, `${checkout.query} OR ${shared.query}`])
   })
 })

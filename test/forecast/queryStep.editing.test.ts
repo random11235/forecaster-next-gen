@@ -33,7 +33,7 @@ describe('editing as a query', () => {
 
     expect(team.calls.reads).toEqual(['label:checkout -label:bug'])
     expect(current(team).milestoneQuery(TEAM)).toEqual({ picks: [], query: 'label:checkout -label:bug' })
-    expect(view).toMatchObject({ picks: [], query: 'label:checkout -label:bug', read: '1 open · 0 finished in the last 9 weeks' })
+    expect(view).toMatchObject({ picks: [], query: 'label:checkout -label:bug', read: '1 open · 0 finished in the last 26 weeks' })
   })
 
   test('Edit as a query opens the milestone query for editing, read within the connected repo', async () => {
@@ -229,7 +229,8 @@ describe('a hand-edited query refused before reading', () => {
     const submitted = await change(team, edit('lable:checkout'))
 
     expect(submitted).toEqual(savedEditing())
-    expect(team.calls.reads).toEqual(['lable:checkout'])
+    // it matches nothing, so it is read over its whole history too
+    expect(team.calls.reads).toEqual(['lable:checkout', 'lable:checkout'])
   })
 
   test('on Jira, a text search and an empty value are refused; a clause with a value is read', async () => {
@@ -247,7 +248,8 @@ describe('a hand-edited query refused before reading', () => {
     expect(refusalOf(empty).refusal).toBe('labels = names nothing. Give it one, such as labels = "checkout".')
     expect(refusalOf(emptyQuoted).refusal).toBe('fixVersion = names nothing. Give it one, such as labels = "checkout".')
     expect(fine).toEqual(savedEditing())
-    expect(team.calls.reads).toEqual(['labels = "checkout" AND status != Done'])
+    // it matches nothing, so it is read over its whole history too
+    expect(team.calls.reads).toEqual(['labels = "checkout" AND status != Done', 'labels = "checkout" AND status != Done'])
   })
 })
 

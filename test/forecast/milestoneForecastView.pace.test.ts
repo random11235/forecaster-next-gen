@@ -49,7 +49,7 @@ describe('the cadence', () => {
     expect((await inputsScreenView(team)).milestone).toMatchObject({ cadenceDays: 3, period: 'sprint', paceRange: { low: 4, high: 8 }, notes: [] })
   })
 
-  test('typed counts kept through a cadence change are what the forecast draws from, with no warning', async () => {
+  test('typed counts are cleared by a cadence change, so the forecast no longer draws from them (#522)', async () => {
     const team = await newTeam()
     await enter(team, { startDate: '2026-09-01', ticketsRemaining: '100' }, { low: '4', high: '8' })
     expect(await edit(team, { kind: 'setPaceCounts', counts: '2, 4, 6, 8, 4, 5, 3, 3, 0, 5' })).toEqual({ ok: true })
@@ -58,13 +58,17 @@ describe('the cadence', () => {
     expect(await edit(team, { kind: 'setCadence', cadenceDays: '3' })).toEqual({ ok: true })
     team.restart()
 
-    expect(await view(team)).toMatchObject({
-      kind: 'forecast',
-      cadenceDays: 3,
-      pace: { source: 'counts', counts: [2, 4, 6, 8, 4, 5, 3, 3, 0, 5] },
-      warnings: [],
+    expect(await view(team)).toEqual({
+      kind: 'problems',
+      name: 'Checkout v2',
+      problems: [
+        {
+          input: 'typedCounts',
+          message: 'Typed counts: 0 sprints entered. The forecast needs at least 4. Add another count, or switch pace to the range.',
+        },
+      ],
     })
-    expect((await inputsScreenView(team)).milestone).toMatchObject({ period: 'sprint', paceCounts: [2, 4, 6, 8, 4, 5, 3, 3, 0, 5], notes: [] })
+    expect((await inputsScreenView(team)).milestone).toMatchObject({ period: 'sprint', paceCounts: [] })
   })
 
   test('a forecast at the untouched cadence is in 7-day periods', async () => {

@@ -79,7 +79,7 @@ describe.each(subjects)('%s connector', (_, subject) => {
         expect(Date.parse(finishedAt)).toBeGreaterThanOrEqual(Date.parse(batches.laterStart) - 1000)
         expect(Date.parse(finishedAt)).toBeLessThanOrEqual(Date.parse(batches.laterEnd) + 1000)
       }
-      for (const role of ['search-3', 'search-4', 'search-5']) expect(byId.get(subject.idOf(role))).toEqual({ id: subject.idOf(role) })
+      for (const role of ['search-3', 'search-4', 'search-5']) expect(byId.get(subject.idOf(role))).not.toHaveProperty('finishedAt')
       expect(result.incomplete).toBe(false)
     })
 
@@ -129,7 +129,9 @@ describe.each(subjects)('%s connector', (_, subject) => {
       const result = await subject.synthetic().read(queries.checkout, batches.cut)
 
       if (!result.ok) throw new Error(`read failed: ${result.failure}`)
-      expect(result.tickets).toContainEqual({ id: subject.idOf('reopened-open') })
+      const reopened = result.tickets.find((ticket) => ticket.id === subject.idOf('reopened-open'))
+      assert(reopened, 'reopened-open is read')
+      expect(reopened).not.toHaveProperty('finishedAt')
     })
 
     test('never returns a parent, though its leaves are read', async () => {
@@ -139,6 +141,14 @@ describe.each(subjects)('%s connector', (_, subject) => {
       const ids = result.tickets.map((ticket) => ticket.id)
       for (const role of subject.roles.parents) expect(ids).not.toContain(subject.idOf(role))
       expect(ids).toContain(subject.idOf('epic-leaf'))
+    })
+
+    test.runIf(subject.roles.closedNotCompleted)('never returns a ticket closed as not planned or as a duplicate', async () => {
+      const result = await subject.synthetic().read(queries.checkout, FROM_THE_START)
+
+      if (!result.ok) throw new Error(`read failed: ${result.failure}`)
+      const ids = result.tickets.map((ticket) => ticket.id)
+      for (const role of subject.roles.closedNotCompleted ?? []) expect(ids).not.toContain(subject.idOf(role))
     })
 
     test('leaves out tickets finished before finishedSince, and keeps those finished since and those open', async () => {

@@ -157,8 +157,8 @@ describe('a query step, its query open for editing', () => {
 describe('the Comparable work step', () => {
   const pace: ComparableWorkPace = {
     periods: [
-      { start: '2026-10-26', milestone: 0, comparableWork: 4, beforeStart: true },
-      { start: '2026-11-02', milestone: 3, comparableWork: 6, beforeStart: false },
+      { start: '2026-10-26', own: { kind: 'beforeStart', count: 0 }, comparableWork: 4 },
+      { start: '2026-11-02', own: { kind: 'counted', count: 3 }, comparableWork: 6 },
     ],
     picks: [{ query: payments.query, strip: [4, 6], finished: 10, onlyHere: 2 }],
     comparison: { versus: { kind: 'faster', by: 2 }, ownPeriods: 3 },
@@ -201,9 +201,40 @@ describe('the Comparable work step', () => {
     expect(text(chip)).toBe('payments label 10 finished, +2 only here ×')
   })
 
+  test('a period the milestone’s read doesn’t reach: comparable work’s bar alone, its own said not read', () => {
+    const unread: ComparableWorkPace = {
+      ...pace,
+      periods: [{ start: '2026-10-26', own: { kind: 'notRead' }, comparableWork: 4 }, pace.periods[1]!],
+    }
+    const page = comparable({ picks: [payments], query: payments.query, pace: unread })
+
+    const periods = allByRole(byRole(page, 'list', { name: 'Tickets finished each period, oldest first' }), 'listitem')
+    expect(periods.map((period) => period.getAttribute('title'))).toEqual([
+      '26 Oct: comparable work 4, the milestone’s own not read',
+      '2 Nov: comparable work 6, the milestone’s own 3',
+    ])
+    expect(all(periods[0]!, 'i').map((bar) => bar.getAttribute('class'))).toEqual(['comparable'])
+  })
+
+  test('a skipped period: a gap in the bars, said skipped, and the legend saying so', () => {
+    const skipped: ComparableWorkPace = {
+      ...pace,
+      periods: [pace.periods[0]!, { start: '2026-11-02', own: { kind: 'counted', count: 3 }, comparableWork: 6, skipped: true }],
+    }
+    const page = comparable({ picks: [payments], query: payments.query, pace: skipped })
+
+    const periods = allByRole(byRole(page, 'list', { name: 'Tickets finished each period, oldest first' }), 'listitem')
+    expect(periods.map((period) => period.getAttribute('title'))).toEqual([
+      '26 Oct: comparable work 4, the milestone’s own 0, before it started',
+      '2 Nov: comparable work 6, the milestone’s own 3, skipped',
+    ])
+    expect(all(periods[1]!, '.bar').map((bar) => bar.className)).toEqual(['bar gap'])
+    expect(text(one(page, '.step-pace .legend'))).toMatch(/– skipped$/)
+  })
+
   test('its pace with no comparable work yet: asks for some; its flag beside the read when it is unused', () => {
     const own: ComparableWorkPace = {
-      periods: [{ start: '2026-11-02', milestone: 3, beforeStart: false }],
+      periods: [{ start: '2026-11-02', own: { kind: 'counted', count: 3 } }],
       picks: [],
       flag: 'Comparable work finished nothing, so it isn’t used.',
       said: { inUse: '3 a week' },
@@ -212,6 +243,14 @@ describe('the Comparable work step', () => {
 
     expect(text(page)).toContain('3 a week Add comparable work to measure pace from it.')
     expect(text(page)).toContain('0 finished in the last 8 weeks ⚠ Comparable work finished nothing, so it isn’t used.')
+  })
+
+  test('a cadence over the limit: said beneath the headline, as a warning', () => {
+    const over = 'The cadence is 21 days, over the 14-day limit: pace reads only 26 weeks, too few for its 8 sprints. Enter a cadence of at most 14 days.'
+    const page = comparable({ picks: [payments], query: payments.query, pace: { ...pace, said: { ...pace.said, overLimit: over } } })
+
+    expect(text(one(page, '.step-pace .warn'))).toBe(`⚠ ${over}`)
+    expect(text(page)).toMatch(/^5 a week pace, from comparable work ⚠ The cadence is 21 days/)
   })
 
   test('no pace to lead with: nothing in its place', () => {

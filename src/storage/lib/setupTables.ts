@@ -4,7 +4,7 @@ import type { FailedRead, FailedReads, ReadFailures } from '../../model/readFail
 import type { SetupDraft } from '../../model/setupDraft.js'
 import type { SetupClosed, SetupState, SetupStorage } from '../storage.js'
 import { picksKept, queryIn } from './milestoneQueryTables.js'
-import { readRow } from './savedReadTables.js'
+import { readRow, ticketColumns } from './savedReadTables.js'
 import type { Row, Transaction } from './sqliteDatabase.js'
 
 /*
@@ -25,10 +25,12 @@ export function setupTables(db: DatabaseSync, transaction: Transaction): Omit<Se
   const selectSetupDraft = db.prepare(`
     SELECT milestone_query, milestone_picks, comparable_work_query, comparable_work_picks, tickets_source, pace_mode FROM setup_drafts WHERE team_id = ?`)
   const deleteSetupDraft = db.prepare('DELETE FROM setup_drafts WHERE team_id = ?')
-  const insertDraftRead = db.prepare('INSERT INTO setup_draft_reads (team_id, query, incomplete, read_at, finished_since) VALUES (?, ?, ?, ?, ?)')
-  const insertDraftReadTicket = db.prepare('INSERT INTO setup_draft_read_tickets (team_id, query, position, id, finished_at) VALUES (?, ?, ?, ?, ?)')
-  const selectDraftReads = db.prepare('SELECT query, incomplete, read_at, finished_since FROM setup_draft_reads WHERE team_id = ? ORDER BY rowid')
-  const selectDraftReadTickets = db.prepare('SELECT id, finished_at FROM setup_draft_read_tickets WHERE team_id = ? AND query = ? ORDER BY position')
+  const insertDraftRead = db.prepare('INSERT INTO setup_draft_reads (team_id, query, incomplete, read_at, finished_since, outdated) VALUES (?, ?, ?, ?, ?, ?)')
+  const insertDraftReadTicket = db.prepare(
+    'INSERT INTO setup_draft_read_tickets (team_id, query, position, id, finished_at, choices) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+  const selectDraftReads = db.prepare('SELECT query, incomplete, read_at, finished_since, outdated FROM setup_draft_reads WHERE team_id = ? ORDER BY rowid')
+  const selectDraftReadTickets = db.prepare('SELECT id, finished_at, choices FROM setup_draft_read_tickets WHERE team_id = ? AND query = ? ORDER BY position')
   const insertDraftFailure = db.prepare('INSERT INTO setup_draft_failures (team_id, query, failure, message, at) VALUES (?, ?, ?, ?, ?)')
   const selectDraftFailures = db.prepare('SELECT query, failure, message, at FROM setup_draft_failures WHERE team_id = ? ORDER BY rowid')
   const insertReadFailure = db.prepare('INSERT INTO read_failures (team_id, of, query, failure, message, at) VALUES (?, ?, ?, ?, ?, ?)')
@@ -82,8 +84,8 @@ export function setupTables(db: DatabaseSync, transaction: Transaction): Omit<Se
           sources?.pace ?? null,
         )
         for (const { query, read } of draft.reads) {
-          insertDraftRead.run(teamId, query, read.incomplete ? 1 : 0, read.readAt, read.finishedSince)
-          read.tickets.forEach((ticket, position) => insertDraftReadTicket.run(teamId, query, position, ticket.id, ticket.finishedAt ?? null))
+          insertDraftRead.run(teamId, query, read.incomplete ? 1 : 0, read.readAt, read.finishedSince, read.outdated ? 1 : 0)
+          read.tickets.forEach((ticket, position) => insertDraftReadTicket.run(teamId, query, position, ...ticketColumns(ticket)))
         }
         for (const [query, failed] of Object.entries(draft.pickFailures ?? {})) insertDraftFailure.run(teamId, query, ...failureKept(failed))
       })

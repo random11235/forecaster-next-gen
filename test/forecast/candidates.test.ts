@@ -2,13 +2,13 @@ import { assert, beforeEach, describe, expect, test } from 'vitest'
 import type { CannedFixture } from '../../src/connectors/canned.js'
 import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import type { Candidates, InputsOpening, QueryStep } from '../../src/forecast/index.js'
-import { forecastingForTest, type ForecastingForTest } from './forecastingForTest.js'
+import { forecastingForTest, TEAM, type ForecastingForTest } from './forecastingForTest.js'
 
 // Candidates for comparable work (#205): read on demand, each grouped slower, about the same or faster than the
 // milestone's own, or nothing finished.
 
-// Today, Thursday 12 Nov, 09:00, when each read is made: it reaches back 9 weeks (8 whole weeks and the current one), to
-// 09:00 on Thursday 10 Sep, so the weeks it reaches whole start on 17 Sep. The tickets here finish from the week of 24 Sep.
+// Today, Thursday 12 Nov, 09:00, when each read is made: it reaches back the fixed 26 weeks, to 09:00 on Thursday 14 May.
+// The tickets here finish from the week of 24 Sep.
 const WEEKS = ['2026-09-24', '2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05']
 
 const checkout: Choice = { kind: 'milestone', name: 'Checkout v2', query: 'milestone:"Checkout v2"' }
@@ -21,6 +21,7 @@ const partial: Choice = { kind: 'label', name: 'partial', query: 'label:"partial
 const loyalty: Choice = { kind: 'label', name: 'loyalty', query: 'label:"loyalty"' }
 const release: Choice = { kind: 'label', name: 'release', query: 'label:"release"' }
 const refunds: Choice = { kind: 'label', name: 'refunds', query: 'label:"refunds"' }
+const archive: Choice = { kind: 'epic', name: 'Archive', query: 'parent-issue:"acme/shop#40"' }
 
 /** Tickets `prefix`1… finished at 10:00 on the Friday of each week in `WEEKS`, `counts[week]` of them. */
 function finishedIn(prefix: string, counts: number[]): Ticket[] {
@@ -40,6 +41,14 @@ const PAYMENTS_TICKETS = [{ id: 'p-open' }, ...finishedIn('p', [1, 1, 0, 1, 1, 0
 const REWARDS_TICKETS = finishedIn('r', [2, 2, 2, 3, 1, 2, 2])
 // three of rewards' tickets, and two of its own
 const LOYALTY_TICKETS = [...REWARDS_TICKETS.slice(0, 3), ...finishedIn('l', [0, 0, 0, 0, 0, 1, 1])]
+// an epic that ended in March, its last ticket finished more than the fixed 26 weeks before today: 2, 1, 3 and 2 in
+// the weeks of 5, 12, 19 and 26 Mar, laid from the milestone's Thursday start
+const ARCHIVE_TICKETS = [
+  ...['2026-03-06', '2026-03-06', '2026-03-13', '2026-03-20', '2026-03-20', '2026-03-20', '2026-03-27', '2026-03-27'].map((day, n) => ({
+    id: `a${n + 1}`,
+    finishedAt: `${day}T10:00:00Z`,
+  })),
+]
 const BUG_TICKETS = [{ id: 'b-open1' }, { id: 'b-open2' }, { id: 'b-open3' }, ...finishedIn('b', [4, 4, 5, 4, 3, 4, 4])]
 
 const FIXTURE: CannedFixture = {
@@ -56,6 +65,7 @@ const FIXTURE: CannedFixture = {
     [broken.query]: { failure: 'unavailable' },
     [partial.query]: { tickets: REWARDS_TICKETS, incomplete: true },
     [loyalty.query]: { tickets: LOYALTY_TICKETS, incomplete: false },
+    [archive.query]: { tickets: ARCHIVE_TICKETS, incomplete: false },
   },
 }
 
@@ -89,7 +99,7 @@ const comparableWorkStep = async (opening: InputsOpening = {}): Promise<QuerySte
 const named = (candidates: Candidates) => candidates.groups.map(({ group, candidates }) => ({ group, names: candidates.map((each) => each.choice.name) }))
 
 describe('a candidate’s read', () => {
-  test('its last periods as a strip, its median and how it compares with the milestone’s own, finished, open and last finished', async () => {
+  test('its pace window as a strip, from its first finished ticket, its median and how it compares with the milestone’s own, finished, open and last finished', async () => {
     const candidates = await (await open()).read([payments])
 
     expect(candidates.groups).toEqual([
@@ -100,11 +110,11 @@ describe('a candidate’s read', () => {
             choice: payments,
             thisMilestone: false,
             read: {
-              strip: { counts: [0, 1, 1, 0, 1, 1, 0, 1], starts: ['2026-09-17', ...WEEKS] },
+              strip: { counts: [1, 1, 0, 1, 1, 0, 1], starts: WEEKS },
               median: 1,
               versus: { kind: 'slower', by: 1 },
               finished: 5,
-              weeks: 9,
+              weeks: 26,
               lastFinished: '2026-11-06',
               open: 1,
             },
@@ -128,6 +138,21 @@ describe('a candidate’s read', () => {
     expect(candidates.groups[2]?.candidates[0]).toMatchObject({ read: { median: 4, versus: { kind: 'faster', by: 2 }, open: 3 } })
     expect(candidates.groups[3]?.candidates[0]).toMatchObject({ read: { finished: 0, open: 2 } })
     expect(candidates.groups[3]?.candidates[0]).not.toHaveProperty(['read', 'lastFinished'])
+  })
+
+  test('an epic that ended before the fixed reach is counted back from its last finished ticket, not seen as finishing nothing', async () => {
+    const candidates = await (await open()).read([archive])
+
+    expect(candidates.groups.flatMap(({ candidates }) => candidates)).toMatchObject([
+      {
+        read: {
+          strip: { counts: [2, 1, 3, 2], starts: ['2026-03-05', '2026-03-12', '2026-03-19', '2026-03-26'] },
+          finished: 8,
+          lastFinished: '2026-03-27',
+          open: 0,
+        },
+      },
+    ])
   })
 
   test('how many it adds that the picks don’t already count', async () => {
@@ -168,6 +193,26 @@ describe('a candidate’s read', () => {
           { choice: partial, thisMilestone: false, failure: 'GitHub gave only part of what it matches, so it isn’t counted.' },
         ],
       },
+    ])
+  })
+
+  test('a read the tracker rejects, finds outside the repo or refuses says which', async () => {
+    const labelled = (name: string): Choice => ({ kind: 'label', name, query: `label:"${name}"` })
+    const rejected = labelled('rejected')
+    const outside = labelled('outside')
+    const refused = labelled('refused')
+    Object.assign(team.fixture.reads, {
+      [rejected.query]: { failure: 'invalidQuery', message: 'bad label' },
+      [outside.query]: { failure: 'outOfScope' },
+      [refused.query]: { failure: 'unauthorised' },
+    })
+
+    const candidates = await (await open()).read([rejected, outside, refused])
+
+    expect(candidates.groups[0]?.candidates.map((each) => [each.choice.name, 'failure' in each && each.failure])).toEqual([
+      ['outside', 'This query reaches outside shop-team/shop, the connected repo. Take out what names another repo, owner or organisation.'],
+      ['refused', 'GitHub refused to read it. Check the connection.'],
+      ['rejected', 'GitHub rejected its query: bad label'],
     ])
   })
 })
@@ -219,7 +264,8 @@ describe('reading on demand', () => {
   test('the step’s view reads those its find box narrows its lists to, when they are a few', async () => {
     const candidates = await shownBy('r')
 
-    expect(reads).toEqual([rewards.query, broken.query, partial.query, release.query, refunds.query])
+    // release and refunds match nothing, so each is read over its whole history too
+    expect(new Set(reads)).toEqual(new Set([rewards.query, broken.query, partial.query, release.query, refunds.query]))
     expect(candidates && named(candidates.shown).map(({ group }) => group)).toEqual(['aboutTheSame', 'nothingFinished', 'readFailed'])
   })
 
@@ -260,6 +306,15 @@ describe('reading on demand', () => {
       { group: 'slower', names: ['payments'] },
       { group: 'aboutTheSame', names: ['rewards'] },
     ])
+  })
+
+  test('each is read into the store the team’s queries are read into, over the same reach', async () => {
+    await (await open()).read([payments])
+
+    expect(team.storage.teamQueries('current').reads.savedRead({ teamId: TEAM, query: payments.query })).toMatchObject({
+      finishedSince: '2026-05-14T09:00:00.000Z',
+      tickets: { length: PAYMENTS_TICKETS.length },
+    })
   })
 
   test('a new opening reads afresh', async () => {

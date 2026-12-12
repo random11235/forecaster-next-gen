@@ -139,7 +139,7 @@ describe('"Use these"', () => {
       tracker: 'GitHub',
       where: 'shop-team/shop',
       readOn: '12 Nov 20:05',
-      milestone: { picks: [{ name: 'Checkout v2', kind: 'milestone', count: 3 }] },
+      milestone: { picks: [{ name: 'Checkout v2', kind: 'milestone', counts: { open: 3, finished: 0 } }] },
       note: 'Leaf tickets only. Epics include their sub-epics.',
       flags: [],
     })

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { redirectedTo, SAVE_IN_PLACE } from './forms.js'
-import { startOnSavedData, page, post, stored, submitCounts, choosePace, saveInPlace, TEAM } from './screensHarness.js'
+import { startOnSavedData, page, post, stored, submitCadence, submitCounts, choosePace, saveInPlace, TEAM } from './screensHarness.js'
 
 // The Inputs screen's typed counts through the local server (see screensHarness.ts): each form read as the browser
 // posts it into what is stored. What the screen shows of them, and what it refuses, are
@@ -31,6 +31,39 @@ describe('Inputs screen: typed counts', () => {
     expect((await choosePace('counts')).status).toBe(303)
 
     expect(stored().milestoneInputs(TEAM)?.paceMode).toBe('counts')
+  })
+})
+
+describe('Inputs screen: a new cadence clears the typed counts (#522)', () => {
+  const NOTICE = 'Typed counts cleared: 3 were counts of weeks, and the cadence is now 14 days.'
+
+  test('saved by its button, the Inputs screen it goes to says the counts were cleared, beside the cadence', async () => {
+    await startOnSavedData()
+    await submitCounts('6, 4, 9')
+
+    const saved = await submitCadence('14')
+
+    expect(paceCounts()).toEqual([])
+    const location = redirectedTo(saved)
+    expect(location).toBe('/inputs?cleared=3&typedAt=7#cadence')
+    expect(await page(location ?? '')).toMatch(new RegExp(`id="cadence"[\\s\\S]*${NOTICE}[\\s\\S]*id="pace"`))
+  })
+
+  test('saved in place, the screen it answers with says so', async () => {
+    await startOnSavedData()
+    await submitCounts('6, 4, 9')
+
+    const response = await saveInPlace('/inputs/cadence', [['cadenceDays', '14']])
+
+    expect(await response.text()).toContain(NOTICE)
+  })
+
+  test('the same cadence saved again goes to the Inputs screen as before, clearing nothing', async () => {
+    await startOnSavedData()
+    await submitCounts('6, 4, 9')
+
+    expect(redirectedTo(await submitCadence('7'))).toBe('/inputs')
+    expect(paceCounts()).toEqual([6, 4, 9])
   })
 })
 

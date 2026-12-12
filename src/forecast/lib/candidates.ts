@@ -6,8 +6,8 @@ import type { Storage } from '../../storage/storage.js'
 import { periodName, type PeriodName } from './cadence.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
 import type { ChoiceList } from './choiceLists.js'
-import { calendarDayIn, paceOf, savedPaceReads, type DatedCounts, type PaceClock, type ReadClock } from './pace.js'
-import { completeRead, finishedSinceFor, ticketsRemaining, weeksRead } from './queryRead.js'
+import { milestoneOwnWindow, paceOf, readWindow, savedPaceReads, type DatedCounts, type ReadCalendar, type ReadClock } from './pace.js'
+import { completeRead, readQuery, ticketsRemaining, weeksRead, type StartDateReaching } from './queryRead.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 import { trackerOf } from './trackers.js'
 
@@ -20,20 +20,17 @@ import { trackerOf } from './trackers.js'
 /** The most candidates the EM's typing narrows the list to that are read at once. */
 export const FEW_CANDIDATES = 5
 
-/** The most periods a candidate's strip shows. */
-export const STRIP_PERIODS = 8
-
-/** A candidate's read: what the EM weighs it by. */
+/** A candidate's read: what the EM weighs it by, counted over its pace window, as comparable work's would be. */
 export interface CandidateRead {
-  /** Its finished tickets in each of the last periods the read reaches whole, up to `STRIP_PERIODS`, oldest first. */
+  /** Its finished tickets in each period of its pace window, oldest first. */
   strip: DatedCounts
   /** Its median finished a period, over the strip. */
   median: number
   /** How that median compares with the milestone's own. */
   versus: PaceVersus
-  /** Its tickets finished in the weeks the read reaches back (`weeks`). */
+  /** Its tickets finished in its pace window. */
   finished: number
-  /** How many weeks back the read counts finished tickets, as far as the milestone query's reads reach (`finishedSinceFor`). */
+  /** How many weeks back the read counts finished tickets: the fixed reach every query is read over (`readQuery`). */
   weeks: number
   /** Of those, how many comparable work's read doesn't already count; none until comparable work is read. */
   adds?: number
@@ -65,6 +62,8 @@ export interface Candidates {
   groups: CandidateGroup[]
   /** What each strip counts by: the milestone's cadence, a week before it has one. */
   period: PeriodName
+  /** A cadence saved over the limit, as pace says it (`PaceSaid`): the strips can't hold their periods. None within it. */
+  overLimit?: string
 }
 
 /** One opening of the Comparable work step's candidates, which reads each at most once. */
@@ -74,19 +73,34 @@ export interface CandidateOpening {
 }
 
 /**
- * Seam B: opens the team's candidates for comparable work, reading none yet. Each is read through the connector once,
- * as the comparable-work query is, as far back (`finishedSinceFor`), and kept only by this opening, never saved. Its
- * periods are laid on the milestone's cadence from its start date (from today before it has one).
+ * Seam B: opens the team's candidates for comparable work, reading none yet. Each is read once in the opening through
+ * the same store every query is read into (`readQuery`), over the same fixed reach, from its last finished ticket once
+ * it has ended, so a candidate shows what it would as comparable work; the milestone query, read as one, still reaches
+ * back to the start date with a costing, as `readQuery` reads it. Its periods are laid on the milestone's cadence from its start
+ * date (from today before it has one).
  */
-export function openCandidates(connecting: Connecting, storage: Pick<Storage, 'milestoneInputs'>, teamId: string, at: ReadClock): CandidateOpening {
+export function openCandidates(
+  connecting: Connecting & StartDateReaching,
+  storage: Pick<Storage, 'milestoneInputs'>,
+  teamId: string,
+  at: ReadClock,
+): CandidateOpening {
   // the milestone's and comparable work's queries as setup's steps hold them
-  const saved = savedPaceReads(withTeamQueries(connecting, 'current'), teamId)
+  const current = withTeamQueries(connecting, 'current')
+  const saved = savedPaceReads(current, teamId)
   const read = new Map<string, Promise<Candidate>>()
   let connected: ReturnType<typeof teamConnection> | undefined
   const inputs = storage.milestoneInputs(teamId)
-  const laid = { startDate: inputs?.startDate, cadence: inputs?.cadenceDays ?? 7 }
-  const { sideBySide: own } = paceOf({ reads: { saved }, paceWindow: NO_PACE_WINDOW, ...laid, today: at.today, timeZone: at.timeZone })
-  const ownCounts = own?.milestone?.counts.slice(own.beforeStart) ?? []
+  const calendar: ReadCalendar = {
+    startDate: inputs?.startDate,
+    cadence: inputs?.cadenceDays ?? 7,
+    paceWindow: inputs?.paceWindow ?? NO_PACE_WINDOW,
+    today: at.today,
+    timeZone: at.timeZone,
+  }
+  // the milestone's own over its own pace window, as its pace would be
+  const ownCounts = milestoneOwnWindow(saved, calendar)?.periods.counts ?? []
+  const { overLimit } = paceOf({ ...calendar, reads: { saved } }).said
   const milestoneQuery = saved.milestone?.query
   const picked = finishedIds(saved.comparableWork?.latest)
   const candidate = async (choice: Choice): Promise<Candidate> => {
@@ -94,17 +108,16 @@ export function openCandidates(connecting: Connecting, storage: Pick<Storage, 'm
     const team = await (connected ??= teamConnection(connecting, teamId))
     if (!team) return { ...marked, failure: NOT_CONNECTED }
     if (team.connector === 'keychainFailed') return { ...marked, failure: KEYCHAIN_FAILED }
-    const finishedSince = finishedSinceFor(at.readAt, inputs)
-    const result = await team.connector.read(choice.query, finishedSince)
+    const result = await readQuery(team.connector, current, { teamId, query: choice.query, readAt: at.readAt })
     if (!result.ok) return { ...marked, failure: failureOf(team.connection, result) }
-    if (result.incomplete) return { ...marked, failure: `${trackerOf(team.connection).name} gave only part of what it matches, so it isn’t counted.` }
-    const byId = new Map(result.tickets.map((ticket) => [ticket.id, ticket]))
-    return { ...marked, read: candidateRead({ tickets: [...byId.values()], incomplete: false, readAt: at.readAt, finishedSince }, ownCounts, picked, laid, at) }
+    if (result.read.incomplete) return { ...marked, failure: `${trackerOf(team.connection).name} gave only part of what it matches, so it isn’t counted.` }
+    return { ...marked, read: candidateRead(result.read, ownCounts, picked, calendar) }
   }
   return {
     async read(choices) {
       for (const choice of choices) if (!read.has(choice.query)) read.set(choice.query, candidate(choice))
-      return grouped(await Promise.all(read.values()), ownCounts, periodName(laid.cadence))
+      const candidates = grouped(await Promise.all(read.values()), ownCounts, periodName(calendar.cadence))
+      return { ...candidates, ...(overLimit !== undefined && { overLimit }) }
     },
   }
 }
@@ -144,33 +157,24 @@ function finishedIds(read: SavedRead | undefined): Set<string> | undefined {
   return complete && new Set(complete.tickets.filter((ticket) => ticket.finishedAt !== undefined).map((ticket) => ticket.id))
 }
 
-/** A milestone's pace measured with no pace window: a candidate's, and the milestone's own beside it. */
+/** The pace window of a milestone without one yet: nothing skipped. */
 const NO_PACE_WINDOW: MilestoneInputs['paceWindow'] = { action: undefined, skippedPeriods: [] }
 
-function candidateRead(
-  read: SavedRead,
-  ownCounts: readonly number[],
-  picked: Set<string> | undefined,
-  { startDate, cadence }: { startDate: string | undefined; cadence: number },
-  clock: PaceClock,
-): CandidateRead {
-  const { counts } = paceOf({ reads: { candidate: read }, paceWindow: NO_PACE_WINDOW, cadence, startDate, ...clock })
-  const all = counts ?? { counts: [], starts: [] }
-  const strip = { counts: all.counts.slice(-STRIP_PERIODS), starts: all.starts.slice(-STRIP_PERIODS) }
+/**
+ * A candidate's read, counted over its pace window as comparable work's would be (`readWindow`): from its first
+ * finished ticket, to its last once it has ended, passing over the milestone's skipped periods.
+ */
+function candidateRead(read: SavedRead, ownCounts: readonly number[], picked: Set<string> | undefined, calendar: ReadCalendar): CandidateRead {
+  const { periods: strip, ids, lastFinished } = readWindow(read, calendar)
   const median = strip.counts.length === 0 ? 0 : medianOf(strip.counts)
-  const finished = read.tickets.flatMap(({ id, finishedAt }) => (finishedAt === undefined ? [] : [{ id, finishedAt }]))
-  const last = finished
-    .map(({ finishedAt }) => finishedAt)
-    .sort()
-    .at(-1)
   return {
     strip,
     median,
     versus: paceVersusMilestoneOwn(median, ownCounts),
-    finished: finished.length,
+    finished: ids.length,
     weeks: weeksRead(read),
-    ...(picked && { adds: finished.filter((ticket) => !picked.has(ticket.id)).length }),
-    ...(last !== undefined && { lastFinished: calendarDayIn(clock.timeZone)(last) }),
+    ...(picked && { adds: ids.filter((id) => !picked.has(id)).length }),
+    ...(lastFinished !== undefined && { lastFinished }),
     open: ticketsRemaining(read),
   }
 }

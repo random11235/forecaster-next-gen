@@ -1,4 +1,5 @@
 import type { DatedCounts, PaceFrom, PaceInUse, PaceReading } from './pace.js'
+import type { PairedPeriod } from './pairedPeriods.js'
 import type { ForecastSettings } from './settings.js'
 
 /**
@@ -23,30 +24,26 @@ export interface PaceTrend {
 export interface PairedPace {
   /** Whose finished tickets the pace, and so `counts`, comes from: the series the graph marks. */
   from: PaceFrom
-  comparableWork: number[]
-  milestone: number[]
-  /** How many of the periods, the first ones, come before the milestone's start date, when its own pace didn't count. */
-  beforeStart: number
+  /** The periods of `counts`, each with both reads' counts, labelled (`PairedPeriod`). */
+  periods: PairedPeriod[]
 }
 
 /**
  * The trend of the counts in use (`pace`), typed or the tracker's, those in the pace window, when there are as many as
- * a forecast needs; otherwise none, as with the range or too few counts. The milestone's start date (`startDate`)
- * marks the periods before it.
+ * a forecast needs; otherwise none, as with the range or too few counts.
  */
-export function paceTrend(pace: PaceInUse, { typedCounts }: ForecastSettings, startDate: string | undefined): PaceTrend | undefined {
+export function paceTrend(pace: PaceInUse, { typedCounts }: ForecastSettings): PaceTrend | undefined {
   if (pace.source === 'range' || pace.window.counts.length < typedCounts.forForecast) return undefined
   const { counts } = pace.window
-  return { counts, ...fittedLine(counts), paired: pace.source === 'tracker' ? paired(pace.window, startDate, pace.reading) : undefined }
+  return { counts, ...fittedLine(counts), paired: pace.source === 'tracker' ? paired(pace.window, pace.reading) : undefined }
 }
 
-/** Both reads' counts in each period of `window`, found by the period's start; none without a complete read of each. */
-function paired(window: DatedCounts, startDate: string | undefined, reading: PaceReading | undefined): PairedPace | undefined {
-  if (!reading?.comparableWork || !reading.milestone || startDate === undefined) return undefined
-  const at = ({ counts, starts }: DatedCounts): number[] => window.starts.map((start) => counts[starts.indexOf(start)] ?? 0)
-  // ISO calendar dates order as strings do
-  const beforeStart = window.starts.filter((start) => start < startDate).length
-  return { from: reading.from, comparableWork: at(reading.comparableWork), milestone: at(reading.milestone), beforeStart }
+/** Both reads' periods at those of `window`, found by the period's start; none without a complete read of each. */
+function paired(window: DatedCounts, reading: PaceReading | undefined): PairedPace | undefined {
+  const periods = reading?.paired.filter(({ start }) => window.starts.includes(start)) ?? []
+  if (!reading || periods.length !== window.starts.length || periods.some(({ own, comparableWork }) => own === undefined || comparableWork === undefined))
+    return undefined
+  return { from: reading.from, periods }
 }
 
 /** The least-squares line through the counts at periods 0, 1, … n−1: its values at the first and the last. */

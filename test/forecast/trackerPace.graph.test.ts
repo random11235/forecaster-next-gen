@@ -38,7 +38,7 @@ describe('the pace graph', () => {
 
     // the read reaches 8 whole weeks, from 14 Sep: comparable work finished nothing in the last
     const counts = [...LIKE, 0]
-    const paired = { from: 'comparableWork', comparableWork: counts, milestone: [3, ...OWN], beforeStart: 3 }
+    const paired = { from: 'comparableWork', periods: pairedOf(counts, [3, ...OWN], 3) }
     expect((await inputs()).milestone.paceTrend).toMatchObject({ counts, paired })
     expect(trendOf(await forecast())).toMatchObject({ counts, paired })
   })
@@ -55,7 +55,15 @@ describe('the pace graph', () => {
 
     expect((await inputs()).milestone.paceTrend).toMatchObject({
       counts: [4, 7, 5, 6, 8],
-      paired: { from: 'milestone', comparableWork: [0, 0, 0, 0, 0], milestone: [4, 7, 5, 6, 8], beforeStart: 0 },
+      paired: { from: 'milestone', periods: pairedOf([0, 0, 0, 0, 0], [4, 7, 5, 6, 8], 0) },
     })
   })
 })
+
+/** Each period's two counts, as the trend pairs them: the milestone's own before its start date, its first `beforeStart`, labelled so. */
+function pairedOf(comparableWork: number[], milestone: number[], beforeStart: number) {
+  return comparableWork.map((count, at) => ({
+    comparableWork: count,
+    own: { kind: at < beforeStart ? 'beforeStart' : 'counted', count: milestone[at] },
+  }))
+}

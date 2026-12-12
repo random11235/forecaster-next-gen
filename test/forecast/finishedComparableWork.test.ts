@@ -2,7 +2,17 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import type { InputsEdit } from '../../src/forecast/index.js'
 import { addDay, finishedInWeeks as finishedInWeeksOf, finishedOn } from '../trackerScenario.js'
-import { CHECKOUT, checkoutFixture, CONNECTIONS, forecastingForTest, pick, readAgain, skip, type ForecastingForTest } from './forecastingForTest.js'
+import {
+  CHECKOUT,
+  checkoutFixture,
+  CONNECTIONS,
+  forecastingForTest,
+  pick,
+  readAgain,
+  skip,
+  type ForecastingForTest,
+  readingShown,
+} from './forecastingForTest.js'
 
 // Pace from finished comparable work (#411): with no open tickets in comparable work's latest read, the window ends at
 // the period of its last finished ticket, as it starts at the first's.
@@ -38,7 +48,7 @@ async function comparableWork(tickets: Ticket[]): Promise<void> {
   await pick(team, READ_AT, LIKE, 'comparableWork')
 }
 
-const reading = async () => (await team.inputsScreen()).inputs.milestone.trackerPace?.reading
+const reading = async () => readingShown((await team.inputsScreen()).inputs.milestone.trackerPace)
 
 describe('comparable work with no open tickets', () => {
   test('finished in weeks 3–5 of 8, pace counts weeks 3–5, and says it stops at the last finished ticket', async () => {
@@ -58,7 +68,7 @@ describe('comparable work with no open tickets', () => {
 
     expect(await team.milestoneForecastView()).toMatchObject({
       kind: 'forecast',
-      pace: { source: 'tracker', counts: [2, 3, 4, 5], lastFinished: 'To the last finished ticket, 13 Oct: comparable work has no open tickets.' },
+      pace: { source: 'tracker', counts: [2, 3, 4, 5], said: { lastFinished: 'To the last finished ticket, 13 Oct: comparable work has no open tickets.' } },
       paceSaid: 'GitHub’s 4 weeks',
     })
   })
@@ -110,7 +120,7 @@ describe('comparable work with an open ticket', () => {
     expect(await reading()).toMatchObject({ counts: [2, 3, 4, 0, 0, 0], lastFinished: undefined })
     const view = await team.milestoneForecastView()
     expect(view).toMatchObject({ kind: 'forecast', pace: { counts: [2, 3, 4, 0, 0, 0] }, paceSaid: 'GitHub’s last 6 weeks' })
-    expect(view.kind === 'forecast' && view.pace).not.toHaveProperty('lastFinished')
+    expect(view.kind === 'forecast' && view.pace.source === 'tracker' && view.pace.said.lastFinished).toBeUndefined()
   })
 })
 

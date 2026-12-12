@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { Choice } from '../../src/connectors/connector.js'
+import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import { finishedOn, open } from '../trackerScenario.js'
 import { CHECKOUT, pick, TEAM, type ForecastingForTest, submitInputs } from './forecastingForTest.js'
 import { READ_AT, Q3_POLISH, anyCounted, atCheck, connect, inputs, setup, setupAt, team } from './setupScenario.js'
@@ -36,12 +36,14 @@ describe('Read again', () => {
     return current
   }
 
-  test('reads the milestone query and comparable work’s, and the summary’s read time updates', async () => {
-    const { fixture, storage } = await setUp()
+  test('reads the milestone query and comparable work’s, both at once, and the summary’s read time updates', async () => {
+    const { fixture, storage, calls } = await setUp()
     fixture.reads[CHECKOUT.query] = { tickets: open(5), incomplete: false }
     fixture.reads[Q3_POLISH.query] = { tickets: finishedOn('q', '2026-11-11', 4), incomplete: false }
+    calls.mostAtOnce = 0
 
     await readAgain()
+    expect(calls.mostAtOnce).toBe(2)
     expect(await summary()).toMatchObject({ kind: 'summary', readOn: '12 Nov 14:30', flags: [] })
     expect(storage.savedRead({ teamId: TEAM, query: Q3_POLISH.query })).toMatchObject({ readAt: LATER, tickets: { length: 4 } })
   })
@@ -80,6 +82,52 @@ describe('Read again', () => {
     expect(anyCounted(view)).toBe(false)
   })
 
+  test('reads again, too, each of several picks whose own read is outdated (#524), so none stays in use as it was', async () => {
+    const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
+    const { fixture, storage } = await setUp()
+    fixture.reads[BUG.query] = { tickets: open(2, 'b'), incomplete: false }
+    fixture.reads[`${CHECKOUT.query} OR ${BUG.query}`] = { tickets: [...open(3), ...open(2, 'b')], incomplete: false }
+    await setup(current, { kind: 'change' })
+    await pick(current, READ_AT, BUG)
+    await atCheck(current)
+    await setup(current, { kind: 'useThese' })
+    // as step 24 marks a pick's own read made before #524
+    for (const query of [CHECKOUT.query, BUG.query]) {
+      const read = storage.savedRead({ teamId: TEAM, query })
+      if (read) storage.saveRead({ teamId: TEAM, query }, { ...read, outdated: true })
+    }
+    fixture.reads[BUG.query] = { tickets: open(4, 'b'), incomplete: false }
+    fixture.reads[`${CHECKOUT.query} OR ${BUG.query}`] = { tickets: [...open(3), ...open(4, 'b')], incomplete: false }
+
+    await readAgain()
+    for (const query of [CHECKOUT.query, BUG.query]) {
+      expect(storage.savedRead({ teamId: TEAM, query })).toMatchObject({ readAt: LATER })
+      expect(storage.savedRead({ teamId: TEAM, query })).not.toHaveProperty('outdated')
+    }
+    const view = await summary()
+    expect(view).toMatchObject({ flags: [], milestone: { picks: [{ counts: { open: 3, finished: 0 } }, { counts: { open: 4, finished: 0 } }] } })
+    expect(view).not.toHaveProperty('countsWait')
+  })
+
+  test('an outdated pick whose read again fails: said as that pick’s, until Check reads it', async () => {
+    const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
+    const { fixture, storage } = await setUp()
+    fixture.reads[BUG.query] = { tickets: open(2, 'b'), incomplete: false }
+    fixture.reads[`${CHECKOUT.query} OR ${BUG.query}`] = { tickets: [...open(3), ...open(2, 'b')], incomplete: false }
+    await setup(current, { kind: 'change' })
+    await pick(current, READ_AT, BUG)
+    await atCheck(current)
+    await setup(current, { kind: 'useThese' })
+    const read = storage.savedRead({ teamId: TEAM, query: BUG.query })
+    if (read) storage.saveRead({ teamId: TEAM, query: BUG.query }, { ...read, outdated: true })
+    fixture.reads[BUG.query] = { failure: 'notFound' }
+
+    await readAgain()
+    expect(await summary()).toMatchObject({
+      flags: [{ of: 'Milestone query', flag: 'bug couldn’t be read on its own, so it shows no count. Change, then Check, reads it again.' }],
+    })
+  })
+
   test('leaves no note on a row whose picks’ counts are as Check read them, or of one pick', async () => {
     const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
     const { fixture } = await setUp()
@@ -92,8 +140,28 @@ describe('Read again', () => {
     await pick(current, READ_AT, BUG)
     await atCheck(current, LATER)
     await setup(current, { kind: 'useThese' })
-    expect(await summary()).toMatchObject({ milestone: { picks: [{ count: 3 }, { count: 2 }] } })
+    expect(await summary()).toMatchObject({ milestone: { picks: [{ counts: { open: 3, finished: 0 } }, { counts: { open: 2, finished: 0 } }] } })
     expect(await summary()).not.toHaveProperty('countsWait')
+  })
+
+  test('counts several picks again from the query’s own read, where it says which picks each ticket matches (#518)', async () => {
+    const BUG: Choice = { kind: 'label', name: 'bug', query: 'label:bug' }
+    const matching = (tickets: Ticket[], ...choices: Choice[]): Ticket[] => tickets.map((ticket) => ({ ...ticket, choices: choices.map(({ query }) => query) }))
+    const { fixture } = await setUp()
+    const both = `${CHECKOUT.query} OR ${BUG.query}`
+    fixture.reads[both] = { tickets: [...matching(open(3), CHECKOUT), ...matching(open(2, 'b'), BUG)], incomplete: false }
+    await setup(current, { kind: 'change' })
+    await pick(current, READ_AT, BUG)
+    await atCheck(current)
+    await setup(current, { kind: 'useThese' })
+    fixture.reads[both] = { tickets: [...matching(open(3), CHECKOUT, BUG), ...matching(open(4, 'b'), BUG)], incomplete: false }
+    current.calls.since.length = 0
+
+    await readAgain()
+    expect(current.calls.since).toHaveLength(2)
+    const view = await summary()
+    expect(view).toMatchObject({ milestone: { picks: [{ counts: { open: 3, finished: 0 } }, { counts: { open: 7, finished: 0 } }] } })
+    expect(view).not.toHaveProperty('countsWait')
   })
 
   test('reads nothing while setup is open again with Change', async () => {
@@ -161,6 +229,16 @@ describe('a failed read', () => {
     })
     expect(await setup(current, { kind: 'change' })).toMatchObject({ kind: 'saved' })
     expect(await setupAt(current, 'connect')).toMatchObject({ kind: 'steps', step: 'connect' })
+  })
+
+  test('of a repo the token can’t see says so, and offers Change', async () => {
+    const { fixture } = await setUp()
+    fixture.reads[Q3_POLISH.query] = { failure: 'notFound' }
+
+    await readAgain()
+    expect(await summary()).toMatchObject({
+      flags: [{ flag: 'GitHub can’t see shop-team/shop with this token. Check the repo’s name, and that the token covers it.', change: 'connect' }],
+    })
   })
 
   test('with this computer’s keychain failing reads nothing, and the summary says why', async () => {

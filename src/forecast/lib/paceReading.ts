@@ -1,6 +1,7 @@
 import type { SavedRead } from '../../model/savedRead.js'
 import { periodName, type PeriodName } from './cadence.js'
 import { dayMonth, readOn } from './calendarDate.js'
+import { counted } from './counted.js'
 import {
   calendarDayIn,
   currentPeriod,
@@ -14,7 +15,9 @@ import {
   type SideBySide,
 } from './periodCounts.js'
 import { completeRead } from './queryRead.js'
-import { skippedLine, trackerWindow, windowSaid, type BoundSaid, type TrackerWindowBound } from './trackerWindow.js'
+import { inUseWindow, type TrackerWindow, type TrackerWindowBound } from './paceWindow.js'
+import { skippedLine, windowSaid, type BoundSaid } from './windowSaid.js'
+import { pairedPeriods, type PairedPeriod } from './pairedPeriods.js'
 
 // The tracker's reading of pace, from the reads side by side, and the pace the latest read replaced.
 
@@ -32,12 +35,13 @@ export interface PaceReading {
   /** Whose finished tickets they are: comparable work's, or the milestone's own. */
   from: PaceFrom
   /**
-   * The milestone's own finished tickets in each period its read reaches whole, before its start date too; none while
-   * that read is incomplete.
+   * With comparable work finishing no tickets in the periods read, that pace is the milestone's own instead, and why:
+   * "Pace is the milestone’s own: comparable work (spike) finished no tickets in the 8 weeks read, so its pace can’t be
+   * the basis."; none otherwise (#521).
    */
-  milestone: DatedCounts | undefined
-  /** Comparable work's finished tickets in each period its read reaches whole; none with no query, or no complete read of it. */
-  comparableWork: DatedCounts | undefined
+  fellBack: string | undefined
+  /** Every period the reads reach whole, oldest first, the milestone's own beside comparable work's, each labelled once. */
+  paired: PairedPeriod[]
   /** What the window's bound says of it: its periods, and with none counted, what stops a forecast. */
   said: BoundSaid
   /**
@@ -69,32 +73,44 @@ export interface WasPace {
   readOn: string
 }
 
-/** The tracker's reading of pace, from the reads side by side: the periods it counts and how they are bounded. */
+/** The tracker's reading of pace, from the reads side by side and the pace window cut from them: the periods it counts and how they are bounded. */
 export function readingOf(
   saved: SavedPaceReads,
-  { counts, sides }: { counts: DatedCounts; sides: SideBySide },
+  { counts, sides, window: cut }: { counts: DatedCounts; sides: SideBySide; window: TrackerWindow },
   tracker: string,
   of: ReadCalendar,
 ): PaceReading | undefined {
   const fromReads = sides.from === 'milestone' ? saved.milestone : saved.comparableWork
   const paceRead = fromReads?.latest
   if (!paceRead || of.startDate === undefined) return undefined
-  const { window, skipped, bound, lastFinished } = trackerWindow(counts, sides, of.paceWindow.skippedPeriods)
+  const { periods: window, skipped, bound, endsOn } = cut
   const period = periodName(of.cadence)
   return {
     window,
     skipped,
     bound,
     from: sides.from,
-    milestone: sides.milestone,
-    comparableWork: sides.comparableWork,
-    said: windowSaid(bound, { tracker, period, window, sides, counts }, lastFinished),
-    skippedLine: skippedLine(skipped, window, period, tracker),
+    fellBack: fellBackSaid(sides, saved.picks, period),
+    paired: pairedPeriods(sides),
+    said: windowSaid(bound, { tracker, period, window, sides, counts }, endsOn),
+    skippedLine: skippedLine(skipped, { window, bound, sides }, period, tracker),
     current: currentSaid(currentPeriod(paceRead, windowReads(saved), { ...of, startDate: of.startDate }), period),
     readOn: readOn(paceRead.readAt, of.timeZone),
     readAt: paceRead.readAt,
     was: fromReads && wasPace(saved, fromReads, sides.from, window.counts, of),
   }
+}
+
+/**
+ * That pace fell back to the milestone's own, comparable work finishing no tickets in the periods both reads reach
+ * (`sideBySide`), naming comparable work by its picks; none when pace is comparable work's, or there is none to fall
+ * back from.
+ */
+function fellBackSaid(sides: SideBySide, picks: SavedPaceReads['picks'], period: PeriodName): string | undefined {
+  const periods = sides.comparableWork?.counts.length ?? 0
+  if (sides.from !== 'milestone' || periods === 0) return undefined
+  const named = picks.length === 0 ? '' : ` (${picks.map(({ name }) => name).join(', ')})`
+  return `Pace is the milestone’s own: comparable work${named} finished no tickets in the ${counted(periods, period)} read, so its pace can’t be the basis.`
 }
 
 /**
@@ -138,5 +154,5 @@ function countsAsThen(saved: SavedPaceReads, query: string, read: SavedRead, fro
     { ...saved, milestone: asThen(saved.milestone), comparableWork: asThen(saved.comparableWork) },
     { ...of, today: calendarDayIn(of.timeZone)(read.readAt) },
   )
-  return then && then.sides.from === from ? trackerWindow(then.counts, then.sides, of.paceWindow.skippedPeriods).window.counts : undefined
+  return then && then.sides.from === from ? inUseWindow(then.counts, then.sides, of.paceWindow.skippedPeriods).periods.counts : undefined
 }

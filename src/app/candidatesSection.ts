@@ -81,8 +81,14 @@ ${members.map((candidate) => candidateHtml(candidate, candidates, section)).join
   return `
           <div class="candidates" data-opening="${escapeHtml(opening)}" data-path="${CANDIDATES_PATH}" data-few="${FEW_CANDIDATES}" data-pause-ms="${NARROWED_DEBOUNCE_MS}">
             <h3>Candidates</h3>
-            <p class="note">${note}</p>${groups === '' ? '' : `\n            <div class="groups">\n${groups}\n            </div>`}
+            <p class="note">${note}</p>${overLimitHtml(candidates)}${groups === '' ? '' : `\n            <div class="groups">\n${groups}\n            </div>`}
           </div>`
+}
+
+/** With candidates read, a cadence saved over the limit warned of above their strips, as beside pace. */
+function overLimitHtml({ groups, overLimit }: Candidates): string {
+  if (groups.length === 0 || overLimit === undefined) return ''
+  return `\n            <p class="note warn">⚠ ${escapeHtml(overLimit)}</p>`
 }
 
 function candidateHtml(candidate: Candidate, { period }: Candidates, { paths, id }: StepSection): string {

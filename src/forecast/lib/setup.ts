@@ -6,10 +6,11 @@ import { periodName, type PeriodName } from './cadence.js'
 import { submitConnection, withTeamQueries } from './connection.js'
 import { newMilestone } from './milestoneInputs.js'
 import type { StepReading } from './queryStep.js'
-import { readPicks } from './setupReads.js'
+import { readPicks, useThese } from './teamReads.js'
 import { summaryOf, type SetupSummary } from './setupSummary.js'
 import { SETUP_STEPS, setupStepOf, type SetupStep } from './setupSteps.js'
 import { hasQuery } from './stepQuery.js'
+import type { PaceSaid } from './pace.js'
 import { measure, paceReadingView, trackerPace, type PaceReadingView } from './trackerReads.js'
 
 export type { SetupStep } from './setupSteps.js'
@@ -93,6 +94,8 @@ export interface PaceCheck {
   reading?: PaceReadingView
   /** No reading, as a read pace would come from is incomplete. */
   incomplete: boolean
+  /** What pace says beside its reading (`PaceSaid`): a cadence saved over the limit, among the rest. */
+  said: PaceSaid
   /** No reading, as the milestone has no start date yet to count pace's periods from: none entered, on a first setup. */
   noStartDate: boolean
   /** A new milestone's, the range, with no milestone entered yet. */
@@ -196,7 +199,7 @@ function checkOf(settingUp: SetupContext, teamId: string): SetupCheck | undefine
   const inputs = inputsOrNew(settingUp, teamId)
   const chosen = settingUp.setup.setupDraft(teamId)?.sources
   const tickets = measured.ticketsRemaining
-  const { reading: pace, incomplete } = trackerPace(inputs, settingUp.today, measured)
+  const { reading: pace, incomplete, said } = trackerPace(inputs, settingUp.today, measured)
   const paceSource = chosen?.pace ?? inputs.paceMode
   const own = paceSource === 'tracker' ? inputs.paceMode : paceSource
   return {
@@ -212,6 +215,7 @@ function checkOf(settingUp: SetupContext, teamId: string): SetupCheck | undefine
       period: periodName(inputs.cadenceDays),
       ...(pace && { reading: paceReadingView(pace) }),
       incomplete,
+      said,
       noStartDate: !pace && !incomplete && inputs.startDate === undefined,
       source: paceSource,
       choices: paceChoices(inputs),
@@ -261,7 +265,7 @@ async function edited(settingUp: SetupContext, teamId: string, edit: SetupEdit):
       const { milestoneQueries } = withTeamQueries(settingUp, 'current')
       if (!settingUp.connections.connection(teamId) || !hasQuery(milestoneQueries.milestoneQuery(teamId))) return false
       applySources(settingUp, teamId)
-      settingUp.queries.applySetupDraft(teamId)
+      useThese(settingUp, teamId)
       setup.saveSetupState(teamId, { open: false, closed: 'done' })
       return true
     }

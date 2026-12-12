@@ -2,7 +2,7 @@ import type { MilestoneInputs, PaceWindow } from '../../model/milestoneInputs.js
 import type { SavedRead } from '../../model/savedRead.js'
 import type { TeamQueries } from '../../storage/storage.js'
 import { addDays, daysBetween } from './calendarDate.js'
-import { completeRead } from './queryRead.js'
+import { completeRead, lastFinish } from './queryRead.js'
 
 // Pace's saved reads, and their finished tickets counted per period side by side, on the EM's calendar days.
 
@@ -60,7 +60,8 @@ export interface QueryReads {
 export interface SavedPaceReads {
   milestone: QueryReads | undefined
   comparableWork: QueryReads | undefined
-  picks: { query: string; read: SavedRead | undefined }[]
+  /** Comparable work's picks, each by its name and query, with its own read. */
+  picks: { name: string; query: string; read: SavedRead | undefined }[]
 }
 
 /** Where pace's finished tickets come from: comparable work's read, or the milestone query's. */
@@ -82,6 +83,11 @@ interface SideBySideReads {
   milestone: DatedCounts | undefined
   /** How many of those periods come before the milestone's start date: its own pace counts only those after. */
   beforeStart: number
+  /**
+   * How many of those periods, the first ones, the milestone query's read doesn't reach whole, laid from comparable
+   * work's reaching further back (#516): its counts there say nothing, not that it finished none.
+   */
+  unread: number
   /** Comparable work's finished tickets in each period; none with no query, or no complete read of it. */
   comparableWork: DatedCounts | undefined
   /** Each of comparable work's picks with a complete read, its own finished tickets in the same periods, in the order picked. */
@@ -108,7 +114,7 @@ export function savedPaceReads({ milestoneQueries, reads }: TeamQueries, teamId:
   return {
     milestone: readsOf(milestoneQueries.milestoneQuery(teamId)?.query),
     comparableWork: readsOf(comparableWork?.query),
-    picks: (comparableWork?.picks ?? []).map(({ query }) => ({ query, read: reads.savedRead({ teamId, query }) })),
+    picks: (comparableWork?.picks ?? []).map(({ name, query }) => ({ name, query, read: reads.savedRead({ teamId, query }) })),
   }
 }
 
@@ -124,23 +130,29 @@ function periodOn(day: string, { startDate, cadence }: { startDate: string; cade
   return Math.floor(daysBetween(startDate, day) / cadence)
 }
 
+/** The whole periods a read's finishes are placed in: laid from the start date, the `first` of them and how many. */
+export type LaidPeriods = Pick<ReadCalendar, 'cadence' | 'timeZone'> & { startDate: string; first: number; periods: number }
+
 /**
- * The tickets the read finished in each of the `periods` from the `first` (`wholePeriods`), oldest first, each finish
- * counted on its calendar day in the EM's time zone. A quiet period counts 0.
+ * The tickets the read finished in each of the `periods` from the `first` (`wholePeriods`), oldest first, by id, each
+ * finish placed on its calendar day in the EM's time zone: the one placement of finishes into periods. A quiet period
+ * has none.
  */
-export function finishedPerPeriod(
-  read: SavedRead,
-  { startDate, cadence, timeZone, first, periods }: Pick<ReadCalendar, 'cadence' | 'timeZone'> & { startDate: string; first: number; periods: number },
-): DatedCounts {
-  const counts = Array.from({ length: periods }, () => 0)
+export function finishesPerPeriod(read: SavedRead, { startDate, cadence, timeZone, first, periods }: LaidPeriods): { ids: string[][]; starts: string[] } {
+  const ids = Array.from({ length: periods }, (): string[] => [])
   const dayOf = calendarDayIn(timeZone)
-  for (const { finishedAt } of read.tickets) {
+  for (const { id, finishedAt } of read.tickets) {
     if (finishedAt === undefined) continue
     const period = periodOn(dayOf(finishedAt), { startDate, cadence }) - first
-    if (period >= 0 && period < periods) counts[period]! += 1
+    if (period >= 0 && period < periods) ids[period]!.push(id)
   }
-  const starts = counts.map((_, period) => addDays(startDate, (first + period) * cadence))
-  return { counts, starts }
+  return { ids, starts: ids.map((_, period) => addDays(startDate, (first + period) * cadence)) }
+}
+
+/** The tickets the read finished in each of the `periods` (`finishesPerPeriod`), counted. A quiet period counts 0. */
+export function finishedPerPeriod(read: SavedRead, periods: LaidPeriods): DatedCounts {
+  const { ids, starts } = finishesPerPeriod(read, periods)
+  return { counts: ids.map((each) => each.length), starts }
 }
 
 /**
@@ -168,14 +180,20 @@ export function currentPeriod(read: SavedRead, windowReads: readonly SavedRead[]
 export type CurrentPeriod = { start: string } & ({ finished: number } | { waiting: { from: string; periods: number; readOn: string } })
 
 /**
- * The periods the reads all reach whole: the `first`, counted from the start date (negative before it), and how many
- * (`periods`), up to the current one, which is left out, or the earlier one a read was made in, which it reaches only
- * part of. A period a read reaches only part of would pass for a quieter one.
+ * The periods the reads reach whole: the `first`, counted from the start date (negative before it), the first the
+ * read pace comes from (`from`, by default each of them) reaches whole, and how many (`periods`), up to the current
+ * one, which is left out, or the earlier one any of the reads was made in, which it reaches only part of. A period a
+ * read reaches only part of would pass for a quieter one: laid from one read (`from`), the others' periods before
+ * their own reach are said to be unread (`SideBySideReads.unread`).
  */
-export function wholePeriods(reads: readonly SavedRead[], of: ReadCalendar & { startDate: string }): { first: number; periods: number } {
+export function wholePeriods(
+  reads: readonly SavedRead[],
+  of: ReadCalendar & { startDate: string },
+  from: readonly SavedRead[] = reads,
+): { first: number; periods: number } {
   const dayOf = calendarDayIn(of.timeZone)
   const last = Math.min(periodOn(of.today, of), ...reads.map((read) => periodOn(dayOf(read.readAt), of)))
-  const first = Math.max(...reads.map((read) => Math.ceil((daysBetween(of.startDate, dayOf(read.finishedSince)) + 1) / of.cadence)))
+  const first = Math.max(...from.map((read) => Math.ceil((daysBetween(of.startDate, dayOf(read.finishedSince)) + 1) / of.cadence)))
   return { first, periods: Math.max(0, last - first) }
 }
 
@@ -186,7 +204,8 @@ export function latestIncomplete({ milestone, comparableWork }: SavedPaceReads):
 
 /**
  * The saved reads side by side, and the counts pace comes from; none before the milestone has a start date, nor
- * without a complete read to take pace from.
+ * without a complete read to take pace from. Both are laid from where the read pace comes from reaches whole: each
+ * read reaches its own way back, comparable work's from its last finished ticket once it has ended (#516).
  */
 export function sideBySide(
   { milestone: milestoneReads, comparableWork: comparableReads, picks }: SavedPaceReads,
@@ -199,21 +218,30 @@ export function sideBySide(
   const reads = [milestoneRead, comparableRead].filter((read) => read !== undefined)
   if (reads.length === 0) return undefined
   const laid = { ...of, startDate }
-  const { first, periods } = wholePeriods(reads, laid)
-  const counted = (read: SavedRead): DatedCounts => finishedPerPeriod(read, { ...laid, first, periods })
+  const sidesFrom = (from: SavedRead): SidesLaid => {
+    const periods = { ...laid, ...wholePeriods(reads, laid, [from]) }
+    const counted = (read: SavedRead): DatedCounts => finishedPerPeriod(read, periods)
+    const ends = comparableRead && endsOf(comparableRead, periods)
+    return { ...periods, counted, ends }
+  }
+  const fromComparable = comparableRead && sidesFrom(comparableRead)
+  // comparable work that finished nothing in the periods read can't be the basis, so pace falls back to the milestone's own
+  const usesComparable =
+    fromComparable !== undefined && comparableRead !== undefined && fromComparable.counted(comparableRead).counts.some((count) => count > 0)
+  const sides = (usesComparable ? fromComparable : undefined) ?? (milestoneRead && sidesFrom(milestoneRead))
+  if (sides === undefined) return undefined
+  const { first, periods, counted, ends } = sides
   const milestone = milestoneRead && counted(milestoneRead)
   const comparableWork = comparableRead && counted(comparableRead)
-  // a query matching nothing finished in the periods counted is flagged as not used, so pace falls back to the milestone's own
-  const usesComparable = comparableWork !== undefined && comparableWork.counts.some((count) => count > 0)
   const beforeStart = Math.min(periods, Math.max(0, -first))
+  const unread = milestoneRead ? Math.min(periods, Math.max(0, wholePeriods(reads, laid, [milestoneRead]).first - first)) : 0
   const picked = picks.flatMap(({ query, read }) => {
     const own = completeRead(read)
     return own ? [{ query, counts: counted(own) }] : []
   })
-  const both = { milestone, beforeStart, comparableWork, picks: picked, comparableWorkEnds: undefined }
-  if (usesComparable) {
-    const comparableWorkEnds = comparableRead && endsOf(comparableRead, { ...laid, first, periods })
-    return { counts: comparableWork, sides: { ...both, from: 'comparableWork', comparableWork, comparableWorkEnds } }
+  const both = { milestone, beforeStart, unread, comparableWork, picks: picked, comparableWorkEnds: undefined }
+  if (usesComparable && comparableWork) {
+    return { counts: comparableWork, sides: { ...both, from: 'comparableWork', comparableWork, comparableWorkEnds: ends } }
   }
   if (milestone === undefined) return undefined
   return {
@@ -222,18 +250,22 @@ export function sideBySide(
   }
 }
 
+/** The whole periods laid from one read, a read's finishes counted in them, and where comparable work ends among them. */
+interface SidesLaid {
+  first: number
+  periods: number
+  counted: (read: SavedRead) => DatedCounts
+  ends: ComparableWorkEnds | undefined
+}
+
 /**
- * Where a read with no open tickets ends (`ComparableWorkEnds`), among the `periods` from the `first`: none with a
- * ticket open, or with its last ticket finished in the last of them or after.
+ * Where a read with no open tickets ends (`ComparableWorkEnds`, by `lastFinish`), among the `periods` from the
+ * `first`: none with a ticket open, or with its last ticket finished in the last of them or after.
  */
-function endsOf(read: SavedRead, of: ReadCalendar & { startDate: string; first: number; periods: number }): ComparableWorkEnds | undefined {
-  if (read.tickets.some(({ finishedAt }) => finishedAt === undefined)) return undefined
-  // ISO calendar dates order as strings do
-  const day = read.tickets
-    .flatMap(({ finishedAt }) => (finishedAt === undefined ? [] : [calendarDayIn(of.timeZone)(finishedAt)]))
-    .sort()
-    .at(-1)
-  if (day === undefined) return undefined
+export function endsOf(read: SavedRead, of: LaidPeriods): ComparableWorkEnds | undefined {
+  const last = lastFinish(read)
+  if (!last?.ended) return undefined
+  const day = calendarDayIn(of.timeZone)(last.at)
   const period = periodOn(day, of) - of.first
   if (period < 0 || period >= of.periods - 1) return undefined
   return { start: addDays(of.startDate, (of.first + period) * of.cadence), day }

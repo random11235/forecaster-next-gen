@@ -20,7 +20,7 @@ describe('step 22: a data file from schema version 21, with the cadence its pace
       pace: { source: 'range', low: 4, high: 8 },
       warnings: [],
     })
-    expect(versionOf(file)).toBe(23)
+    expect(versionOf(file)).toBe(24)
     expect(JSON.stringify(schemaOf(file))).not.toContain('pace_cadence_days')
   })
 })

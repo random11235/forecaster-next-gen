@@ -4,4 +4,10 @@ export interface Ticket {
   id: string
   /** The UTC instant of the ticket's last finish; absent while it is open. */
   finishedAt?: string
+  /**
+   * The query of each choice the read's query names that matches the ticket, as its connector builds them: its labels,
+   * its milestone, the picked epic it is beneath. By these each pick's tickets are counted from the one read (#518).
+   * Absent where the connector doesn't say, or the read was saved before reads kept them.
+   */
+  choices?: string[]
 }

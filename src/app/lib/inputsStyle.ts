@@ -44,6 +44,11 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     .setup-summary dt { color: var(--muted); }
     .setup-summary dd { margin: 0; overflow-wrap: anywhere; }
     .setup-summary code { font-family: var(--mono); font-size: 13px; }
+    .setup-summary ul.picks { list-style: none; margin: 0; padding: 0; }
+    .setup-summary ul.picks li { display: flex; justify-content: space-between; gap: 8px; }
+    .setup-summary ul.picks .tally { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .setup-summary ul.picks .tally.none { color: var(--risk); }
+    .setup-summary dd .muted { margin: 2px 0 0; }
     .setup-summary p.note { flex-basis: 100%; }
     .setup-summary .flag { flex-basis: 100%; color: var(--risk); }
     .setup-summary .setup-head form + form { margin: 0; }

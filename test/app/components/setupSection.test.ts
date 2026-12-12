@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { checkStepHtml, setupSkippedHtml, setupStepHtml, setupSummaryHtml } from '../../../src/app/setupSection.js'
 import type { PaceCheck, SetupCheck, SetupSteps, SetupSummary } from '../../../src/forecast/index.js'
-import { allByRole, byRole, hasRole, postsTo, radios, render, text } from '../dom.js'
+import { allByRole, byRole, hasRole, one, postsTo, radios, render, text } from '../dom.js'
 
 // Setup on the Inputs screen (#236), rendered from views built by hand: its steps' list and navigation, Check's rows
 // with each source, its summary once done with its flags, and connecting skipped. Which step is shown, what Check
@@ -19,6 +19,9 @@ const steps = (view: Partial<SetupSteps>): SetupSteps => ({
   ...view,
 })
 const stepPage = (view: Partial<SetupSteps>) => render(setupStepHtml(steps(view), '<p>The step itself</p>'))
+
+/** Nothing said beside pace, but what a test adds. */
+const NOTHING_SAID = { fellBack: undefined, firstFinished: undefined, lastFinished: undefined, current: undefined }
 
 describe('the setup steps', () => {
   test('the steps listed, each done one a link back to it and the current one marked, around the step', () => {
@@ -67,11 +70,9 @@ describe('the Check step', () => {
       periods: [],
       counts: [4, 6, 5],
       line: 'last 3 weeks · read 12 Nov 09:00',
-      firstFinished: undefined,
-      lastFinished: undefined,
-      current: 'This week, from 9 Nov, counts once it ends: 2 finished so far.',
       skipped: undefined,
     },
+    said: { ...NOTHING_SAID, current: 'This week, from 9 Nov, counts once it ends: 2 finished so far.' },
     incomplete: false,
     noStartDate: false,
     source: 'tracker',
@@ -145,6 +146,14 @@ describe('the Check step', () => {
     ])
   })
 
+  test('a cadence over the limit: warned of beneath the tracker’s pace', () => {
+    const over = 'The cadence is 21 days, over the 14-day limit: pace reads only 26 weeks, too few for its 8 sprints. Enter a cadence of at most 14 days.'
+    const row = allByRole(render(checkStepHtml({ ...check, pace: { ...pace, said: { ...pace.said, overLimit: over } } })), 'row')[2]!
+
+    expect(text(row)).toContain(`⚠ ${over}`)
+    expect(text(one(row, '.note.warn'))).toBe(`⚠ ${over}`)
+  })
+
   test('no start date yet: asks for it', () => {
     expect(rows({ ...check, pace: { ...unread, noStartDate: true } })[2]).toBe(
       'Pace 2–4 a week None yet: enter the milestone’s start date below. GitHub Range Choose',
@@ -160,9 +169,10 @@ describe('setup’s summary', () => {
     readOn: '12 Nov 09:00',
     milestone: {
       picks: [
-        { name: 'Checkout v2', kind: 'epic', count: 32 },
+        { name: 'Checkout v2', kind: 'epic', counts: { open: 30, finished: 2 } },
         { name: 'payments', kind: 'label' },
       ],
+      anyOf: 'A ticket counts when any pick matches it.',
     },
     note: 'Leaf tickets only. Epics include their sub-epics.',
     flags: [],
@@ -170,12 +180,16 @@ describe('setup’s summary', () => {
   const { readOn: _, ...neverRead } = summary
   const box = (view: SetupSummary) => render(setupSummaryHtml(view))
 
-  test('done: the tracker, where it reads, when, Read again and Change, a row for the milestone’s picks with their counts', () => {
+  test('done: the tracker, where it reads, when, Read again and Change, a row for the milestone’s picks with their counts, and how they combine', () => {
     const page = box(summary)
 
     expect(text(page)).toBe(
-      'GitHub · shop-team/shop read 12 Nov 09:00 Read again Change Milestone Checkout v2 (epic) · 32, payments (label) Leaf tickets only. Epics include their sub-epics.',
+      'GitHub · shop-team/shop read 12 Nov 09:00 Read again Change Milestone Checkout v2 (epic) 30 open · 2 finished payments (label) A ticket counts when any pick matches it. Leaf tickets only. Epics include their sub-epics.',
     )
+    expect(allByRole(byRole(page, 'list', { name: 'Milestone picks' }), 'listitem').map(text)).toEqual([
+      'Checkout v2 (epic) 30 open · 2 finished',
+      'payments (label)',
+    ])
     expect(postsTo(byRole(page, 'button', { name: 'Read again' }))).toBe('/inputs/setup/read-again')
     expect(postsTo(byRole(page, 'button', { name: 'Change' }))).toBe('/inputs/setup/change')
   })
