@@ -7,7 +7,7 @@ import { periodName, type PeriodName } from './cadence.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
 import type { ChoiceList } from './choiceLists.js'
 import { calendarDayIn, finishedInWindow, milestoneOwnWindow, paceOf, savedPaceReads, type DatedCounts, type PaceClock, type ReadClock } from './pace.js'
-import { completeRead, readQuery, startDateFor, ticketsRemaining, weeksRead, type StartDateReaching } from './queryRead.js'
+import { completeRead, readQuery, ticketsRemaining, weeksRead, type StartDateReaching } from './queryRead.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
 import { trackerOf } from './trackers.js'
 
@@ -101,8 +101,7 @@ export function openCandidates(
     if (!team) return { ...marked, failure: NOT_CONNECTED }
     if (team.connector === 'keychainFailed') return { ...marked, failure: KEYCHAIN_FAILED }
     // the milestone query, read as a candidate, still reaches its start date, as its saved read does
-    const startDate = startDateFor(current, teamId, choice.query)
-    const result = await readQuery(team.connector, current.reads, { teamId, query: choice.query, readAt: at.readAt, startDate })
+    const result = await readQuery(team.connector, current, { teamId, query: choice.query, readAt: at.readAt })
     if (!result.ok) return { ...marked, failure: failureOf(team.connection, result) }
     if (result.read.incomplete) return { ...marked, failure: `${trackerOf(team.connection).name} gave only part of what it matches, so it isn’t counted.` }
     return { ...marked, read: candidateRead(result.read, ownCounts, picked, laid, at) }

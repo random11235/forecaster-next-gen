@@ -2,7 +2,7 @@ import type { FailedRead, FailedReads, ReadFailures } from '../../model/readFail
 import type { SavedRead } from '../../model/savedRead.js'
 import type { QueryTarget, SetupStorage } from '../../storage/storage.js'
 import { teamConnection, withTeamQueries } from './connection.js'
-import { reachesFurther, readQuery, startDateFor, startDateReached, startReach, type QueryRead } from './queryRead.js'
+import { reachesFurther, readQuery, startDateReached, startReach, type QueryRead } from './queryRead.js'
 import type { StepReading } from './queryStep.js'
 import { rejectionOf } from './readSaid.js'
 import { chipsShow } from './stepQueryEdit.js'
@@ -51,7 +51,7 @@ export async function readPicks(reading: StepReading, teamId: string, readAt: st
     for (const { query } of saved.picks) {
       const fromQuery = attributed(queryRead, query)
       if (!fromQuery && readSince(reads.savedRead({ teamId, query }), queryRead)) continue
-      const read = fromQuery ? undefined : await readQuery(connector, reads, { teamId, query, readAt, startDate: startDateFor(current, teamId, query) })
+      const read = fromQuery ? undefined : await readQuery(connector, current, { teamId, query, readAt })
       const failed = read && !read.ok ? failedAt(read, readAt) : undefined
       setup.saveDraftPickFailures(teamId, changed(setup.setupDraft(teamId)?.pickFailures, { [query]: failed }))
     }
@@ -132,13 +132,13 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
     Promise.all(
       queries.map(async (query) => ({
         query,
-        read: await readQuery(connector, reads, { teamId, query, readAt, startDate: startDateFor(saved, teamId, query) }),
+        read: await readQuery(connector, saved, { teamId, query, readAt }),
       })),
     ),
     Promise.all(
       picks.map(async (query) => ({
         query,
-        read: await readQuery(connector, reads, { teamId, query, readAt, startDate: startDateFor(saved, teamId, query) }),
+        read: await readQuery(connector, saved, { teamId, query, readAt }),
       })),
     ),
   ])
@@ -187,7 +187,7 @@ export async function readToStartDate(reading: StepReading, teamId: string, read
   }
   let kind: ReadAgainSubmitted['kind'] = 'read'
   for (const { target, query } of toRead) {
-    const read = await readQuery(connector, withTeamQueries(reading, target).reads, { teamId, query, readAt, startDate })
+    const read = await readQuery(connector, withTeamQueries(reading, target), { teamId, query, readAt })
     if (!read.ok) kind = 'failed'
     if (target !== 'saved') continue
     const failed = read.ok ? undefined : failedAt(read, readAt)
