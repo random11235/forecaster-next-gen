@@ -151,16 +151,16 @@ export interface TeamQueries {
   reads: SavedReadStorage
 }
 
-/**
- * Where the local server build keeps the team's queries and reads, by target, the setup draft held behind it: only
- * storage puts the setup draft over what's saved. The browser build has no connectors, so it keeps none.
- */
 /** What "Use these" keeps of the setup draft: the queries whose reads are saved, and why the team's reads failed. */
 export interface KeptFromDraft {
   reads: readonly string[]
   readFailures: ReadFailures
 }
 
+/**
+ * Where the local server build keeps the team's queries and reads, by target, the setup draft held behind it: only
+ * storage puts the setup draft over what's saved. The browser build has no connectors, so it keeps none.
+ */
 export interface TeamQueryStorage {
   /** The team's queries and reads in `target`. */
   teamQueries(target: QueryTarget): TeamQueries

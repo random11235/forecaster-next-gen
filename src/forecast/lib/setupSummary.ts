@@ -91,8 +91,8 @@ export function summaryOf(reading: SummaryReading, teamId: string, connection: C
   const comparable = reading.milestoneQueries.comparableWorkQuery(teamId)
   const comparableRead = hasQuery(comparable) ? reading.reads.savedRead({ teamId, query: comparable.query }) : undefined
   const failed = failedFlags(reading, teamId, connection)
-  const milestone = rowOf(reading, teamId, tracker, saved ?? { picks: [], query: '' })
-  const comparableRow = hasQuery(comparable) ? rowOf(reading, teamId, tracker, comparable) : undefined
+  const milestone = rowOf(reading, teamId, tracker, MILESTONE_QUERY, saved ?? { picks: [], query: '' })
+  const comparableRow = hasQuery(comparable) ? rowOf(reading, teamId, tracker, COMPARABLE_WORK, comparable) : undefined
   return {
     kind: 'summary',
     tracker: tracker.name,
@@ -156,15 +156,24 @@ function flagOf(read: SavedRead | undefined, trackerName: string, stepQuery: Ste
 }
 
 /**
- * A query's row: its picks with their kinds and counts when the picker shows it as their chips, and with several,
+ * A query's row: its picks with their kinds and counts when the picker shows it as their chips (each pick read alone,
+ * `picksReadAlone`, from its own read; another from its query's where that says its tickets), and with several,
  * that they combine as any-of; else the query as written. And whether its counts wait for Check, a read by hand having
  * read the query since some of several picks, where the query's read doesn't say which pick matches each ticket.
  */
-function rowOf(reading: SummaryReading, teamId: string, tracker: TrackerFacts, saved: MilestoneQuery): { row: SummaryRow; countsWait: boolean } {
+function rowOf(
+  reading: SummaryReading,
+  teamId: string,
+  tracker: TrackerFacts,
+  stepQuery: StepQuery,
+  saved: MilestoneQuery,
+): { row: SummaryRow; countsWait: boolean } {
   if (!chipsShow(tracker, saved)) return { row: { query: saved.query }, countsWait: false }
   const queryRead = reading.reads.savedRead({ teamId, query: saved.query })
+  const alone = picksReadAlone(tracker, stepQuery, saved, queryRead)
   const picks = saved.picks.map(({ name, kind, query }) => {
-    const fromQuery = queryRead !== undefined && attributed(queryRead, query)
+    // a pick read alone (`picksReadAlone`) is counted from its own read; a lone pick's read is its query's
+    const fromQuery = queryRead !== undefined && !alone.includes(query) && attributed(queryRead, query)
     const pickRead = fromQuery ? undefined : reading.reads.savedRead({ teamId, query })
     const counts = queryRead && (fromQuery ? attributedCounts(queryRead, query) : pickCounts(pickRead, queryRead))
     return {

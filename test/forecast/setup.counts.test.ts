@@ -300,6 +300,29 @@ describe('each pick’s open and finished counts, from its query’s one read (#
     })
   })
 
+  test('for comparable work, come from each pick’s own read, as its chips’ pace does, though its query’s read says which tickets each matches', async () => {
+    current = await team()
+    const { fixture } = current
+    fixture.reads[Q3_POLISH.query] = { tickets: open(1, 'q'), incomplete: false }
+    fixture.reads[CHECKOUT.query] = { tickets: open(3, 'c'), incomplete: false }
+    fixture.reads[RFH.query] = { tickets: open(5, 'r'), incomplete: false }
+    fixture.reads[`${CHECKOUT.query} OR ${RFH.query}`] = { tickets: [...matching(open(3, 'c'), CHECKOUT), ...matching(open(1, 'r'), RFH)], incomplete: false }
+    await connect(current)
+    await pick(current, '2026-11-12T08:00:00Z', Q3_POLISH)
+    await pick(current, '2026-11-12T08:01:00Z', CHECKOUT, 'comparableWork')
+    await pick(current, '2026-11-12T08:02:00Z', RFH, 'comparableWork')
+    await atCheck()
+
+    expect(await summary()).toMatchObject({
+      comparable: {
+        picks: [
+          { name: 'Checkout v2', counts: { open: 3, finished: 0 } },
+          { name: 'ready-for-human', counts: { open: 5, finished: 0 } },
+        ],
+      },
+    })
+  })
+
   test('drop a pick’s failed read at Check once its query’s read says which tickets it matches', async () => {
     await pickBoth({ plain: true })
     const { reads } = scenario().fixture
