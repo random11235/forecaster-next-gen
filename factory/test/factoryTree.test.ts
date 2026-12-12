@@ -1,4 +1,5 @@
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
@@ -117,5 +118,29 @@ test("the factory's workflow refuses to push a branch holding what the build ref
   const line = (marker: string) => workflow.split('\n').find((each) => each.endsWith(`# ${marker} in factory/factoryTree.ts`))
 
   expect(line('REFUSED_PATHS')).toContain(`$(git ls-tree --name-only "$BRANCH" -- ${REFUSED_PATHS.join(' ')})`)
-  expect(line('ONLY_DIRECTORIES')).toContain(`$(git ls-tree "$BRANCH" -- ${ONLY_DIRECTORIES.join(' ')} | awk '$2 != "tree" { print $4 }')`)
+  expect(line('ONLY_DIRECTORIES')).toContain(`for path in ${ONLY_DIRECTORIES.join(' ')}; do`)
+})
+
+describe("the publish job's check of what must be a directory", () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/factory.yml', import.meta.url), 'utf8')
+  const check = workflow.split('\n').find((each) => each.endsWith('# ONLY_DIRECTORIES in factory/factoryTree.ts')) ?? 'exit 1'
+
+  /** What the check names, run on a branch holding these files. */
+  const named = (files: Record<string, string>): string => {
+    const dir = checkout(files)
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir })
+    git('init', '-q', '-b', 'ticket')
+    git('add', '-A')
+    git('commit', '-q', '-m', 'tree')
+    return execFileSync('bash', ['-ec', `${check}\nprintf %s "$files"`], { cwd: dir, env: { ...process.env, BRANCH: 'ticket' } }).toString()
+  }
+
+  test('passes a branch whose .claude holds files beside its skills directory', () => {
+    expect(named({ '.claude/settings.json': '{}', '.claude/skills/tdd/SKILL.md': '' })).toBe('')
+  })
+
+  test('names .claude or .claude/skills when the branch holds it as a file', () => {
+    expect(named({ '.claude': '' })).toBe('.claude')
+    expect(named({ '.claude/settings.json': '{}', '.claude/skills': '' })).toBe('.claude/skills')
+  })
 })

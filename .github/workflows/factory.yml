@@ -655,7 +655,8 @@ jobs:
             exit 1
           fi
           held=$(git ls-tree --name-only "$BRANCH" -- .sandcastle node_modules) # REFUSED_PATHS in factory/factoryTree.ts
-          files=$(git ls-tree "$BRANCH" -- .claude .claude/skills | awk '$2 != "tree" { print $4 }') # ONLY_DIRECTORIES in factory/factoryTree.ts
+          # One path to each ls-tree: given .claude and .claude/skills together, it lists .claude's files, not .claude
+          files=$(for path in .claude .claude/skills; do git ls-tree "$BRANCH" -- "$path"; done | awk '$2 != "tree" { print $4 }') # ONLY_DIRECTORIES in factory/factoryTree.ts
           unbuildable=$(printf '%s\n%s\n' "$held" "$files" | sed '/^$/d' | paste -sd' ' -)
           if [ -n "$unbuildable" ]; then
             echo "unbuildable=$unbuildable" >> "$GITHUB_OUTPUT"
