@@ -39,13 +39,15 @@ const PAIR_HEIGHT = 80
 
 /**
  * One period's pair of bars: comparable work's, when it has a query, beside the milestone's own, when its read is
- * complete, hatched before it started; a gap in their place when the EM skipped it, its counts still in its title.
+ * complete and reaches the period, hatched before it started; a gap in their place when the EM skipped it, its counts
+ * still in its title.
  */
-function periodHtml({ start, milestone, comparableWork, beforeStart, skipped }: PairedPeriod, top: number): string {
+function periodHtml({ start, milestone, milestoneUnread, comparableWork, beforeStart, skipped }: PairedPeriod, top: number): string {
   const bar = (count: number, kind: string): string => `<i class="${kind}" style="height:${Math.max(2, Math.round((count / top) * PAIR_HEIGHT))}px"></i>`
   const said = `${dayMonth(start)}: ${[
     ...(comparableWork === undefined ? [] : [`comparable work ${comparableWork}`]),
     ...(milestone === undefined ? [] : [`the milestone’s own ${milestone}`]),
+    ...(milestoneUnread ? ['the milestone’s own not read'] : []),
   ].join(', ')}${beforeStart ? ', before it started' : ''}${skipped ? ', skipped' : ''}`
   const bars = skipped
     ? '<i class="bar gap"></i>'

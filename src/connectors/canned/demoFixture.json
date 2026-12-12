@@ -252,6 +252,23 @@
     ]
   },
   "reads": {
+    "parent-issue:shop-team/shop#290": {
+      "tickets": [
+        { "id": "synthetic-legacy-01", "finishedAt": "2026-03-17T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-02", "finishedAt": "2026-03-19T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-03", "finishedAt": "2026-03-24T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-04", "finishedAt": "2026-03-31T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-05", "finishedAt": "2026-04-01T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-06", "finishedAt": "2026-04-02T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-07", "finishedAt": "2026-04-08T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-08", "finishedAt": "2026-04-14T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-09", "finishedAt": "2026-04-16T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-10", "finishedAt": "2026-04-21T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-11", "finishedAt": "2026-04-23T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] },
+        { "id": "synthetic-legacy-12", "finishedAt": "2026-04-24T11:00:00Z", "choices": ["parent-issue:shop-team/shop#290"] }
+      ],
+      "incomplete": false
+    },
     "parent-issue:shop-team/shop#304": {
       "tickets": [
         { "id": "synthetic-invoices-01", "finishedAt": "2026-09-30T10:00:00Z", "choices": ["parent-issue:shop-team/shop#304"] },

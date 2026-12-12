@@ -201,6 +201,21 @@ describe('the Comparable work step', () => {
     expect(text(chip)).toBe('payments label 10 finished, +2 only here ×')
   })
 
+  test('a period the milestone’s read doesn’t reach: comparable work’s bar alone, its own said not read', () => {
+    const unread: ComparableWorkPace = {
+      ...pace,
+      periods: [{ start: '2026-10-26', comparableWork: 4, beforeStart: false, milestoneUnread: true }, pace.periods[1]!],
+    }
+    const page = comparable({ picks: [payments], query: payments.query, pace: unread })
+
+    const periods = allByRole(byRole(page, 'list', { name: 'Tickets finished each period, oldest first' }), 'listitem')
+    expect(periods.map((period) => period.getAttribute('title'))).toEqual([
+      '26 Oct: comparable work 4, the milestone’s own not read',
+      '2 Nov: comparable work 6, the milestone’s own 3',
+    ])
+    expect(all(periods[0]!, 'i').map((bar) => bar.getAttribute('class'))).toEqual(['comparable'])
+  })
+
   test('a skipped period: a gap in the bars, said skipped, and the legend saying so', () => {
     const skipped: ComparableWorkPace = {
       ...pace,

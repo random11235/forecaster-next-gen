@@ -1,7 +1,7 @@
 import type { Connector, Failure, Ticket } from '../../connectors/connector.js'
 import type { SavedRead } from '../../model/savedRead.js'
 import { DAY_MS } from '../../model/time.js'
-import type { SavedReadStorage, Storage, TeamQueries } from '../../storage/storage.js'
+import type { Storage, TeamQueries } from '../../storage/storage.js'
 import { addDays } from './calendarDate.js'
 import { MAX_CADENCE_DAYS } from './cadence.js'
 
@@ -55,12 +55,17 @@ export function startDateReached({ milestoneInputs, reachesStart }: StartDateRea
 
 /**
  * The start date a read of `query` reaches back to: the milestone's, with a costing (`startDateReached`), where `query`
- * is the milestone query `reading` holds, however it is read (as the query, a pick or a candidate), so no read of it
- * replaces the saved one with one stopping short of the start date; none for any other query.
+ * is the milestone query `reading` holds, however it is read (as the query, a pick or a candidate), or is read as it
+ * (`asMilestoneQuery`), so no read of it replaces the saved one with one stopping short of the start date; none for
+ * any other query.
  */
-export function startDateFor(reading: StartDateReaching & Pick<TeamQueries, 'milestoneQueries'>, teamId: string, query: string): string | undefined {
-  return query === reading.milestoneQueries.milestoneQuery(teamId)?.query ? startDateReached(reading, teamId) : undefined
+function startDateFor(reading: QueriesRead, { teamId, query, asMilestoneQuery }: QueryReading): string | undefined {
+  const milestoneQuery = asMilestoneQuery || query === reading.milestoneQueries.milestoneQuery(teamId)?.query
+  return milestoneQuery ? startDateReached(reading, teamId) : undefined
 }
+
+/** What a read of a team's query is made with: its saved reads, its milestone query, and what its start date reach is decided by. */
+export type QueriesRead = StartDateReaching & Pick<TeamQueries, 'milestoneQueries' | 'reads'>
 
 /** Whether a read from `finishedSince` reaches further back than one from `than`. */
 export const reachesFurther = (finishedSince: string, than: string): boolean => Date.parse(finishedSince) < Date.parse(than)
@@ -93,8 +98,8 @@ export interface QueryReading {
   query: string
   /** The UTC instant the read is made. */
   readAt: string
-  /** With a costing, the milestone's start date, which the milestone query's read reaches back to as well, for spent so far. */
-  startDate?: string | undefined
+  /** The query is read as the milestone query, as when changing it, before it is saved: it reaches the start date too. */
+  asMilestoneQuery?: boolean
 }
 
 /**
@@ -106,7 +111,10 @@ export interface QueryReading {
  * reach, so its whole history is read, and kept from the reach back from its last finished ticket. A failed read, the
  * first or the one further back, saves nothing, so the last saved read stays in use.
  */
-export async function readQuery(connector: Connector, reads: SavedReadStorage, { teamId, query, readAt, startDate }: QueryReading): Promise<QueryRead> {
+export async function readQuery(connector: Connector, reading: QueriesRead, queryReading: QueryReading): Promise<QueryRead> {
+  const { teamId, query, readAt } = queryReading
+  const { reads } = reading
+  const startDate = startDateFor(reading, queryReading)
   const teamQuery = { teamId, query }
   const finishedSince = reachOf(readAt, reads.savedRead(teamQuery), startDate)
   const failed = ({ ok: _, ...failure }: Failure & { ok: false }): QueryRead => ({ ok: false, ...failure, saved: reads.savedRead(teamQuery) })

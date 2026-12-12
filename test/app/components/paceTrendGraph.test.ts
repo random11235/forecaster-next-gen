@@ -41,8 +41,8 @@ describe('the pace trend graph', () => {
   })
 
   describe('paired with comparable work', () => {
-    const fromComparable: PairedPace = { from: 'comparableWork', comparableWork: [4, 6, 8], milestone: [1, 2, 3], beforeStart: 0 }
-    const fromOwn: PairedPace = { from: 'milestone', comparableWork: [4, 6, 8, 2], milestone: [0, 0, 5, 7], beforeStart: 2 }
+    const fromComparable: PairedPace = { from: 'comparableWork', comparableWork: [4, 6, 8], milestone: [1, 2, 3], beforeStart: 0, unread: 0 }
+    const fromOwn: PairedPace = { from: 'milestone', comparableWork: [4, 6, 8, 2], milestone: [0, 0, 5, 7], beforeStart: 2, unread: 0 }
 
     test('pace from comparable work: says both series, marking comparable work’s as the pace', () => {
       const page = graph(paired(fromComparable))
@@ -104,6 +104,20 @@ describe('the pace trend graph', () => {
         ['own', 56],
       ])
       one(page, 'pattern#pace-trend-before')
+    })
+
+    test('periods the milestone’s read doesn’t reach: comparable work’s bar alone, its own said not read', () => {
+      const page = graph(paired({ ...fromComparable, milestone: [0, 0, 3], unread: 2 }))
+
+      expect(accessibleName(byRole(page, 'img'))).toBe(
+        "Pace trend, oldest first: comparable work's finished tickets each week, the pace, 4, 6, 8; the milestone's own, not read, not read, 3, with a straight line fitted through comparable work’s from 4 to 6 tickets a week.",
+      )
+      expect(all(page, '.trend-bars rect').map((bar) => bar.getAttribute('class'))).toEqual([
+        'comparable in-use',
+        'comparable in-use',
+        'comparable in-use',
+        'own',
+      ])
     })
   })
 })

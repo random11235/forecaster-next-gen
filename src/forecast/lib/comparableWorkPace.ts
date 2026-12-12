@@ -31,8 +31,10 @@ export interface PaceInUse {
 export interface PairedPeriod {
   /** The period's first day. */
   start: string
-  /** None while the milestone query's read is incomplete. */
+  /** None while the milestone query's read is incomplete, or in a period it doesn't reach (`milestoneUnread`). */
   milestone?: number
+  /** The milestone query's read doesn't reach the period, laid from comparable work's reaching further back. */
+  milestoneUnread?: true
   /** None with no comparable-work query, or no complete read of it. */
   comparableWork?: number
   /** The period comes before the milestone's start date, so its own count isn't its pace. */
@@ -125,12 +127,12 @@ export function comparableWorkPace(
     inUse && reads.from === 'comparableWork' && reads.milestone
       ? { versus: paceVersusMilestoneOwn(inUse.median, own), ownPeriods: own.length, ...(own.length > 0 && { ownMedian: medianOf(own) }) }
       : undefined
-  const { milestone, comparableWork, beforeStart } = reads
+  const { milestone, comparableWork, beforeStart, unread } = reads
   // the read pace comes from lays out the periods; both reads are laid the same
   const laid = reads.from === 'milestone' ? reads.milestone : reads.comparableWork
   const periods = laid.starts.map((start, at) => ({
     start,
-    ...(milestone && { milestone: milestone.counts[at]! }),
+    ...(milestone && (at < unread ? { milestoneUnread: true as const } : { milestone: milestone.counts[at]! })),
     ...(comparableWork && { comparableWork: comparableWork.counts[at]! }),
     beforeStart: at < beforeStart,
   }))

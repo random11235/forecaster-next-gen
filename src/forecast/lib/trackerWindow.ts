@@ -85,11 +85,13 @@ export function trackerWindow(pace: DatedCounts, { comparableWorkEnds }: Pick<Si
  * its own, whichever read pace comes from. None while the milestone query's read is incomplete.
  */
 export function milestoneOwnWindow(
-  { milestone, beforeStart }: Pick<SideBySide, 'milestone' | 'beforeStart'>,
+  { milestone, beforeStart, unread }: Pick<SideBySide, 'milestone' | 'beforeStart' | 'unread'>,
   skipped: readonly string[],
 ): TrackerWindow | undefined {
   if (!milestone) return undefined
-  const own = { counts: milestone.counts.slice(beforeStart), starts: milestone.starts.slice(beforeStart) }
+  // since its start date, in the periods its read reaches
+  const from = Math.max(beforeStart, unread)
+  const own = { counts: milestone.counts.slice(from), starts: milestone.starts.slice(from) }
   return trackerWindow(own, { comparableWorkEnds: undefined }, skipped)
 }
 

@@ -54,10 +54,10 @@ const COSTED: CostEdit[] = [
 ]
 
 /** A team connected to GitHub, its milestone started on `START` with 30 tickets at 3–8 a week, costed with setup 1 unless not `costing`. */
-async function connectedTeam({ costing = true, incomplete = false } = {}): Promise<ForecastingForTest> {
+async function connectedTeam({ costing = true, incomplete = false, setupOpen = false } = {}): Promise<ForecastingForTest> {
   const fixture = { ...checkoutFixture(), commented: [RECORDED] }
   fixture.reads[CHECKOUT.query] = { tickets: [...OPEN, ...FINISHED], incomplete }
-  const team = await forecastingForTest({ costing, connected: true, fixture, clock: { now: READ_AT } })
+  const team = await forecastingForTest({ costing, connected: true, fixture, clock: { now: READ_AT }, setupOpen })
   await enter(team, { startDate: START, ticketsRemaining: '30' }, { low: '3', high: '8' })
   if (costing) for (const each of COSTED) await team.submit({ form: 'cost', edit: each })
   return team
@@ -97,6 +97,29 @@ describe('with a costing, the milestone query’s read', () => {
     expect(team.calls.since).toEqual(['2026-04-12T00:00:00.000Z'])
     // f0 too, finished since the new start date
     expect(await spent(team)).toMatchObject({ finished: 3, measured: 1 })
+  })
+
+  test('is read again from an earlier start date saved while setup is open, and kept by "Use these"', async () => {
+    const team = await connectedTeam({ setupOpen: true })
+    await pick(team, READ_AT)
+    team.calls.since = []
+
+    await edit(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-04-13', ticketsRemaining: '30' })
+    await team.submit({ form: 'setup', edit: { kind: 'useThese' } })
+
+    expect(team.calls.since).toContain('2026-04-12T00:00:00.000Z')
+    expect(await spent(team)).toMatchObject({ finished: 3, measured: 1 })
+  })
+
+  test('is read once from an earlier start date saved after Change, the draft holding no read of its own', async () => {
+    const team = await connectedTeam()
+    await pick(team, READ_AT)
+    await team.submit({ form: 'setup', edit: { kind: 'change' } })
+    team.calls.since = []
+
+    await edit(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-04-13', ticketsRemaining: '30' })
+
+    expect(team.calls.since).toEqual(['2026-04-12T00:00:00.000Z'])
   })
 
   test('read as a candidate for comparable work, still reaches back to the start date', async () => {
