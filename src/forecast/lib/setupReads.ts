@@ -1,6 +1,6 @@
 import type { FailedRead, FailedReads, ReadFailures } from '../../model/readFailures.js'
 import type { SavedRead } from '../../model/savedRead.js'
-import type { SetupStorage } from '../../storage/storage.js'
+import type { QueryTarget, SetupStorage } from '../../storage/storage.js'
 import { teamConnection, withTeamQueries } from './connection.js'
 import { reachesFurther, readQuery, startDateFor, startDateReached, startReach, type QueryRead } from './queryRead.js'
 import type { StepReading } from './queryStep.js'
@@ -155,15 +155,42 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
 }
 
 /**
- * After the milestone is saved, with a costing: where its start date moved before what the milestone query's saved
- * read reaches, its queries read again (`submitReadAgain`), so spent so far counts from the new start date; a read that
- * fails is said on the summary, as a read by hand's, with Read again to try again. Otherwise nothing is read.
+ * After the milestone is saved, with a costing: where its start date moved before what the milestone query's read
+ * reaches, that query read again from it, so spent so far counts from the new start date; the saved read, and while
+ * setup is open the draft's too, as "Use these" saves it over the saved one. The saved read failing is said on the
+ * summary, as a read by hand's, with Read again to try again; the draft's, the summary not shown, keeps its read.
+ * Otherwise nothing is read.
  */
 export async function readToStartDate(reading: StepReading, teamId: string, readAt: string): Promise<ReadAgainSubmitted> {
   const startDate = startDateReached(reading, teamId)
-  const { milestoneQueries, reads } = withTeamQueries(reading, 'saved')
-  const query = milestoneQueries.milestoneQuery(teamId)?.query
-  const read = query === undefined ? undefined : reads.savedRead({ teamId, query })
-  if (startDate === undefined || read === undefined || !reachesFurther(startReach(startDate), read.finishedSince)) return { kind: 'unchanged' }
-  return submitReadAgain(reading, teamId, readAt)
+  if (startDate === undefined) return { kind: 'unchanged' }
+  const short = (target: QueryTarget): string | undefined => {
+    const { milestoneQueries, reads } = withTeamQueries(reading, target)
+    const query = milestoneQueries.milestoneQuery(teamId)?.query
+    const read = query ? reads.savedRead({ teamId, query }) : undefined
+    return read && reachesFurther(startReach(startDate), read.finishedSince) ? query : undefined
+  }
+  const targets: QueryTarget[] = reading.setup.setupState(teamId).open ? ['saved', 'current'] : ['saved']
+  const toRead = targets.flatMap((target) => {
+    const query = short(target)
+    return query === undefined ? [] : [{ target, query }]
+  })
+  if (toRead.length === 0) return { kind: 'unchanged' }
+  const connected = await teamConnection(reading, teamId)
+  if (!connected) return { kind: 'unchanged' }
+  const { connection, connector } = connected
+  if (connector === 'keychainFailed') {
+    if (toRead.some(({ target }) => target === 'saved')) keepFailed(reading.setup, teamId, { whole: { failure: 'keychainFailed', at: readAt }, queries: {} })
+    return { kind: 'failed' }
+  }
+  let kind: ReadAgainSubmitted['kind'] = 'read'
+  for (const { target, query } of toRead) {
+    const read = await readQuery(connector, withTeamQueries(reading, target).reads, { teamId, query, readAt, startDate })
+    if (!read.ok) kind = 'failed'
+    if (target !== 'saved') continue
+    const failed = read.ok ? undefined : failedAt(read, readAt)
+    const rejected = !read.ok && rejectionOf(connection, read) !== undefined
+    keepFailed(reading.setup, teamId, { ...(!rejected && { whole: failed }), queries: { [query]: rejected ? failed : undefined } })
+  }
+  return { kind }
 }
