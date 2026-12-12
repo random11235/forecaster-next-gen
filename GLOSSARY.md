@@ -66,10 +66,10 @@ _Avoid_: default setup, active setup
 **Usage per ticket** (of an agent setup): the tokens of each kind (input, output, cache write, cache read) a milestone's tickets take on average to build with it, given as a range for each kind. It is an average, not any one ticket's usage: a heavy ticket and a light one even out, but the average itself is uncertain. It belongs to the setup, not the ticket, since harness, model and effort each change it.
 _Avoid_: cost per ticket (that is usage priced)
 
-**Usage record**: a comment on a ticket, posted by the recorder script after an agent run, giving the tokens of each kind the run used per model, with its harness, model, effort and run id. A finished ticket's records, summed, are its measured usage, counted toward the setup they match exactly; a finished ticket with none is unmeasured, never zero.
+**Usage record**: a comment on a ticket, posted by the recorder script after an agent run, giving the tokens of each kind the run used per model, with its harness, model, effort and run id. A finished ticket's records, summed with any shares of its parents' shared usage, are its measured usage, counted toward the setup they match exactly; a finished ticket with neither is unmeasured, never zero.
 _Avoid_: usage log, telemetry
 
-**Shared usage** (of a parent): the usage records on a ticket that isn't a leaf, such as a spec whose orchestrator ran on its branch. They are spread evenly over the finished leaves beneath it, each leaf taking a share of each record as one of its own; with no leaf finished they count nowhere yet ([ADR 0011](docs/adr/0011-shared-usage-is-spread-over-the-parents-finished-leaves.md)).
+**Shared usage** (of a parent): the usage records on a ticket with leaves beneath it, such as a spec whose orchestrator ran on its branch. They are spread evenly over its finished leaves that have records of their own, or over all its finished leaves where none has, each leaf taking a share of each record as one of its own. Until a leaf finishes they are unspread: in spent so far, in no usage per ticket ([ADR 0011](docs/adr/0011-shared-usage-is-spread-over-its-parents-finished-leaves.md)).
 _Avoid_: overhead, orchestration usage, spec usage
 
 **Pricing plan** (of an agent setup): how it is billed, one way per setup: metered, per token at its model's prices; or subscription, a fee per seat per month for a fixed number of seats, costed over the months from the start date to the finish, part months by their days, whatever the team's capacity.
