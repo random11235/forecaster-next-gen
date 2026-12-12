@@ -69,6 +69,9 @@ _Avoid_: cost per ticket (that is usage priced)
 **Usage record**: a comment on a ticket, posted by the recorder script after an agent run, giving the tokens of each kind the run used per model, with its harness, model, effort and run id. A finished ticket's records, summed, are its measured usage, counted toward the setup they match exactly; a finished ticket with none is unmeasured, never zero.
 _Avoid_: usage log, telemetry
 
+**Shared usage** (of a parent): the usage records on a ticket that isn't a leaf, such as a spec whose orchestrator ran on its branch. They are spread evenly over the finished leaves beneath it, each leaf taking a share of each record as one of its own; with no leaf finished they count nowhere yet ([ADR 0011](docs/adr/0011-shared-usage-is-spread-over-the-parents-finished-leaves.md)).
+_Avoid_: overhead, orchestration usage, spec usage
+
 **Pricing plan** (of an agent setup): how it is billed, one way per setup: metered, per token at its model's prices; or subscription, a fee per seat per month for a fixed number of seats, costed over the months from the start date to the finish, part months by their days, whatever the team's capacity.
 _Avoid_: tier, billing mode
 
