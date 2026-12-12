@@ -18,18 +18,19 @@ export function readSince(pickRead: SavedRead | undefined, queryRead: SavedRead)
 
 /**
  * Whether a query's read says which of its tickets a pick (by its query) matches (`Ticket.choices`), so the pick's
- * tickets are counted from it, with no read of its own (#518): every ticket says which choices it matches, and one of
- * them names the pick. A pick none names, as when the tracker words its query otherwise, is read on its own instead,
- * rather than counted as matching nothing.
+ * tickets are counted from it, with no read of its own (#518), and no failure of one kept: the read is complete, every
+ * ticket says which choices it matches, and one of them names the pick. A pick none names, as when the tracker words
+ * its query otherwise, or of an incomplete read, is read on its own instead, rather than counted from part of its tickets.
  */
 export function attributed(read: SavedRead, pick: string): boolean {
-  return read.tickets.every(({ choices }) => choices !== undefined) && read.tickets.some(({ choices }) => choices?.includes(pick))
+  return !read.incomplete && read.tickets.every(({ choices }) => choices !== undefined) && read.tickets.some(({ choices }) => choices?.includes(pick))
 }
 
 /**
  * At Check, reads, as at `readAt`, each pick of the milestone query and of comparable work's that has no read since
  * its query's, so the summary can give each pick its counts, where its query's read doesn't say which tickets the pick
- * matched (`attributed`: a Jira read, one saved before reads said, or one naming the pick on none of its tickets). A
+ * matched (`attributed`: a Jira read, one saved before reads said, an incomplete one, or one naming the pick on none of
+ * its tickets), and clears why the read of a pick it does say failed. A
  * query of several picks then needs one read per pick; a lone pick's read is its query's, and comparable work's picks
  * are read when picked, so neither is read again. A query written by hand has no picks to read; a read that fails
  * leaves that pick without its counts, and why is kept, for the summary. Setup is open at Check, so the queries are
@@ -48,9 +49,10 @@ export async function readPicks(reading: StepReading, teamId: string, readAt: st
     const queryRead = reads.savedRead({ teamId, query: saved.query })
     if (!queryRead) continue
     for (const { query } of saved.picks) {
-      if (attributed(queryRead, query) || readSince(reads.savedRead({ teamId, query }), queryRead)) continue
-      const read = await readQuery(connector, reads, { teamId, query, readAt, startDate: startDateFor(current, teamId, query) })
-      const failed = read.ok ? undefined : failedAt(read, readAt)
+      const fromQuery = attributed(queryRead, query)
+      if (!fromQuery && readSince(reads.savedRead({ teamId, query }), queryRead)) continue
+      const read = fromQuery ? undefined : await readQuery(connector, reads, { teamId, query, readAt, startDate: startDateFor(current, teamId, query) })
+      const failed = read && !read.ok ? failedAt(read, readAt) : undefined
       setup.saveDraftPickFailures(teamId, changed(setup.setupDraft(teamId)?.pickFailures, { [query]: failed }))
     }
   }

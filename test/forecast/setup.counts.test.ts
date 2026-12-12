@@ -26,16 +26,20 @@ const change = () => setup(current, { kind: 'change' })
 
 /**
  * Connected, each of `choices` picked a minute after the one before, from 08:00, with its own `tickets`: so the
- * milestone query, their OR, is read with all of theirs, and a pick read on its own as the query once was is older.
+ * milestone query, their OR, is read with all of theirs (incomplete if `incomplete`), and a pick read on its own as the
+ * query once was is older.
  */
-async function picked(choices: [Choice, Ticket[]][], to: 'github' | 'jira' = 'github'): Promise<ForecastingForTest> {
+async function picked(choices: [Choice, Ticket[]][], to: 'github' | 'jira' = 'github', incomplete = false): Promise<ForecastingForTest> {
   current = await team()
   const { fixture } = current
   for (const [choice, tickets] of choices) fixture.reads[choice.query] = { tickets, incomplete: false }
   await connect(current, to)
   for (let at = 0; at < choices.length; at++) {
     const sofar = choices.slice(0, at + 1)
-    fixture.reads[sofar.map(([choice]) => choice.query).join(' OR ')] = { tickets: sofar.flatMap(([, tickets]) => tickets), incomplete: false }
+    fixture.reads[sofar.map(([choice]) => choice.query).join(' OR ')] = {
+      tickets: sofar.flatMap(([, tickets]) => tickets),
+      incomplete: incomplete && sofar.length === choices.length,
+    }
     const [choice] = sofar[at] ?? []
     if (choice) await pick(current, `2026-11-12T08:0${at}:00Z`, choice)
   }
@@ -229,12 +233,21 @@ describe('each pick’s open and finished counts, from its query’s one read (#
   /** `tickets` as a read gives them, each matching `choices`: its labels, its milestone, the picked epic it is beneath. */
   const matching = (tickets: Ticket[], ...choices: Choice[]): Ticket[] => tickets.map((ticket) => ({ ...ticket, choices: choices.map(({ query }) => query) }))
 
-  /** Checkout v2 and ready-for-human picked: two open in both, one open and both finished in Checkout v2 alone, one open in the label alone. */
-  const pickBoth = () =>
-    picked([
-      [CHECKOUT, [...matching(open(1, 'c'), CHECKOUT), ...matching(FINISHED, CHECKOUT)]],
-      [RFH, [...matching(open(2, 'b'), CHECKOUT, RFH), ...matching(open(1, 'r'), RFH)]],
-    ])
+  /**
+   * Checkout v2 and ready-for-human picked: two open in both, one open and both finished in Checkout v2 alone, one open
+   * in the label alone; the tickets saying which they match unless `plain`, and their query's read incomplete if `incomplete`.
+   */
+  const pickBoth = ({ plain = false, incomplete = false } = {}) => {
+    const matched = (tickets: Ticket[], ...choices: Choice[]) => (plain ? tickets : matching(tickets, ...choices))
+    return picked(
+      [
+        [CHECKOUT, [...matched(open(1, 'c'), CHECKOUT), ...matched(FINISHED, CHECKOUT)]],
+        [RFH, [...matched(open(2, 'b'), CHECKOUT, RFH), ...matched(open(1, 'r'), RFH)]],
+      ],
+      'github',
+      incomplete,
+    )
+  }
 
   test('come from the query’s own read, each ticket counted toward every pick it matches, with no read of each pick', async () => {
     await pickBoth()
@@ -270,6 +283,40 @@ describe('each pick’s open and finished counts, from its query’s one read (#
         ],
       },
     })
+  })
+
+  test('for an incomplete read of the query, come from each pick’s own read at Check, not from the part it read', async () => {
+    await pickBoth({ incomplete: true })
+    await change()
+    await atCheck()
+
+    expect(await summary()).toMatchObject({
+      milestone: {
+        picks: [
+          { name: 'Checkout v2', counts: { open: 1, finished: 2 } },
+          { name: 'ready-for-human', counts: { open: 3, finished: 0 } },
+        ],
+      },
+    })
+  })
+
+  test('drop a pick’s failed read at Check once its query’s read says which tickets it matches', async () => {
+    await pickBoth({ plain: true })
+    const { reads } = scenario().fixture
+    reads[RFH.query] = { failure: 'unavailable' }
+    await change()
+    await atCheck()
+    expect(await summary()).toMatchObject({ flags: [{ of: 'Milestone query', flag: expect.stringMatching(/^ready-for-human couldn’t be read/) }] })
+
+    reads[`${CHECKOUT.query} OR ${RFH.query}`] = {
+      tickets: [...matching(open(1, 'c'), CHECKOUT), ...matching(FINISHED, CHECKOUT), ...matching(open(2, 'b'), CHECKOUT, RFH), ...matching(open(1, 'r'), RFH)],
+      incomplete: false,
+    }
+    scenario().at('2026-11-12T10:00:00Z')
+    await scenario().submit({ form: 'readAgain' })
+    await change()
+    await atCheck('2026-11-12T10:05:00Z')
+    expect(await summary()).toMatchObject({ milestone: { picks: [{ counts: { open: 3, finished: 2 } }, { counts: { open: 3, finished: 0 } }] }, flags: [] })
   })
 })
 

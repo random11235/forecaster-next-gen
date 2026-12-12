@@ -114,7 +114,7 @@ export function summaryOf(reading: SummaryReading, teamId: string, connection: C
 /**
  * The flags of the team's failed reads that no read has been saved since: a read by hand failed as a whole; and for
  * a step's query (`of`), its own read failed, else each of its several picks whose own read at Check failed (a lone
- * pick is its query, never read on its own), or none.
+ * pick is its query, never read on its own; one its query's read now counts, `attributed`, needs none), or none.
  */
 function failedFlags(reading: SummaryReading, teamId: string, connection: Connection) {
   const { whole, queries = {}, picks: pickFailures = {} } = reading.setup.readFailures(teamId) ?? {}
@@ -130,7 +130,9 @@ function failedFlags(reading: SummaryReading, teamId: string, connection: Connec
       const failed = queries[savedQuery.query]
       if (since(failed, savedQuery.query)) return [{ ...queryFailedFlag(connection, failed), of: stepQuery.name }]
       const several = savedQuery.picks.length > 1 && chipsShow(trackerOf(connection), savedQuery)
-      const picks = several ? savedQuery.picks.filter(({ query }) => since(pickFailures[query], query)) : []
+      const queryRead = reading.reads.savedRead({ teamId, query: savedQuery.query })
+      const ownRead = ({ query }: { query: string }) => !(queryRead && attributed(queryRead, query))
+      const picks = several ? savedQuery.picks.filter((pick) => ownRead(pick) && since(pickFailures[pick.query], pick.query)) : []
       return picks.length === 0 ? undefined : picks.map(({ name }) => ({ of: stepQuery.name, flag: pickFailed(name) }))
     },
   }
@@ -185,10 +187,8 @@ function countsOf(tickets: readonly Ticket[]): PickCounts {
   return { open: tickets.length - finished, finished }
 }
 
-/** A pick's counts from its query's read, which says which picks match each ticket: those it matches. None for a read in part. */
-function attributedCounts(queryRead: SavedRead, pick: string): PickCounts | undefined {
-  return queryRead.incomplete ? undefined : countsOf(queryRead.tickets.filter(({ choices }) => choices?.includes(pick)))
-}
+/** A pick's counts from its query's complete read, which says which picks match each ticket: those it matches. */
+const attributedCounts = (queryRead: SavedRead, pick: string): PickCounts => countsOf(queryRead.tickets.filter(({ choices }) => choices?.includes(pick)))
 
 /**
  * A pick's counts from its own read. A lone pick's read is its query's. None for a pick not read since its query was
