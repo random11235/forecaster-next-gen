@@ -9,6 +9,7 @@ import type { ReadClock } from './pace.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
 import { CHOICES_FAILED, foundInTracker, KEYCHAIN_FAILED, listedHere, markedThisMilestone, notPicked, type ChoiceList } from './choiceLists.js'
 import { readFlag, readLine, rejectionOf } from './readSaid.js'
+import { readPicksOnSave } from './teamReads.js'
 import { chipsShow, editedQuery, NO_QUERY, picksChanged, type PicksEdit } from './stepQueryEdit.js'
 
 export type { ChoiceList } from './choiceLists.js'
@@ -329,10 +330,7 @@ export async function changeStepQuery(
   const rejection = read.ok ? undefined : rejectionOf(connection, read)
   if (rejection) return { kind: 'refused', query: after.query, refusal: rejection, ...(edit.kind !== 'editQuery' && { fromPicks: true as const }) }
   save()
-  // one pick's read is the query's; a pick's own read failing leaves its chip without its pace, and nothing else
-  if (stepQuery.kind === 'comparableWork' && after.picks.length > 1 && chipsShow(tracker, after)) {
-    for (const { query } of after.picks) await readQuery(connector, connecting, { teamId, query, readAt })
-  }
+  await readPicksOnSave(connector, connecting, { stepQuery, tracker, saved: after }, teamId, readAt)
   return { kind: 'saved', read }
 }
 

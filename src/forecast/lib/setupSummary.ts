@@ -8,7 +8,7 @@ import type { SetupStorage, TeamQueries } from '../../storage/storage.js'
 import { LEAF_NOTE } from './queryStep.js'
 import { readFlag, rejectionOf } from './readSaid.js'
 import { chipsShow } from './stepQueryEdit.js'
-import { attributed, readSince } from './setupReads.js'
+import { attributed, picksReadAlone, readSince } from './teamReads.js'
 import { COMPARABLE_WORK, hasQuery, MILESTONE_QUERY, type QueryName, type StepQuery } from './stepQuery.js'
 import { readOn } from './calendarDate.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
@@ -113,8 +113,8 @@ export function summaryOf(reading: SummaryReading, teamId: string, connection: C
 
 /**
  * The flags of the team's failed reads that no read has been saved since: a read by hand failed as a whole; and for
- * a step's query (`of`), its own read failed, else each of its several picks whose own read at Check failed (a lone
- * pick is its query, never read on its own; one its query's read now counts, `attributed`, needs none), or none.
+ * a step's query (`of`), its own read failed, else each of its picks read alone (`picksReadAlone`) whose own read
+ * failed, or none.
  */
 function failedFlags(reading: SummaryReading, teamId: string, connection: Connection) {
   const { whole, queries = {}, picks: pickFailures = {} } = reading.setup.readFailures(teamId) ?? {}
@@ -129,10 +129,9 @@ function failedFlags(reading: SummaryReading, teamId: string, connection: Connec
       if (!hasQuery(savedQuery)) return undefined
       const failed = queries[savedQuery.query]
       if (since(failed, savedQuery.query)) return [{ ...queryFailedFlag(connection, failed), of: stepQuery.name }]
-      const several = savedQuery.picks.length > 1 && chipsShow(trackerOf(connection), savedQuery)
       const queryRead = reading.reads.savedRead({ teamId, query: savedQuery.query })
-      const ownRead = ({ query }: { query: string }) => !(queryRead && attributed(queryRead, query))
-      const picks = several ? savedQuery.picks.filter((pick) => ownRead(pick) && since(pickFailures[pick.query], pick.query)) : []
+      const alone = picksReadAlone(trackerOf(connection), stepQuery, savedQuery, queryRead)
+      const picks = savedQuery.picks.filter((pick) => alone.includes(pick.query) && since(pickFailures[pick.query], pick.query))
       return picks.length === 0 ? undefined : picks.map(({ name }) => ({ of: stepQuery.name, flag: pickFailed(name) }))
     },
   }

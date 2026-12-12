@@ -6,7 +6,7 @@ import { periodName, type PeriodName } from './cadence.js'
 import { submitConnection, withTeamQueries } from './connection.js'
 import { newMilestone } from './milestoneInputs.js'
 import type { StepReading } from './queryStep.js'
-import { readPicks } from './setupReads.js'
+import { readPicks, useThese } from './teamReads.js'
 import { summaryOf, type SetupSummary } from './setupSummary.js'
 import { SETUP_STEPS, setupStepOf, type SetupStep } from './setupSteps.js'
 import { hasQuery } from './stepQuery.js'
@@ -265,7 +265,7 @@ async function edited(settingUp: SetupContext, teamId: string, edit: SetupEdit):
       const { milestoneQueries } = withTeamQueries(settingUp, 'current')
       if (!settingUp.connections.connection(teamId) || !hasQuery(milestoneQueries.milestoneQuery(teamId))) return false
       applySources(settingUp, teamId)
-      settingUp.queries.applySetupDraft(teamId)
+      useThese(settingUp, teamId)
       setup.saveSetupState(teamId, { open: false, closed: 'done' })
       return true
     }

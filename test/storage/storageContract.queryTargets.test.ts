@@ -121,7 +121,7 @@ describe("SQLite storage's query targets", () => {
     expect(reopen().setupDraft('team')).toBeUndefined()
   })
 
-  test('applying the draft saves its queries and reads over the saved ones, its picks’ failures over theirs, and discards it', () => {
+  test('applying the draft saves its queries and the reads kept over the saved ones, why reads failed as kept, and discards it', () => {
     const { storage, reopen } = saved({ open: true, reopened: 'done' })
     storage.saveReadFailures('team', {
       whole: { failure: 'unavailable', at: '2026-11-09T09:00:00Z' },
@@ -137,7 +137,8 @@ describe("SQLite storage's query targets", () => {
       pickFailures: { 'label:"bug"': { failure: 'invalidQuery', message: 'No such label.', at: '2026-11-12T09:00:00Z' } },
     })
 
-    reopen().applySetupDraft('team')
+    const readFailures = { picks: { 'label:"bug"': { failure: 'invalidQuery' as const, message: 'No such label.', at: '2026-11-12T09:00:00Z' } } }
+    reopen().applySetupDraft('team', { reads: [launch.query, epic.query], readFailures })
 
     const again = reopen()
     expect(again.milestoneQuery('team')).toEqual(EPIC_QUERY)
@@ -145,19 +146,12 @@ describe("SQLite storage's query targets", () => {
     expect(again.savedRead(epic)).toEqual(THIRD)
     expect(again.savedRead(launch)).toEqual(SECOND)
     expect(again.previousRead(launch)).toEqual(FIRST)
-    // the pick read well in the draft fails no longer
-    expect(again.readFailures('team')).toEqual({
-      whole: { failure: 'unavailable', at: '2026-11-09T09:00:00Z' },
-      picks: {
-        'label:"ui"': { failure: 'notFound', at: '2026-11-09T09:00:00Z' },
-        'label:"bug"': { failure: 'invalidQuery', message: 'No such label.', at: '2026-11-12T09:00:00Z' },
-      },
-    })
+    expect(again.readFailures('team')).toEqual(readFailures)
     expect(again.setupDraft('team')).toBeUndefined()
     expect(again.teamQueries('current').milestoneQueries.milestoneQuery('team')).toEqual(EPIC_QUERY)
   })
 
-  test('applying the draft saves only the reads of the queries in use and their picks’, not a candidate’s opened', () => {
+  test('applying the draft saves only the reads kept, not the others it holds', () => {
     const { storage, reopen } = saved({ open: true, reopened: 'done' })
     const both: MilestoneQuery = { picks: [...LAUNCH_QUERY.picks, ...EPIC_QUERY.picks], query: `${launch.query} OR ${epic.query}` }
     const candidate = { teamId: 'team', query: 'label:"candidate"' }
@@ -172,7 +166,7 @@ describe("SQLite storage's query targets", () => {
       pickFailures: {},
     })
 
-    reopen().applySetupDraft('team')
+    reopen().applySetupDraft('team', { reads: [both.query, epic.query], readFailures: {} })
 
     const again = reopen()
     expect(again.savedRead({ teamId: 'team', query: both.query })).toEqual(THIRD)
@@ -184,7 +178,7 @@ describe("SQLite storage's query targets", () => {
   test('applying with no draft changes nothing', () => {
     const { storage, reopen } = saved({ open: true })
 
-    storage.applySetupDraft('team')
+    storage.applySetupDraft('team', { reads: [launch.query], readFailures: { whole: { failure: 'unavailable', at: '2026-11-09T09:00:00Z' } } })
 
     expect(reopen().milestoneQuery('team')).toEqual(LAUNCH_QUERY)
     expect(reopen().savedRead(launch)).toEqual(FIRST)

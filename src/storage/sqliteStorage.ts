@@ -44,7 +44,7 @@ export function openSqliteStorage(file: string): SqliteStorage {
     saveDraftSources: (teamId, sources) => saveDraftSources(kept, teamId, sources),
     saveDraftPickFailures: (teamId, pickFailures) => saveDraftPickFailures(kept, teamId, pickFailures),
     teamQueries: (target) => draftedQueries(withDraft, target),
-    applySetupDraft: (teamId) => applySetupDraft(withDraft, teamId),
+    applySetupDraft: (teamId, kept) => applySetupDraft(withDraft, teamId, kept),
     costStore: openedOnce(() => sqliteCostStore(db)),
   }
 }
