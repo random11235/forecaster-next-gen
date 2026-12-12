@@ -94,7 +94,7 @@ export function readingOf(
     bound,
     from: sides.from,
     fellBack: fellBackSaid(sides, saved.picks, period),
-    milestone: sides.milestone,
+    milestone: sides.milestone && reached(sides.milestone, sides.unread),
     comparableWork: sides.comparableWork,
     said: windowSaid(bound, { tracker, period, window, sides, counts }, lastFinished),
     skippedLine: skippedLine(skipped, { window, bound, sides }, period, tracker),
@@ -159,4 +159,9 @@ function countsAsThen(saved: SavedPaceReads, query: string, read: SavedRead, fro
     { ...of, today: calendarDayIn(of.timeZone)(read.readAt) },
   )
   return then && then.sides.from === from ? trackerWindow(then.counts, then.sides, of.paceWindow.skippedPeriods).window.counts : undefined
+}
+
+/** The milestone's own counts in the periods its read reaches whole: those after the first `unread`. */
+function reached({ counts, starts }: DatedCounts, unread: number): DatedCounts {
+  return { counts: counts.slice(unread), starts: starts.slice(unread) }
 }

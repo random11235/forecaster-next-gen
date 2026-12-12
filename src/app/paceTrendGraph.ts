@@ -16,7 +16,7 @@ const BEFORE_START_HEIGHT = 6
 export function renderPaceTrend(trend: PaceTrend | undefined, period: PeriodName, indent: string): string {
   if (!trend) return ''
   const { counts, start, end, paired } = trend
-  const shown = paired ? [...paired.comparableWork, ...paired.milestone.slice(paired.beforeStart)] : counts
+  const shown = paired ? [...paired.comparableWork, ...paired.milestone.slice(Math.max(paired.beforeStart, paired.unread))] : counts
   // the line can run below 0 or above the tallest count, so the scale covers both
   const low = Math.min(0, start, end)
   const high = Math.max(1, start, end, ...shown)
@@ -44,11 +44,11 @@ const HATCH =
   '<defs><pattern id="pace-trend-before" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="4"/></pattern></defs>'
 
 /**
- * Each period's two bars: comparable work's, then the milestone's own, or a hatched stub before it started. The series
- * pace isn't drawn from is drawn faint.
+ * Each period's two bars: comparable work's, then the milestone's own, or a hatched stub before it started, or none
+ * where its read doesn't reach. The series pace isn't drawn from is drawn faint.
  */
 function pairedBars(
-  { from, comparableWork, milestone, beforeStart }: PairedPace,
+  { from, comparableWork, milestone, beforeStart, unread }: PairedPace,
   slot: number,
   gap: number,
   bar: (count: number, x: number, width: number, kind: string) => string,
@@ -60,9 +60,11 @@ function pairedBars(
     .map((count, at) => {
       const x = at * slot + gap / 2
       const own =
-        at < beforeStart
-          ? `<rect class="before" x="${round(x + width)}" y="${round(floor - BEFORE_START_HEIGHT)}" width="${round(width)}" height="${BEFORE_START_HEIGHT}"/>`
-          : bar(milestone[at]!, x + width, width, `own${inUse('milestone')}`)
+        at < unread
+          ? ''
+          : at < beforeStart
+            ? `<rect class="before" x="${round(x + width)}" y="${round(floor - BEFORE_START_HEIGHT)}" width="${round(width)}" height="${BEFORE_START_HEIGHT}"/>`
+            : bar(milestone[at]!, x + width, width, `own${inUse('milestone')}`)
       return bar(count, x, width, `comparable${inUse('comparableWork')}`) + own
     })
     .join('')
@@ -74,9 +76,9 @@ function legend({ from, beforeStart }: PairedPace): string {
   return `<p class="legend"><i class="comparable"></i> comparable work${marked('comparableWork')} <i class="own"></i> the milestone’s own${marked('milestone')}${beforeStart > 0 ? ' <i class="before"></i> before it started' : ''}</p>`
 }
 
-/** The two series as the screen reader hears them, each period before the milestone started said so. */
-function pairedSaid({ from, comparableWork, milestone, beforeStart }: PairedPace, period: PeriodName): string {
-  const own = milestone.map((count, at) => (at < beforeStart ? 'not started' : String(count)))
+/** The two series as the screen reader hears them, each period before the milestone started, or its read reaches, said so. */
+function pairedSaid({ from, comparableWork, milestone, beforeStart, unread }: PairedPace, period: PeriodName): string {
+  const own = milestone.map((count, at) => (at < unread ? 'not read' : at < beforeStart ? 'not started' : String(count)))
   const pace = (series: PairedPace['from']): string => (series === from ? ', the pace' : '')
   return `comparable work's finished tickets each ${period}${pace('comparableWork')}, ${comparableWork.join(', ')}; the milestone's own${pace('milestone')}, ${own.join(', ')}`
 }

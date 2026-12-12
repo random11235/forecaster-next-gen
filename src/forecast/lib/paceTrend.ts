@@ -27,6 +27,8 @@ export interface PairedPace {
   milestone: number[]
   /** How many of the periods, the first ones, come before the milestone's start date, when its own pace didn't count. */
   beforeStart: number
+  /** How many of the periods, the first ones, the milestone query's read doesn't reach: its count there is no count. */
+  unread: number
 }
 
 /**
@@ -46,7 +48,10 @@ function paired(window: DatedCounts, startDate: string | undefined, reading: Pac
   const at = ({ counts, starts }: DatedCounts): number[] => window.starts.map((start) => counts[starts.indexOf(start)] ?? 0)
   // ISO calendar dates order as strings do
   const beforeStart = window.starts.filter((start) => start < startDate).length
-  return { from: reading.from, comparableWork: at(reading.comparableWork), milestone: at(reading.milestone), beforeStart }
+  // the milestone's read reaches the periods from its first; those before it, it doesn't
+  const reached = reading.milestone.starts[0]
+  const unread = reached === undefined ? window.starts.length : window.starts.filter((start) => start < reached).length
+  return { from: reading.from, comparableWork: at(reading.comparableWork), milestone: at(reading.milestone), beforeStart, unread }
 }
 
 /** The least-squares line through the counts at periods 0, 1, … n−1: its values at the first and the last. */

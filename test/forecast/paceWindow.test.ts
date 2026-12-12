@@ -180,3 +180,34 @@ describe('comparable work’s pace stays in its own span', () => {
     if (step?.inUse?.from === 'comparableWork') expect(step.inUse.median).toBe(own?.median)
   })
 })
+
+// Comparable work that ended long ago (#516): its pace window lies before the milestone query's reach, so the milestone's
+// own isn't read in those periods, and is said to be unread there, never counted as finishing nothing.
+describe('the milestone’s own, where its read doesn’t reach', () => {
+  // the weeks of 16 Mar to 13 Apr, over 26 weeks before 12 Nov: past the milestone query's fixed reach, from 14 May
+  const OLD_WEEKS = ['2026-03-16', '2026-03-23', '2026-03-30', '2026-04-06', '2026-04-13']
+  const ENDED_COUNTS = [2, 1, 3, 1, 2]
+  const ENDED: Choice = { kind: 'epic', name: '#90 Old checkout', query: 'parent:90' }
+
+  test('pairs comparable work with no count of the milestone’s own in the periods it didn’t read', async () => {
+    const old = await forecastingForTest({
+      fixture: checkoutFixture([...open(3), ...finishedInWeeksOf(OLD_WEEKS, [2, 2, 2, 2, 2], 'm'), ...finishedInWeeks([0, 0, 0, 0, 0, 1, 1, 1], 'm-new')]),
+      setupOpen: true,
+    })
+    await old.submit({ form: 'connection', edit: CONNECTIONS.github })
+    old.fixture.milestoneChoices = [{ kind: 'epic', choices: [ENDED], pastLimit: false }]
+    old.fixture.reads[ENDED.query] = { tickets: finishedInWeeksOf(OLD_WEEKS, ENDED_COUNTS, 'e'), incomplete: false }
+    const edit = (edit: InputsEdit) => old.submit({ form: 'inputs', edit })
+    await edit({ kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-03-02', ticketsRemaining: '30' })
+    await edit({ kind: 'setCadence', cadenceDays: '7' })
+    await edit({ kind: 'setPaceMode', paceMode: 'tracker' })
+    await pick(old, READ_AT)
+    await pick(old, READ_AT, ENDED, 'comparableWork')
+
+    const { step } = await old.inputsScreen({ step: 'comparableWork' })
+    const periods = step?.kind === 'comparableWorkStep' ? step.pace?.periods : undefined
+    expect(periods).toEqual(OLD_WEEKS.map((start, at) => ({ start, comparableWork: ENDED_COUNTS[at], beforeStart: false, milestoneUnread: true })))
+    await old.submit({ form: 'setup', edit: { kind: 'useThese' } })
+    expect((await old.inputsScreen()).inputs.milestone.paceTrend?.paired).toMatchObject({ comparableWork: ENDED_COUNTS, unread: 5 })
+  })
+})
