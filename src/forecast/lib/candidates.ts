@@ -74,7 +74,7 @@ export interface CandidateOpening {
  * Seam B: opens the team's candidates for comparable work, reading none yet. Each is read once in the opening through
  * the same store every query is read into (`readQuery`), over the same fixed reach, from its last finished ticket once
  * it has ended, so a candidate shows what it would as comparable work; the milestone query, read as one, still reaches
- * back to the start date with a costing (`startDateFor`). Its periods are laid on the milestone's cadence from its start
+ * back to the start date with a costing, as `readQuery` reads it. Its periods are laid on the milestone's cadence from its start
  * date (from today before it has one).
  */
 export function openCandidates(
@@ -100,7 +100,6 @@ export function openCandidates(
     const team = await (connected ??= teamConnection(connecting, teamId))
     if (!team) return { ...marked, failure: NOT_CONNECTED }
     if (team.connector === 'keychainFailed') return { ...marked, failure: KEYCHAIN_FAILED }
-    // the milestone query, read as a candidate, still reaches its start date, as its saved read does
     const result = await readQuery(team.connector, current, { teamId, query: choice.query, readAt: at.readAt })
     if (!result.ok) return { ...marked, failure: failureOf(team.connection, result) }
     if (result.read.incomplete) return { ...marked, failure: `${trackerOf(team.connection).name} gave only part of what it matches, so it isn’t counted.` }

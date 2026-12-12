@@ -30,9 +30,9 @@ export function attributed(read: SavedRead, pick: string): boolean {
  * At Check, reads, as at `readAt`, each pick of the milestone query and of comparable work's that has no read since
  * its query's, so the summary can give each pick its counts, where its query's read doesn't say which tickets the pick
  * matched (`attributed`: a Jira read, one saved before reads said, an incomplete one, or one naming the pick on none of
- * its tickets), and clears why the read of a pick it does say failed. A
- * query of several picks then needs one read per pick; a lone pick's read is its query's, and comparable work's picks
- * are read when picked, so neither is read again. A query written by hand has no picks to read; a read that fails
+ * its tickets), and clears why the read of a pick it does say failed. A query of several picks then needs one read
+ * per pick; a lone pick's read is its query's, and comparable work's picks are read when picked, so neither is read
+ * again. A query written by hand has no picks to read; a read that fails
  * leaves that pick without its counts, and why is kept, for the summary. Setup is open at Check, so the queries are
  * the draft's, and the reads, and why one failed, are held in it until "Use these".
  */
@@ -160,8 +160,8 @@ export async function submitReadAgain(reading: StepReading, teamId: string, read
  * After the milestone is saved, with a costing: where its start date moved before what the milestone query's read
  * reaches, that query read again from it, so spent so far counts from the new start date; the saved read, and while
  * setup is open the draft's too, as "Use these" saves it over the saved one. The saved read failing is said on the
- * summary, as a read by hand's, with Read again to try again; the draft's, the summary not shown, keeps its read.
- * Otherwise nothing is read.
+ * summary, as a read by hand's, with Read again to try again, and alone says the read failed; the draft's, the summary
+ * not shown, keeps its read. Otherwise nothing is read.
  */
 export async function readToStartDate(reading: StepReading, teamId: string, readAt: string): Promise<ReadAgainSubmitted> {
   const startDate = startDateReached(reading, teamId)
@@ -188,8 +188,8 @@ export async function readToStartDate(reading: StepReading, teamId: string, read
   let kind: ReadAgainSubmitted['kind'] = 'read'
   for (const { target, query } of toRead) {
     const read = await readQuery(connector, withTeamQueries(reading, target), { teamId, query, readAt })
-    if (!read.ok) kind = 'failed'
     if (target !== 'saved') continue
+    if (!read.ok) kind = 'failed'
     const failed = read.ok ? undefined : failedAt(read, readAt)
     const rejected = !read.ok && rejectionOf(connection, read) !== undefined
     keepFailed(reading.setup, teamId, { ...(!rejected && { whole: failed }), queries: { [query]: rejected ? failed : undefined } })
