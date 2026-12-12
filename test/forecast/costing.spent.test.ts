@@ -111,6 +111,17 @@ describe('with a costing, the milestone query’s read', () => {
     expect(await spent(team)).toMatchObject({ finished: 3, measured: 1 })
   })
 
+  test('is read once from an earlier start date saved after Change, the draft holding no read of its own', async () => {
+    const team = await connectedTeam()
+    await pick(team, READ_AT)
+    await team.submit({ form: 'setup', edit: { kind: 'change' } })
+    team.calls.since = []
+
+    await edit(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-04-13', ticketsRemaining: '30' })
+
+    expect(team.calls.since).toEqual(['2026-04-12T00:00:00.000Z'])
+  })
+
   test('read as a candidate for comparable work, still reaches back to the start date', async () => {
     const team = await connectedTeam()
     await pick(team, READ_AT)

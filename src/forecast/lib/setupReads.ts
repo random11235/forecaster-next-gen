@@ -187,6 +187,8 @@ export async function readToStartDate(reading: StepReading, teamId: string, read
   }
   let kind: ReadAgainSubmitted['kind'] = 'read'
   for (const { target, query } of toRead) {
+    // a draft holding no read of its own has the saved one, just read to the start date
+    if (short(target) === undefined) continue
     const read = await readQuery(connector, withTeamQueries(reading, target), { teamId, query, readAt })
     if (target !== 'saved') continue
     if (!read.ok) kind = 'failed'
