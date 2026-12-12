@@ -157,8 +157,8 @@ describe('a query step, its query open for editing', () => {
 describe('the Comparable work step', () => {
   const pace: ComparableWorkPace = {
     periods: [
-      { start: '2026-10-26', milestone: 0, comparableWork: 4, beforeStart: true },
-      { start: '2026-11-02', milestone: 3, comparableWork: 6, beforeStart: false },
+      { start: '2026-10-26', own: { kind: 'beforeStart', count: 0 }, comparableWork: 4 },
+      { start: '2026-11-02', own: { kind: 'counted', count: 3 }, comparableWork: 6 },
     ],
     picks: [{ query: payments.query, strip: [4, 6], finished: 10, onlyHere: 2 }],
     comparison: { versus: { kind: 'faster', by: 2 }, ownPeriods: 3 },
@@ -204,7 +204,7 @@ describe('the Comparable work step', () => {
   test('a period the milestone’s read doesn’t reach: comparable work’s bar alone, its own said not read', () => {
     const unread: ComparableWorkPace = {
       ...pace,
-      periods: [{ start: '2026-10-26', comparableWork: 4, beforeStart: false, milestoneUnread: true }, pace.periods[1]!],
+      periods: [{ start: '2026-10-26', own: { kind: 'notRead' }, comparableWork: 4 }, pace.periods[1]!],
     }
     const page = comparable({ picks: [payments], query: payments.query, pace: unread })
 
@@ -219,7 +219,7 @@ describe('the Comparable work step', () => {
   test('a skipped period: a gap in the bars, said skipped, and the legend saying so', () => {
     const skipped: ComparableWorkPace = {
       ...pace,
-      periods: [pace.periods[0]!, { start: '2026-11-02', milestone: 3, comparableWork: 6, beforeStart: false, skipped: true }],
+      periods: [pace.periods[0]!, { start: '2026-11-02', own: { kind: 'counted', count: 3 }, comparableWork: 6, skipped: true }],
     }
     const page = comparable({ picks: [payments], query: payments.query, pace: skipped })
 
@@ -234,7 +234,7 @@ describe('the Comparable work step', () => {
 
   test('its pace with no comparable work yet: asks for some; its flag beside the read when it is unused', () => {
     const own: ComparableWorkPace = {
-      periods: [{ start: '2026-11-02', milestone: 3, beforeStart: false }],
+      periods: [{ start: '2026-11-02', own: { kind: 'counted', count: 3 } }],
       picks: [],
       flag: 'Comparable work finished nothing, so it isn’t used.',
       said: { inUse: '3 a week' },

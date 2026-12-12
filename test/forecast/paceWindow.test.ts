@@ -206,8 +206,10 @@ describe('the milestone’s own, where its read doesn’t reach', () => {
 
     const { step } = await old.inputsScreen({ step: 'comparableWork' })
     const periods = step?.kind === 'comparableWorkStep' ? step.pace?.periods : undefined
-    expect(periods).toEqual(OLD_WEEKS.map((start, at) => ({ start, comparableWork: ENDED_COUNTS[at], beforeStart: false, milestoneUnread: true })))
+    expect(periods).toEqual(OLD_WEEKS.map((start, at) => ({ start, own: { kind: 'notRead' }, comparableWork: ENDED_COUNTS[at] })))
     await old.submit({ form: 'setup', edit: { kind: 'useThese' } })
-    expect((await old.inputsScreen()).inputs.milestone.paceTrend?.paired).toMatchObject({ comparableWork: ENDED_COUNTS, unread: 5 })
+    const trend = (await old.inputsScreen()).inputs.milestone.paceTrend?.paired?.periods
+    expect(trend?.map(({ comparableWork }) => comparableWork)).toEqual(ENDED_COUNTS)
+    expect(trend?.filter(({ own }) => own?.kind === 'notRead')).toHaveLength(5)
   })
 })

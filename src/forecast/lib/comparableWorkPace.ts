@@ -15,6 +15,7 @@ import {
   type TrackerWindow,
 } from './pace.js'
 import { completeRead } from './queryRead.js'
+import { pairedPeriods, type PairedPeriod } from './pairedPeriods.js'
 import { COMPARABLE_WORK } from './stepQuery.js'
 import { cadenceOverLimit } from './paceInUse.js'
 import { medianOf, paceVersusMilestoneOwn, type PaceVersus } from './paceVersusOwn.js'
@@ -25,22 +26,6 @@ export interface PaceInUse {
   median: number
   low: number
   high: number
-}
-
-/** One period, as the step pairs it: the milestone's own finished tickets beside comparable work's, if it has a query. */
-export interface PairedPeriod {
-  /** The period's first day. */
-  start: string
-  /** None while the milestone query's read is incomplete, or in a period it doesn't reach (`milestoneUnread`). */
-  milestone?: number
-  /** The milestone query's read doesn't reach the period, laid from comparable work's reaching further back. */
-  milestoneUnread?: true
-  /** None with no comparable-work query, or no complete read of it. */
-  comparableWork?: number
-  /** The period comes before the milestone's start date, so its own count isn't its pace. */
-  beforeStart: boolean
-  /** The EM skipped it: the pace window reaches back past it, and it shows as a gap. */
-  skipped?: true
 }
 
 /** One of comparable work's picks, by its own read: what its chip shows. */
@@ -127,19 +112,11 @@ export function comparableWorkPace(
     inUse && reads.from === 'comparableWork' && reads.milestone
       ? { versus: paceVersusMilestoneOwn(inUse.median, own), ownPeriods: own.length, ...(own.length > 0 && { ownMedian: medianOf(own) }) }
       : undefined
-  const { milestone, comparableWork, beforeStart, unread } = reads
-  // the read pace comes from lays out the periods; both reads are laid the same
-  const laid = reads.from === 'milestone' ? reads.milestone : reads.comparableWork
-  const periods = laid.starts.map((start, at) => ({
-    start,
-    ...(milestone && (at < unread ? { milestoneUnread: true as const } : { milestone: milestone.counts[at]! })),
-    ...(comparableWork && { comparableWork: comparableWork.counts[at]! }),
-    beforeStart: at < beforeStart,
-  }))
+  const periods = pairedPeriods(reads)
   return {
     ...(inUse && { inUse }),
     ...(comparison && { comparison }),
-    ...(comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(periods.length, period) }),
+    ...(reads.comparableWork && reads.from === 'milestone' && { flag: notUsedFlag(periods.length, period) }),
     ...(overLimit && { overLimit }),
     periods: inWindow(periods, window),
     picks: picksPace(saved, calendar),

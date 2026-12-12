@@ -37,6 +37,7 @@ src/
       periodCounts.ts     # behind pace.ts: the saved reads pace is measured from, their finished tickets counted per period side by side in the EM's time zone
       paceWindow.ts       # behind pace.ts: each basis's pace window (in use, milestone's own, candidate or pick), the skipped periods it reaches back past
       windowSaid.ts       # behind pace.ts: what a pace window says, its bound's line and problem
+      pairedPeriods.ts    # behind pace.ts: the reads side by side as periods, the milestone's own labelled once (counted, before start, not read)
       paceReading.ts      # behind pace.ts: the tracker's reading of pace, and the pace the latest read replaced
       paceInUse.ts        # behind pace.ts: the pace in use, from the source the EM chose, and its notes
       growth.ts           # behind inputs.ts: the ambiguity ranges view and edit; the milestone's growth range

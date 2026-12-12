@@ -208,7 +208,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     ambiguity: { level: forecastInputs.ambiguity, ...growth },
     warnings: assessment.warnings.map(({ input, message }) => ({ input, message })),
     finishGraph: finishGraph(result, simulationCase),
-    paceTrend: paceTrend(inUse, settings, assessment.inputs.startDate),
+    paceTrend: paceTrend(inUse, settings),
     pacePattern:
       inUse.source !== 'range'
         ? pacePattern(inUse, forecastInputs.paceWindow.action, periodDays, {

@@ -149,7 +149,7 @@ export function milestoneInputsView(storage: Storage, teamId: string, settings: 
     },
     typedCountsNeeded: settings.typedCounts,
     notes: assessment ? notesBeside(assessment) : [],
-    paceTrend: paceTrend(pace.inUse, settings, inputs.startDate),
+    paceTrend: paceTrend(pace.inUse, settings),
   }
 }
 
