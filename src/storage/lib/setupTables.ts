@@ -1,10 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { PACE_MODES, TICKETS_SOURCES, type PaceMode, type TicketsSource } from '../../model/milestoneInputs.js'
-import type { FailedRead, FailedReads, ReadFailures } from '../../model/readFailures.js'
+import type { FailedRead, FailedReads } from '../../model/readFailures.js'
 import type { SetupDraft } from '../../model/setupDraft.js'
-import type { SetupClosed, SetupState, SetupStorage } from '../storage.js'
-import { picksKept, queryIn } from './milestoneQueryTables.js'
+import type { SetupState, SetupStorage } from '../storage.js'
+import { picksJson, queryIn } from './milestoneQueryTables.js'
 import { readRow, ticketColumns } from './savedReadTables.js'
+import { failedReadOf, failureKept, readFailuresOf, setupStateOf, sourcesOf } from './setupJson.js'
 import type { Row, Transaction } from './sqliteDatabase.js'
 
 /*
@@ -55,16 +55,14 @@ export function setupTables(db: DatabaseSync, transaction: Transaction): Omit<Se
         read: readRow(read, selectDraftReadTickets.all(teamId, String(read.query))),
       }))
       const pickFailures = failedReadsIn(selectDraftFailures.all(teamId))
-      const ticketsRemaining = ticketsSourceOf(row.tickets_source)
-      const pace = paceModeOf(row.pace_mode)
-      const sources = { ...(ticketsRemaining && { ticketsRemaining }), ...(pace && { pace }) }
+      const sources = sourcesOf(row.tickets_source, row.pace_mode)
       const milestoneQuery = queryIn(row.milestone_query, row.milestone_picks, 'setup_drafts.milestone_picks')
       const comparableWorkQuery = queryIn(row.comparable_work_query, row.comparable_work_picks, 'setup_drafts.comparable_work_picks')
       return {
         ...(milestoneQuery && { milestoneQuery }),
         ...(comparableWorkQuery && { comparableWorkQuery }),
         reads,
-        ...(Object.keys(sources).length > 0 && { sources }),
+        ...(sources && { sources }),
         ...(pickFailures && { pickFailures }),
       } satisfies SetupDraft
     },
@@ -77,9 +75,9 @@ export function setupTables(db: DatabaseSync, transaction: Transaction): Omit<Se
         insertSetupDraft.run(
           teamId,
           milestone?.query ?? null,
-          milestone ? picksKept(milestone.picks) : null,
+          milestone ? picksJson(milestone.picks) : null,
           comparable?.query ?? null,
-          comparable ? picksKept(comparable.picks) : null,
+          comparable ? picksJson(comparable.picks) : null,
           sources?.ticketsRemaining ?? null,
           sources?.pace ?? null,
         )
@@ -98,11 +96,7 @@ export function setupTables(db: DatabaseSync, transaction: Transaction): Omit<Se
     readFailures(teamId) {
       const rows = selectReadFailures.all(teamId)
       const of = (kind: string): Row[] => rows.filter((row) => row.of === kind)
-      const whole = failedReadsIn(of('whole'))?.['']
-      const queries = failedReadsIn(of('query'))
-      const picks = failedReadsIn(of('pick'))
-      const failures = { ...(whole && { whole }), ...(queries && { queries }), ...(picks && { picks }) } satisfies ReadFailures
-      return Object.keys(failures).length === 0 ? undefined : failures
+      return readFailuresOf(failedReadsIn(of('whole'))?.[''], failedReadsIn(of('query')), failedReadsIn(of('pick')))
     },
 
     saveReadFailures(teamId, { whole, queries = {}, picks = {} }) {
@@ -116,44 +110,16 @@ export function setupTables(db: DatabaseSync, transaction: Transaction): Omit<Se
   }
 }
 
-/** How setup can be closed. */
-const SETUP_CLOSED: readonly SetupClosed[] = ['done', 'skipped']
-
-/** What an opening of setup can have done to the connection. */
-const CONNECTION_CHANGES = ['made', 'changed'] as const
-
-/**
- * Where setup stands, from its row: open in a first setup with no row. Closed in a way this version doesn't know (from
- * a later one, say), it is open, so the steps show; an opening's change to the connection it doesn't know is none.
- */
+/** Where setup stands, from its row: open in a first setup with no row (`setupStateOf`). */
 function setupStateIn(row: Row | undefined): SetupState {
-  const closed = SETUP_CLOSED.find((known) => known === row?.closed)
-  if (row !== undefined && Number(row.open) === 0) return closed ? { open: false, closed } : { open: true }
-  const connection = CONNECTION_CHANGES.find((known) => known === row?.connection)
-  return { open: true, ...(closed && { reopened: closed }), ...(connection && { connection }) }
-}
-
-/** A drafted source of tickets remaining, from its column: none for none, or one this version doesn't know. */
-const ticketsSourceOf = (value: unknown): TicketsSource | undefined => TICKETS_SOURCES.find((known) => known === value)
-
-/** A drafted pace mode, from its column: none for none, or one this version doesn't know. */
-const paceModeOf = (value: unknown): PaceMode | undefined => PACE_MODES.find((known) => known === value)
-
-/** Every failure a read can have. */
-const FAILURES: readonly FailedRead['failure'][] = ['invalidQuery', 'outOfScope', 'notFound', 'unauthorised', 'unavailable', 'keychainFailed']
-
-/** A failed read's failure, message (an `invalidQuery`'s only) and when it was asked for, as its row keeps them. */
-function failureKept(failed: FailedRead): [string, string | null, string] {
-  return [failed.failure, failed.failure === 'invalidQuery' ? failed.message : null, failed.at]
+  return row === undefined ? { open: true } : setupStateOf(Number(row.open) !== 0, row.closed, row.connection)
 }
 
 /** Each failed read in `rows`, by its query; none for no rows. A failure this version doesn't know (from a later one) is left out. */
 function failedReadsIn(rows: readonly Row[]): FailedReads | undefined {
   const failed = rows.flatMap((row): [string, FailedRead][] => {
-    const failure = FAILURES.find((known) => known === row.failure)
-    const at = String(row.at)
-    if (!failure) return []
-    return [[String(row.query), failure === 'invalidQuery' ? { failure, message: String(row.message ?? ''), at } : { failure, at }]]
+    const read = failedReadOf(row.failure, row.message, String(row.at))
+    return read ? [[String(row.query), read]] : []
   })
   return failed.length === 0 ? undefined : Object.fromEntries(failed)
 }

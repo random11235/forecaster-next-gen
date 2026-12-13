@@ -2,19 +2,19 @@ import { describe, expect, test } from 'vitest'
 import type { Connection } from '../../src/model/connection.js'
 import type { MilestoneQuery } from '../../src/model/milestoneQuery.js'
 import type { SavedRead } from '../../src/model/savedRead.js'
-import { LAUNCH, PICKED, TEAM, temporarySqliteFiles } from './storageContractFixtures.js'
+import { LAUNCH, PICKED, TEAM, bothStorages } from './storageContractFixtures.js'
 
-// The Storage contract's cases for what only the SQLite file keeps, beside storageContract.test.ts: the team's
-// connection, each query's saved reads, and the milestone query and comparable work's.
+// The Storage contract's cases for what storage keeps for setup, beside storageContract.test.ts, run against both
+// storages: the team's connection, each query's saved reads, and the milestone query and comparable work's.
 
 const GITHUB: Connection = { tracker: 'github', owner: 'acme', repo: 'checkout' }
 const JIRA: Connection = { tracker: 'jira', site: 'acme.atlassian.net', projectKey: 'PAY', email: 'em@acme.example' }
 
-const sqliteFile = temporarySqliteFiles()
+const storages = bothStorages()
 
-describe("SQLite storage's connection", () => {
+describe.each(storages)("%s storage's connection", (_, opened) => {
   test("keeps the team's connection, replacing it when saved again, until it is removed", () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
 
     expect(storage.connection('team')).toBeUndefined()
@@ -32,7 +32,7 @@ describe("SQLite storage's connection", () => {
   })
 
   test('keeps a GitHub connection as saved', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
 
     storage.saveConnection('team', GITHUB)
@@ -41,7 +41,7 @@ describe("SQLite storage's connection", () => {
   })
 
   test('removing a connection the team does not have changes nothing', () => {
-    const { storage } = sqliteFile()
+    const { storage } = opened()
     storage.saveTeam(TEAM)
 
     storage.removeConnection('team')
@@ -50,8 +50,7 @@ describe("SQLite storage's connection", () => {
   })
 })
 
-// Only the local server build keeps saved reads: the browser build has no connectors (#183).
-describe("SQLite storage's saved reads", () => {
+describe.each(storages)("%s storage's saved reads", (_, opened) => {
   const OPEN_TICKETS = 'repo:acme/checkout is:issue milestone:"Launch"'
   const READ: SavedRead = {
     tickets: [{ id: 'I_1', finishedAt: '2026-11-06T22:30:00Z' }, { id: 'I_2' }, { id: 'I_3', finishedAt: '2026-10-30T09:00:00Z' }],
@@ -61,7 +60,7 @@ describe("SQLite storage's saved reads", () => {
   }
 
   test("keeps a query's last read, with its tickets in order, whether it was incomplete, when it was read, and how far back", () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
 
     expect(storage.savedRead({ teamId: 'team', query: OPEN_TICKETS })).toBeUndefined()
@@ -71,7 +70,7 @@ describe("SQLite storage's saved reads", () => {
   })
 
   test("replaces a query's saved read whole, leaving the team's other queries and other teams' reads as they were", () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     storage.saveTeam({ ...TEAM, id: 'another' })
     const otherQuery = 'repo:acme/checkout is:issue milestone:"Beta"'
@@ -94,7 +93,7 @@ describe("SQLite storage's saved reads", () => {
   })
 
   test('keeps an outdated read outdated, and as the previous read once the next replaces it', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const outdated: SavedRead = { ...READ, outdated: true }
     storage.saveRead({ teamId: 'team', query: OPEN_TICKETS }, outdated)
@@ -108,7 +107,7 @@ describe("SQLite storage's saved reads", () => {
 
   // the faint previous value comes from the read the latest replaced (#214)
   test("keeps the read a query's latest replaced as its previous read, one back, apart from other queries'", () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const otherQuery = 'repo:acme/checkout is:issue milestone:"Beta"'
     const later: SavedRead = {
@@ -135,7 +134,7 @@ describe("SQLite storage's saved reads", () => {
   })
 
   test('keeps a read that matched nothing as an empty list', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const empty: SavedRead = { tickets: [], incomplete: false, readAt: '2026-11-11T08:15:00Z', finishedSince: '2026-09-16T08:15:00Z' }
 
@@ -145,7 +144,7 @@ describe("SQLite storage's saved reads", () => {
   })
 
   test('keeps nothing of a ticket but its id, finish time and choices, whatever else it is handed', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const handed = { id: 'I_1', finishedAt: '2026-11-06T22:30:00Z', choices: ['milestone:"Launch"'], title: 'Fix checkout', assignee: 'sam' }
 
@@ -157,7 +156,7 @@ describe("SQLite storage's saved reads", () => {
   })
 
   test('keeps the choices each ticket matches, none matched apart from none said, into the previous read too (#518)', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const said: SavedRead = { ...READ, tickets: [{ id: 'I_1', choices: ['label:"bug"', 'milestone:"Launch"'] }, { id: 'I_2', choices: [] }, { id: 'I_3' }] }
 
@@ -168,10 +167,9 @@ describe("SQLite storage's saved reads", () => {
   })
 })
 
-// Only the local server build keeps the milestone's picks and query: the browser build has no connectors (#190).
-describe("SQLite storage's milestone query", () => {
+describe.each(storages)("%s storage's milestone query", (_, opened) => {
   test("keeps the milestone's picks in order and its query, replacing both when saved again", () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     storage.saveMilestoneInputs(LAUNCH)
 
@@ -186,7 +184,7 @@ describe("SQLite storage's milestone query", () => {
   })
 
   test('keeps a hand-edited query as written, beside the picks it was edited from', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const edited: MilestoneQuery = { picks: PICKED.picks, query: 'label:checkout -label:bug' }
 
@@ -196,7 +194,7 @@ describe("SQLite storage's milestone query", () => {
   })
 
   test('keeps a milestone with no picks and an empty query', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
 
     storage.saveMilestoneQuery('team', { picks: [], query: '' })
@@ -205,7 +203,7 @@ describe("SQLite storage's milestone query", () => {
   })
 
   test('keeps nothing of a pick but its kind, name and query, whatever else it is handed', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const handed = { kind: 'label' as const, name: 'payments', query: 'label:"payments"', overHundred: true }
 
@@ -216,7 +214,7 @@ describe("SQLite storage's milestone query", () => {
 
   // Comparable work's picks and query (#201), kept beside the milestone's, in the same shape, apart from it.
   test("keeps comparable work's picks in order and its query apart from the milestone's, replacing both when saved again", () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const comparable: MilestoneQuery = {
       picks: [

@@ -7,7 +7,7 @@ import type { MilestoneQuery } from '../../src/model/milestoneQuery.js'
 import type { FailedRead } from '../../src/model/readFailures.js'
 import type { Team } from '../../src/model/team.js'
 import type { SqliteStorage } from '../../src/storage/sqliteStorage.js'
-import type { ConnectionChange, SetupClosed, Storage } from '../../src/storage/storage.js'
+import type { ConnectedStorage, ConnectionChange, SetupClosed } from '../../src/storage/storage.js'
 import type { StoredUnions } from './storedValues.js'
 
 // Every union whose values reach storage, each its values as a record, so the typecheck fails on a value missing or
@@ -56,7 +56,7 @@ export const STORED_UNIONS = {
   'Connection.tracker': {
     values: { github: true, jira: true } satisfies Values<Connection['tracker']>,
     columns: [{ table: 'connections', column: 'tracker' }],
-    web: false,
+    web: true,
   },
   'Choice.kind': {
     values: { epic: true, label: true, milestone: true, fixVersion: true } satisfies Values<MilestoneQuery['picks'][number]['kind']>,
@@ -66,13 +66,13 @@ export const STORED_UNIONS = {
       { table: 'setup_drafts', column: 'milestone_picks' },
       { table: 'setup_drafts', column: 'comparable_work_picks' },
     ],
-    web: false,
+    web: true,
   },
-  SetupClosed: { values: { done: true, skipped: true } satisfies Values<SetupClosed>, columns: [{ table: 'setups', column: 'closed' }], web: false },
+  SetupClosed: { values: { done: true, skipped: true } satisfies Values<SetupClosed>, columns: [{ table: 'setups', column: 'closed' }], web: true },
   ConnectionChange: {
     values: { made: true, changed: true } satisfies Values<ConnectionChange>,
     columns: [{ table: 'setups', column: 'connection' }],
-    web: false,
+    web: true,
   },
   'FailedRead.failure': {
     values: {
@@ -87,7 +87,7 @@ export const STORED_UNIONS = {
       { table: 'setup_draft_failures', column: 'failure' },
       { table: 'read_failures', column: 'failure' },
     ],
-    web: false,
+    web: true,
   },
   'SimulationCase.question.kind': {
     values: { when: true, howMany: true } satisfies Values<LoggedForecast['simulationCase']['question']['kind']>,
@@ -153,7 +153,7 @@ interface SqliteEncodings {
  */
 type StoredBySqlite = StoredBy<SqliteStorage> | StoredBy<CostStorage> | UnionsIn<SqliteEncodings>
 /** Each union the web build's storage stores: those its `save…` methods take, and its cost store's. */
-type StoredByWeb = StoredBy<Storage> | StoredBy<CostStorage>
+type StoredByWeb = StoredBy<ConnectedStorage> | StoredBy<CostStorage>
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 /** Whether one of the `Unions` tuples is `[U]`. */

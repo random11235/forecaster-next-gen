@@ -1,16 +1,16 @@
 import { describe, expect, test } from 'vitest'
 import type { SavedRead } from '../../src/model/savedRead.js'
-import { TEAM, temporarySqliteFiles } from './storageContractFixtures.js'
+import { TEAM, bothStorages } from './storageContractFixtures.js'
 
-// The Storage contract's cases for the team's setup, which only the SQLite file keeps, beside storageContract.test.ts.
+// The Storage contract's cases for the team's setup, beside storageContract.test.ts, run against both storages.
 
-const sqliteFile = temporarySqliteFiles()
+const storages = bothStorages()
 
-describe("SQLite storage's setup", () => {
+describe.each(storages)("%s storage's setup", (_, opened) => {
   // Where the team's setup steps stand (#217): open in a first setup until closed, done with "Use these" or connecting
   // skipped, and open again from how they were closed, with what that opening did to the connection.
   test('keeps where setup stands, open in a first setup until saved otherwise, replacing it each time', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     storage.saveTeam({ ...TEAM, id: 'another' })
 
@@ -32,7 +32,7 @@ describe("SQLite storage's setup", () => {
   // What the EM chooses inside setup (#218): the Milestone and Comparable work steps' picks and queries, their reads,
   // the sources chosen at Check (#220) and why a pick's read failed there (#222), held apart until "Use these".
   test('keeps the setup draft whole, every part of it, replacing it, until it is discarded', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const read: SavedRead = {
       tickets: [{ id: 'I_1' }, { id: 'I_2', finishedAt: '2026-10-20T10:00:00Z', choices: ['milestone:"Launch"'] }],
@@ -73,7 +73,7 @@ describe("SQLite storage's setup", () => {
 
   // Why the last reads failed (#222), so the summary still says why after a reload; none once read again.
   test('keeps why the reads failed whole, a query’s apart from a pick’s of the same query, replacing it, until none is left', () => {
-    const { storage, reopen } = sqliteFile()
+    const { storage, reopen } = opened()
     storage.saveTeam(TEAM)
     const failures = {
       whole: { failure: 'unauthorised' as const, at: '2026-11-12T09:00:00Z' },

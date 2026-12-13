@@ -1,8 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { choiceKindOf, type Choice } from '../../model/choice.js'
+import type { Choice } from '../../model/choice.js'
 import type { MilestoneQuery } from '../../model/milestoneQuery.js'
 import type { MilestoneQueryStorage } from '../storage.js'
-import { isListOf, isObject, isString, parseStored } from './storedJson.js'
+import { isStoredPick, knownPicks, picksKept } from './setupJson.js'
+import { isListOf, parseStored } from './storedJson.js'
 
 /*
  * The milestone query and comparable work's in the SQLite file, behind sqliteStorage.ts: each its picks, in order, and
@@ -22,7 +23,7 @@ export function milestoneQueryTables(db: DatabaseSync): MilestoneQueryStorage {
 
   return {
     saveMilestoneQuery(teamId, milestoneQuery) {
-      upsertMilestoneQuery.run(teamId, milestoneQuery.query, picksKept(milestoneQuery.picks))
+      upsertMilestoneQuery.run(teamId, milestoneQuery.query, picksJson(milestoneQuery.picks))
     },
 
     milestoneQuery(teamId) {
@@ -31,7 +32,7 @@ export function milestoneQueryTables(db: DatabaseSync): MilestoneQueryStorage {
     },
 
     saveComparableWorkQuery(teamId, comparableWorkQuery) {
-      upsertComparableWorkQuery.run(teamId, comparableWorkQuery.query, picksKept(comparableWorkQuery.picks))
+      upsertComparableWorkQuery.run(teamId, comparableWorkQuery.query, picksJson(comparableWorkQuery.picks))
     },
 
     comparableWorkQuery(teamId) {
@@ -42,8 +43,8 @@ export function milestoneQueryTables(db: DatabaseSync): MilestoneQueryStorage {
 }
 
 /** The picks as a row keeps them: a JSON array of each one's kind, name and query, in order, and nothing else of it. */
-export function picksKept(picks: readonly Choice[]): string {
-  return JSON.stringify(picks.map(({ kind, name, query }) => ({ kind, name, query })))
+export function picksJson(picks: readonly Choice[]): string {
+  return JSON.stringify(picksKept(picks))
 }
 
 /** Each column a query's picks are kept in, named as a refusal of its JSON names it. */
@@ -51,26 +52,10 @@ type PicksColumn = 'milestone_queries.picks' | 'comparable_work_queries.picks' |
 
 /**
  * The query a row keeps, from its query column and its picks column, `column`; none when the query column holds none
- * (no row, or a draft with no query of this kind).
+ * (no row, or a draft with no query of this kind). Its picks are those this version knows (`knownPicks`); picks of a
+ * shape it doesn't know are refused, naming `column`.
  */
 export function queryIn(query: unknown, picks: unknown, column: PicksColumn): MilestoneQuery | undefined {
   if (query === null || query === undefined) return undefined
-  return { picks: picksIn(String(picks), column), query: String(query) }
+  return { picks: knownPicks(parseStored(String(picks), column, isListOf(isStoredPick))), query: String(query) }
 }
-
-/**
- * The picks a row keeps, in order, less any of a kind this version doesn't know (written by a later one, say), which
- * it couldn't show as a chip. The query is kept as written, so it stays in use: the step opens it for editing, as its
- * picks no longer make it. Picks of a shape it doesn't know are refused, naming `column`.
- */
-function picksIn(json: string, column: PicksColumn): Choice[] {
-  const stored = parseStored(json, column, isListOf(isStoredPick))
-  return stored.flatMap(({ kind, name, query }) => {
-    const known = choiceKindOf(kind)
-    return known ? [{ kind: known, name, query }] : []
-  })
-}
-
-/** A pick as stored: its kind (one this version may not know), name and query. */
-const isStoredPick = (value: unknown): value is { kind: string; name: string; query: string } =>
-  isObject(value) && isString(value.kind) && isString(value.name) && isString(value.query)

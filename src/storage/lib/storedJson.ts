@@ -40,6 +40,9 @@ export const isString = (value: unknown): value is string => typeof value === 's
 /** A JSON number. */
 export const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
+/** A JSON boolean. */
+export const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
+
 /** One of `known`. */
 export const isOneOf =
   <T>(known: readonly T[]): ShapeCheck<T> =>

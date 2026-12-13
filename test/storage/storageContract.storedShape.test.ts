@@ -9,12 +9,12 @@ import { FORECAST, LAUNCH as SAVED, TEAM, temporarySqliteFiles } from './storage
 
 // The Storage contract's cases for stored JSON of a shape this version doesn't read, beside storageContract.test.ts,
 // run against both storages: each refuses it, naming where it is kept, rather than reading it as something it isn't,
-// and keeps it through the Storage contract's saves. Browser storage keeps two records, the forecast ledger apart from
-// the rest: it refuses every save to the rest when that holds the refused value, and refuses no save when the ledger
-// does, logging nothing; the SQLite file takes them, but its save of
-// the milestone inputs replaces a refused value in that record whole. The saves of the
-// SQLite-only tables (the queries', the setup draft's) aren't tried. Only the seeding differs: each case writes the
-// value straight into the store, as a later version or a damaged file would leave it.
+// and keeps it through the Storage contract's saves. Browser storage keeps the forecast ledger apart from the rest:
+// it refuses every save to the rest when that holds the refused value, and refuses no save when the ledger does,
+// logging nothing; the SQLite file takes them, but its save of the milestone inputs replaces a refused value in that
+// record whole. The saves of what setup keeps (the queries', the setup draft's) aren't tried, and browser storage's
+// reads and setup draft, each under a key of its own, are refused as storageContract.test.ts says. Only the seeding
+// differs: each case writes the value straight into the store, as a later version or a damaged file would leave it.
 
 const LAUNCH: MilestoneInputs = {
   ...SAVED,
@@ -207,6 +207,10 @@ const browser: Subject = {
       JSON.stringify({ teams: [TEAM], capacityEntries: { team: [{ id: 1, from: '2026-09-14', percent: 0, note: '', kept: false }] } }),
     ),
     inBrowser('capacity off that is not a list', '{"teams":[],"capacityOff":"team"}'),
+    inBrowser("a connection to a tracker it doesn't know", JSON.stringify({ teams: [TEAM], connections: { team: { tracker: 'trello', board: 'b' } } })),
+    inBrowser('a milestone query with no picks', JSON.stringify({ teams: [TEAM], milestoneQueries: { team: { query: 'label:"bug"' } } })),
+    inBrowser('setup open that is text', JSON.stringify({ teams: [TEAM], setups: { team: { open: 'yes' } } })),
+    inBrowser('a failed read with no time', JSON.stringify({ teams: [TEAM], readFailures: { team: { whole: { failure: 'unavailable' } } } })),
   ],
 }
 

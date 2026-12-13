@@ -7,9 +7,12 @@ import type { MilestoneInputs } from '../../src/model/milestoneInputs.js'
 import type { MilestoneQuery } from '../../src/model/milestoneQuery.js'
 import type { Team } from '../../src/model/team.js'
 import { openSqliteStorage, type SqliteStorage } from '../../src/storage/sqliteStorage.js'
+import type { ConnectedStorage } from '../../src/storage/storage.js'
+import { openWebStorage } from '../../src/storage/webStorage.js'
+import { memoryStore } from '../memoryStore.js'
 
 // What the Storage contract's files share (storageContract*.test.ts): the team, its milestone's inputs and picks, and
-// a SQLite file to keep them in.
+// a SQLite file or browser storage to keep them in.
 
 export const TEAM: Team = { id: 'team', name: 'My team', source: 'manual', sourceRef: '', installedAt: '2026-01-01T00:00:00Z' }
 
@@ -102,4 +105,27 @@ export function temporarySqliteFiles(): () => SqliteFile {
     }
     return { file, storage: reopen(), reopen }
   }
+}
+
+/** Storage that keeps setup, opened on data of its own, and `reopen`, which opens it again on the same data, as a relaunch or a reload does. */
+export interface OpenedStorage {
+  storage: ConnectedStorage
+  reopen(): ConnectedStorage
+}
+
+/** Browser storage on a store of its own, as `localStorage` keeps it: its items, and storage opened on it. */
+export function browserStorage(): OpenedStorage & { items: Map<string, string> } {
+  const store = memoryStore()
+  return { items: store.items, storage: openWebStorage(store), reopen: () => openWebStorage(store) }
+}
+
+/**
+ * Each storage that keeps setup, by name, to run a test file's cases against with `describe.each`: the SQLite file and
+ * browser storage. Call it once, at the top of the test file.
+ */
+export function bothStorages(): [string, () => OpenedStorage][] {
+  return [
+    ['SQLite', temporarySqliteFiles()],
+    ['browser', browserStorage],
+  ]
 }

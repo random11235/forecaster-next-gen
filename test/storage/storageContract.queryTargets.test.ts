@@ -1,16 +1,15 @@
 import { describe, expect, test } from 'vitest'
 import type { MilestoneQuery } from '../../src/model/milestoneQuery.js'
 import type { SavedRead } from '../../src/model/savedRead.js'
-import type { SqliteStorage } from '../../src/storage/sqliteStorage.js'
 import type { SetupState } from '../../src/storage/storage.js'
-import { TEAM, temporarySqliteFiles } from './storageContractFixtures.js'
+import { TEAM, bothStorages, type OpenedStorage } from './storageContractFixtures.js'
 
-// The Storage contract's cases for the team's queries and reads in each target, which only the SQLite file keeps,
-// beside storageContract.test.ts.
+// The Storage contract's cases for the team's queries and reads in each target, beside storageContract.test.ts, run
+// against both storages.
 
-const sqliteFile = temporarySqliteFiles()
+const storages = bothStorages()
 
-describe("SQLite storage's query targets", () => {
+describe.each(storages)("%s storage's query targets", (_, open) => {
   const LAUNCH_QUERY: MilestoneQuery = { picks: [{ kind: 'milestone', name: 'Launch', query: 'milestone:"Launch"' }], query: 'milestone:"Launch"' }
   const BETA_QUERY: MilestoneQuery = { picks: [], query: 'label:"beta"' }
   const EPIC_QUERY: MilestoneQuery = {
@@ -25,8 +24,8 @@ describe("SQLite storage's query targets", () => {
   const epic = { teamId: 'team', query: EPIC_QUERY.query }
 
   /** A team with the Launch milestone saved and read once, its setup as `state`. */
-  function saved(state: SetupState): { storage: SqliteStorage; reopen: () => SqliteStorage } {
-    const opened = sqliteFile()
+  function saved(state: SetupState): OpenedStorage {
+    const opened = open()
     opened.storage.saveTeam(TEAM)
     opened.storage.saveMilestoneQuery('team', LAUNCH_QUERY)
     opened.storage.saveRead(launch, FIRST)

@@ -226,9 +226,6 @@ describe.each(kinds)('%s storage', (_, opened) => {
   })
 })
 
-// Only the local server build keeps a connection: the browser build has no connectors (#155), so its Storage has no
-// place for one.
-
 describe('browser storage the browser refuses', () => {
   const refusing: KeyValueStore = {
     getItem: () => {
@@ -364,5 +361,104 @@ describe("browser storage's forecast ledger", () => {
         .forecastLogs('team')
         .map(({ id }) => id),
     ).toEqual([1, 2])
+  })
+})
+
+// What setup keeps in browser storage (#540), beside the contract's cases run on both storages
+// (storageContract.connected.test.ts, storageContract.setup.test.ts, storageContract.queryTargets.test.ts).
+describe("browser storage's setup, beside the rest", () => {
+  const OPEN_TICKETS = { teamId: 'team', query: 'repo:acme/checkout is:issue milestone:"Launch"' }
+  const READ = {
+    tickets: [{ id: 'I_1', finishedAt: '2026-11-06T22:30:00Z' }, { id: 'I_2' }],
+    incomplete: false,
+    readAt: '2026-11-11T08:15:00Z',
+    finishedSince: '2026-09-09T08:15:00Z',
+  }
+
+  /** Browser storage that records the key of every save, in `written`. */
+  function recording() {
+    const store = memoryStore()
+    const written: string[] = []
+    const recorded: KeyValueStore = { getItem: (key) => store.getItem(key), setItem: (key, value) => (written.push(key), store.setItem(key, value)) }
+    return { store, written, recorded }
+  }
+
+  test('with data stored by a build before it kept setup, reads the inputs and the ledger, with no connection, queries, reads or draft, and setup open', () => {
+    const earlier = memoryStore()
+    const before = openWebStorage(earlier)
+    before.saveTeam(TEAM)
+    before.saveMilestoneInputs(LAUNCH)
+    before.saveForecastLog(FORECAST)
+    // as a build before #540 left it: the main value holding only its own fields
+    earlier.setItem(
+      'forecaster',
+      JSON.stringify({ teams: [TEAM], milestoneInputs: { team: LAUNCH }, ambiguityRanges: {}, capacityEntries: {}, capacityOff: [] }),
+    )
+    const logs = before.forecastLogs('team')
+
+    const storage = openWebStorage(earlier)
+    expect(storage.milestoneInputs('team')).toEqual(LAUNCH)
+    expect(storage.forecastLogs('team')).toEqual(logs)
+    expect(storage.connection('team')).toBeUndefined()
+    expect(storage.milestoneQuery('team')).toBeUndefined()
+    expect(storage.comparableWorkQuery('team')).toBeUndefined()
+    expect(storage.savedRead(OPEN_TICKETS)).toBeUndefined()
+    expect(storage.setupState('team')).toStrictEqual({ open: true })
+    expect(storage.setupDraft('team')).toBeUndefined()
+    expect(storage.readFailures('team')).toBeUndefined()
+
+    storage.saveConnection('team', { tracker: 'github', owner: 'acme', repo: 'checkout' })
+    const again = openWebStorage(earlier)
+    expect(again.milestoneInputs('team')).toEqual(LAUNCH)
+    expect(again.forecastLogs('team')).toEqual(logs)
+    expect(again.connection('team')).toEqual({ tracker: 'github', owner: 'acme', repo: 'checkout' })
+  })
+
+  test('keeps the saved reads, and the setup draft that holds reads, each under a key of its own: saving one writes neither the inputs nor the ledger', () => {
+    const { store, written, recorded } = recording()
+    const storage = openWebStorage(recorded)
+    storage.saveTeam(TEAM)
+    storage.saveMilestoneInputs(LAUNCH)
+    storage.saveForecastLog(FORECAST)
+    const main = store.items.get('forecaster')
+    const ledger = store.items.get('forecaster.ledger')
+    written.length = 0
+
+    storage.saveRead(OPEN_TICKETS, READ)
+    storage.saveRead(OPEN_TICKETS, READ)
+    storage.saveSetupDraft('team', { reads: [{ query: OPEN_TICKETS.query, read: READ }] })
+
+    expect(written).toEqual(['forecaster.reads', 'forecaster.reads', 'forecaster.setupDrafts'])
+    expect(store.items.get('forecaster')).toBe(main)
+    expect(store.items.get('forecaster.ledger')).toBe(ledger)
+    expect(openWebStorage(store).savedRead(OPEN_TICKETS)).toEqual(READ)
+  })
+
+  type WebStorage = ReturnType<typeof openWebStorage>
+  test.each([
+    [
+      'saved reads',
+      'forecaster.reads',
+      (storage: WebStorage) => storage.savedRead(OPEN_TICKETS),
+      (storage: WebStorage) => storage.saveRead(OPEN_TICKETS, READ),
+    ],
+    [
+      'setup drafts',
+      'forecaster.setupDrafts',
+      (storage: WebStorage) => storage.setupDraft('team'),
+      (storage: WebStorage) => storage.saveSetupDraft('team', { reads: [] }),
+    ],
+  ])('with %s it can’t read, refuses reading and saving them, naming their key, keeping them, and reads the rest', (_, key, read, save) => {
+    const store = memoryStore()
+    const storage = openWebStorage(store)
+    storage.saveTeam(TEAM)
+    storage.saveMilestoneInputs(LAUNCH)
+    store.setItem(key, '{"teams":{"team":"many"}}')
+
+    const again = openWebStorage(store)
+    expect(() => read(again)).toThrow(`"${key}"`)
+    expect(() => save(again)).toThrow(`"${key}"`)
+    expect(store.items.get(key)).toBe('{"teams":{"team":"many"}}')
+    expect(again.milestoneInputs('team')).toEqual(LAUNCH)
   })
 })
