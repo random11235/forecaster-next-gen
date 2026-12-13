@@ -414,7 +414,7 @@ describe("browser storage's setup, beside the rest", () => {
     expect(again.connection('team')).toEqual({ tracker: 'github', owner: 'acme', repo: 'checkout' })
   })
 
-  test('keeps the saved reads, and the setup draft that holds reads, each under a key of its own: saving one writes neither the inputs nor the ledger', () => {
+  test('keeps the saved reads, the setup draft that holds reads, and the rest of setup, each under a key of its own: saving one writes neither the inputs nor the ledger', () => {
     const { store, written, recorded } = recording()
     const storage = openWebStorage(recorded)
     storage.saveTeam(TEAM)
@@ -427,8 +427,10 @@ describe("browser storage's setup, beside the rest", () => {
     storage.saveRead(OPEN_TICKETS, READ)
     storage.saveRead(OPEN_TICKETS, READ)
     storage.saveSetupDraft('team', { reads: [{ query: OPEN_TICKETS.query, read: READ }] })
+    storage.saveConnection('team', { tracker: 'github', owner: 'acme', repo: 'checkout' })
+    storage.saveSetupState('team', { open: true })
 
-    expect(written).toEqual(['forecaster.reads', 'forecaster.reads', 'forecaster.setupDrafts'])
+    expect(written).toEqual(['forecaster.reads', 'forecaster.reads', 'forecaster.setupDrafts', 'forecaster.setup', 'forecaster.setup'])
     expect(store.items.get('forecaster')).toBe(main)
     expect(store.items.get('forecaster.ledger')).toBe(ledger)
     expect(openWebStorage(store).savedRead(OPEN_TICKETS)).toEqual(READ)
@@ -441,24 +443,48 @@ describe("browser storage's setup, beside the rest", () => {
       'forecaster.reads',
       (storage: WebStorage) => storage.savedRead(OPEN_TICKETS),
       (storage: WebStorage) => storage.saveRead(OPEN_TICKETS, READ),
+      '{"teams":{"team":"many"}}',
     ],
     [
       'setup drafts',
       'forecaster.setupDrafts',
       (storage: WebStorage) => storage.setupDraft('team'),
       (storage: WebStorage) => storage.saveSetupDraft('team', { reads: [] }),
+      '{"teams":{"team":"many"}}',
     ],
-  ])('with %s it can’t read, refuses reading and saving them, naming their key, keeping them, and reads the rest', (_, key, read, save) => {
+    // a later build's tracker: refused with setup, never with the inputs
+    [
+      'setup',
+      'forecaster.setup',
+      (storage: WebStorage) => storage.connection('team'),
+      (storage: WebStorage) => storage.saveSetupState('team', { open: false, closed: 'skipped' }),
+      '{"connections":{"team":{"tracker":"trello","board":"b"}}}',
+    ],
+    [
+      'setup',
+      'forecaster.setup',
+      (storage: WebStorage) => storage.setupState('team'),
+      (storage: WebStorage) => storage.removeConnection('team'),
+      '{"setups":{"team":{"open":"yes"}}}',
+    ],
+    [
+      'setup',
+      'forecaster.setup',
+      (storage: WebStorage) => storage.milestoneQuery('team'),
+      (storage: WebStorage) => storage.saveReadFailures('team', {}),
+      '{"milestoneQueries":{"team":{"query":"label:bug"}}}',
+    ],
+  ])('with %s it can’t read, refuses reading and saving it, naming its key, keeping it, and reads the rest', (_, key, read, save, unreadable) => {
     const store = memoryStore()
     const storage = openWebStorage(store)
     storage.saveTeam(TEAM)
     storage.saveMilestoneInputs(LAUNCH)
-    store.setItem(key, '{"teams":{"team":"many"}}')
+    store.setItem(key, unreadable)
 
     const again = openWebStorage(store)
     expect(() => read(again)).toThrow(`"${key}"`)
     expect(() => save(again)).toThrow(`"${key}"`)
-    expect(store.items.get(key)).toBe('{"teams":{"team":"many"}}')
+    expect(store.items.get(key)).toBe(unreadable)
     expect(again.milestoneInputs('team')).toEqual(LAUNCH)
   })
 })

@@ -102,12 +102,16 @@ src/
     lib/savedReadTables.ts # behind sqliteStorage.ts: each query's last read and previous read, with their tickets
     lib/milestoneQueryTables.ts # behind sqliteStorage.ts: the milestone query and comparable work's, and the picks as a row keeps them
     lib/setupTables.ts    # behind sqliteStorage.ts: where setup stands, the setup draft's rows, and why the last reads failed
-    lib/setupDraft.ts     # behind sqliteStorage.ts: the team's queries and reads in each target, the setup draft over what's saved; the draft's fields saved; "Use these" applying it
+    lib/setupDraft.ts     # behind sqliteStorage.ts and webStorage.ts: the team's queries and reads in each target, the setup draft over what's saved; the draft's fields saved; "Use these" applying it
     lib/storedJson.ts     # the one parser for stored JSON (`parseStored`) and the checks each reader builds its shapes from: a shape it doesn't know refused, naming its column
+    lib/setupValues.ts    # the values setup keeps read back alike by the SQLite file and browser storage, one this version doesn't know read as nothing
     lib/milestoneInputsJson.ts # the milestone inputs' JSON parts checked, as the SQLite file and browser storage both read them
     lib/forecastLogTable.ts # behind sqliteStorage.ts: the forecast ledger, each team's logged forecasts, only ever added to
-    lib/webStore.ts       # behind webStorage.ts and webLedger.ts: browser storage's JSON value by key, read (what it holds, nothing, or refused) and written back whole: the rest once as storage opens, the ledger again at each call
+    lib/webStore.ts       # behind webStorage.ts and its lib/ files: browser storage's JSON value by key, read (what it holds, nothing, or refused) and written back whole: the ledger again at each call, the rest once as storage opens
     lib/webLedger.ts      # behind webStorage.ts: the forecast ledger under a key of its own, the newest logs within its bound
+    lib/webSetup.ts       # behind webStorage.ts: the connection, queries, where setup stands and why reads failed, under a key of their own
+    lib/webReads.ts       # behind webStorage.ts: the saved and previous reads, and the setup draft, each under a key of its own
+    lib/webSetupJson.ts   # what setup keeps, as browser storage keeps it as JSON: each part's shape checked, and kept
     lib/forecastLogJson.ts # a logged forecast's case and result checked, as the SQLite file and browser storage both read them
   app/                    # local server (localhost only), screens, the routes, on the team's `Forecasting` handle, and the request, reply and system clock they run on (`routes.ts`, `appContext.ts`), `npm start` entry point; each screen's HTML, and reading the fields of the forms it posts; the web build's app and page script (`webApp.ts`, `webMain.ts`); the stylesheet every page shares (`html.ts`), each screen's styles in `lib/`, and what is behind the Inputs screen (`inputsScreen.ts`): its Milestone and Pace sections, the parts its sections share (`inputSection.ts`), and the chip on a typed value the tracker reads differently (`readsDifferently.ts`); the Milestone forecast screen's Capacity section (`lib/capacitySection.ts`); the Comparable work step's pace (`lib/stepPace.ts`); the app's version (`APP_VERSION`, from `forecast/index.ts`) in every screen's footer and streamed on the server's `/live`, which each page it serves listens on to reload when the version changes (the web build's pages don't)
 

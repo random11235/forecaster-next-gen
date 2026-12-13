@@ -4,7 +4,7 @@ import type { SetupDraft } from '../../model/setupDraft.js'
 import type { SetupState, SetupStorage } from '../storage.js'
 import { picksJson, queryIn } from './milestoneQueryTables.js'
 import { readRow, ticketColumns } from './savedReadTables.js'
-import { failedReadOf, failureKept, readFailuresOf, setupStateOf, sourcesOf } from './setupJson.js'
+import { failedReadOf, failureKept, readFailuresOf, setupStateOf, sourcesOf } from './setupValues.js'
 import type { Row, Transaction } from './sqliteDatabase.js'
 
 /*

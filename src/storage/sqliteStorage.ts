@@ -6,7 +6,7 @@ import { MIGRATIONS } from './lib/migrations.js'
 import { milestoneQueryTables } from './lib/milestoneQueryTables.js'
 import { savedReadTables } from './lib/savedReadTables.js'
 import { setupTables } from './lib/setupTables.js'
-import { applySetupDraft, draftedQueries, saveDraftPickFailures, saveDraftSources, type TeamQueriesWithDraft } from './lib/setupDraft.js'
+import { overSetupDraft, type TeamQueriesWithDraft } from './lib/setupDraft.js'
 import { openDatabase, type Transaction } from './lib/sqliteDatabase.js'
 import { teamTables } from './lib/teamTables.js'
 import type { ConnectedStorage, TeamQueryStorage } from './storage.js'
@@ -41,10 +41,7 @@ export function openSqliteStorage(file: string): SqliteStorage {
   const withDraft: TeamQueriesWithDraft = { milestoneQueries: kept, reads: kept, setup: kept }
   return {
     ...kept,
-    saveDraftSources: (teamId, sources) => saveDraftSources(kept, teamId, sources),
-    saveDraftPickFailures: (teamId, pickFailures) => saveDraftPickFailures(kept, teamId, pickFailures),
-    teamQueries: (target) => draftedQueries(withDraft, target),
-    applySetupDraft: (teamId, kept) => applySetupDraft(withDraft, teamId, kept),
+    ...overSetupDraft(withDraft),
     costStore: openedOnce(() => sqliteCostStore(db)),
   }
 }

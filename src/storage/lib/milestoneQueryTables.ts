@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Choice } from '../../model/choice.js'
 import type { MilestoneQuery } from '../../model/milestoneQuery.js'
 import type { MilestoneQueryStorage } from '../storage.js'
-import { isStoredPick, knownPicks, picksKept } from './setupJson.js'
+import { isStoredPick, knownPicks, picksKept } from './setupValues.js'
 import { isListOf, parseStored } from './storedJson.js'
 
 /*

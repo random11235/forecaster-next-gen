@@ -4,7 +4,6 @@ import {
   connectionKept,
   failedReadKept,
   failedReadsKept,
-  failedReadOf,
   failedReadsOf,
   isStoredConnection,
   isStoredFailedRead,
@@ -12,18 +11,22 @@ import {
   isStoredQuery,
   queryKept,
   queryOf,
-  readFailuresOf,
-  setupStateOf,
   type StoredFailedRead,
   type StoredQuery,
-} from './setupJson.js'
+} from './webSetupJson.js'
+import { failedReadOf, readFailuresOf, setupStateOf } from './setupValues.js'
 import { isBoolean, isObject, isRecordOf, isString, optional } from './storedJson.js'
+import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
 
 /*
- * What browser storage keeps for setup in its main value, behind webStorage.ts, beside the teams and their inputs:
- * each team's connection, its milestone query and comparable work's, where its setup stands, and why its reads failed.
- * All small; the reads and the setup draft, which holds reads, are kept under keys of their own (webReads.ts).
+ * What browser storage keeps for setup, behind webStorage.ts: each team's connection, its milestone query and
+ * comparable work's, where its setup stands, and why its reads failed. Kept under a key of its own, apart from the main
+ * value, so a value there this version can't read (a later build's tracker, say) refuses only setup, never the EM's
+ * inputs. The reads and the setup draft, which holds reads, are kept under keys of their own too (webReads.ts).
  */
+
+/** Where what setup keeps is kept: all but the reads and the setup draft. */
+const SETUP_KEY = 'forecaster.setup'
 
 /** Where the team's setup stands, as kept: how it was closed, or, open, how it was closed before it was reopened. */
 interface StoredSetupState {
@@ -40,8 +43,8 @@ interface StoredReadFailures {
   picks?: Record<string, StoredFailedRead>
 }
 
-/** What the main value keeps for setup, each by team ID: all missing in data from a build before #540. */
-export interface StoredSetup {
+/** What setup keeps, each by team ID: none in data from a build before #540. */
+interface StoredSetup {
   connections: Record<string, Connection>
   milestoneQueries: Record<string, StoredQuery>
   comparableWorkQueries: Record<string, StoredQuery>
@@ -49,17 +52,15 @@ export interface StoredSetup {
   readFailures: Record<string, StoredReadFailures>
 }
 
-/** Nothing kept for setup yet, as a first launch, or data from a build before #540, has. */
-export const noSetup = (): StoredSetup => ({ connections: {}, milestoneQueries: {}, comparableWorkQueries: {}, setups: {}, readFailures: {} })
-
 const isStoredSetupState = (value: unknown): value is StoredSetupState =>
   isObject(value) && isBoolean(value.open) && optional(isString)(value.closed) && optional(isString)(value.reopened) && optional(isString)(value.connection)
 
 const isStoredReadFailures = (value: unknown): value is StoredReadFailures =>
   isObject(value) && optional(isStoredFailedRead)(value.whole) && optional(isStoredFailedReads)(value.queries) && optional(isStoredFailedReads)(value.picks)
 
-/** Whether `value`, the main value, holds what it keeps for setup as this version reads it: each part may be missing. */
-export function isStoredSetup(value: Record<string, unknown>): boolean {
+/** What setup keeps, as this version reads it: each part may be missing. */
+function isStoredSetup(value: unknown): value is Partial<StoredSetup> {
+  if (!isObject(value)) return false
   const { connections, milestoneQueries, comparableWorkQueries, setups, readFailures } = value
   return (
     optional(isRecordOf(isStoredConnection))(connections) &&
@@ -70,11 +71,19 @@ export function isStoredSetup(value: Record<string, unknown>): boolean {
   )
 }
 
-/** What setup keeps in the main value: `stored()` reads it, or throws its refusal; `write()` writes the main value back whole. */
+/**
+ * What setup keeps in `store`, under its own key, read once as the storage opens, as the main value is. When the
+ * browser gives no storage or refuses it, it is kept in memory only, until the page closes; a value there this version
+ * can't read makes every read and save of it throw, naming the key, so what is there is kept.
+ */
 export function webSetup(
-  stored: () => StoredSetup,
-  write: () => void,
+  store: KeyValueStore | undefined,
 ): ConnectionStorage & MilestoneQueryStorage & Pick<SetupStorage, 'setupState' | 'saveSetupState' | 'readFailures' | 'saveReadFailures'> {
+  const empty: StoredSetup = { connections: {}, milestoneQueries: {}, comparableWorkQueries: {}, setups: {}, readFailures: {} }
+  const kept = readKey(store, SETUP_KEY, isStoredSetup, { empty })
+  const stored = (): StoredSetup => held(kept)
+  const write = (): void => writeKey(store, SETUP_KEY, JSON.stringify(stored()))
+
   return {
     saveConnection(teamId, connection) {
       stored().connections[teamId] = connectionKept(connection)

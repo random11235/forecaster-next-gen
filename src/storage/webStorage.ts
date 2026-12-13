@@ -6,25 +6,19 @@ import { isPaceCounts, isStoredPaceWindow, isStoredSeenReads } from './lib/miles
 import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional } from './lib/storedJson.js'
 import { webLedger } from './lib/webLedger.js'
 import { webSavedReads, webSetupDrafts } from './lib/webReads.js'
-import { isStoredSetup, noSetup, webSetup, type StoredSetup } from './lib/webSetup.js'
+import { webSetup } from './lib/webSetup.js'
 import { held, readKey, writeKey, type KeyValueStore } from './lib/webStore.js'
 import { openedOnce, webCostStore } from './lib/costStore.js'
-import { applySetupDraft, draftedQueries, saveDraftPickFailures, saveDraftSources, type TeamQueriesWithDraft } from './lib/setupDraft.js'
+import { overSetupDraft, type TeamQueriesWithDraft } from './lib/setupDraft.js'
 import type { ConnectedStorage } from './storage.js'
 
 export type { KeyValueStore } from './lib/webStore.js'
 
-/**
- * Where the data is kept in the browser's storage: everything but the forecast ledger, the reads and the setup draft,
- * as one JSON value.
- */
+/** Where the data is kept in the browser's storage: the teams and their inputs, as one JSON value. */
 const KEY = 'forecaster'
 
-/**
- * Everything stored in the main value, by team ID: the teams and their inputs, and what setup keeps there (#540).
- * Fields are added, or dropped as read, so data from an earlier build still reads.
- */
-interface Stored extends StoredSetup {
+/** Everything stored, by team ID. Fields are added, or dropped as read, so data from an earlier build still reads. */
+interface Stored {
   teams: Team[]
   /**
    * Each team's milestone inputs, missing the fields added since the build that stored them: the pace window (#161),
@@ -54,19 +48,19 @@ interface Stored extends StoredSetup {
  * what is saved only until the page closes. When it holds data this version can't read (text that isn't JSON, or JSON
  * of a shape it doesn't know, left by a later build, say), every read and save throws, naming the key, as the SQLite
  * file refuses a column it can't read, so what is there is kept. Data it can read keeps no field it doesn't know: the
- * next save drops it. The forecast ledger, the reads and the setup draft are each kept apart (`webLedger`,
- * `webSavedReads`, `webSetupDrafts`), so none refuses or crowds out another, and saving a read writes back only the
- * reads.
+ * next save drops it. The forecast ledger, what setup keeps, the reads and the setup draft are each kept
+ * apart (`webLedger`, `webSetup`, `webSavedReads`, `webSetupDrafts`), so none refuses or crowds out another, and
+ * saving a read writes back only the reads.
  */
 export function openWebStorage(store: KeyValueStore | undefined): ConnectedStorage {
-  const empty: Stored = { teams: [], milestoneInputs: {}, ambiguityRanges: {}, capacityEntries: {}, capacityOff: [], ...noSetup() }
+  const empty: Stored = { teams: [], milestoneInputs: {}, ambiguityRanges: {}, capacityEntries: {}, capacityOff: [] }
   const kept = readKey(store, KEY, isStored, { empty })
   /** What is stored, or the refusal of data this version can't read. */
   const stored = (): Stored => held(kept)
   const write = (): void => writeKey(store, KEY, JSON.stringify(stored()))
 
   // what each part keeps; the targets, and the draft's edits and "Use these", are made over it below, as the SQLite file's are
-  const setup = { ...webSetup(stored, write), ...webSetupDrafts(store) }
+  const setup = { ...webSetup(store), ...webSetupDrafts(store) }
   const reads = webSavedReads(store)
   const withDraft: TeamQueriesWithDraft = { milestoneQueries: setup, reads, setup }
 
@@ -74,10 +68,7 @@ export function openWebStorage(store: KeyValueStore | undefined): ConnectedStora
     ...webLedger(store),
     ...setup,
     ...reads,
-    saveDraftSources: (teamId, sources) => saveDraftSources(setup, teamId, sources),
-    saveDraftPickFailures: (teamId, pickFailures) => saveDraftPickFailures(setup, teamId, pickFailures),
-    teamQueries: (target) => draftedQueries(withDraft, target),
-    applySetupDraft: (teamId, kept) => applySetupDraft(withDraft, teamId, kept),
+    ...overSetupDraft(withDraft),
 
     isEmpty() {
       return stored().teams.length === 0
@@ -194,10 +185,10 @@ const isCapacityEntry = (value: unknown): value is CapacityEntry =>
 
 /**
  * Everything stored, as reading it needs: an object whose parts, each missing in data from an earlier build, are the
- * teams, each team's records by its ID, the IDs of the teams with capacity off, and what setup keeps.
+ * teams, each team's records by its ID, and the IDs of the teams with capacity off.
  */
 function isStored(value: unknown): value is Partial<Stored> {
-  if (!isObject(value) || !isStoredSetup(value)) return false
+  if (!isObject(value)) return false
   const { teams, milestoneInputs, ambiguityRanges, capacityEntries, capacityOff } = value
   return (
     optional(isListOf(isTeam))(teams) &&

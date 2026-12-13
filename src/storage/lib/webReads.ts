@@ -9,10 +9,10 @@ import {
   queryKept,
   queryOf,
   readKept,
-  sourcesOf,
   type StoredFailedRead,
   type StoredQuery,
-} from './setupJson.js'
+} from './webSetupJson.js'
+import { sourcesOf } from './setupValues.js'
 import { isListOf, isObject, isRecordOf, isString, optional } from './storedJson.js'
 import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
 
@@ -134,12 +134,12 @@ export function webSetupDrafts(store: KeyValueStore | undefined): Pick<SetupStor
     },
 
     saveSetupDraft(teamId, { milestoneQuery, comparableWorkQuery, reads, sources, pickFailures }) {
-      const kept = sourcesOf(sources?.ticketsRemaining, sources?.pace)
+      const knownSources = sourcesOf(sources?.ticketsRemaining, sources?.pace)
       stored().teams[teamId] = {
         ...(milestoneQuery && { milestoneQuery: queryKept(milestoneQuery) }),
         ...(comparableWorkQuery && { comparableWorkQuery: queryKept(comparableWorkQuery) }),
         reads: reads.map(({ query, read }) => ({ query, read: readKept(read) })),
-        ...(kept && { sources: kept }),
+        ...(knownSources && { sources: knownSources }),
         ...(pickFailures && Object.keys(pickFailures).length > 0 && { pickFailures: failedReadsKept(pickFailures) }),
       }
       write()

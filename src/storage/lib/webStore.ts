@@ -1,8 +1,9 @@
 import { parseStored, type ShapeCheck } from './storedJson.js'
 
 /*
- * The browser's storage, behind webStorage.ts and webLedger.ts: a JSON value by key, written back whole on each save.
- * webStorage.ts reads its value once, as the storage opens; webLedger.ts reads the ledger again at each call.
+ * The browser's storage, behind webStorage.ts and its parts (webLedger.ts, webSetup.ts, webReads.ts): a JSON value by
+ * key, written back whole on each save. Each reads its value once, as the storage opens, but webLedger.ts, which reads
+ * the ledger again at each call.
  */
 
 /** The part of the browser's `localStorage` this uses: strings by key. */

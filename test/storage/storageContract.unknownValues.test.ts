@@ -91,11 +91,11 @@ describe("browser storage's setup and queries, with values it doesn't know", () 
   test('reads back setup closed in a way it doesn’t know as open, and a connection change it doesn’t know as none', () => {
     const { storage, reopen, rewrite } = browser()
     storage.saveSetupState('team', { open: false, closed: 'done' })
-    rewrite('forecaster', ['setups', 'team', 'closed'], 'archived')
+    rewrite('forecaster.setup', ['setups', 'team', 'closed'], 'archived')
     expect(reopen().setupState('team')).toStrictEqual({ open: true })
 
     reopen().saveSetupState('team', { open: true, reopened: 'done', connection: 'made' })
-    rewrite('forecaster', ['setups', 'team', 'connection'], 'moved')
+    rewrite('forecaster.setup', ['setups', 'team', 'connection'], 'moved')
     expect(reopen().setupState('team')).toStrictEqual({ open: true, reopened: 'done' })
   })
 
@@ -120,7 +120,7 @@ describe("browser storage's setup and queries, with values it doesn't know", () 
     const notFound = { 'label:bug': { failure: 'notFound' as const, at: '2026-11-12T09:00:00Z' } }
     storage.saveReadFailures('team', { whole: { failure: 'unavailable', at: '2026-11-12T09:00:00Z' }, picks: notFound })
     storage.saveSetupDraft('team', { reads: [], pickFailures: { ...notFound, 'label:ui': { failure: 'unavailable', at: '2026-11-12T09:00:00Z' } } })
-    rewrite('forecaster', ['readFailures', 'team', 'whole', 'failure'], 'melted')
+    rewrite('forecaster.setup', ['readFailures', 'team', 'whole', 'failure'], 'melted')
     rewrite('forecaster.setupDrafts', ['teams', 'team', 'pickFailures', 'label:ui', 'failure'], 'melted')
 
     expect(reopen().readFailures('team')).toStrictEqual({ picks: notFound })
@@ -132,8 +132,8 @@ describe("browser storage's setup and queries, with values it doesn't know", () 
     storage.saveMilestoneQuery('team', PICKED)
     storage.saveComparableWorkQuery('team', PICKED)
     const component = { kind: 'component', name: 'Payments', query: 'component = Payments' }
-    rewrite('forecaster', ['milestoneQueries', 'team', 'picks'], [component, ...PICKED.picks])
-    rewrite('forecaster', ['comparableWorkQueries', 'team', 'picks'], [component, ...PICKED.picks])
+    rewrite('forecaster.setup', ['milestoneQueries', 'team', 'picks'], [component, ...PICKED.picks])
+    rewrite('forecaster.setup', ['comparableWorkQueries', 'team', 'picks'], [component, ...PICKED.picks])
 
     expect(reopen().milestoneQuery('team')).toEqual(PICKED)
     expect(reopen().comparableWorkQuery('team')).toEqual(PICKED)
