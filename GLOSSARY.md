@@ -69,6 +69,9 @@ _Avoid_: cost per ticket (that is usage priced)
 **Usage record**: a comment on a ticket, posted by the recorder script after an agent run, giving the tokens of each kind the run used per model, with its harness, model, effort and run id. A finished ticket's records, summed with any shares of its parents' shared usage, are its measured usage, counted toward the setup they match exactly; a finished ticket with neither is unmeasured, never zero.
 _Avoid_: usage log, telemetry
 
+**Recording token** (of a team): the token that posts usage records to the connected repo's or Jira project's tickets, kept in the OS keychain apart from the connection's own token, which never posts. It has the narrowest grant the tracker offers that lets it comment: on GitHub a fine-grained token for that one repo with Issues write, never `gh`'s sign-in ([ADR 0013](docs/adr/0013-the-hook-holds-only-a-recording-token-and-reads-only-usage.md)).
+_Avoid_: write token, posting token
+
 **Shared usage** (of a parent): the usage records on a ticket with leaves beneath it, such as a spec whose orchestrator ran on its branch. They are spread evenly over its finished leaves that have records of their own, or over all its finished leaves where none has, each leaf taking a share of each record as one of its own. Until a leaf finishes they are unspread: in spent so far, in no usage per ticket ([ADR 0011](docs/adr/0011-shared-usage-is-spread-over-its-parents-finished-leaves.md)).
 _Avoid_: overhead, orchestration usage, spec usage
 
