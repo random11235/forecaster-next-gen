@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # The web build reads the tracker through a backend that holds the tokens
@@ -17,7 +17,7 @@ The web build gets tracker access (#434) through a small backend of our own on C
 
 ## Consequences
 
-- **No tracker token in the browser.** It holds only a session cookie. An injected script on the page can still call `/api/github/*` with the EM's session while the page is open, so it can read what the EM's token can read, but it can't take the token away, and the page's Content-Security-Policy limits where it could send what it reads.
+- **No tracker token in the browser.** It holds only a session cookie. An injected script on the page can still call `/api/github/*` with the EM's session while the page is open, so it can read what the EM's token can read, but it can't take the token away. The web build has no Content-Security-Policy yet, and the page re-creates its own inline scripts, so the one the backend's first ticket adds (`connect-src 'self'`) needs `'unsafe-inline'` for scripts: it stops an injected script calling another origin, but not leaving by navigating the page, so escaping what the page renders stays the defence.
 - **The tokens are only as safe as the Cloudflare account and `main`.** Whoever controls the account, or can deploy, can ship code that decrypts the store, so the Forecaster gets a Cloudflare account of its own, and its secrets stay out of GitHub (item 7). Merging stays the human check (ADR-0006).
 - **Sessions end on the server**, so a stolen cookie can be ended. A breach of the backend itself is different: tokens a thief has already decrypted stay valid at GitHub until they're revoked there, which the breach plan does (item 7).
 - **We hold other people's access.** A privacy page says what's stored, where, for how long, what's never stored, who runs it and how to reach them; `SECURITY.md` says how to report a vulnerability privately; a breach plan in `docs/` says what to revoke, rotate and tell people. No legal terms for now; they're revisited if the service is ever offered beyond teams we know.
