@@ -21,7 +21,7 @@ The user stories of [Spec: Recording usage turns on with one click](489-recordin
 12. As a developer, I want every session I end on a ticket's branch counted on that ticket, so that I needn't say which ticket I worked on.
 13. As a developer, I want sessions on branches that name no ticket, and in repos my team doesn't connect, left alone, so that only work my team forecasts is recorded.
 14. As a developer on Jira, I want a branch naming `SHOP-123` recorded on SHOP-123 whatever the repo, so that teams whose code lives in several repos are measured.
-15. As a developer running `/implement-spec`, I want a ticket subagent whose worktree branch names its ticket recorded on that ticket, and the spec's own turns spread over its finished tickets, so that every token reaches a ticket the forecast measures.
+15. As a developer whose subagents work in worktrees, I want a subagent whose worktree branch names its ticket recorded on that ticket, and turns on a spec's branch (as `/implement-spec`'s are) spread over the spec's finished tickets, so that every token reaches a ticket the forecast measures.
 16. As a developer, I want headless `claude -p` runs recorded too, whether or not I pipe them into the command-line recorder, so that no run is lost and none is counted twice.
 17. As a developer, I want a session I resume, fork or end in a crash recorded once in all, so that every response counts once: never twice, never lost.
 18. As a developer, I want the hook to read only the usage fields of my transcripts and never what I typed or what Claude wrote, so that recording reveals nothing of my work but its tokens.
