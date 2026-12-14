@@ -7,7 +7,8 @@
 #   open, a spec's ticket marked merged     -> Done: done as the Ticket lifecycle counts it, its `merged` comment
 #                                              (below), though it stays open until the spec's PR closes it
 #   open, labelled in-progress              -> In progress
-#   open, labelled ready-for-agent          -> Ready
+#   open, labelled ready-for-agent or       -> Ready: the factory's to build, or the owner's, which Health's Amber
+#     ready-for-human                          tells apart
 #   open, none of those                     -> Backlog, but only from a status one of the rules above set (work
 #                                              stopped, a PR closed unmerged, the issue reopened); a card someone put
 #                                              in Ready or Backlog by hand stays there
@@ -99,7 +100,7 @@ rows=$(jq -rs --arg mark "$MARK" '
       elif ($prs | length) > 0 then "In review"
       elif .merged != null then "Done"
       elif (.labels | index("in-progress")) then "In progress"
-      elif (.labels | index("ready-for-agent")) then "Ready"
+      elif (.labels | any(IN("ready-for-agent", "ready-for-human"))) then "Ready"
       elif (.status.name // "") | IN("Ready", "Backlog") then .status.name
       else "Backlog" end),
      (.health.name // ""),
