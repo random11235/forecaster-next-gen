@@ -2,6 +2,16 @@
 
 Forecasts when a milestone will finish, from the tickets left, your team's pace and how much the work may grow. Runs locally: no installer, no hosted server.
 
+## Key features
+
+- **A forecast, not an estimate.** The Forecaster plays your milestone out 10,000 times and tells you the date you can be 85% sure of. You also get the 50%, 70% and 95% dates, and a chart of how many runs finished in each week.
+- **Pace your way.** Type a range, type the counts your team finished in past weeks or sprints, or let it read them from GitHub or Jira. A new milestone with little history can borrow its pace from similar finished work, such as a closed epic.
+- **Work grows, and the forecast allows for it.** Say how well the work is understood and each run grows the tickets left by that much. You can mark the weeks your team is short, such as holidays, and leave out weeks that don't reflect normal pace.
+- **What your AI agents will cost.** Add the agent setups your team uses and the forecast shows what each would bill by each date. Prices come from models.dev. Once agents record their usage on finished tickets, the cost is worked out from what they really used.
+- **It shows its working.** The How it works screen explains in pictures why a date from the average pace is a coin toss. Every forecast is logged with its inputs, so you can run it again later and check it.
+- **Private by design.** It runs on your own computer. It only needs a read-only token, and it keeps that in your keychain.
+- **Easy to share.** One HTML file holds the whole app. Send it to anyone and it opens in their browser, offline, with nothing to install.
+
 ## Launch
 
 Needs Node.js 24 or later. Once, after cloning:
