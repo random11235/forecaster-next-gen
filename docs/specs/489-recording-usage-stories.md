@@ -62,7 +62,7 @@ The user stories of [Spec: Recording usage turns on with one click](489-recordin
 41. As an EM, I want a ticket worked with mixed setups counted for none, and the page to say how many, so that usage per ticket isn't skewed by tickets built partly one way and partly another.
 42. As an EM, I want the 03 Usage per ticket hint to say cache reads often run to several million a ticket, so that typed ranges start near what records show.
 43. As an EM using the browser build, I want the page to say recording needs the app, so that I'm not offered a step that can't work there.
-44. As an EM, I want records counted by this copy of the app as soon as they're written to the outbox, before they're posted, so that my own runs show up in measured usage straight away.
+44. As a developer, I want my records counted by this copy of the app as soon as they're written to the outbox, before they're posted, so that my own runs show up in measured usage straight away.
 
 ## Other ways in
 
