@@ -20,7 +20,7 @@ No code does this yet. The build implements it and writes it into [`architecture
   - the `SessionEnd` input on its stdin;
   - transcripts and `agent-<id>.meta.json` files under Claude Code's projects folder, reading only the fields ADRs [0009](0009-transcripts-are-read-strictly-and-held-not-guessed.md) and [0010](0010-a-turn-finds-its-ticket-from-what-is-on-disk.md) name, never a message's content;
   - the session folder's `remote.origin.url`, through `git config --get` alone. `git config` doesn't run the repo's hooks or `fsmonitor`, so a cloned repo can't use it to run its own code. Where git refuses a repo owned by another account (`safe.directory`), the session has no origin, and its turns name no team's ticket, as any session outside a connected repo;
-  - the app's list of each team's connected repo or Jira project keys, and the Jira site's cloud id, which the app writes beside the outbox for the hook. Like the token's read in ADR 0013, this widens what `scripts/` may import, and the build writes it into [`architecture-dependency-rules.md`](../design/architecture-dependency-rules.md);
+  - the app's list of each team's connected repo or Jira project keys, and the Jira site's cloud id, which the app writes in the outbox for the hook. Like the token's read in ADR 0013, this widens what `scripts/` may import, and the build writes it into [`architecture-dependency-rules.md`](../design/architecture-dependency-rules.md);
   - the outbox;
   - the recording token.
 
