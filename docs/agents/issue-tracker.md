@@ -9,6 +9,10 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
 
+## Specs in the repo
+
+A map ticket that rewrites a spec commits it under `docs/specs/<issue>-<slug>.md`, split into more files of that name where it would pass the file-size limit, so the rewrite is reviewed in the map's PR. Until it is published, that file is the spec, and its header says the issue's body is out of date. Once the PR that last changes it merges, the owner publishes it as the issue's body and deletes the files in one change, pointing anything that links to them at the issue instead.
+
 ## Ticket lifecycle
 
 We measure ticket cycle time: from the `in-progress` label being added to the ticket being done. A ticket is done when it closes, or under `/implement-spec` when it is commented `merged`, or under the factory when the factory comments `merged into spec/<n>`.

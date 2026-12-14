@@ -4,11 +4,11 @@ status: accepted
 
 # A turn finds its ticket from what is on disk, and a worktree subagent's worktree branch comes first
 
-A usage record belongs to the ticket its turn's branch names. The research found that a worktree subagent's transcript doesn't record the worktree's branch: 188 of 197 such transcripts never record it in `gitBranch`, and their turns carry the parent session's branches instead ([#495](https://github.com/random11235/forecaster-next-gen/issues/495), [its findings, finding 2](https://github.com/random11235/forecaster-next-gen/blob/research/claude-code-recording-hook/docs/research/claude-code-recording-hook.md#findings-that-change-the-specs-assumptions)). Detached checkouts record `"HEAD"` (finding 8), which names no ticket. We find a turn's ticket only from what stays fixed once the turn is written: the transcript, the subagent's `agent-<id>.meta.json` beside it, and, in CI, the job the step runs in. We chose this because every token is to be counted once, never twice and never lost, and the hook and the sweep of transcripts on disk, reading the same session at different times, must put each turn on the same ticket.
+A usage record belongs to the ticket its turn's branch names. The research found that a worktree subagent's transcript doesn't record the worktree's branch: 188 of 197 such transcripts never record it in `gitBranch`, and their turns carry the parent session's branches instead ([#495](https://github.com/random11235/forecaster-next-gen/issues/495), [its findings, finding 2](../research/claude-code-recording-hook.md#findings-that-change-the-specs-assumptions)). Detached checkouts record `"HEAD"` (finding 8), which names no ticket. We find a turn's ticket only from what stays fixed once the turn is written: the transcript, the subagent's `agent-<id>.meta.json` beside it, and, in CI, the job the step runs in. We chose this because every token is to be counted once, never twice and never lost, and the hook and the sweep of transcripts on disk, reading the same session at different times, must put each turn on the same ticket.
 
 ## The rule
 
-No code reads transcripts yet. The build implements this rule and writes it into [`cost-usage-records.md`](../design/cost-usage-records.md), with [ADR 0008](0008-transcripts-are-read-strictly-and-held-not-guessed.md)'s.
+No code reads transcripts yet. The build implements this rule and writes it into [`cost-usage-records.md`](../design/cost-usage-records.md), with [ADR 0009](0009-transcripts-are-read-strictly-and-held-not-guessed.md)'s.
 
 A turn's ticket is the first of these that names one, by the branch rule of the spec, [#489](https://github.com/random11235/forecaster-next-gen/issues/489):
 
@@ -20,7 +20,7 @@ A turn none of them gives a ticket for isn't recorded, as a session on a branch 
 
 - **When they disagree, the first wins.** A worktree subagent whose `worktreeBranch` names ticket 214 and whose turns record the spec's branch is recorded on 214: its `gitBranch` isn't the worktree's, as the research found. A turn whose own branch names a ticket is recorded there even in CI. The branch decides a session's ticket, so the step's ticket stands in only for a turn whose branch names none, such as a detached `"HEAD"`.
 - **A worktree branch that names no ticket** falls through to the turn's branch. The research's own worktree subagent ran on a branch Claude Code named `worktree-agent-…`. Such a subagent is helping its session, so its turns go to the session's ticket.
-- **What this adds to what ADR 0008 reads.** Beside the transcript's fields, a subagent transcript's turns read its meta file's `worktreeBranch`, `worktreePath` and `spawnedWithWorktree`, held as ADR 0008 holds a turn:
+- **What this adds to what ADR 0009 reads.** Beside the transcript's fields, a subagent transcript's turns read its meta file's `worktreeBranch`, `worktreePath` and `spawnedWithWorktree`, held as ADR 0009 holds a turn:
   - A subagent transcript whose meta file is missing or isn't JSON is held, all its turns: the file may not be written yet, or a release may have moved it, and its turns' ticket can't be told.
   - A meta file that names a worktree (`spawnedWithWorktree` is `true`, or it has a `worktreePath`) and has no `worktreeBranch` that is text holds its turns too.
   - A meta file that names no worktree gives no worktree branch, and its turns go by their own branch, as the turns of a subagent sharing its session's checkout do.
@@ -32,8 +32,8 @@ A turn none of them gives a ticket for isn't recorded, as a session on a branch 
 - **The worktree's folder name, from `cwd`.** Not chosen: a folder name is a convention, such as `.claude/worktrees/<branch-slug>`, not the branch. A slug can drop the slashes the branch rule reads.
 - **`worktreeBranch` alone, for every turn of the session.** Not chosen: the session's own turns, and subagents without a worktree, have none, and their `gitBranch` is right.
 - **The CI job's ticket before the turn's branch.** Not chosen: the branch decides a session's ticket, and choosing it by hand is out of the spec's scope. A turn that records a branch naming a ticket says where its work went. The job's ticket fills only the gap a detached checkout leaves.
-- **A missing meta file read as no worktree.** Not chosen: a renamed file or key would send worktree subagents' turns to the session's ticket quietly, which is the guess ADR 0008 turns down. Held, they show on the Recording usage page by Claude Code version.
-- **Holding a turn on a detached `"HEAD"`**, as ADR 0008 holds an unreadable turn. Not chosen: no later read or app release finds a branch the transcript never recorded, so holding would keep it until Claude Code deletes it.
+- **A missing meta file read as no worktree.** Not chosen: a renamed file or key would send worktree subagents' turns to the session's ticket quietly, which is the guess ADR 0009 turns down. Held, they show on the Recording usage page by Claude Code version.
+- **Holding a turn on a detached `"HEAD"`**, as ADR 0009 holds an unreadable turn. Not chosen: no later read or app release finds a branch the transcript never recorded, so holding would keep it until Claude Code deletes it.
 
 ## Consequences
 

@@ -62,3 +62,9 @@ The user stories of [Spec: Recording usage turns on with one click](489-recordin
 41. As an EM, I want a ticket worked with mixed setups counted for none, and the page to say how many, so that usage per ticket isn't skewed by tickets built partly one way and partly another.
 42. As an EM, I want the 03 Usage per ticket hint to say cache reads often run to several million a ticket, so that typed ranges start near what records show.
 43. As an EM using the browser build, I want the page to say recording needs the app, so that I'm not offered a step that can't work there.
+44. As an EM, I want records counted by this copy of the app as soon as they're written to the outbox, before they're posted, so that my own runs show up in measured usage straight away.
+
+## Other ways in
+
+45. As a developer working in Claude Code, I want to add the Forecaster skill and ask Claude to turn recording on, so that it opens the app's dialog for me to confirm and adds the CI step to my team's workflow for me to commit.
+46. As someone scripting their own runs, I want the command-line recorder still documented under **Other ways to record**, so that headless runs outside Claude Code's transcripts can still be recorded.

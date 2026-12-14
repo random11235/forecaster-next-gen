@@ -4,7 +4,7 @@ status: accepted
 
 # The hook holds only a recording token, and reads only usage
 
-The recording hook runs at the end of every Claude Code session on the machine, and since [ADR 0012](0012-the-hook-posts-the-outbox-when-a-session-ends.md) it posts to the tracker with nobody watching. [`architecture-security.md`](../design/architecture-security.md) gives the ticket connection read-only access and keeps tokens in the OS keychain, and the Connect step promises that nothing is written to the tracker by the connection. So posting gets its own token, the **recording token**: one that can comment on the connected repo's or project's tickets and do little else. The hook never uses `gh`'s sign-in. The hook lives in the user's own Claude Code settings, never in a repo. It reads only the usage fields of transcripts and posts only usage records. We chose this because the hook acts for every session the developer runs, so what it can reach should be only what recording needs.
+The recording hook runs at the end of every Claude Code session on the machine, and since [ADR 0013](0013-the-hook-posts-the-outbox-when-a-session-ends.md) it posts to the tracker with nobody watching. [`architecture-security.md`](../design/architecture-security.md) gives the ticket connection read-only access and keeps tokens in the OS keychain, and the Connect step promises that nothing is written to the tracker by the connection. So posting gets its own token, the **recording token**: one that can comment on the connected repo's or project's tickets and do little else. The hook never uses `gh`'s sign-in. The hook lives in the user's own Claude Code settings, never in a repo. It reads only the usage fields of transcripts and posts only usage records. We chose this because the hook acts for every session the developer runs, so what it can reach should be only what recording needs.
 
 ## The rule
 
@@ -18,9 +18,9 @@ No code does this yet. The build implements it and writes it into [`architecture
 - **Where the recording token lives.** It lives in the OS keychain, through `secrets/`, keyed by team, under a keychain service of its own, apart from the connection's tokens. The hook reads only that item, never the connection's. The keychain doesn't enforce this, as the hook and the app run under the same Node: the hook's code does. The recording token is never written to Claude Code's settings, the hook script, the outbox, an environment variable, a command line (which other processes can read), a log or the page. It is sent only in the `Authorization` header to the tracker's API host: GitHub's for the connection, or Atlassian's gateway.
 - **What the hook may read.** The hook may read:
   - the `SessionEnd` input on its stdin;
-  - transcripts and `agent-<id>.meta.json` files under Claude Code's projects folder, reading only the fields ADRs [0008](0008-transcripts-are-read-strictly-and-held-not-guessed.md) and [0009](0009-a-turn-finds-its-ticket-from-what-is-on-disk.md) name, never a message's content;
+  - transcripts and `agent-<id>.meta.json` files under Claude Code's projects folder, reading only the fields ADRs [0009](0009-transcripts-are-read-strictly-and-held-not-guessed.md) and [0010](0010-a-turn-finds-its-ticket-from-what-is-on-disk.md) name, never a message's content;
   - the session folder's `remote.origin.url`, through `git config --get` alone. `git config` doesn't run the repo's hooks or `fsmonitor`, so a cloned repo can't use it to run its own code. Where git refuses a repo owned by another account (`safe.directory`), the session has no origin, and its turns name no team's ticket, as any session outside a connected repo;
-  - the app's list of each team's connected repo or Jira project keys, and the Jira site's cloud id, which the app writes beside the outbox for the hook. Like the token's read in ADR 0012, this widens what `scripts/` may import, and the build writes it into [`architecture-dependency-rules.md`](../design/architecture-dependency-rules.md);
+  - the app's list of each team's connected repo or Jira project keys, and the Jira site's cloud id, which the app writes beside the outbox for the hook. Like the token's read in ADR 0013, this widens what `scripts/` may import, and the build writes it into [`architecture-dependency-rules.md`](../design/architecture-dependency-rules.md);
   - the outbox;
   - the recording token.
 
@@ -52,6 +52,6 @@ No code does this yet. The build implements it and writes it into [`architecture
 
 - A team that records has two kinds of token: the connection's, and a recording token for each developer who records, stored on each machine they record on.
 - On GitHub, the recording token can also edit, label and close the connected repo's issues, because GitHub offers nothing narrower. The page says so when it asks for the token.
-- A recording token that expires stops posting. The tracker refuses it, and ADR 0012's page opens the token step again. Records wait in the outbox until then.
+- A recording token that expires stops posting. The tracker refuses it, and ADR 0013's page opens the token step again. Records wait in the outbox until then.
 - Recording needs a developer to turn it on, each on their own machine. A team can't turn it on for everyone through the repo.
 - A Node version manager that removes the Node the app ran under stops the hook until the app is started again and the entry is installed again. Until then, sessions are recorded by the sweep when the app starts.
