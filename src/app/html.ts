@@ -149,6 +149,9 @@ const STYLE = `
 
 ${MILESTONE_FORECAST_STYLE}${INPUTS_STYLE}${SETUP_STEPS_STYLE}${HOW_IT_WORKS_STYLE}${TOOLTIP_STYLE}  `
 
+/** The styles every screen's head holds, the fonts' and the app's, as the page holds them; the web build's CSP hashes them (#541). */
+export const SHELL_STYLES: readonly string[] = [FONT_FACES, STYLE]
+
 /** `2026-12-18` → `18 Dec 2026`. */
 export function formatDate(isoDate: string): string {
   return `${dayMonth(isoDate)} ${isoDate.slice(0, 4)}`

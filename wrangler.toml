@@ -1,0 +1,11 @@
+# The Worker that serves the web build (#541; spec #399's "Hosting and origin" and "Deploying"), at
+# forecaster.<subdomain>.workers.dev. It is assets alone for now: dist/worker/, which `npm run build:web` writes, holds the
+# page and _headers, its Content-Security-Policy. CI's deploy job runs `wrangler deploy` with them, from main only.
+name = "forecaster"
+compatibility_date = "2026-12-01"
+workers_dev = true
+# no URL per version, so no older version stays reachable (#538)
+preview_urls = false
+
+[assets]
+directory = "dist/worker"

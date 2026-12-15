@@ -19,3 +19,4 @@ coverage-usage/
 coverage-folders/
 reports/
 .stryker-tmp/
+.wrangler/

@@ -45,7 +45,8 @@
     "husky": "^9.1.7",
     "prettier": "^3.10.1",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "wrangler": "4.173.1"
   },
   "dependencies": {
     "@napi-rs/keyring": "^2.1.2"

@@ -108,7 +108,7 @@ export function agentSetupsShown({ form, adding, setups }: AgentSetupsView): Age
 
 /** The Agent setups screen: the team's agent setups and the picked one's form, or, until the EM adds one, its empty state and Add a setup. */
 export function renderAgentSetupsScreen(view: AgentSetupsView): string {
-  const shell = { sidebar: { agentSetups: true }, script: INPUTS_SCRIPT + MODEL_PICKER_SCRIPT }
+  const shell = { sidebar: { agentSetups: true }, script: AGENT_SETUPS_SCRIPT }
   const header = view.setups.length === 0 ? EMPTY_STATE_HEADER : HEADER
   const right = view.form ? setupForm(view.form) : view.adding ? addForm(view.adding, view) : ''
   const main = `    <div class="reads">
@@ -120,7 +120,7 @@ ${setupList(view)}
 ${right}
       </div>
     </div>
-    <style>${STYLE}${MODEL_PICKER_STYLE}</style>`
+    <style>${AGENT_SETUPS_STYLE}</style>`
   return htmlPage(AGENT_SETUPS_PATH, header, main, shell)
 }
 
@@ -330,3 +330,7 @@ const STYLE = `
     .setup-foot { display: flex; justify-content: space-between; gap: 16px; }
     @media (max-width: 720px) { .agent-setups { grid-template-columns: 1fr; } }
 `
+
+/** The screen's script and style, as the page holds them; the web build's CSP hashes them (#541). */
+export const AGENT_SETUPS_SCRIPT = INPUTS_SCRIPT + MODEL_PICKER_SCRIPT
+export const AGENT_SETUPS_STYLE = STYLE + MODEL_PICKER_STYLE
