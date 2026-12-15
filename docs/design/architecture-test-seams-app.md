@@ -10,7 +10,7 @@ The launch smoke test builds the app and runs the built `npm start` entry point 
 
 ## Web build
 
-The web build has no seam of its own. `webApp.test.ts` asks its app for screens as its page does. The web build smoke test (`webBuild.test.ts`) runs `npm run build:web` and runs the page's script, as bundled, in Node on a stub of the browser parts it opens with, answering its `fetch` for the Inputs screen's saves, so what the bundling breaks fails a test (#280). It builds the page for a given repo and for none (`webPage` in `scripts/buildWeb.ts`), for what the page links to only with a repo.
+The web build has no seam of its own. `webApp.test.ts` asks its app for screens as its page does. The web build smoke test (`webBuild.test.ts`) runs `npm run build:web` and runs the page's script, as bundled, in Node on a stub of the browser parts it opens with, answering its `fetch` for the Inputs screen's saves, so what the bundling breaks fails a test (#280). It builds the page for a given repo and for none (`webPage` in `scripts/buildWeb.ts`), for what the page links to only with a repo. `workerAssets.test.ts` reads what the build writes for the Worker that serves the page, its headers from `workerHeaders` (`app/contentSecurity.ts`), and walks the screens, the web build's and setup's steps on the routes in-process, for any inline script or style the CSP doesn't hash (#541).
 
 The page script (`webMain.ts`) is tested in happy-dom by `webMain.test.ts` (#237): `test/app/webPage.ts` imports it in Vitest's own process, on a happy-dom window put in place of the browser's globals, so coverage counts it, with its storage, history and own `fetch` arranged per test. The globals it stubs are listed on `webPages`.
 

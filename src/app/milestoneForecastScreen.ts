@@ -64,6 +64,9 @@ const FORECAST_SCRIPT = `
 })()
 `
 
+/** The screen's script, as the page holds it; the web build's CSP hashes it (#541). */
+export const FORECAST_SCREEN_SCRIPT = `${FORECAST_SCRIPT};${TOOLTIP_SCRIPT}`
+
 /** The Milestone forecast screen (EM home): the milestone's forecast from its start date, what to fix, or its empty state. */
 export function renderMilestoneForecastScreen(view: MilestoneForecastView, sidebar: Sidebar): string {
   switch (view.kind) {
@@ -85,7 +88,7 @@ export function renderMilestoneForecastScreen(view: MilestoneForecastView, sideb
       <div class="forecast-main">${renderForecast(view)}
       </div>${renderPaceSide(view)}
     </div>`,
-        { sidebar, script: `${FORECAST_SCRIPT};${TOOLTIP_SCRIPT}` },
+        { sidebar, script: FORECAST_SCREEN_SCRIPT },
       )
   }
 }

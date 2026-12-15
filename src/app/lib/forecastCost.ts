@@ -71,7 +71,7 @@ export function renderCostSide(cost: CostShown | undefined): string {
           <p class="note">${escapeHtml(cost.setup.name)} · ${escapeHtml(cost.setup.plan)}</p>
 ${body}
         </section>
-        <style>${STYLE}</style>`
+        <style>${FORECAST_COST_STYLE}</style>`
 }
 
 /** A difference in US dollars, signed: +$120 more, −$85 less, ±$0.00 the same to the cent. */
@@ -164,7 +164,8 @@ function renderSplit({ split }: MeteredBreakdown): string {
         <ul class="split-legend">${legend}</ul>`
 }
 
-const STYLE = `
+/** The section's style, as the page holds it; the web build's CSP hashes it (#541). */
+export const FORECAST_COST_STYLE = `
     .agent-setup { border-top: 1px solid var(--hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
     .agent-setup > .heading { display: flex; justify-content: space-between; align-items: baseline; }
     .agent-setup > .heading a { font-size: 13px; }
