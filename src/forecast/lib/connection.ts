@@ -68,7 +68,9 @@ export type ConnectionSubmitted = { saved: true; next: Extract<SetupStep, 'conne
  *
  * A connect (or a change, while connected) is checked by building its connector and asking for milestone choices.
  * While connected, a change with the token left blank is checked with the saved token, so a new repo needs no new
- * token. Answered, the connection and the token replace any the team had, and the milestone step is next. Refused,
+ * token. Answered, the connection and the token replace any the team had, and the milestone step is next; with a new
+ * token, a read by hand that failed as a whole with the token refused or the repo not found no longer says so
+ * (`forgetTokenRefused`), while with the saved token kept it still does. Refused,
  * nothing changes, and the Connect step shows again with why and the form as typed, without the token. A missing name,
  * or a missing token with none saved, is refused before any connector is built.
  *
@@ -115,7 +117,21 @@ async function connect(connecting: Connecting, teamId: string, edit: Extract<Con
   const checked = await connecting.connector(connection, token).milestoneChoices()
   if (!checked.ok) return refused(refusalOf(connection, checked))
   const failed = await replaceConnection(connecting, teamId, connection, typed || undefined)
-  return failed ? refused(failed) : { saved: true, next: 'milestone' }
+  if (failed) return refused(failed)
+  if (typed) forgetTokenRefused(connecting, teamId)
+  return { saved: true, next: 'milestone' }
+}
+
+/** The whole failures a new token, just checked, disproves: the old token refused, or not seeing the repo. */
+const TOKEN_FAILURES: ReadonlySet<string> = new Set(['unauthorised', 'notFound'])
+
+/**
+ * Forgets a read by hand that failed as a whole for the old token, once a new one is checked and saved: the check just
+ * answered disproves it. Its saved reads, and the queries' and picks' failures, stay as they are.
+ */
+function forgetTokenRefused({ setup }: Connecting, teamId: string): void {
+  const { whole, ...rest } = setup.readFailures(teamId) ?? {}
+  if (whole && TOKEN_FAILURES.has(whole.failure)) setup.saveReadFailures(teamId, rest)
 }
 
 /** The token a change with a blank token is checked with: the one saved, while the team is connected. */
