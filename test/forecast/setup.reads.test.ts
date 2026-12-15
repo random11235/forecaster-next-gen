@@ -225,12 +225,14 @@ describe('a failed read', () => {
     expect(await summary()).toMatchObject({
       kind: 'summary',
       readOn: '12 Nov 09:05',
+      failing: true,
       flags: [{ flag: 'GitHub can’t be reached just now, or is limiting requests, so the last read stays in use. Try again in a few minutes.' }],
     })
 
     fixture.reads[CHECKOUT.query] = { tickets: open(2), incomplete: false }
     await readAgain()
     expect(await summary()).toMatchObject({ readOn: '12 Nov 14:30', flags: [] })
+    expect(await summary()).not.toHaveProperty('failing')
   })
 
   test('of a token refused says so, and offers Change, which opens the Connect step', async () => {
@@ -239,6 +241,7 @@ describe('a failed read', () => {
 
     await readAgain()
     expect(await summary()).toMatchObject({
+      failing: true,
       flags: [
         {
           flag: 'GitHub refused the token. Check it hasn’t expired, and that it has Issues: read on this repo.',

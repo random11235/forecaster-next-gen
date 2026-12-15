@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { checkStepHtml, setupSkippedHtml, setupStepHtml, setupSummaryHtml } from '../../../src/app/setupSection.js'
 import type { PaceCheck, SetupCheck, SetupSteps, SetupSummary } from '../../../src/forecast/index.js'
-import { allByRole, byRole, hasRole, one, postsTo, radios, render, text } from '../dom.js'
+import { all, allByRole, byRole, hasRole, one, postsTo, radios, render, text } from '../dom.js'
 
 // Setup on the Inputs screen (#236), rendered from views built by hand: its steps' list and navigation, Check's rows
 // with each source, its summary once done with its flags, and connecting skipped. Which step is shown, what Check
@@ -192,6 +192,17 @@ describe('setup’s summary', () => {
     ])
     expect(postsTo(byRole(page, 'button', { name: 'Read again' }))).toBe('/inputs/setup/read-again')
     expect(postsTo(byRole(page, 'button', { name: 'Change' }))).toBe('/inputs/setup/change')
+  })
+
+  test('the connection working: its head has the OK dot', () => {
+    expect(all(box(summary), '.setup-head .ok-dot')).toHaveLength(1)
+  })
+
+  test('the last read failing as a whole: its head drops the OK dot, agreeing with the flag beneath', () => {
+    const page = box({ ...summary, failing: true, flags: [{ flag: 'GitHub refused the token.', change: 'connect' }] })
+
+    expect(all(page, '.ok-dot')).toEqual([])
+    expect(text(page)).toContain('⚠ GitHub refused the token. Change')
   })
 
   test('a query written by hand, comparable work, counts waiting for Check, never read', () => {

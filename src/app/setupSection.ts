@@ -217,13 +217,14 @@ export const CHECK_SCRIPT = `
  * Setup done, above the inputs: the tracker, the repo or project, and when the milestone was read, with Read again,
  * and Change to open the steps again; the Milestone row, and the Comparable row when there is comparable work, each
  * naming its picks with their kinds or showing the query written by hand; once beneath them, a note where a row's
- * counts wait for Check; the leaf-and-epics line; and beneath, only problem flags.
+ * counts wait for Check; the leaf-and-epics line; and beneath, only problem flags. The head's OK dot is dropped while
+ * the last read failed as a whole, so it doesn't say OK beside the flag saying why (#560).
  */
-export function setupSummaryHtml({ tracker, where, readOn, milestone, comparable, countsWait, note, flags }: SetupSummary): string {
+export function setupSummaryHtml({ tracker, where, readOn, milestone, comparable, countsWait, note, flags, failing }: SetupSummary): string {
   const read = readOn === undefined ? '' : `\n        <span class="read">read ${escapeHtml(readOn)}</span>`
+  const dot = failing ? '' : `\n        <span class="ok-dot" aria-hidden="true"></span>`
   const rows = [rowHtml('Milestone', milestone), ...(comparable ? [rowHtml('Comparable', comparable)] : [])].join('\n')
-  return summaryBoxHtml(`      <div class="setup-head">
-        <span class="ok-dot" aria-hidden="true"></span>
+  return summaryBoxHtml(`      <div class="setup-head">${dot}
         <span>${escapeHtml(tracker)} · <b>${escapeHtml(where)}</b></span>${read}
         <form method="post" action="${SETUP_PATHS.readAgain}">
           <button type="submit" class="linkish">Read again</button>

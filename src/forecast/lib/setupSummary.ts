@@ -33,6 +33,8 @@ export interface SetupSummary {
   note: string
   /** Problem flags only: none for a working setup. */
   flags: SummaryFlag[]
+  /** When the last read by hand failed as a whole, flagged among `flags`: the connection isn't working. */
+  failing?: true
 }
 
 /**
@@ -102,6 +104,7 @@ export function summaryOf(reading: SummaryReading, teamId: string, connection: C
     ...(comparableRow && { comparable: comparableRow.row }),
     ...((milestone.countsWait || comparableRow?.countsWait) && { countsWait: COUNTS_WAIT }),
     note: LEAF_NOTE,
+    ...(failed.whole.length > 0 && { failing: true }),
     flags: [
       ...failed.whole,
       ...(read?.outdated || comparableRead?.outdated ? [{ flag: OUTDATED }] : []),

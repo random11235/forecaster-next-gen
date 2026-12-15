@@ -37,10 +37,11 @@ export function connectSection(view: ConnectStep): string {
 /** What the section says in its label column. */
 export const CONNECT_HINT = 'Read the milestone’s tickets from a GitHub repo or Jira project, or skip and type the inputs.'
 
+/** Connected: to what, with Disconnect, and the form to change it folded away; opened, and with no OK dot, while it shows a refusal (#560). */
 function connectedBody(step: Extract<ConnectStep, { kind: 'connected' }>): string {
   const refused = step.refusal !== undefined
-  return `        <div class="connection">
-          <span class="ok-dot" aria-hidden="true"></span>
+  const dot = refused ? '' : `\n          <span class="ok-dot" aria-hidden="true"></span>`
+  return `        <div class="connection">${dot}
           <span>Connected to ${step.trackerName} · <b>${escapeHtml(step.where)}</b></span>
           <form method="post" action="${CONNECT_PATHS.disconnect}#connect">
             <button type="submit" class="linkish">Disconnect</button>
