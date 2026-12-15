@@ -42,8 +42,8 @@ export const CONNECTIONS = {
   jira: { kind: 'connect', tracker: 'jira', repo: '', site: 'shop.atlassian.net', projectKey: 'SHOP', email: 'em@shop.test', token: 'token' },
 } as const
 
-/** What the keychain and the stored connection can be made to fail at, as each would: by throwing. */
-export type Fails = Partial<Record<'saveToken' | 'token' | 'deleteToken' | 'saveConnection' | 'removeConnection', boolean>>
+/** What the keychain, the stored connection and the saved read failures can be made to fail at, as each would: by throwing. */
+export type Fails = Partial<Record<'saveToken' | 'token' | 'deleteToken' | 'saveConnection' | 'removeConnection' | 'saveReadFailures', boolean>>
 
 export interface ForecastingForTestOptions {
   /** What the canned connector answers from, as it is when read; `checkoutFixture()` unless given. */
@@ -197,14 +197,18 @@ function cannedConnecting(storage: TeamStorage, secrets: Connecting['secrets'], 
   }
 }
 
-/** `using`, its keychain and connection storage failing as `fails` says when called. */
+/** `using`, its keychain, connection storage and saved read failures failing as `fails` says when called. */
 function failing(using: Connecting, fails: Fails): Connecting {
   const fail = (what: string): never => {
     throw new Error(`${what} failed`)
   }
-  const { secrets, connections } = using
+  const { secrets, connections, setup } = using
   return {
     ...using,
+    setup: {
+      ...setup,
+      saveReadFailures: (teamId, failures) => (fails.saveReadFailures ? fail('saveReadFailures') : setup.saveReadFailures(teamId, failures)),
+    },
     secrets: {
       saveToken: async (teamId, token) => (fails.saveToken ? fail('saveToken') : secrets.saveToken(teamId, token)),
       token: async (teamId) => (fails.token ? fail('token') : secrets.token(teamId)),
