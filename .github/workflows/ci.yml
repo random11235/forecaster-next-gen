@@ -40,6 +40,11 @@ jobs:
       - name: Coverage by each module's own tests
         if: always()
         run: npm run --silent coverage:folders > own-folder-coverage.md
+      # The locked dependencies, dev ones included, against npm's advisories (architecture-security.md, item 5): fails on
+      # a high or critical one. Not in `check:static`, so the pre-push hook needs no network.
+      - name: Audit dependencies
+        if: always()
+        run: npm audit --audit-level=high
       - name: Coverage summary
         if: always()
         run: |
