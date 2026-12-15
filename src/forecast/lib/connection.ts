@@ -1,5 +1,6 @@
 import type { Connector, Failure } from '../../connectors/connector.js'
 import type { Connection } from '../../model/connection.js'
+import type { FailedRead } from '../../model/readFailures.js'
 import type { Secrets } from '../../secrets/secrets.js'
 import type { ConnectionStorage, QueryTarget, SetupStorage, TeamQueries, TeamQueryStorage } from '../../storage/storage.js'
 import type { SetupStep } from './setupSteps.js'
@@ -68,9 +69,11 @@ export type ConnectionSubmitted = { saved: true; next: Extract<SetupStep, 'conne
  *
  * A connect (or a change, while connected) is checked by building its connector and asking for milestone choices.
  * While connected, a change with the token left blank is checked with the saved token, so a new repo needs no new
- * token. Answered, the connection and the token replace any the team had, and the milestone step is next. Refused,
- * nothing changes, and the Connect step shows again with why and the form as typed, without the token. A missing name,
- * or a missing token with none saved, is refused before any connector is built.
+ * token. Answered, the connection and the token replace any the team had, and the milestone step is next; a read by
+ * hand that failed as a whole with the token refused or the repo not found, which the check disproves, no longer says
+ * so, whether the token was new or kept. Refused, nothing changes, and the Connect step shows again with why and the
+ * form as typed, without the token. A missing name, or a missing token with none saved, is refused before any
+ * connector is built.
  *
  * A disconnect removes the connection and forgets the token, going back to the Connect step. A value following the
  * tracker is then typed, as with no connection it is (`measure`); its source is kept, so it follows again once the
@@ -115,7 +118,27 @@ async function connect(connecting: Connecting, teamId: string, edit: Extract<Con
   const checked = await connecting.connector(connection, token).milestoneChoices()
   if (!checked.ok) return refused(refusalOf(connection, checked))
   const failed = await replaceConnection(connecting, teamId, connection, typed || undefined)
-  return failed ? refused(failed) : { saved: true, next: 'milestone' }
+  if (failed) return refused(failed)
+  forgetDisprovedFailure(connecting, teamId)
+  return { saved: true, next: 'milestone' }
+}
+
+/** The whole failures a connection check just answered disproves: the token refused, or the repo or project not found. */
+const DISPROVED_BY_CHECK: ReadonlySet<FailedRead['failure']> = new Set(['unauthorised', 'notFound'])
+
+/**
+ * Forgets a read by hand that failed as a whole with the token refused or the repo or project not found, once a
+ * connection is checked and saved: the check just answered disproves it. Its saved reads, the queries' and picks'
+ * failures, and any other whole failure stay as they are. Should the data file fail, the flag stays until a read is
+ * saved after it, the connection being saved already.
+ */
+function forgetDisprovedFailure({ setup }: Connecting, teamId: string): void {
+  try {
+    const { whole, ...rest } = setup.readFailures(teamId) ?? {}
+    if (whole && DISPROVED_BY_CHECK.has(whole.failure)) setup.saveReadFailures(teamId, rest)
+  } catch {
+    // the connection is saved; only the old flag stays
+  }
 }
 
 /** The token a change with a blank token is checked with: the one saved, while the team is connected. */
