@@ -32,6 +32,8 @@ export interface Opening {
   stored?: ReadonlyMap<string, string>
   storageBlocked?: boolean
   historyRefused?: boolean
+  /** The window that opened the page, as `window.opener` gives it. */
+  opener?: unknown
 }
 
 /**
@@ -48,7 +50,7 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
     window = undefined
   })
   return {
-    async open({ hash = '', stored = new Map(), storageBlocked = false, historyRefused = false } = {}) {
+    async open({ hash = '', stored = new Map(), storageBlocked = false, historyRefused = false, opener = null } = {}) {
       const opened = new Window({
         url: `https://forecaster.test/forecaster.html${hash}`,
         settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true },
@@ -64,6 +66,7 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
           },
         })
       }
+      Object.defineProperty(opened, 'opener', { value: opener })
       if (historyRefused) {
         opened.history.pushState = () => {
           throw new opened.DOMException('A sandboxed frame refuses a history entry', 'SecurityError')

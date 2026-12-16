@@ -3,12 +3,12 @@ import type { CapacityEntry } from '../model/capacity.js'
 import { PACE_MODES, TICKETS_SOURCES, type MilestoneInputs } from '../model/milestoneInputs.js'
 import { TEAM_SOURCES, type Team } from '../model/team.js'
 import { isPaceCounts, isStoredPaceWindow, isStoredSeenReads } from './lib/milestoneInputsJson.js'
-import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional } from './lib/storedJson.js'
-import { webLedger } from './lib/webLedger.js'
-import { webSavedReads, webSetupDrafts } from './lib/webReads.js'
-import { webSetup } from './lib/webSetup.js'
-import { held, readKey, writeKey, type KeyValueStore } from './lib/webStore.js'
-import { openedOnce, webCostStore } from './lib/costStore.js'
+import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional, parseStored } from './lib/storedJson.js'
+import { LEDGER_STORED, webLedger } from './lib/webLedger.js'
+import { READS_STORED, webSavedReads, webSetupDrafts } from './lib/webReads.js'
+import { SETUP_STORED, webSetup } from './lib/webSetup.js'
+import { held, readKey, storedAt, writeKey, type KeyValueStore, type StoredKey } from './lib/webStore.js'
+import { COST_STORED, openedOnce, webCostStore } from './lib/costStore.js'
 import { overSetupDraft, type TeamQueriesWithDraft } from './lib/setupDraft.js'
 import type { ConnectedStorage } from './storage.js'
 
@@ -197,4 +197,65 @@ function isStored(value: unknown): value is Partial<Stored> {
     optional(isRecordOf(isListOf(isCapacityEntry)))(capacityEntries) &&
     optional(isListOf(isString))(capacityOff)
   )
+}
+
+/** Every key the web build keeps the EM's data under, each with the check its value is read with. */
+const STORED_KEYS: readonly StoredKey[] = [{ key: KEY, check: isStored }, LEDGER_STORED, SETUP_STORED, ...READS_STORED, COST_STORED]
+
+/** Browser storage that can also forget a key, as `localStorage` can. */
+export interface ForgettingStore extends KeyValueStore {
+  removeItem(key: string): void
+}
+
+/**
+ * The EM's data, as `store` keeps it, by key, to hand to the web build at another address (#542, the move from the
+ * Pages site); none when it holds none, or when the browser gives no storage or refuses it.
+ */
+export function dataToMove(store: KeyValueStore | undefined): Record<string, string> | undefined {
+  try {
+    const entries = STORED_KEYS.flatMap(({ key }) => {
+      const value = store?.getItem(key)
+      return typeof value === 'string' ? [[key, value] as const] : []
+    })
+    return entries.length === 0 ? undefined : Object.fromEntries(entries)
+  } catch {
+    return undefined
+  }
+}
+
+/** What taking moved data came to: taken, or refused, saying why. */
+export type MoveTaken = { moved: true } | { refused: string }
+
+/**
+ * What takes data handed over from another address, as `dataToMove` gives it, into `store` (#542): read now, as the
+ * page opens, so only when `store` holds none of the EM's data then, and only when each value is one this version
+ * reads, as it reads its own (every Pages site on the old origin could have written it). Otherwise it is refused
+ * whole, saying why, and nothing is taken. What the page saved itself since it opened, the team its first screen opens
+ * on, is replaced.
+ */
+export function takerOfMovedData(store: ForgettingStore): (data: unknown) => MoveTaken {
+  const emptyAtOpen = dataToMove(store) === undefined
+  return (data) => {
+    if (!emptyAtOpen) return { refused: 'This browser already holds Forecaster data at the new address.' }
+    if (!isRecordOf(isString)(data)) return { refused: 'The Forecaster can’t read the data handed over.' }
+    const entries = Object.entries(data)
+    if (entries.length === 0) return { refused: 'The old address handed over nothing to move.' }
+    try {
+      for (const [key, value] of entries) {
+        const stored = STORED_KEYS.find((each) => each.key === key)
+        if (!stored) throw new Error(`${storedAt(key)} isn't a key this version of the Forecaster keeps.`)
+        parseStored(value, storedAt(key), stored.check)
+      }
+    } catch (refused) {
+      return { refused: refused instanceof Error ? refused.message : String(refused) }
+    }
+    forgetMovedData(store)
+    for (const [key, value] of entries) store.setItem(key, value)
+    return { moved: true }
+  }
+}
+
+/** Forgets the EM's data `store` keeps, once another address has taken it; other keys are left. */
+export function forgetMovedData(store: ForgettingStore): void {
+  for (const { key } of STORED_KEYS) store.removeItem(key)
 }
