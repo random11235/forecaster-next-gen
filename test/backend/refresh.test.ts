@@ -96,6 +96,19 @@ describe('a request with under 5 minutes left on the access token', () => {
     expect(harness.github.refreshes).toBe(1)
   })
 
+  test('GitHub having refreshed it, the store failing the write a moment, stays signed in on the new tokens', async () => {
+    const harness = openBackendForTest()
+    const { jar, release, held } = await heldRefresh(harness)
+    harness.store.failing({ nextWrites: 2 })
+
+    release()
+
+    expect(await held).toBe(true)
+    harness.later(NEARLY_EXPIRED)
+    expect(await harness.signedIn(jar)).toBe(true)
+    expect(harness.github.refreshes).toBe(2)
+  })
+
   test.each([
     ['down', 'down'],
     ['answering an error page', 'erroring'],

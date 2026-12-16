@@ -1,7 +1,8 @@
 // Refreshing a user's access token (#546; spec #399's "Refreshing"). GitHub's access tokens last 8 hours and its
 // refresh tokens work once, so two requests must never refresh with the same one: a request first claims the refresh
 // in the store, and only the claimant asks GitHub; any other waits for it. GitHub refusing ends the user's sessions
-// only when the refused token is still the newest and a second claim's try is refused too; the store failing ends none.
+// only when the refused token is still the newest and a second claim's try is refused too; the store failing ends none,
+// its write of refreshed tokens tried again for a few seconds. Failing every try, the next refresh is refused, which does.
 import { MINUTE_MS, SECOND_MS, type BackendContext } from './context.js'
 import { toBase64Url } from './encoding.js'
 import { tokensForRefresh } from './gitHubOAuth.js'
@@ -15,6 +16,11 @@ const REFRESH_WITHIN_MS = 5 * MINUTE_MS
 const CLAIM_MS = 30 * SECOND_MS
 /** How often a request waiting for another's refresh reads the record again. */
 const POLL_MS = 250
+/**
+ * How long to wait before each retry of writing tokens GitHub has refreshed: the refresh token they replace is spent,
+ * so lost, they would end the user's sessions at the next refresh. All well within the claim.
+ */
+const REWRITE_WAITS_MS = [200, 1_000, 3_000]
 
 /** A signed-in user's tokens to use; or their sessions ended, GitHub having refused; or GitHub not reached. */
 export type UsableTokens = { kind: 'tokens'; tokens: TokenSet } | { kind: 'ended' } | { kind: 'unreachable' }
@@ -42,7 +48,7 @@ export async function usableTokens(context: BackendContext, session: Pick<Signed
       continue
     }
     const answer = await tokensForRefresh(context, refreshToken)
-    if (answer.kind === 'tokens' && (await tokensRefreshed(context, userId, answer.tokens, claim.id))) return answer
+    if (answer.kind === 'tokens' && (await refreshWritten(context, userId, answer.tokens, claim.id))) return answer
     if (answer.kind === 'unreachable') {
       await claimEnded(context.store, userId, claim.id)
       return answer
@@ -59,6 +65,21 @@ export async function usableTokens(context: BackendContext, session: Pick<Signed
     await claimEnded(context.store, userId, claim.id)
     current = record.tokens
   }
+}
+
+/**
+ * Writes `userId`'s refreshed `tokens` under `claimId`, as `tokensRefreshed`, trying again while the store fails, as D1
+ * does for a moment. Should it fail every time, it throws (503), and the spent refresh token stays in the record.
+ */
+async function refreshWritten(context: BackendContext, userId: number, tokens: TokenSet, claimId: string): Promise<boolean> {
+  for (const wait of REWRITE_WAITS_MS) {
+    try {
+      return await tokensRefreshed(context, userId, tokens, claimId)
+    } catch {
+      await context.clock.wait(wait)
+    }
+  }
+  return tokensRefreshed(context, userId, tokens, claimId)
 }
 
 /**

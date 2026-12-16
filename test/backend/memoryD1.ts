@@ -8,8 +8,11 @@ import type { SqlDatabase, SqlRun, SqlStatement, SqlValue } from '../../src/back
 const MIGRATIONS = new URL('../../src/backend/migrations/', import.meta.url)
 
 export interface MemoryD1 extends SqlDatabase {
-  /** Every query from now on fails, or with `'writes'` every one that writes (D1's daily write limit), until `failing(false)`. */
-  failing(fail: boolean | 'writes'): void
+  /**
+   * Every query from now on fails, or with `'writes'` every one that writes (D1's daily write limit), until
+   * `failing(false)`; or, with `nextWrites`, only that many writes from now on, as D1 does for a moment.
+   */
+  failing(fail: boolean | 'writes' | { nextWrites: number }): void
   /** The SQLite database underneath, for a test to arrange what the backend can't: a tampered or moved record. */
   sqlite: DatabaseSync
 }
@@ -23,8 +26,14 @@ export function openMemoryD1(): MemoryD1 {
     sqlite.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'))
   }
   let fail: boolean | 'writes' = false
+  let failingWrites = 0
   const checked = (sql: string): void => {
-    if (fail === true || (fail === 'writes' && /^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql))) throw new Error('D1_ERROR: the database is over its limits')
+    const writes = /^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql)
+    if (writes && failingWrites > 0) {
+      failingWrites -= 1
+      throw new Error('D1_ERROR: the database is over its limits')
+    }
+    if (fail === true || (fail === 'writes' && writes)) throw new Error('D1_ERROR: the database is over its limits')
   }
   const statement = (sql: string, values: SqlValue[]): SqlStatement => {
     return {
@@ -46,7 +55,8 @@ export function openMemoryD1(): MemoryD1 {
   return {
     sqlite,
     failing: (value) => {
-      fail = value
+      if (typeof value === 'object') failingWrites = value.nextWrites
+      else fail = value
     },
     prepare: (sql) => statement(sql, []),
   }
