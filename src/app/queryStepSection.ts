@@ -207,9 +207,14 @@ function findingSection(view: QueryStep, section: StepSection, pace: ComparableW
   // a change of the picks the tracker rejected: why, beside the chips still in use
   const refusal = view.refusal === undefined ? '' : `\n          <p class="error" role="alert">${escapeHtml(view.refusal)}</p>`
   const lists = view.lists.map((list) => choiceListHtml(list, section)).join('\n')
-  // the choices not listed: why, and, the sign-in refused, Sign in with GitHub beside it (#545)
-  const signIn = view.choicesChange === 'signIn' ? ` <a href="${SIGN_IN_PATHS.start}" class="button primary">Sign in with GitHub</a>` : ''
-  const failure = view.choicesFailure === undefined ? '' : `\n          <p class="error" role="alert">${escapeHtml(view.choicesFailure)}${signIn}</p>`
+  // the choices not listed: why, and, the sign-in refused, Sign in with GitHub beneath it (#545)
+  const failure =
+    view.choicesFailure === undefined
+      ? ''
+      : view.choicesChange === 'signIn'
+        ? `\n          <div class="mend" role="alert"><p class="error">${escapeHtml(view.choicesFailure)}</p>
+            <a href="${SIGN_IN_PATHS.start}" class="button primary">Sign in with GitHub</a></div>`
+        : `\n          <p class="error" role="alert">${escapeHtml(view.choicesFailure)}</p>`
   const query = view.query === '' ? '<span class="none">Nothing picked yet.</span>' : `<code>${escapeHtml(view.query)}</code>`
   return `        <div class="picker">${paceHtml(pace)}${failure}${chips === '' ? '' : `\n          <ul class="chips">\n${chips}\n          </ul>`}${refusal}
           <form method="get" action="/inputs#${id}" class="find">${section.setupStep === 'milestone' ? '' : `\n            <input type="hidden" name="${STEP_FIELD}" value="${section.setupStep}">`}
