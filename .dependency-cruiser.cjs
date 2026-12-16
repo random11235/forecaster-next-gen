@@ -87,8 +87,9 @@ module.exports = {
       comment:
         "connectors/ import only the interface (connector.ts), what the network connectors share (remote.ts), their own connector's folder, and model/. An entry point's own folder is its connector's; it imports no other entry point.",
       severity: 'error',
-      // $1 is the connector: `github` for connectors/github.ts and every file in connectors/github/.
-      from: { path: `^${R}/connectors/([^/]+?)(?:\\.ts$|/)` },
+      // $1 is the connector: `github` for connectors/github.ts, its second entry point connectors/githubEndpoints.ts
+      // (the endpoints the backend forwards, #545) and every file in connectors/github/.
+      from: { path: `^${R}/connectors/([^/]+?)(?:Endpoints)?(?:\\.ts$|/)` },
       to: { path: `^${R}/`, pathNot: [`^${R}/model/`, `^${R}/connectors/(connector|remote)\\.ts$`, `^${R}/connectors/$1/`] },
     },
     {
