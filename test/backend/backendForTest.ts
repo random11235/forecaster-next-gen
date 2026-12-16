@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { openBackend, type Backend, type BackendSettings } from '../../src/backend/backend.js'
+import { openBackend, type Backend, type BackendSettings, type RateLimit } from '../../src/backend/backend.js'
 import { openMemoryD1, type MemoryD1 } from './memoryD1.js'
 
 // Seam E: the backend opened on an in-memory D1, a canned GitHub, a clock the test moves and a log it reads, and driven
@@ -14,14 +14,25 @@ export const DAY = 24 * 60 * 60 * 1000
 /** A key for `TOKEN_KEY_V<n>`: 32 bytes, base64, made from `seed`. */
 export const tokenKey = (seed: string): string => createHash('sha256').update(seed).digest('base64')
 
+const bearerOf = (request: Request): string => (request.headers.get('Authorization') ?? '').replace(/^Bearer /, '')
+
 const base64Url = (text: string): string => createHash('sha256').update(text).digest('base64url')
 
 /**
  * GitHub, canned: authorising gives a code for a user, remembering the PKCE challenge; the code is exchanged once,
- * only with the client secret and the verifier that matches; `/user` says whose an access token is. Every request is kept.
+ * only with the client secret and the verifier that matches; `/user` says whose an access token is; any other API path
+ * is answered by `reads`, given an access token it gave. Every request is kept.
  */
 export class CannedGitHub {
-  readonly requests: { url: string; body: string }[] = []
+  readonly requests: { url: string; method: string; headers: Headers; body: string }[] = []
+  /**
+   * The answer to a read of the API with one of its access tokens: by default, its path and query, as HTML, with a
+   * rate-limit header and others no proxy should pass on.
+   */
+  reads = async (request: Request): Promise<Response> =>
+    new Response(JSON.stringify({ read: request.url }), {
+      headers: { 'Content-Type': 'text/html', 'X-RateLimit-Remaining': '4999', 'Set-Cookie': 'logged_in=yes', 'X-GitHub-Request-Id': 'ABC' },
+    })
   /** Every code and token it has given. */
   readonly given: string[] = []
   /** When set, GitHub can't be reached. */
@@ -45,13 +56,14 @@ export class CannedGitHub {
 
   readonly fetch = async (request: Request): Promise<Response> => {
     const body = await request.text()
-    this.requests.push({ url: request.url, body })
+    this.requests.push({ url: request.url, method: request.method, headers: request.headers, body })
     if (this.down) throw new TypeError('fetch failed')
     if (request.url === 'https://github.com/login/oauth/access_token') return this.exchanged(JSON.parse(body) as Record<string, string>)
     if (request.url === 'https://api.github.com/user') {
       const userId = /^Bearer ghu_(\d+)_/.exec(request.headers.get('Authorization') ?? '')?.[1]
       return userId ? Response.json({ id: Number(userId), login: `em${userId}` }) : Response.json({ message: 'Bad credentials' }, { status: 401 })
     }
+    if (request.url.startsWith('https://api.github.com/') && this.given.includes(bearerOf(request))) return this.reads(request)
     return Response.json({ message: 'Not Found' }, { status: 404 })
   }
 
@@ -107,8 +119,8 @@ export interface BackendForTest {
   later(ms: number): void
   /** The backend reopened on the same store with other settings, as a deploy with changed secrets does. */
   reopened(settings: Partial<BackendSettings>): void
-  /** A GET to `path` with `jar`'s cookies, keeping what it sets. */
-  get(path: string, jar?: CookieJar): Promise<Response>
+  /** A GET to `path` with `jar`'s cookies and any other `headers`, keeping what it sets. */
+  get(path: string, jar?: CookieJar, headers?: Record<string, string>): Promise<Response>
   /** A POST to `path` from the Forecaster's own page, unless `origin` says otherwise. */
   post(path: string, jar?: CookieJar, origin?: string | null): Promise<Response>
   /** A full sign-in by `userId` in `jar`, a new browser's unless given; the callback's answer. */
@@ -117,11 +129,25 @@ export interface BackendForTest {
   signedIn(jar: CookieJar): Promise<boolean>
 }
 
+/** A rate limit of `limit` a minute by key, on `now`, as Cloudflare's binding answers: each minute counted afresh. */
+export function minuteLimit(limit: number, now: () => number): RateLimit {
+  const used = new Map<string, number>()
+  return {
+    limit: async ({ key }) => {
+      const counted = `${key}@${Math.floor(now() / 60_000)}`
+      const count = (used.get(counted) ?? 0) + 1
+      used.set(counted, count)
+      return { success: count <= limit }
+    },
+  }
+}
+
 export function openBackendForTest(settings: Partial<BackendSettings> = {}): BackendForTest {
   const store = openMemoryD1()
   const github = new CannedGitHub()
   const logs: string[] = []
   let now = START
+  const rateLimit = minuteLimit(60, () => now)
   const opened = (given: Partial<BackendSettings>): Backend =>
     openBackend({
       store,
@@ -129,6 +155,7 @@ export function openBackendForTest(settings: Partial<BackendSettings> = {}): Bac
       clock: { now: () => now },
       randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
       settings: { clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, tokenKeys: { 1: tokenKey('one') }, ...given },
+      rateLimit,
       log: (line) => logs.push(line),
     })
   const harness: BackendForTest = {
@@ -142,8 +169,8 @@ export function openBackendForTest(settings: Partial<BackendSettings> = {}): Bac
     reopened: (given) => {
       harness.backend = opened(given)
     },
-    async get(path, jar) {
-      const response = await harness.backend.fetch(new Request(new URL(path, ORIGIN), { headers: jar ? { Cookie: jar.header } : {} }))
+    async get(path, jar, headers = {}) {
+      const response = await harness.backend.fetch(new Request(new URL(path, ORIGIN), { headers: jar ? { ...headers, Cookie: jar.header } : headers }))
       jar?.took(response)
       return response
     },

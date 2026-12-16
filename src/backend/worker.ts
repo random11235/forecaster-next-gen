@@ -3,18 +3,19 @@
  * world, D1, `fetch`, `Date` and `crypto.getRandomValues`, and its settings read from the Worker's secrets and
  * variables. Only requests to `/api/*` reach it (`run_worker_first`); the page's own files are served as assets.
  */
-import { openBackend, type BackendSettings, type SqlDatabase } from './backend.js'
+import { openBackend, type BackendSettings, type RateLimit, type SqlDatabase } from './backend.js'
 
-/** The Worker's bindings: the token store, and its secrets and variables, any of which may not be set yet. */
+/** The Worker's bindings: the token store, the proxy's rate limit, and its secrets and variables, any of which may not be set yet. */
 export interface WorkerEnv {
   DB: SqlDatabase
+  PROXY_LIMIT: RateLimit
   GITHUB_CLIENT_ID?: string
   GITHUB_CLIENT_SECRET?: string
   [secret: `TOKEN_KEY_V${number}`]: string | undefined
 }
 
 /** The settings in `env`: the encryption keys are its `TOKEN_KEY_V<n>` secrets, by `n`. */
-export function settingsOf(env: WorkerEnv): BackendSettings {
+export function settingsOf(env: Omit<WorkerEnv, 'PROXY_LIMIT'>): BackendSettings {
   const tokenKeys: Record<number, string> = {}
   for (const [name, value] of Object.entries(env)) {
     const version = /^TOKEN_KEY_V(\d+)$/.exec(name)?.[1]
@@ -30,6 +31,7 @@ function backendOf(env: WorkerEnv) {
     clock: { now: () => Date.now() },
     randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
     settings: settingsOf(env),
+    rateLimit: env.PROXY_LIMIT,
     log: (line) => console.log(line),
   })
 }

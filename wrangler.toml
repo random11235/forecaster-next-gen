@@ -24,6 +24,16 @@ database_name = "forecaster"
 database_id = "2e016ab6-a99b-4a02-968e-124c8583df7b"
 migrations_dir = "src/backend/migrations"
 
+# The proxy's rate limit (#545; spec #399's "The proxy"): 60 reads of GitHub a minute per user. The namespace ID is
+# this account's own name for the limit's counters, any integer, not a secret.
+[[ratelimits]]
+name = "PROXY_LIMIT"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 60
+period = 60
+
 # The hourly clean-up: sessions past their idle or absolute limit deleted
 [triggers]
 crons = ["0 * * * *"]

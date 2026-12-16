@@ -2,6 +2,9 @@
 
 export type Answer = Response
 
+/** The Content-Security-Policy of whatever the backend answers that a browser might show: nothing may load or run. */
+export const DENY_ALL = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
 export function jsonResponse(status: number, body: unknown, headers: HeadersInit = {}): Answer {
   const response = new Response(JSON.stringify(body), { status, headers })
   response.headers.set('Content-Type', 'application/json')
@@ -33,6 +36,6 @@ export function signInPage(status: number, title: string, paragraph: string, hea
 `
   const response = new Response(html, { status, headers })
   response.headers.set('Content-Type', 'text/html; charset=utf-8')
-  response.headers.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  response.headers.set('Content-Security-Policy', DENY_ALL)
   return response
 }

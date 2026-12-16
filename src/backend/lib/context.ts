@@ -1,6 +1,14 @@
 import type { KeyRing } from './encryption.js'
 import type { SqlDatabase } from './store.js'
 
+/**
+ * A rate limit, by key: Cloudflare's Workers rate-limiting binding, in the Worker; one on the test's clock in Seam E.
+ * `success` is false once the key has used its limit for the period.
+ */
+export interface RateLimit {
+  limit(options: { key: string }): Promise<{ success: boolean }>
+}
+
 /** What every handler of the backend's works with: what it was opened on, its settings read. */
 export interface BackendContext {
   store: SqlDatabase
@@ -11,6 +19,8 @@ export interface BackendContext {
   clientSecret: string
   keys: KeyRing
   maxTokenRecords: number
+  /** The proxy's, per user: 60 reads a minute. */
+  rateLimit: RateLimit
 }
 
 export const MINUTE_MS = 60_000
