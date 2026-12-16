@@ -12,6 +12,11 @@ export interface SignIn {
   app?: string
   installRequested?: boolean
   cookiesBlocked?: boolean
+  /**
+   * The backend hasn't answered whether the EM is signed in, yet or at all (offline, or at capacity): the page opened
+   * from what this browser keeps (spec #399, story 23), `signedIn` false meanwhile.
+   */
+  unanswered?: boolean
   /** Back from Disconnect (#547): whether GitHub took back the Forecaster's access, or didn't. */
   disconnected?: Disconnected
 }
@@ -40,15 +45,17 @@ export const GITHUB_SETTINGS = {
  * install waiting for an admin, cookies blocked or what Disconnect came to said as such, the privacy page, and Jira's line.
  */
 export function signInHtml(signIn: SignIn): string {
-  const { signedIn, app, installRequested, cookiesBlocked, disconnected } = signIn
+  const { signedIn, app, installRequested, cookiesBlocked, disconnected, unanswered } = signIn
   const appName = app ? link(app, 'the Forecaster app') : 'the Forecaster app'
-  const head = signedIn
-    ? `      <span>Signed in with GitHub.</span>
+  const head = unanswered
+    ? `      <span class="muted">The Forecaster’s server hasn’t said whether you’re signed in with GitHub, so this page can’t read GitHub just now. The forecast keeps using the last reads; reload the page to try again.</span>`
+    : signedIn
+      ? `      <span>Signed in with GitHub.</span>
       <form method="post" action="${SIGN_IN_PATHS.signOut}">
           <button type="submit" class="linkish">Sign out</button>
         </form>
       <p class="note">Install ${appName} on your team’s repo, if it isn’t yet.</p>`
-    : `      <span class="muted">Sign in with GitHub to forecast from your repo’s issues.</span>
+      : `      <span class="muted">Sign in with GitHub to forecast from your repo’s issues.</span>
       <a href="${SIGN_IN_PATHS.start}" class="button primary">Sign in with GitHub</a>
       <ul class="sign-in-means" aria-label="What signing in means">
         <li>The Forecaster can read issues, milestones and labels, and nothing else: it can’t write, comment, close or change anything.</li>

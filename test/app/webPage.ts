@@ -32,6 +32,12 @@ export interface WebPage {
 /** The backend's proxy (#545): answers a read of `/api/github/<path>` with its status and JSON body, by the path and query. */
 export type GitHubProxy = (path: string) => { status: number; body: unknown }
 
+/**
+ * How the backend answers the page's session request: at once unless given; `atCapacity`, its 503; `offline`, the
+ * browser's fetch failing; or held until the test lets it answer.
+ */
+export type SessionAnswer = 'atCapacity' | 'offline' | { heldUntil: Promise<void> }
+
 /** How the browser treats the page: what its storage holds at the start, or that it is blocked; whether it refuses a history entry. */
 export interface Opening {
   /** The URL's fragment, `#/inputs` naming the Inputs screen. */
@@ -43,7 +49,7 @@ export interface Opening {
    * The Worker's backend the page is served with (#543), saying whether the EM is signed in; none, as for a shared file
    * or a host serving no `/api/*`, unless given.
    */
-  backend?: { signedIn: boolean; app?: string; github?: GitHubProxy }
+  backend?: { signedIn: boolean; app?: string; github?: GitHubProxy; session?: SessionAnswer }
   /** The page's URL's query, as GitHub's redirect back from installing its app gives it: `?setup_action=request`. */
   search?: string
   /** Whether the browser blocks the page's cookies, as `navigator.cookieEnabled` says. */
@@ -110,7 +116,11 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
         sentBackend.push({ credentials: init?.credentials, headers: [...new opened.Headers(init?.headers).entries()] })
         const proxied = backend?.github && String(input).startsWith('/api/github/') ? backend.github(String(input).slice('/api/github'.length)) : undefined
         if (proxied) return new opened.Response(JSON.stringify(proxied.body), { status: proxied.status, headers: { 'Content-Type': 'application/json' } })
-        const answer = backend && String(input) === '/api/auth/session' ? JSON.stringify(backend) : undefined
+        const session = backend && String(input) === '/api/auth/session'
+        if (session && backend.session === 'offline') throw new TypeError('Failed to fetch')
+        if (session && backend.session === 'atCapacity') return new opened.Response('{"error":"At capacity."}', { status: 503 })
+        if (session && typeof backend.session === 'object') await backend.session.heldUntil
+        const answer = session ? JSON.stringify({ signedIn: backend.signedIn, ...(backend.app && { app: backend.app }) }) : undefined
         return answer ? new opened.Response(answer, { headers: { 'Content-Type': 'application/json' } }) : new opened.Response('Not found', { status: 404 })
       }
       const globals = { window: opened, document: opened.document, location: opened.location, history: opened.history }

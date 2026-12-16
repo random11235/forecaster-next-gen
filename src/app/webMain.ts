@@ -3,8 +3,8 @@
  * itself: a link or form shows the screen the app answers with, and the Inputs screen's saves (`fetch`, see
  * `inputsScript.ts`) are answered here too. The screen's path is kept in the URL's fragment, so a reload or the back
  * button finds it again. The EM's data stays in their browser's storage, where the page left at the old Pages address
- * may hand it over (`pagesMove.ts`). Served by the Worker (#543), the page first asks its backend whether the EM is
- * signed in with GitHub, and leaves the backend's own paths, `/api/*`, to the browser: Disconnect among them (#547), which
+ * may hand it over (`pagesMove.ts`). Served by the Worker (#543), the page opens from that storage at once, then asks its
+ * backend whether the EM is signed in with GitHub (spec #399, story 23), and leaves the backend's own paths, `/api/*`, to the browser: Disconnect among them (#547), which
  * sends the page back here to remove the connection from the browser's storage.
  */
 import { openWebStorage } from '../storage/webStorage.js'
@@ -42,11 +42,17 @@ const storage = openWebStorage(browserStorage())
 const costing = openAppCosting(storage, window.fetch.bind(window), systemClock())
 const browserFetch = window.fetch.bind(window)
 // served with its backend, the setup steps read GitHub through its proxy (#545); the shared file has none
-const app: Promise<WebApp> = signInOf().then((signIn) => {
-  if (!signIn) return openWebApp({ storage, ...(costing && { costing }) })
-  const connecting = { connections: storage, queries: storage, setup: storage, secrets: 'signIn' as const, connector: proxiedConnector(browserFetch) }
-  return openWebApp({ storage, ...(costing && { costing }), signIn, connecting })
-})
+const connecting = { connections: storage, queries: storage, setup: storage, secrets: 'signIn' as const, connector: proxiedConnector(browserFetch) }
+
+/** The app as the backend has answered: connecting, where it answered whether the EM is signed in; not, where it can't. */
+const opened = (signIn: SignIn | undefined): WebApp => openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting }) })
+
+/**
+ * The app, opened at once, before the backend answers, so the Milestone forecast screen opens from the saved reads
+ * without a network call (spec #399, story 23): connecting, where this browser keeps a connection, the backend's answer
+ * not yet in; once it answers, opened again on what it says.
+ */
+let app: WebApp = opened(connectedBefore() ? { signedIn: false, unanswered: true, ...signInHere() } : undefined)
 /** The path of the screen on show. */
 let shownPath = ''
 
@@ -71,10 +77,24 @@ async function signInOf(): Promise<SignIn | undefined> {
     if (typeof body !== 'object' || body === null || !('signedIn' in body) || typeof body.signedIn !== 'boolean') return undefined
     const app = 'app' in body && typeof body.app === 'string' && body.app.startsWith('https://github.com/apps/') ? { app: body.app } : {}
     const installRequested = fromInstall === 'request' ? { installRequested: true } : {}
-    const cookiesBlocked = window.navigator.cookieEnabled ? {} : { cookiesBlocked: true }
-    return { signedIn: body.signedIn, ...app, ...installRequested, ...cookiesBlocked, ...(disconnected && { disconnected }) }
+    return { signedIn: body.signedIn, ...app, ...installRequested, ...signInHere() }
   } catch {
     return undefined
+  }
+}
+
+/** What the page knows of signing in without asking the backend: whether the browser blocks cookies, and what Disconnect came to. */
+function signInHere(): Pick<SignIn, 'cookiesBlocked' | 'disconnected'> {
+  return { ...(!window.navigator.cookieEnabled && { cookiesBlocked: true }), ...(disconnected && { disconnected }) }
+}
+
+/** Whether this browser keeps a connection to a tracker, made on this page: then the forecast may follow its saved reads. */
+function connectedBefore(): boolean {
+  try {
+    return storage.teams().some(({ id }) => storage.connection(id) !== undefined)
+  } catch {
+    // storage this version can't read: the app says so on each screen
+    return false
   }
 }
 
@@ -114,7 +134,13 @@ function render(page: Page, fragment: string | undefined): void {
   else window.scrollTo(0, 0)
 }
 
-const show = async (request: Request, fragment?: string): Promise<void> => render(await (await app).show(request), fragment)
+/** How many screens the page has shown, or begun to. */
+let shows = 0
+
+const show = async (request: Request, fragment?: string): Promise<void> => {
+  shows += 1
+  render(await app.show(request), fragment)
+}
 
 document.addEventListener('click', (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -135,17 +161,13 @@ document.addEventListener('submit', (event) => {
 })
 
 window.addEventListener('popstate', () => {
-  if (pathInUrl() !== shownPath)
-    // back from Disconnect, the connection goes from this browser's storage too, as Disconnect does without a backend
-    void (disconnected ? show({ method: 'POST', path: CONNECT_PATHS.disconnect }, 'connect') : show({ method: 'GET', path: pathInUrl() }))
+  if (pathInUrl() !== shownPath) void show({ method: 'GET', path: pathInUrl() })
 })
 
 window.fetch = async (input, init) => {
   if (typeof input !== 'string' || !answeredHere(input)) return browserFetch(input, init)
   const headers = new Headers(init?.headers)
-  const page = await (
-    await app
-  ).show({
+  const page = await app.show({
     method: init?.method ?? 'GET',
     path: pathOf(input),
     form: new URLSearchParams(typeof init?.body === 'string' ? init.body : ''),
@@ -154,5 +176,16 @@ window.fetch = async (input, init) => {
   return new Response(page.html, { status: page.status, headers: { 'content-type': 'text/html; charset=utf-8' } })
 }
 
-// back from Disconnect, the connection goes from this browser's storage too, as Disconnect does without a backend
-void (disconnected ? show({ method: 'POST', path: CONNECT_PATHS.disconnect }, 'connect') : show({ method: 'GET', path: pathInUrl() }))
+// back from Disconnect, the connection goes from this browser's storage too, as Disconnect does without a backend: once,
+// on opening, so the back button later shows its screen
+const firstFragment = disconnected ? 'connect' : undefined
+const first =
+  disconnected && connectedBefore() ? show({ method: 'POST', path: CONNECT_PATHS.disconnect }, firstFragment) : show({ method: 'GET', path: pathInUrl() })
+
+// the backend's answer opens the app again on it; the Inputs screen, if it is still the first screen shown, shows it
+void signInOf().then(async (signIn) => {
+  if (!signIn) return
+  app = opened(signIn)
+  await first
+  if (shows === 1 && shownPath.startsWith('/inputs')) await show({ method: 'GET', path: shownPath }, firstFragment)
+})

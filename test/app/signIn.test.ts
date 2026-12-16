@@ -214,6 +214,21 @@ describe('Disconnect, served with the backend (#547)', () => {
     expect([...links].map((link) => link.textContent)).toEqual(['uninstall the app'])
   })
 
+  test('back from Disconnect, the back button then shows the screen before, the Connect step not shown again', async () => {
+    const page = await pages.open({ search: '?disconnected=revoked', stored: await connectedStorage(), backend: { signedIn: false, github } })
+    await page.until('the connection removed', () => !connected(page))
+    for (const [href, title] of [
+      ['/how-it-works', 'How it works · Forecaster'],
+      ['/', 'Milestone forecast · Forecaster'],
+    ]) {
+      page.find(`a[href="${href}"]`, page.window.HTMLAnchorElement).click()
+      await page.until(title, () => page.window.document.title === title)
+    }
+
+    page.window.history.back()
+    await page.until('How it works again', () => page.window.document.title === 'How it works · Forecaster')
+  })
+
   test('back from the backend with the revoke failed, says to revoke the Forecaster in GitHub’s settings', async () => {
     const page = await pages.open({ search: '?disconnected=unrevoked', stored: await connectedStorage(), backend: { signedIn: false, github } })
     await page.until('the connection removed', () => !connected(page))
