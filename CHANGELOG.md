@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 5.0.1 (2026-12-16)
+
+- Sign in with GitHub works on the web build: the deploy now gives the Forecaster's server the GitHub App's client ID and slug, which it had been deploying without (#565, PR #566)
+
 ## 5.0.0 (2026-12-16)
 
 - The web build's browser storage keeps the team's connection, its milestone and comparable work queries, their saved reads and setup's state, as the installed app's data file does, ready for the web build's setup steps; data an earlier web build stored still reads, and nothing visible changes yet (#540, PR #564)
