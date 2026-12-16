@@ -120,26 +120,37 @@ describe('the web build’s Send feedback (#371)', () => {
   })
 })
 
-describe('the web build’s Inputs screen (#396)', () => {
-  /** The note in place of setup, as `[its text, the link in it as tag]`. */
-  const noTrackerNote = (page: string): [string | undefined, string | undefined] => {
-    const note = page.match(/<div class="setup-summary"[^>]*>([^]*?)<\/div>/)?.[1]
-    return [note?.replace(/<[^>]*>/g, '').trim(), note?.match(/<a [^>]*>/)?.[0]]
+describe('the shared file’s Connect step (#544)', () => {
+  /** The box in place of setup, as `[its text, its links' tags]`. */
+  const connectStep = (page: string): [string | undefined, string[]] => {
+    const box = page.match(/<div class="setup-summary"[^>]*>([^]*?)<\/div>/)?.[1] ?? ''
+    return [
+      box
+        .replace(/<[^>]*>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      box.match(/<a [^>]*>/g) ?? [],
+    ]
   }
-  const NOTE = 'The Forecaster can also connect to GitHub and Jira.'
+  const HOSTED =
+    'Connecting to GitHub works on the Forecaster’s hosted page: forecaster.ralph-hockley.workers.dev. This file carries no sign-in and none of your data.'
 
-  test('built for a repo, says how to run the Forecaster on your own machine: that repo’s README, in a new tab', async () => {
+  test('built for a repo, links the hosted page, and Jira’s line links how to run the Forecaster on your own machine: that repo’s README', async () => {
     const page = openBuiltScript(await webPage('a-fork/forecaster'))
 
-    const inputs = await page.get('/inputs')
-
-    expect(noTrackerNote(inputs)).toEqual([NOTE, '<a href="https://github.com/a-fork/forecaster#readme" target="_blank" rel="noopener">'])
+    expect(connectStep(await page.get('/inputs'))).toEqual([
+      `${HOSTED} Jira needs the Forecaster run on your own machine: how to run it`,
+      [
+        '<a href="https://forecaster.ralph-hockley.workers.dev/" target="_blank" rel="noopener">',
+        '<a href="https://github.com/a-fork/forecaster#readme" target="_blank" rel="noopener">',
+      ],
+    ])
   })
 
-  test('built with no repo, says it with no link', async () => {
+  test('built with no repo, says Jira’s line with no link', async () => {
     const page = openBuiltScript(await webPage(undefined))
 
-    expect(noTrackerNote(await page.get('/inputs'))).toEqual([NOTE, undefined])
+    expect(connectStep(await page.get('/inputs'))[0]).toBe(`${HOSTED} Jira needs the Forecaster run on your own machine.`)
   })
 })
 

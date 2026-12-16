@@ -30,10 +30,14 @@ export async function handleAuth(context: BackendContext, request: Request): Pro
   return route === `GET ${AUTH_PATHS.start}` ? started(context, url) : callback(context, request, url)
 }
 
-/** Whether the EM is signed in, for the page to show; a cookie of a session that has ended is cleared. */
+/**
+ * Whether the EM is signed in, for the page to show, with the GitHub App's page to install it from where it's set
+ * (#544); a cookie of a session that has ended is cleared.
+ */
 async function sessionAnswer(context: BackendContext, request: Request): Promise<Answer> {
-  if (await signedIn(context, request)) return jsonResponse(200, { signedIn: true })
-  return jsonResponse(200, { signedIn: false }, carriesSession(request) ? [await signedOut(context, request)] : [])
+  const app = context.app === undefined ? {} : { app: context.app }
+  if (await signedIn(context, request)) return jsonResponse(200, { signedIn: true, ...app })
+  return jsonResponse(200, { signedIn: false, ...app }, carriesSession(request) ? [await signedOut(context, request)] : [])
 }
 
 /** Sign-in started: `state` and a PKCE verifier kept in the `__Host-oauth` cookie, and the EM sent to GitHub to authorise. */

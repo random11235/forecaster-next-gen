@@ -51,6 +51,12 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     .setup-summary dd .muted { margin: 2px 0 0; }
     .setup-summary p.note { flex-basis: 100%; }
     .setup-summary .flag { flex-basis: 100%; color: var(--risk); }
+    /* The web build's Connect step (#544): what signing in means, a line each, and its warnings; and the privacy page. */
+    .setup-summary ul.sign-in-means { flex-basis: 100%; margin: 4px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-2); display: flex; flex-direction: column; gap: 4px; }
+    .setup-summary p.note.warn { color: var(--risk); }
+    dl.privacy { display: grid; grid-template-columns: max-content minmax(0, 640px); gap: 14px 28px; margin: 0; }
+    dl.privacy dt { font-weight: 600; }
+    dl.privacy dd { margin: 0; color: var(--text-2); line-height: 1.5; }
     .setup-summary .setup-head form + form { margin: 0; }
     .setup-summary .flag form { display: inline; margin-left: 8px; }
     .pace { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; }

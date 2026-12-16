@@ -14,7 +14,6 @@ import {
 } from '../forecast/index.js'
 import { PACE_MODES, TICKETS_SOURCES, type PaceMode } from '../model/milestoneInputs.js'
 import { escapeHtml } from './html.js'
-import { FEEDBACK_REPO } from './feedbackRepo.js'
 
 /**
  * Where setup's own forms post: "Use these", Change (or Connect a tracker, once skipped), Change from a refused
@@ -284,34 +283,6 @@ function flagHtml({ of, flag, change }: SummaryFlag): string {
   return `\n      <div class="note warn flag">${text}
         ${changeHtml(SETUP_PATHS.changeConnection, 'Change')}
       </div>`
-}
-
-/**
- * What the browser build shows in place of setup, which it hasn't (#396): that the Forecaster can also connect to GitHub
- * and Jira, linking to how to run it on the EM's own machine, the README of the repo the build was made from, where it
- * has one (#403).
- */
-export function noSetupHtml(): string {
-  const readme = FEEDBACK_REPO && `https://github.com/${FEEDBACK_REPO}#readme`
-  const connect = readme ? `<a href="${escapeHtml(readme)}" target="_blank" rel="noopener">connect to GitHub and Jira</a>` : 'connect to GitHub and Jira'
-  return summaryBoxHtml(`      <span class="muted">The Forecaster can also ${connect}.</span>`)
-}
-
-/** Whether the EM is signed in with GitHub, as the Worker's backend says (#543); a page with no backend has none. */
-export interface SignIn {
-  signedIn: boolean
-}
-
-/** The backend's paths the page links and posts to (#543): the page's own script leaves them to the browser. */
-export const SIGN_IN_PATHS = { start: '/api/auth/start', signOut: '/api/auth/signout' } as const
-
-/** The web build served with a backend, and no tracker connected: Sign in with GitHub, or, signed in, Sign out; above the inputs. */
-export function signInHtml({ signedIn }: SignIn): string {
-  return signedIn
-    ? summaryBoxHtml(`      <span>Signed in with GitHub.</span>
-      ${changeHtml(SIGN_IN_PATHS.signOut, 'Sign out')}`)
-    : summaryBoxHtml(`      <span class="muted">Sign in with GitHub to forecast from your repository’s issues.</span>
-      <a href="${SIGN_IN_PATHS.start}" class="button primary">Sign in with GitHub</a>`)
 }
 
 /** Connecting skipped: the inputs typed, as the MVP has them, with a way to connect a tracker after all; above the inputs. */

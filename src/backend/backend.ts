@@ -21,6 +21,8 @@ export interface BackendSettings {
   /** The GitHub App's client ID and client secret. */
   clientId: string
   clientSecret: string
+  /** The GitHub App's slug, naming its page that EMs install it from: `https://github.com/apps/<slug>` (#544). */
+  appSlug?: string
   /**
    * The encryption keys, each base64 of 32 bytes, by version (the Worker's secrets `TOKEN_KEY_V<n>`). New writes use the
    * highest version; a token record under a version no longer given (a retired key) is refused, ending its sessions.
@@ -58,6 +60,7 @@ export function openBackend(options: BackendOptions): Backend {
     randomBytes,
     clientId: settings.clientId,
     clientSecret: settings.clientSecret,
+    ...(settings.appSlug && { app: `https://github.com/apps/${settings.appSlug}` }),
     keys: keyRing(settings.tokenKeys),
     maxTokenRecords: settings.maxTokenRecords ?? 500,
   }
