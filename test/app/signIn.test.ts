@@ -122,3 +122,49 @@ describe('the privacy page (#544)', () => {
     expect(page.window.location.hash).toBe('#/privacy')
   })
 })
+
+describe('the setup steps, read through the backend’s proxy (#545)', () => {
+  const REPO = '/repos/shop-team/shop'
+  /** GitHub behind the proxy: the repo with one milestone and no labels, or a sign-in refused. */
+  const github =
+    (refused = false) =>
+    (path: string) => {
+      if (refused) return { status: 401, body: { error: 'Sign in to GitHub again.' } }
+      if (path.startsWith(`${REPO}/milestones`)) return { status: 200, body: [{ number: 1, title: 'Checkout v2', open_issues: 3 }] }
+      if (path.startsWith(`${REPO}/labels`)) return { status: 200, body: [] }
+      if (path.startsWith('/search/issues')) return { status: 200, body: { total_count: 0, incomplete_results: false, items: [] } }
+      return { status: 404, body: { message: 'Not Found' } }
+    }
+
+  /** Submits `repo` from the Connect step's form, as the EM types it and presses Connect. */
+  function connect(page: WebPage, repo: string): void {
+    page.find('input[name="repo"]', page.window.HTMLInputElement).value = repo
+    page.find('form.connect button.primary', page.window.HTMLButtonElement).click()
+  }
+
+  test('Connect asks GitHub through the proxy on the page’s own origin, its cookie sent and no token, and shows the repo’s milestones', async () => {
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: true, github: github() } })
+
+    connect(page, 'shop-team/shop')
+    await page.until('the Milestone step', () => text(page.window.document).includes('Checkout v2'))
+
+    const proxied = page.askedBackend.flatMap((asked, at) => (asked.includes('/api/github/') ? [{ asked, sent: page.sentBackend[at] }] : []))
+    expect(proxied.map(({ asked }) => asked)).toContain('GET /api/github/repos/shop-team/shop/milestones?state=open&per_page=100')
+    for (const { sent } of proxied) {
+      expect(sent?.credentials).toBe('same-origin')
+      expect(sent?.headers.map(([name]) => name)).not.toContain('authorization')
+    }
+    expect(page.fetchedElsewhere).toEqual([])
+  })
+
+  test('the backend answering 401 says to sign in again, nothing saved', async () => {
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: true, github: github(true) } })
+
+    connect(page, 'shop-team/shop')
+    await page.until('the refusal', () => text(page.window.document).includes('Sign in with GitHub again'))
+
+    expect(text(page.find('form.connect', page.window.HTMLFormElement))).toContain(
+      'GitHub refused the Forecaster’s sign-in: it has ended, or its access was taken back. Sign in with GitHub again; your setup and reads are kept.',
+    )
+  })
+})

@@ -14,6 +14,7 @@ import {
 } from '../forecast/index.js'
 import { PACE_MODES, TICKETS_SOURCES, type PaceMode } from '../model/milestoneInputs.js'
 import { escapeHtml } from './html.js'
+import { SIGN_IN_PATHS } from './signInSection.js'
 
 /**
  * Where setup's own forms post: "Use these", Change (or Connect a tracker, once skipped), Change from a refused
@@ -275,13 +276,16 @@ function pickHtml({ name, kind, counts }: SummaryPick): string {
 
 /**
  * A problem flag beneath the summary: "⚠ Milestone query: This query matches nothing…", or, of a read failing as a
- * whole, its reason alone; a refused token's with Change, opening the Connect step.
+ * whole, its reason alone; a refused token's with Change, opening the Connect step; in the web build, a refused
+ * sign-in's with Sign in with GitHub (#545).
  */
 function flagHtml({ of, flag, change }: SummaryFlag): string {
   const text = `⚠ ${of === undefined ? '' : `${escapeHtml(of)}: `}${escapeHtml(flag)}`
   if (change === undefined) return `\n      <p class="note warn flag">${text}</p>`
+  const mend =
+    change === 'signIn' ? `<a href="${SIGN_IN_PATHS.start}" class="button primary">Sign in with GitHub</a>` : changeHtml(SETUP_PATHS.changeConnection, 'Change')
   return `\n      <div class="note warn flag">${text}
-        ${changeHtml(SETUP_PATHS.changeConnection, 'Change')}
+        ${mend}
       </div>`
 }
 
