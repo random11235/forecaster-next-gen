@@ -155,16 +155,16 @@ export async function claimEnded(db: SqlDatabase, userId: number, claimId: strin
 /**
  * Deletes the token records `where` picks (given `values`), and every session of theirs, in one batch: D1's
  * transaction, so a record never outlives its sessions or they it. The foreign key cascades too, but isn't relied on.
- * How many records it deleted.
+ * `where` is SQL over `users`' columns, holding numbered placeholders and never a value. How many records it deleted.
  */
 async function recordsDeletedWhere(db: SqlDatabase, where: string, values: SqlValue[]): Promise<number> {
-  const runs = await attempt(() =>
+  const [, records] = await attempt(() =>
     db.batch([
       db.prepare(`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE ${where})`).bind(...values),
       db.prepare(`DELETE FROM users WHERE ${where}`).bind(...values),
     ]),
   )
-  return runs[1]?.meta.changes ?? 0
+  return records?.meta.changes ?? 0
 }
 
 /** Deletes `userId`'s token record, and every session of theirs, only while `claimId` is still the claim on it. Whether it did. */

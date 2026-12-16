@@ -13,7 +13,10 @@ export interface MemoryD1 extends SqlDatabase {
    * `failing(false)`; or, with `nextWrites`, only that many writes from now on, as D1 does for a moment.
    */
   failing(fail: boolean | 'writes' | { nextWrites: number }): void
-  /** The SQLite database underneath, for a test to arrange what the backend can't: a tampered or moved record. */
+  /**
+   * The SQLite database underneath, for a test to arrange what the backend can't: a tampered or moved record, or the
+   * foreign key turned off, to show a deletion doesn't lean on its cascade.
+   */
   sqlite: DatabaseSync
 }
 
@@ -35,6 +38,9 @@ export function openMemoryD1(): MemoryD1 {
     }
     if (fail === true || (fail === 'writes' && writes)) throw new Error('D1_ERROR: the database is over its limits')
   }
+  const ran = (sql: string, values: SqlValue[]): SqlRun => ({
+    meta: { changes: Number(sqlite.prepare(sql).run(...(values as SQLInputValue[])).changes) },
+  })
   // what each statement runs, so a batch can run them in one transaction
   const bound = new WeakMap<SqlStatement, { sql: string; values: SqlValue[] }>()
   const statement = (sql: string, values: SqlValue[]): SqlStatement => {
@@ -50,7 +56,7 @@ export function openMemoryD1(): MemoryD1 {
       },
       run: async (): Promise<SqlRun> => {
         checked(sql)
-        return { meta: { changes: Number(sqlite.prepare(sql).run(...(values as SQLInputValue[])).changes) } }
+        return ran(sql, values)
       },
     }
     bound.set(made, { sql, values })
@@ -72,7 +78,7 @@ export function openMemoryD1(): MemoryD1 {
           if (!made) throw new Error('A batch takes only statements this database prepared.')
           const { sql, values } = made
           checked(sql)
-          return { meta: { changes: Number(sqlite.prepare(sql).run(...(values as SQLInputValue[])).changes) } }
+          return ran(sql, values)
         })
         sqlite.exec('COMMIT')
         return runs

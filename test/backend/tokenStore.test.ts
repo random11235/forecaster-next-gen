@@ -129,41 +129,41 @@ describe('deleting a token record', () => {
       .prepare('SELECT user_id FROM sessions ORDER BY user_id')
       .all()
       .map((row) => row.user_id)
+  const nothing = (): void => undefined
 
-  // D1 enforces the foreign key, which also cascades; these turn it off, so only the batch deletes the sessions.
+  // D1 enforces the foreign key, which also cascades; these turn it off, so only the batch deletes the sessions. Another
+  // EM, signed in after what is arranged, keeps theirs.
   test.each([
-    ['Disconnect', async (harness: BackendForTest, jar: CookieJar) => void (await harness.post('/api/auth/disconnect', jar))],
+    ['Disconnect', nothing, async (harness: BackendForTest, jar: CookieJar) => void (await harness.post('/api/auth/disconnect', jar))],
     [
       'GitHub refusing the refresh token twice',
-      async (harness: BackendForTest, jar: CookieJar) => {
+      (harness: BackendForTest) => {
         harness.later(8 * HOUR)
         harness.github.refusingRefresh = true
-        await harness.signedIn(jar)
       },
+      async (harness: BackendForTest, jar: CookieJar) => void (await harness.signedIn(jar)),
     ],
     [
       'the clean-up, for a record unused for 90 days',
-      async (harness: BackendForTest) => {
-        harness.later(91 * 24 * HOUR)
-        await harness.backend.scheduled('hourly')
-      },
+      (harness: BackendForTest) => harness.later(91 * 24 * HOUR),
+      async (harness: BackendForTest) => harness.backend.scheduled('hourly'),
     ],
     [
       'the clean-up, for a record under a retired key',
-      async (harness: BackendForTest) => {
-        harness.reopened({ tokenKeys: { 2: tokenKey('two') } })
-        await harness.backend.scheduled('hourly')
-      },
+      (harness: BackendForTest) => harness.reopened({ tokenKeys: { 2: tokenKey('two') } }),
+      async (harness: BackendForTest) => harness.backend.scheduled('hourly'),
     ],
-  ])('by %s deletes its sessions with it, in one batch, not by the foreign key alone', async (_, deleted) => {
+  ])('by %s deletes its sessions with it, not by the foreign key alone, and no one else’s', async (_, arranged, deleted) => {
     const harness = openBackendForTest()
     const { jar } = await harness.signIn(4001)
     await harness.signIn(4001)
     harness.store.sqlite.exec('PRAGMA foreign_keys = OFF')
+    arranged(harness)
+    await harness.signIn(4002)
 
     await deleted(harness, jar)
 
-    expect(rows(harness)).toEqual([])
-    expect(sessionsKept(harness)).toEqual([])
+    expect(rows(harness).map(({ id }) => id)).toEqual([4002])
+    expect(sessionsKept(harness)).toEqual([4002])
   })
 })
