@@ -7,7 +7,7 @@
 import { handleAuth } from './lib/auth.js'
 import { failedStore, type SqlDatabase } from './lib/store.js'
 import { keyRing } from './lib/encryption.js'
-import { cleanedUp, unusedRecords } from './lib/revoking.js'
+import { cleanedUp, everyRecord, unusedRecords } from './lib/revoking.js'
 import { jsonResponse, type Answer } from './lib/responses.js'
 import type { BackendContext, Clock, RateLimit } from './lib/context.js'
 import { handleProxy } from './lib/proxy.js'
@@ -33,7 +33,15 @@ export interface BackendSettings {
   tokenKeys: Readonly<Record<number, string>>
   /** How many token records the store holds before a new user's sign-in is refused: 500 unless given. */
   maxTokenRecords?: number
+  /**
+   * The breach plan's revoke-all mode (#548; docs/breach-plan.md): the every-minute run revokes and deletes every token
+   * record, and the hourly run does nothing. Off unless given.
+   */
+  revokeAll?: boolean
 }
+
+/** Which of the Worker's cron triggers fired: the hourly clean-up, or the one each minute that revoke-all mode uses. */
+export type Schedule = 'hourly' | 'everyMinute'
 
 export interface BackendOptions {
   store: SqlDatabase
@@ -52,10 +60,11 @@ export interface Backend {
   /** Answers a request to `/api/*`. */
   fetch(request: Request): Promise<Response>
   /**
-   * The hourly clean-up: revokes with GitHub and deletes at most 20 token records unused for 90 days, deletes records
-   * under a retired key, and deletes sessions past their idle or absolute limit.
+   * The clean-up, run by `schedule`: revokes with GitHub and deletes token records, deletes records under a retired key,
+   * and deletes sessions past their idle or absolute limit. Hourly, it takes at most 20 records unused for 90 days; in
+   * revoke-all mode it's the every-minute run that cleans up instead, taking 25 records a run however recently used.
    */
-  scheduled(): Promise<void>
+  scheduled(schedule: Schedule): Promise<void>
 }
 
 export function openBackend(options: BackendOptions): Backend {
@@ -79,8 +88,10 @@ export function openBackend(options: BackendOptions): Backend {
       log(`${request.method} /${url.pathname.split('/')[1] ?? ''} ${response.status}`)
       return response
     },
-    async scheduled() {
-      await cleanedUp(context, unusedRecords(context))
+    async scheduled(schedule) {
+      const revokeAll = settings.revokeAll === true
+      if (schedule === 'everyMinute' && revokeAll) await cleanedUp(context, everyRecord)
+      if (schedule === 'hourly' && !revokeAll) await cleanedUp(context, unusedRecords(context))
     },
   }
 }

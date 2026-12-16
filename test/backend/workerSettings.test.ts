@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { settingsOf } from '../../src/backend/worker.js'
+import { scheduleOf, settingsOf } from '../../src/backend/worker.js'
 
 // The Worker's settings, read from its secrets and variables as scripts/githubAppSetup.sh names them (#543).
 
@@ -21,4 +22,17 @@ test('reads the client ID and secret, the App’s slug, and each TOKEN_KEY_V<n> 
 
 test('with none of them set, gives empty ones, which sign-in answers as not set up', () => {
   expect(settingsOf({ DB: { prepare: () => expect.fail('no query') } })).toEqual({ clientId: '', clientSecret: '', tokenKeys: {} })
+})
+
+test('turns revoke-all mode on only where REVOKE_ALL is true', () => {
+  const env = { DB: { prepare: () => expect.fail('no query') } }
+
+  expect(settingsOf({ ...env, REVOKE_ALL: 'true' }).revokeAll).toBe(true)
+  expect(settingsOf({ ...env, REVOKE_ALL: 'false' }).revokeAll).toBeUndefined()
+})
+
+test('wrangler.toml’s two cron triggers run the hourly clean-up and the every-minute one (#548)', () => {
+  const crons = /crons = (\[.*\])/.exec(readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8'))?.[1] ?? '[]'
+
+  expect((JSON.parse(crons) as string[]).map(scheduleOf).sort()).toEqual(['everyMinute', 'hourly'])
 })
