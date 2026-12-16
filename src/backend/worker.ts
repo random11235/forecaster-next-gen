@@ -27,7 +27,7 @@ function backendOf(env: WorkerEnv) {
   return openBackend({
     store: env.DB,
     github: (request) => fetch(request),
-    clock: { now: () => Date.now() },
+    clock: { now: () => Date.now(), wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) },
     randomBytes: (length) => crypto.getRandomValues(new Uint8Array(length)),
     settings: settingsOf(env),
     log: (line) => console.log(line),

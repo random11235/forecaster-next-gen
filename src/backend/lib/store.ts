@@ -45,6 +45,20 @@ export interface StoredRecord {
   lastUsed: number
 }
 
+/** A token record as read: also until when a refresh claim on it is live, if one was ever made. */
+export interface ReadRecord extends StoredRecord {
+  claimedUntil: number | null
+}
+
+/** A token record's tokens encrypted afresh, as a refresh writes them. */
+export type SealedTokens = Pick<StoredRecord, 'tokens' | 'iv' | 'keyVersion'>
+
+/** The random ID of a request's refresh claim on a token record, and until when it lasts. */
+export interface RefreshClaim {
+  id: string
+  until: number
+}
+
 /** A session as stored: only its secret's hash. */
 export interface StoredSession {
   secretHash: string
@@ -59,6 +73,7 @@ interface RecordRow {
   iv: string
   key_version: number
   last_used: number
+  refresh_claim_until: number | null
 }
 
 interface SessionRow {
@@ -89,9 +104,59 @@ export async function recordWritten(db: SqlDatabase, record: StoredRecord, cap: 
 }
 
 /** The token record of `userId`, if it has one. */
-export async function storedRecord(db: SqlDatabase, userId: number): Promise<StoredRecord | undefined> {
-  const row = await attempt(() => db.prepare('SELECT id, tokens, iv, key_version, last_used FROM users WHERE id = ?1').bind(userId).first<RecordRow>())
-  return row ? { userId: row.id, tokens: row.tokens, iv: row.iv, keyVersion: row.key_version, lastUsed: row.last_used } : undefined
+export async function storedRecord(db: SqlDatabase, userId: number): Promise<ReadRecord | undefined> {
+  const row = await attempt(() =>
+    db.prepare('SELECT id, tokens, iv, key_version, last_used, refresh_claim_until FROM users WHERE id = ?1').bind(userId).first<RecordRow>(),
+  )
+  if (!row) return undefined
+  return { userId: row.id, tokens: row.tokens, iv: row.iv, keyVersion: row.key_version, lastUsed: row.last_used, claimedUntil: row.refresh_claim_until }
+}
+
+/**
+ * Claims the refresh of `userId`'s tokens with `claim`, at `now`, unless another claim on them is still live: in one
+ * statement, so of two requests at once only one claims. Whether it did.
+ */
+export async function refreshClaimed(db: SqlDatabase, userId: number, claim: RefreshClaim, now: number): Promise<boolean> {
+  const { meta } = await attempt(() =>
+    db
+      .prepare(
+        `UPDATE users SET refresh_claim = ?2, refresh_claim_until = ?3
+         WHERE id = ?1 AND (refresh_claim_until IS NULL OR refresh_claim_until < ?4)`,
+      )
+      .bind(userId, claim.id, claim.until, now)
+      .run(),
+  )
+  return meta.changes === 1
+}
+
+/** Writes `userId`'s refreshed tokens and ends the claim, only while `claimId` is still theirs. Whether it was. */
+export async function refreshWritten(db: SqlDatabase, userId: number, tokens: SealedTokens, claimId: string): Promise<boolean> {
+  const { meta } = await attempt(() =>
+    db
+      .prepare(
+        `UPDATE users SET tokens = ?3, iv = ?4, key_version = ?5, refresh_claim = NULL, refresh_claim_until = NULL
+         WHERE id = ?1 AND refresh_claim = ?2`,
+      )
+      .bind(userId, claimId, tokens.tokens, tokens.iv, tokens.keyVersion)
+      .run(),
+  )
+  return meta.changes === 1
+}
+
+/** Ends the claim `claimId` on `userId`'s tokens, if it is still theirs. */
+export async function claimEnded(db: SqlDatabase, userId: number, claimId: string): Promise<void> {
+  await attempt(() =>
+    db.prepare('UPDATE users SET refresh_claim = NULL, refresh_claim_until = NULL WHERE id = ?1 AND refresh_claim = ?2').bind(userId, claimId).run(),
+  )
+}
+
+/**
+ * Deletes `userId`'s token record, and with it (the foreign key cascading) every session of theirs, only while
+ * `claimId` is still the claim on it. Whether it did.
+ */
+export async function recordDeletedUnderClaim(db: SqlDatabase, userId: number, claimId: string): Promise<boolean> {
+  const { meta } = await attempt(() => db.prepare('DELETE FROM users WHERE id = ?1 AND refresh_claim = ?2').bind(userId, claimId).run())
+  return meta.changes === 1
 }
 
 /** Marks the token record of `userId` used at `now`. */

@@ -8,8 +8,8 @@ import type { SqlDatabase, SqlRun, SqlStatement, SqlValue } from '../../src/back
 const MIGRATIONS = new URL('../../src/backend/migrations/', import.meta.url)
 
 export interface MemoryD1 extends SqlDatabase {
-  /** Every query from now on fails, until `failing(false)`. */
-  failing(fail: boolean): void
+  /** Every query from now on fails, or with `'writes'` every one that writes (D1's daily write limit), until `failing(false)`. */
+  failing(fail: boolean | 'writes'): void
   /** The SQLite database underneath, for a test to arrange what the backend can't: a tampered or moved record. */
   sqlite: DatabaseSync
 }
@@ -22,23 +22,23 @@ export function openMemoryD1(): MemoryD1 {
     .sort()) {
     sqlite.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'))
   }
-  let fail = false
-  const checked = (): void => {
-    if (fail) throw new Error('D1_ERROR: the database is over its limits')
+  let fail: boolean | 'writes' = false
+  const checked = (sql: string): void => {
+    if (fail === true || (fail === 'writes' && /^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql))) throw new Error('D1_ERROR: the database is over its limits')
   }
   const statement = (sql: string, values: SqlValue[]): SqlStatement => {
     return {
       bind: (...more) => statement(sql, [...values, ...more]),
       first: async <T>() => {
-        checked()
+        checked(sql)
         return (sqlite.prepare(sql).get(...(values as SQLInputValue[])) as T | undefined) ?? null
       },
       all: async <T>() => {
-        checked()
+        checked(sql)
         return { results: sqlite.prepare(sql).all(...(values as SQLInputValue[])) as T[] }
       },
       run: async (): Promise<SqlRun> => {
-        checked()
+        checked(sql)
         return { meta: { changes: Number(sqlite.prepare(sql).run(...(values as SQLInputValue[])).changes) } }
       },
     }
