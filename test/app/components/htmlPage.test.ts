@@ -19,7 +19,9 @@ describe('every screen', () => {
       expect(one(page, 'head link[rel="icon"]').getAttribute('href')).toMatch(/^data:image\/svg\+xml,%3Csvg/)
       for (const family of ['Geist', 'Geist Mono']) expect(one(page, 'head style#fonts').textContent).toContain(`font-family: '${family}'`)
       expect(one(page, 'head style#fonts').textContent).toMatch(/url\(data:font\/woff2;base64,/)
-      expect(html).not.toMatch(/(?:href=|src=|url\()["']?(?:https?:)?\/\//)
+      // a link out, opened in a new tab, loads nothing until it's followed
+      const linksOut = /<a href="https:\/\/[^"]*" target="_blank" rel="noopener">/g
+      expect(html.replace(linksOut, '')).not.toMatch(/(?:href=|src=|url\()["']?(?:https?:)?\/\//)
       expect(html).not.toContain('@import')
     },
   )

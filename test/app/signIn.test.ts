@@ -40,9 +40,85 @@ describe('served with the backend', () => {
   })
 })
 
-test('with no backend to ask, as a shared file, the Inputs screen says the Forecaster can also connect, as before', async () => {
+test('with no backend to ask, as a shared file, the Connect step links to the hosted page and offers no sign-in (#544)', async () => {
   const page = await pages.open({ hash: '#/inputs' })
 
-  expect(setupBox(page)).toContain('The Forecaster can also connect to GitHub and Jira.')
+  expect(setupBox(page)).toBe(
+    'Connecting to GitHub works on the Forecaster’s hosted page: forecaster.ralph-hockley.workers.dev. This file carries no sign-in and none of your data. Jira needs the Forecaster run on your own machine.',
+  )
+  const hosted = byRole(page.window.document, 'link', { name: 'forecaster.ralph-hockley.workers.dev' })
+  expect(hosted.getAttribute('href')).toBe('https://forecaster.ralph-hockley.workers.dev/')
   expect(text(page.window.document)).not.toContain('Sign in with GitHub')
+})
+
+describe('the Connect step, before signing in (#544)', () => {
+  test('says what signing in lets the Forecaster do, on which repos, what is kept where, and how to undo it', async () => {
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: false } })
+
+    expect(setupBox(page)).toContain(
+      [
+        'The Forecaster can read issues, milestones and labels, and nothing else: it can’t write, comment, close or change anything.',
+        'It reads only the repos the Forecaster app is installed on that you can see yourself. In an organisation, an admin approves the install.',
+        'Your sign-in token is kept encrypted on the Forecaster’s server. Your forecast and setup stay in this browser only.',
+        'To undo it: Disconnect, which deletes your sign-in from the Forecaster’s server; revoke the Forecaster in GitHub’s settings; or uninstall the app from your repos.',
+      ].join(' '),
+    )
+    expect(byRole(page.window.document, 'link', { name: 'GitHub’s settings' }).getAttribute('href')).toBe('https://github.com/settings/apps/authorizations')
+    expect(byRole(page.window.document, 'link', { name: 'uninstall the app' }).getAttribute('href')).toBe('https://github.com/settings/installations')
+  })
+})
+
+describe('the Connect step’s states (#544)', () => {
+  test('links the Forecaster app to its page on GitHub, to install it from, before signing in and after', async () => {
+    const app = 'https://github.com/apps/forecaster-app'
+    const before = await pages.open({ hash: '#/inputs', backend: { signedIn: false, app } })
+    expect(byRole(before.window.document, 'link', { name: 'the Forecaster app' }).getAttribute('href')).toBe(app)
+
+    const after = await pages.open({ hash: '#/inputs', backend: { signedIn: true, app } })
+    expect(setupBox(after)).toContain('Install the Forecaster app on your team’s repo, if it isn’t yet.')
+    expect(byRole(after.window.document, 'link', { name: 'the Forecaster app' }).getAttribute('href')).toBe(app)
+  })
+
+  test('back from GitHub with an install an admin must approve, opens the Connect step saying it waits for them, the URL left clean', async () => {
+    const page = await pages.open({ search: '?installation_id=&setup_action=request', backend: { signedIn: true } })
+
+    expect(page.window.document.title).toBe('Inputs · Forecaster')
+    expect(setupBox(page)).toContain(
+      'Your install of the Forecaster app is waiting for an admin of your organisation to approve it. GitHub has sent them your request; until they approve it, the Forecaster can’t read the repo.',
+    )
+    expect(page.window.location.search).toBe('')
+  })
+
+  test('where the browser blocks cookies, says signing in needs them', async () => {
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: false }, cookiesBlocked: true })
+
+    expect(setupBox(page)).toContain('Your browser is blocking cookies for this page. Signing in needs them: allow cookies for this site, then sign in.')
+  })
+
+  test('says Jira needs the Forecaster on the EM’s own machine, and says neither warning when there’s none', async () => {
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: false } })
+
+    expect(setupBox(page)).toContain('Jira needs the Forecaster run on your own machine.')
+    expect(setupBox(page)).not.toMatch(/waiting for an admin|blocking cookies/)
+  })
+})
+
+describe('the privacy page (#544)', () => {
+  test('opens from the Connect step, saying what’s stored, where, for how long, what never is, who runs it and how to reach them', async () => {
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: false } })
+
+    const privacy = byRole(page.window.document, 'link', { name: 'What signing in keeps, where, and for how long' })
+    privacy.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true, cancelable: true }))
+    await page.until('the privacy page', () => page.window.document.title === 'Privacy · Forecaster')
+
+    const said = text(page.window.document)
+    for (const part of ['What’s stored', 'Where', 'For how long', 'What’s never stored', 'Who runs it', 'How to reach them']) {
+      expect(said).toContain(part)
+    }
+    expect(said).toContain('Your GitHub user ID, and your GitHub sign-in tokens, encrypted')
+    expect(said).toContain('Cloudflare')
+    expect(said).toContain('Until you Disconnect, or until it goes 90 days unused')
+    expect(said).toContain('Your issues, repos, queries, reads and forecasts, or anyone else’s data')
+    expect(page.window.location.hash).toBe('#/privacy')
+  })
 })

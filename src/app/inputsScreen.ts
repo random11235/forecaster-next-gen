@@ -12,17 +12,8 @@ import {
 } from '../forecast/index.js'
 import { AMBIGUITIES, type Ambiguity } from '../model/ambiguity.js'
 import { CONNECT_HINT, connectSection } from './connectSection.js'
-import {
-  CHECK_SCRIPT,
-  CHECK_STEP,
-  checkStepHtml,
-  noSetupHtml,
-  setupSkippedHtml,
-  setupStepHtml,
-  setupSummaryHtml,
-  signInHtml,
-  type SignIn,
-} from './setupSection.js'
+import { CHECK_SCRIPT, CHECK_STEP, checkStepHtml, setupSkippedHtml, setupStepHtml, setupSummaryHtml } from './setupSection.js'
+import { sharedFileHtml, signInHtml, type SignIn } from './signInSection.js'
 import { escapeHtml, htmlPage, type Sidebar } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
 import { candidatesHtml, candidatesScript } from './candidatesSection.js'
@@ -90,9 +81,8 @@ export const SKIP_FORMS: ReadonlyMap<string, (body: URLSearchParams) => SkipEdit
 /**
  * The Inputs screen: in the local server build, first its setup: the setup step the EM is on, the Connect step, the
  * query step the view shows (the Milestone step or the Comparable work step), or Check; or, once setup is closed, its
- * summary; in the browser build, Sign in with GitHub where the page has a backend (`signIn`, #543), or else a note that
- * the Forecaster also integrates with GitHub and Jira. Then the milestone,
- * its pace and the team's growth.
+ * summary; in the browser build, the Connect step's Sign in with GitHub where the page has a backend (`signIn`, #543),
+ * or else, in the shared file, its link to the hosted page (#544). Then the milestone, its pace and the team's growth.
  */
 export function renderInputsScreen(view: InputsScreen, keep: KeepOpening, sidebar: Sidebar, signIn?: SignIn): string {
   const { inputs: screen, setup, step } = view
@@ -113,8 +103,8 @@ export function renderInputsScreen(view: InputsScreen, keep: KeepOpening, sideba
     lede: 'What drives the forecast: the milestone, the team’s pace, and how work grows.',
   }
   const script = inputsScript(setup?.kind === 'steps' && setup.step === 'check', picker?.scripts)
-  // no setup is the web build's: signing in where it has a backend (#543), otherwise a link to the local server build
-  const noSetup = (): string => (signIn ? signInHtml(signIn) : noSetupHtml())
+  // no setup is the web build's: signing in where it has a backend (#543), otherwise the shared file's link to the hosted page (#544)
+  const noSetup = (): string => (signIn ? signInHtml(signIn) : sharedFileHtml())
   const closed = setup?.kind === 'summary' ? setupSummaryHtml(setup) : setup?.kind === 'skipped' ? setupSkippedHtml() : setup === undefined ? noSetup() : ''
   return htmlPage('/inputs', header, closed + sections.map((section, index) => section(index + 1)).join('\n'), { sidebar, script })
 }

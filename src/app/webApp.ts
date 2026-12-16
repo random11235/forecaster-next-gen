@@ -3,7 +3,7 @@ import { escapeHtml } from './html.js'
 import { openForecasting, type Clock, type CostingPort, type Forecasting } from '../forecast/index.js'
 import { systemClock, type Request } from './appContext.js'
 import { route } from './routes.js'
-import type { SignIn } from './setupSection.js'
+import type { SignIn } from './signInSection.js'
 
 /**
  * A screen to show: its status, the whole page, and the path it is at, after any redirect; a failed post has none, so

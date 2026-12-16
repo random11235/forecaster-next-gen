@@ -11,17 +11,19 @@ export interface WorkerEnv {
   PROXY_LIMIT: RateLimit
   GITHUB_CLIENT_ID?: string
   GITHUB_CLIENT_SECRET?: string
+  GITHUB_APP_SLUG?: string
   [secret: `TOKEN_KEY_V${number}`]: string | undefined
 }
 
-/** The settings in `env`: the encryption keys are its `TOKEN_KEY_V<n>` secrets, by `n`. */
+/** The settings in `env`: the encryption keys are its `TOKEN_KEY_V<n>` secrets, by `n`; the App's slug, where set. */
 export function settingsOf(env: Omit<WorkerEnv, 'PROXY_LIMIT'>): BackendSettings {
   const tokenKeys: Record<number, string> = {}
   for (const [name, value] of Object.entries(env)) {
     const version = /^TOKEN_KEY_V(\d+)$/.exec(name)?.[1]
     if (version !== undefined && typeof value === 'string') tokenKeys[Number(version)] = value
   }
-  return { clientId: env.GITHUB_CLIENT_ID ?? '', clientSecret: env.GITHUB_CLIENT_SECRET ?? '', tokenKeys }
+  const appSlug = env.GITHUB_APP_SLUG ? { appSlug: env.GITHUB_APP_SLUG } : {}
+  return { clientId: env.GITHUB_CLIENT_ID ?? '', clientSecret: env.GITHUB_CLIENT_SECRET ?? '', ...appSlug, tokenKeys }
 }
 
 function backendOf(env: WorkerEnv) {

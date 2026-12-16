@@ -109,7 +109,9 @@ describe('the CSP’s hashes cover every script and style the screens render', (
     const web = openWebApp({ storage, clock, ...(costing && { costing }) })
     const show = async (method: 'GET' | 'POST', path: string, form = ''): Promise<string> =>
       (await web.show({ method, path, form: new URLSearchParams(form) })).html
-    const empty = await Promise.all(['/', '/inputs', '/how-it-works', '/agent-setups', '/agent-setups/recording-usage'].map((path) => show('GET', path)))
+    const empty = await Promise.all(
+      ['/', '/inputs', '/privacy', '/how-it-works', '/agent-setups', '/agent-setups/recording-usage'].map((path) => show('GET', path)),
+    )
 
     await show('POST', '/inputs/milestone', 'name=Launch&startDate=2099-11-02&ticketsRemaining=30')
     const forecast = await show('POST', '/inputs/pace', 'low=5&high=10')

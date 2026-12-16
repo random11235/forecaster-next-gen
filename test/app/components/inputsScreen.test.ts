@@ -19,7 +19,7 @@ describe('the Inputs screen in the browser build', () => {
     team = (await forecastingForTest()).browserBuild()
   })
 
-  test('empty: each input a numbered section, in place of setup a note on GitHub and Jira, and pace a range or typed counts', async () => {
+  test('empty: each input a numbered section, in place of setup the shared file’s Connect step, and pace a range or typed counts', async () => {
     const page = await screen(team)
 
     expect(text(one(page, 'h1'))).toBe('Inputs')
@@ -43,8 +43,8 @@ describe('the Inputs screen in the browser build', () => {
       'Range',
       'Typed counts',
     ])
-    // in place of setup, that the Forecaster can also connect to GitHub and Jira (#396, #403)
-    expect(text(one(page, '.setup-summary'))).toBe('The Forecaster can also connect to GitHub and Jira.')
+    // in place of setup, with no backend, as the shared file: where connecting works (#544)
+    expect(text(one(page, '.setup-summary'))).toContain('Connecting to GitHub works on the Forecaster’s hosted page')
     expect(hasRole(page, 'button', { name: /Connect/ })).toBe(false)
     expect(hasRole(page, 'alert')).toBe(false)
     expect(text(page)).not.toContain('⚠')
