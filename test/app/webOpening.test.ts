@@ -200,8 +200,43 @@ describe('a save on its way as the backend answers', () => {
     count().dispatchEvent(new Event('change', { bubbles: true }))
     count().blur()
     await saved
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await savedAfter(page)
 
     expect(adds).toEqual(['count=7'])
   })
+
+  test('a count typed again once the same count’s save is answered is added too, as the backend answers', async () => {
+    let answer = (): void => {}
+    const page = await pages.open({
+      hash: '#/inputs',
+      stored: await countsTyped(),
+      backend: { signedIn: true, session: { heldUntil: new Promise((resolve) => (answer = resolve)) } },
+    })
+    const adds: string[] = []
+    const fetched = page.window.fetch
+    page.window.fetch = (request, init) => (String(request) === '/inputs/pace-counts/add' && adds.push(String(init?.body)), fetched(request, init))
+    const count = (): HTMLInputElement => page.find('form[action^="/inputs/pace-counts/add"] [name="count"]', HTMLInputElement)
+    count().focus()
+
+    await page.window.fetch('/inputs/pace-counts/add', {
+      method: 'POST',
+      body: 'count=7',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', [SAVE_IN_PLACE.header]: SAVE_IN_PLACE.value },
+    })
+    count().value = '7'
+    answer()
+    await page.until('the EM signed in', () => said(page).includes('Signed in with GitHub.'))
+    count().blur()
+    await savedAfter(page)
+
+    expect(adds).toEqual(['count=7', 'count=7'])
+  })
 })
+
+/** Saves another field and waits for its "Saved": by then, any save of the fields left before it has been posted. */
+async function savedAfter(page: WebPage): Promise<void> {
+  const tickets = page.find('form[action^="/inputs/milestone"] [name="ticketsRemaining"]', HTMLInputElement)
+  tickets.value = '25'
+  tickets.dispatchEvent(new Event('change', { bubbles: true }))
+  await page.until('the tickets remaining saved', () => page.window.document.querySelector('#milestone .saved') !== null)
+}

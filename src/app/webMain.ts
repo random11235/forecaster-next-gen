@@ -165,7 +165,7 @@ const pathTo = (root: Element, element: Element): number[] =>
  * (`inputsScript.ts`): text typed and not yet saved, focus and scroll.
  */
 function renderKeeping(page: Page): void {
-  // as KEPT_MARK says: text the last save sent isn't kept; the text kept is put back marked, before focusing
+  // as KEPT_MARK says: text a save in flight sent isn't kept; the text kept is put back marked, before focusing
   const typed = typedFields().filter((field) => field.value !== field.defaultValue && field.value !== sentFor(field))
   const values = new Map(typed.map((field) => [fieldKey(field), field.value]))
   const focused = document.activeElement
@@ -189,12 +189,12 @@ const typedFields = (): (HTMLInputElement | HTMLTextAreaElement)[] => [
   ...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="hidden"], [type="radio"], [type="checkbox"]), textarea'),
 ]
 
-/** Each form's fields as last posted to its path, by fetch: what the screen's script last sent to save it. */
-const lastSent = new Map<string, URLSearchParams>()
+/** The fields of each save in flight, by the path it posts to: what the screen's script sent, its reply not yet back. */
+const inFlight = new Map<string, URLSearchParams>()
 
-/** What the last save sent for `field`, if any. */
-const sentFor = (field: HTMLInputElement | HTMLTextAreaElement): string | null | undefined =>
-  lastSent.get(pathOf(field.form?.getAttribute('action') ?? ''))?.get(field.name)
+/** What the save in flight for `field`'s form sent for it, if any. */
+const sentFor = (field: HTMLInputElement | HTMLTextAreaElement): string | undefined =>
+  inFlight.get(pathOf(field.form?.getAttribute('action') ?? ''))?.get(field.name) ?? undefined
 
 /** A field as the screen names it, the same on the screen shown again: its form's action, and its name. */
 const fieldKey = (field: HTMLInputElement | HTMLTextAreaElement): string => `${field.form?.getAttribute('action') ?? ''} ${field.name}`
@@ -242,13 +242,23 @@ window.addEventListener('popstate', () => {
 window.fetch = async (input, init) => {
   if (typeof input !== 'string' || !answeredHere(input)) return browserFetch(input, init)
   const headers = new Headers(init?.headers)
+  const form = new URLSearchParams(typeof init?.body === 'string' ? init.body : '')
   const request: Request = {
     method: init?.method ?? 'GET',
     path: pathOf(input),
-    form: new URLSearchParams(typeof init?.body === 'string' ? init.body : ''),
+    form,
     saveInPlace: headers.get(SAVE_IN_PLACE.header) === SAVE_IN_PLACE.value,
   }
-  if (request.method === 'POST') lastSent.set(request.path, request.form ?? new URLSearchParams())
+  if (request.method === 'POST') inFlight.set(request.path, form)
+  try {
+    return await answered(request)
+  } finally {
+    if (inFlight.get(request.path) === form) inFlight.delete(request.path)
+  }
+}
+
+/** The reply to `request`, which the page's script fetched. */
+async function answered(request: Request): Promise<Response> {
   const answering = app
   let page = await app.show(request)
   // answered by the app as it was before the backend's answer, the reply is the app's as it is now, so it doesn't put

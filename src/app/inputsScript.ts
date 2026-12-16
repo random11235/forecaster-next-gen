@@ -16,9 +16,10 @@
 export const SAVE_IN_PLACE = { header: 'forecaster-save', value: 'in-place' } as const
 
 /**
- * The attribute marking a field whose typed text was put back as its section, or the screen, was shown again (here, and
- * in `webMain.ts`): put back before the field is focused, so a browser fires no change on leaving it, the script saves it
- * then. Text the last save sent for the field isn't put back, so it isn't saved twice (an Add count would add two).
+ * Marks a field whose typed text was put back when its section, or the whole screen (`webMain.ts`), was shown again.
+ * The text goes back before the field is focused, so a browser fires no change on leaving it; the script saves a marked
+ * field on leaving it instead. Text that the save in flight sent for the field isn't put back, so it isn't saved twice:
+ * an Add count would add two.
  */
 export const KEPT_MARK = 'data-kept'
 
