@@ -1,0 +1,50 @@
+name: Pages move
+
+# Publishes, once and by hand, the page left on GitHub Pages at the web build's old address,
+# https://random11235.github.io/forecaster-next-gen/ (#542, spec #399's "Moving from the Pages site"): with the EM's data
+# in their browser, it asks them to press "Move my data", hands the data to the new address and sends them there; with
+# none, it just sends them there. scripts/buildPagesMove.ts builds it.
+#
+# Run it from main (Actions > Pages move > Run workflow) only once the Worker serves the web build at the new address:
+# after spec #399's PR has merged and CI's deploy job on main is green. Nothing runs it on a push or a merge. Pages keeps
+# serving this page with no further runs, for as long as Pages stays enabled (Settings > Pages, source GitHub Actions):
+# leave it on, so old bookmarks keep working. Running it again publishes the same page.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # to deploy the site
+      id-token: write # to show Pages the deploy comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    env:
+      # the Worker's address, as ci.yml's deploy job serves it (the `cloudflare` environment's CLOUDFLARE_WORKERS_SUBDOMAIN,
+      # which this job, in the github-pages environment, can't read)
+      NEW_ADDRESS: https://forecaster.ralph-hockley.workers.dev/
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # the page fails to build for anything but an https origin's root
+      - run: npm run build:pages-move -- "$NEW_ADDRESS"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/pages
+      - id: deployment
+        uses: actions/deploy-pages@v5
