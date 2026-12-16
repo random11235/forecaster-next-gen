@@ -162,27 +162,36 @@ interface ErrorResponse {
   errors?: { message?: string }[]
 }
 
-/** GitHub answers a rate limit with a 429, or with a 403 that says so in its headers. */
-export function rateLimited({ status, headers }: Pick<Received, 'status' | 'headers'>): boolean {
-  return status === 429 || (status === 403 && (headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after')))
+/** GitHub's message in an answer's body, if it gives one. */
+const messageOf = (body: unknown): string | undefined => (body as ErrorResponse | null)?.message
+
+/** GitHub answers a rate limit with a 429, or a 403 that says so: in its headers, or, its secondary limit, its message. */
+function rateLimited({ status, headers, body }: Received): boolean {
+  if (status !== 403) return status === 429
+  return headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after') || /secondary rate limit/i.test(messageOf(body) ?? '')
 }
 
 /**
- * The failure an unsuccessful response stands for, other than a refused query. A rate limit still there after backoff
- * is unavailable; any other 403 refuses the token permission.
+ * How it reaches GitHub: `direct`, a 403 refusing the typed token's permission; or the web build's `proxy`, where only a
+ * 401 refuses the sign-in (spec #399): GitHub's 403 refuses it the repo (SSO, or the app not on it); the backend's says
+ * nothing of the repo.
  */
-function failureOf(received: Received): FailedCall {
+export type Through = 'direct' | 'proxy'
+
+/** The failure an unsuccessful response stands for, but a refused query; a rate limit outlasting backoff is unavailable. */
+function failureOf(received: Received, through: Through): FailedCall {
   if (rateLimited(received)) return { ok: false, failure: 'unavailable' }
-  if (received.status === 403) return { ok: false, failure: 'unauthorised' }
-  return statusFailure(received)
+  if (received.status !== 403) return statusFailure(received)
+  if (through === 'direct') return { ok: false, failure: 'unauthorised' }
+  return { ok: false, failure: typeof messageOf(received.body) === 'string' ? 'notFound' : 'unavailable' }
 }
 
 /**
  * The failure an unsuccessful search stands for. Search names an unknown or unseen repo with a 422 that says so,
  * rather than a 404; any other 422 refuses the query, with GitHub's message.
  */
-function searchFailure(received: Received): FailedCall {
-  if (received.status !== 422) return failureOf(received)
+function searchFailure(received: Received, through: Through): FailedCall {
+  if (received.status !== 422) return failureOf(received, through)
   const body = received.body as ErrorResponse
   const message = body.errors?.[0]?.message ?? body.message ?? ''
   if (/cannot be searched/.test(message)) return { ok: false, failure: 'notFound' }
@@ -190,15 +199,20 @@ function searchFailure(received: Received): FailedCall {
 }
 
 /** `wait` is how backoff on a rate limit waits: a timer, unless a test stands in for it. */
-export function githubConnector(connection: Extract<Connection, { tracker: 'github' }>, token: string, transport: Transport, wait: Wait = sleep): Connector {
+export function githubConnector(
+  connection: Extract<Connection, { tracker: 'github' }>,
+  token: string,
+  transport: Transport,
+  { wait = sleep, through = 'direct' }: { wait?: Wait; through?: Through } = {},
+): Connector {
   const repo = `${connection.owner}/${connection.repo}`
   const backoff: Backoff = { rateLimited, wait }
 
   const headers = { authorization: `Bearer ${token}`, ...GITHUB_HEADERS }
 
   /** What GitHub answers at `path`, rate limits backed off; or the failure its answer stands for, as `failure` reads it. */
-  async function get<T>(path: string, failure: (received: Received) => FailedCall = failureOf): Promise<Got<T>> {
-    return answered(await send(transport, `${GITHUB_API}${path}`, { headers }, backoff), failure)
+  async function get<T>(path: string, failure: typeof failureOf = failureOf): Promise<Got<T>> {
+    return answered(await send(transport, `${GITHUB_API}${path}`, { headers }, backoff), (received) => failure(received, through))
   }
 
   /** One page of what issue search finds for `q`, `paging` naming the page. */

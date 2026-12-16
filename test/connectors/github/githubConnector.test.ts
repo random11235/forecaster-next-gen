@@ -98,7 +98,7 @@ describe('GitHub connector', () => {
       ['label', { epic: 3, label: 101, milestone: 3 }],
       ['milestone', { epic: 3, label: 3, milestone: 101 }],
     ] as const)('with more than 100 of a kind (%s), list 100 of it, marked past the limit, and the others in full', async (kind, counts) => {
-      const connector = githubConnector(CONNECTION, 'token', withChoices(counts).transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', withChoices(counts).transport, { wait: mustNotWait })
 
       const result = await connector.milestoneChoices()
 
@@ -119,7 +119,7 @@ describe('GitHub connector', () => {
           const items = [{ node_id: 'I_140', number: 140, title: 'Card payments', state: 'open', closed_at: null }]
           return json({ total_count: 1, incomplete_results: false, items })
         })
-        const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+        const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
         expect(await connector.searchChoices('epic', 'card "payments')).toEqual({
           ok: true,
@@ -138,7 +138,7 @@ describe('GitHub connector', () => {
           }
           return json({ message: 'Not Found' }, 404)
         })
-        const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+        const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
         expect(await connector.searchChoices('label', 'pay')).toEqual({
           ok: true,
@@ -153,7 +153,7 @@ describe('GitHub connector', () => {
       })
 
       test('a milestone, which GitHub has no search for, is found among every page of open milestones, matching part of a word', async () => {
-        const connector = githubConnector(CONNECTION, 'token', withChoices({ epic: 0, label: 0, milestone: 250 }).transport, mustNotWait)
+        const connector = githubConnector(CONNECTION, 'token', withChoices({ epic: 0, label: 0, milestone: 250 }).transport, { wait: mustNotWait })
 
         const found = await connector.searchChoices('milestone', 'm24')
 
@@ -165,7 +165,7 @@ describe('GitHub connector', () => {
 
       test('a search the tracker fails is that failure', async () => {
         const github = answering(async () => json({ message: 'Server Error' }, 502))
-        const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+        const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
         for (const kind of ['epic', 'label', 'milestone'] as const)
           expect(await connector.searchChoices(kind, 'pay')).toEqual({ ok: false, failure: 'unavailable' })
@@ -173,7 +173,7 @@ describe('GitHub connector', () => {
     })
 
     test('with exactly 100 of each kind, list them all, none past the limit', async () => {
-      const connector = githubConnector(CONNECTION, 'token', withChoices({ epic: 100, label: 100, milestone: 100 }).transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', withChoices({ epic: 100, label: 100, milestone: 100 }).transport, { wait: mustNotWait })
 
       const result = await connector.milestoneChoices()
 
@@ -221,7 +221,7 @@ describe('GitHub connector', () => {
 
     test('picks up, on a later read, a sub-epic added since the last', async () => {
       const children = new Map([[106, [111]]])
-      const connector = githubConnector(CONNECTION, 'token', nested(children).transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', nested(children).transport, { wait: mustNotWait })
       const query = `parent-issue:${REPO}#106`
 
       expect(await connector.read(query, FROM_THE_START)).toEqual({ ok: true, tickets: [{ id: 'I_111', choices: [query] }], incomplete: false })
@@ -240,7 +240,7 @@ describe('GitHub connector', () => {
           [200, [201]],
         ]),
       )
-      const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
       await connector.read(`(parent-issue:${REPO}#106 label:"checkout") OR parent-issue:${REPO}#200`, '2026-01-01T00:00:00Z')
 
@@ -253,7 +253,7 @@ describe('GitHub connector', () => {
       // A chain of epics 12 deep, each the only sub-issue of the one above.
       const chain = new Map(Array.from({ length: 12 }, (_, k) => [1 + k, [2 + k]] as [number, number[]]))
       const github = nested(chain)
-      const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
       await connector.read(`parent-issue:${REPO}#1`, FROM_THE_START)
 
@@ -262,7 +262,7 @@ describe('GitHub connector', () => {
 
     test('a query naming no epic is read with no search for sub-epics', async () => {
       const github = nested(new Map())
-      const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
       await connector.read('label:"checkout"', FROM_THE_START)
 
@@ -286,7 +286,7 @@ describe('GitHub connector', () => {
             ]
         return new Response(JSON.stringify({ total_count: items.length, incomplete_results: false, items }), { status: 200 })
       }
-      const connector = githubConnector(CONNECTION, 'token', transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', transport, { wait: mustNotWait })
 
       expect(await connector.read(query, FROM_THE_START)).toEqual({
         ok: true,

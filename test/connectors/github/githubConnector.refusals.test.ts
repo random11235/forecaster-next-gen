@@ -22,7 +22,7 @@ describe('GitHub connector, refused', () => {
   ])('%s from GitHub is a rate limit, backed off, then unavailable', async (_, status, headers, backoff) => {
     const github = answering(async () => new Response('{"message":"rate limited"}', { status, headers }))
     const { wait, waits } = recordingWait()
-    const connector = githubConnector(CONNECTION, 'token', github.transport, wait)
+    const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: wait })
 
     expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure: 'unavailable' })
     expect(waits).toEqual(backoff)
@@ -32,7 +32,7 @@ describe('GitHub connector, refused', () => {
   test('a primary rate limit (no requests left) waits until its reset, which GitHub gives as an instant, not a retry-after', async () => {
     const reset = String(Math.floor(Date.now() / 1000) + 30)
     const { wait, waits } = recordingWait()
-    const connector = githubConnector(CONNECTION, 'token', primaryRateLimit(reset).transport, wait)
+    const connector = githubConnector(CONNECTION, 'token', primaryRateLimit(reset).transport, { wait: wait })
 
     expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure: 'unavailable' })
     expect(waits).toHaveLength(3)
@@ -50,7 +50,7 @@ describe('GitHub connector, refused', () => {
     ],
   ])("%s is unavailable at once, so a read doesn't hang", async (_, standIn) => {
     const github = standIn()
-    const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+    const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
     expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure: 'unavailable' })
     expect(github.sent).toHaveLength(1)
@@ -61,10 +61,38 @@ describe('GitHub connector, refused', () => {
     ['a 403 that is not a rate limit (the token lacks permission) is unauthorised', 403, { 'x-ratelimit-remaining': '4999' }, 'unauthorised'],
   ])('%s, sent once with no backoff', async (_, status, headers, failure) => {
     const github = answering(async () => new Response('{"message":"Resource not accessible by personal access token"}', { status, headers }))
-    const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+    const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
     expect(await connector.milestoneChoices()).toEqual({ ok: false, failure })
     expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure })
     expect(github.sent).toHaveLength(2)
+  })
+
+  test.each([
+    ['with no headers saying so', {}],
+    ['with a retry-after', { 'retry-after': '30' }],
+  ])('GitHub’s secondary rate limit, a 403 whose message says so %s, is a rate limit, then unavailable', async (_, headers) => {
+    const message = 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.'
+    const github = answering(async () => new Response(JSON.stringify({ message }), { status: 403, headers }))
+    const { wait } = recordingWait()
+    const connector = githubConnector(CONNECTION, 'token', github.transport, { wait })
+
+    expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure: 'unavailable' })
+    expect(github.sent).toHaveLength(4)
+  })
+
+  // Read through the web build's backend, the token is the sign-in's, which only a 401 refuses (spec #399): GitHub's
+  // own 403 refuses the repo to it (its organisation's SSO, or the app not installed on it), and a 403 not GitHub's
+  // (the backend's own) says nothing of the repo.
+  test.each([
+    ['GitHub’s own 403, not a rate limit, is the repo out of reach', { message: 'Resource protected by organization SAML enforcement.' }, 'notFound'],
+    ['a 403 not GitHub’s, the backend’s own, is unavailable', { error: 'Refused: this request didn’t come from the Forecaster’s own page.' }, 'unavailable'],
+    ['GitHub’s secondary rate limit is unavailable', { message: 'You have exceeded a secondary rate limit.' }, 'unavailable'],
+  ])('through the backend’s proxy, %s', async (_, body, failure) => {
+    const github = answering(async () => new Response(JSON.stringify(body), { status: 403 }))
+    const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: async () => undefined, through: 'proxy' })
+
+    expect(await connector.milestoneChoices()).toEqual({ ok: false, failure })
+    expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure })
   })
 })

@@ -33,7 +33,7 @@ async function askedOfStandIn(): Promise<string[]> {
     }))
     return json(200, { total_count: 250, incomplete_results: false, items: page < 3 ? items : items.slice(0, 50) })
   })
-  const connector = githubConnector(CONNECTION, 'token', transport, noWait)
+  const connector = githubConnector(CONNECTION, 'token', transport, { wait: noWait })
   await connector.read('label:"a"', FROM_THE_START)
   await connector.markedTickets?.(MARKED.marker, 1)
   return sent
