@@ -43,5 +43,6 @@ crons = ["0 * * * *", "* * * * *"]
 # The Worker's secrets, set with `wrangler secret put` (scripts/githubAppSetup.sh walks through them), never here:
 # GITHUB_CLIENT_SECRET, TOKEN_KEY_V<n>, the token store's encryption keys, and REVOKE_ALL while the breach plan runs
 # (a secret so it takes effect without a deploy and survives one). Its public settings, the GitHub App's client ID
-# (GITHUB_CLIENT_ID) and slug (GITHUB_APP_SLUG), the deploy job passes as variables from the `cloudflare` environment's.
+# (GITHUB_CLIENT_ID) and slug (GITHUB_APP_SLUG), the deploy job passes from the `cloudflare` environment's variables
+# FORECASTER_APP_CLIENT_ID and FORECASTER_APP_SLUG: GitHub refuses variable names starting with GITHUB_.
 # Locally, `wrangler dev` reads all of them from .dev.vars, which git ignores.

@@ -325,8 +325,8 @@ step "On the App's General page (it opened after Create), copy the Client ID."
 ask_client_id GITHUB_APP_CLIENT_ID
 step "The slug is the last part of that page's URL: github.com/settings/apps/<slug>."
 ask_slug GITHUB_APP_SLUG
-set_env_var GITHUB_APP_CLIENT_ID "$GITHUB_APP_CLIENT_ID"
-set_env_var GITHUB_APP_SLUG "$GITHUB_APP_SLUG"
+set_env_var FORECASTER_APP_CLIENT_ID "$GITHUB_APP_CLIENT_ID"
+set_env_var FORECASTER_APP_SLUG "$GITHUB_APP_SLUG"
 pause
 
 stage "The App's client secret, into the Worker"
