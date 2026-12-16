@@ -38,7 +38,11 @@ export interface Opening {
    * The Worker's backend the page is served with (#543), saying whether the EM is signed in; none, as for a shared file
    * or a host serving no `/api/*`, unless given.
    */
-  backend?: { signedIn: boolean }
+  backend?: { signedIn: boolean; app?: string }
+  /** The page's URL's query, as GitHub's redirect back from installing its app gives it: `?setup_action=request`. */
+  search?: string
+  /** Whether the browser blocks the page's cookies, as `navigator.cookieEnabled` says. */
+  cookiesBlocked?: boolean
   /** The window that opened the page, as `window.opener` gives it. */
   opener?: unknown
 }
@@ -57,9 +61,18 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
     window = undefined
   })
   return {
-    async open({ hash = '', stored = new Map(), storageBlocked = false, historyRefused = false, opener = null, backend } = {}) {
+    async open({
+      hash = '',
+      search = '',
+      stored = new Map(),
+      storageBlocked = false,
+      historyRefused = false,
+      opener = null,
+      backend,
+      cookiesBlocked = false,
+    } = {}) {
       const opened = new Window({
-        url: `https://forecaster.test/forecaster.html${hash}`,
+        url: `https://forecaster.test/forecaster.html${search}${hash}`,
         settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true },
       })
       window = opened
@@ -74,6 +87,7 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
         })
       }
       Object.defineProperty(opened, 'opener', { value: opener })
+      if (cookiesBlocked) Object.defineProperty(opened.navigator, 'cookieEnabled', { value: false })
       if (historyRefused) {
         opened.history.pushState = () => {
           throw new opened.DOMException('A sandboxed frame refuses a history entry', 'SecurityError')

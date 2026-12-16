@@ -120,3 +120,11 @@ describe('the hourly clean-up', () => {
     expect(await harness.signedIn(jar)).toBe(true)
   })
 })
+
+test('the page’s question, whether the EM is signed in, is answered with the Forecaster app’s page to install it from, where it’s set (#544)', async () => {
+  const harness = openBackendForTest({ appSlug: 'forecaster-app' })
+  const { jar } = await harness.signIn(4001)
+
+  expect(await (await harness.get('/api/auth/session', jar)).json()).toEqual({ signedIn: true, app: 'https://github.com/apps/forecaster-app' })
+  expect(await (await harness.get('/api/auth/session', new CookieJar())).json()).toEqual({ signedIn: false, app: 'https://github.com/apps/forecaster-app' })
+})

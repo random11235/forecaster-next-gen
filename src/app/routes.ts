@@ -12,6 +12,7 @@ import {
 } from './agentSetupsScreen.js'
 import { AGENT_SETUPS_PATH, type Sidebar } from './html.js'
 import { renderHowItWorksScreen } from './howItWorksScreen.js'
+import { renderPrivacyScreen } from './privacyScreen.js'
 import { INPUTS_FORMS, PACE_TRACKER_PATH, renderInputsScreen, SKIP_FORMS } from './inputsScreen.js'
 import { CAPACITY_OPEN, CAPACITY_OPEN_PATH, FORECAST_FORMS, renderMilestoneForecastScreen } from './milestoneForecastScreen.js'
 import {
@@ -25,16 +26,17 @@ import {
   STEP_SECTIONS,
   type StepSection,
 } from './queryStepSection.js'
-import { SETUP_FORMS, SETUP_PATHS, SETUP_STEP_PATHS, STEP_FIELD, type SignIn } from './setupSection.js'
+import { SETUP_FORMS, SETUP_PATHS, SETUP_STEP_PATHS, STEP_FIELD } from './setupSection.js'
+import { PRIVACY_PATH, type SignIn } from './signInSection.js'
 import { CANDIDATES_PATH, candidatesHtml, choicesAsked, keepOpening, OPENING_FIELD, openingKept } from './candidatesSection.js'
 import type { Reply, Request } from './appContext.js'
 
 /**
- * The Milestone forecast screen at `/`, the Inputs screen at `/inputs` and How it works at `/how-it-works`, and the
- * forms they post; not found for everything else. The setup steps' requests are answered only where the handle
- * connects a tracker (the local server build), and Agent setups at `/agent-setups`, with its Recording usage page, only
- * where it costs, its sidebar linking Agent setups on every screen. Each request makes one call of the handle. Where
- * the page is served with a backend (the Worker's, #543), `signIn` says whether the EM is signed in with GitHub, which
+ * The Milestone forecast screen at `/`, the Inputs screen at `/inputs`, How it works at `/how-it-works` and the privacy
+ * page at `/privacy`, and the forms they post; not found for everything else. The setup steps' requests are answered
+ * only where the handle connects a tracker (the local server build), and Agent setups at `/agent-setups`, with its
+ * Recording usage page, only where it costs, its sidebar linking Agent setups on every screen. Each request makes one
+ * call of the handle. Where the page is served with a backend (the Worker's, #543), `signIn` says whether the EM is signed in with GitHub, which
  * the Inputs screen shows.
  */
 export async function route(request: Request, forecasting: Forecasting, signIn?: SignIn): Promise<Reply> {
@@ -45,6 +47,7 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
   if (request.method === 'GET' && pathname === '/') {
     return { kind: 'html', status: 200, html: renderMilestoneForecastScreen(await forecasting.milestoneForecastView(opening), sidebar) }
   }
+  if (request.method === 'GET' && pathname === PRIVACY_PATH) return { kind: 'html', status: 200, html: renderPrivacyScreen(sidebar) }
   if (request.method === 'GET' && pathname === '/how-it-works') {
     return { kind: 'html', status: 200, html: renderHowItWorksScreen(await forecasting.howItWorksView(), sidebar) }
   }

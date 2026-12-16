@@ -9,6 +9,8 @@ export interface BackendContext {
   randomBytes(length: number): Uint8Array<ArrayBuffer>
   clientId: string
   clientSecret: string
+  /** The GitHub App's page, to install it from, where its slug is set. */
+  app?: string
   keys: KeyRing
   maxTokenRecords: number
 }

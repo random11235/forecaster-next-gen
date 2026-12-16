@@ -11,12 +11,23 @@ import { SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Request } from './appContext.js'
 import { openAppCosting } from './costing.js'
 import { openWebApp, type Page, type WebApp } from './webApp.js'
-import type { SignIn } from './setupSection.js'
+import type { SignIn } from './signInSection.js'
 import { receiveMove } from './pagesMove.js'
 
 // opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
 // screen shows, which saves the team it opens on
 receiveMove(window, browserStorage())
+
+// back from installing the Forecaster app, GitHub's redirect to the page's root (the App's Setup URL) says whether the
+// install waits for an admin (#544): the page opens on the Connect step instead, its URL cleared of GitHub's query
+const fromInstall = new URLSearchParams(location.search).get('setup_action')
+if (fromInstall !== null) {
+  try {
+    history.replaceState(null, '', `${location.pathname}#/inputs`)
+  } catch {
+    // a sandboxed frame may refuse; the Connect step still shows
+  }
+}
 
 const storage = openWebStorage(browserStorage())
 // costing fetches prices from the page, with the browser's own fetch, before the app answers its own paths with it below;
@@ -37,15 +48,19 @@ function browserStorage(): globalThis.Storage | undefined {
 }
 
 /**
- * Whether the EM is signed in, as the Worker's backend says; none where the page has none to ask (a shared file, or a
- * host that serves no `/api/*`), or it can't answer now.
+ * Whether the EM is signed in, as the Worker's backend says, with the Forecaster app's page it names (#544); and whether
+ * GitHub sent the EM back with an install waiting for an admin, and the browser blocks cookies. None where the page has
+ * no backend to ask (a shared file, or a host that serves no `/api/*`), or it can't answer now.
  */
 async function signInOf(): Promise<SignIn | undefined> {
   try {
     const answer = await browserFetch('/api/auth/session', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
     const body: unknown = answer.ok ? await answer.json() : undefined
-    const signedIn = typeof body === 'object' && body !== null && 'signedIn' in body ? body.signedIn : undefined
-    return typeof signedIn === 'boolean' ? { signedIn } : undefined
+    if (typeof body !== 'object' || body === null || !('signedIn' in body) || typeof body.signedIn !== 'boolean') return undefined
+    const app = 'app' in body && typeof body.app === 'string' && body.app.startsWith('https://github.com/apps/') ? { app: body.app } : {}
+    const installRequested = fromInstall === 'request' ? { installRequested: true } : {}
+    const cookiesBlocked = window.navigator.cookieEnabled ? {} : { cookiesBlocked: true }
+    return { signedIn: body.signedIn, ...app, ...installRequested, ...cookiesBlocked }
   } catch {
     return undefined
   }
