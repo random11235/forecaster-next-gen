@@ -17,10 +17,12 @@ import {
 import type { GrowthRange } from '../../src/model/ambiguity.js'
 import type { Connection } from '../../src/model/connection.js'
 import { openMemorySecrets } from '../../src/secrets/memorySecrets.js'
-import type { Secrets } from '../../src/secrets/secrets.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import type { Storage } from '../../src/storage/storage.js'
 import { CHECKOUT, TEAM, type TeamStorage } from '../trackerScenario.js'
+
+/** Where the local server build keeps the team's token: Seam B reaches it only through what connecting is given. */
+type Secrets = Connecting['secrets']
 
 // Seam B's one arrangement (#233): the team's handle itself, opened as either build opens it, on an in-memory SQLite
 // storage, the canned connector answering from a fixture the test can change between reads, `openMemorySecrets` in
