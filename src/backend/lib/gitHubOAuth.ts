@@ -1,5 +1,6 @@
-// What sign-in asks GitHub (#543): the code exchanged for the user's tokens, and who the user is. Each call goes to a
-// fixed GitHub URL; neither a token nor the code is ever put in a log or an answer.
+// What the backend asks GitHub's OAuth: the code exchanged for the user's tokens, and who the user is (#543); a
+// refresh token exchanged for new tokens (#546). Each call goes to a fixed GitHub URL; neither a token nor the code is
+// ever put in a log or an answer.
 import type { BackendContext } from './context.js'
 import type { TokenSet } from './tokenRecords.js'
 
@@ -16,11 +17,17 @@ export interface CodeExchange {
 /** GitHub's own headers for its API, which asks every caller to name itself. */
 export const GITHUB_API_HEADERS = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Forecaster' } as const
 
-/** `request` sent to GitHub; its answer's JSON, with its status, or unreachable. */
+const NOT_JSON = Symbol('not JSON')
+
+/**
+ * `request` sent to GitHub; its answer's JSON, with its status, or unreachable. An error of GitHub's own (5xx), or an
+ * answer that isn't JSON (an outage's page), counts as unreachable, never as GitHub refusing.
+ */
 async function asked(context: BackendContext, request: Request): Promise<{ status: number; body: unknown } | { kind: 'unreachable' }> {
   try {
     const response = await context.github(request)
-    return { status: response.status, body: await response.json().catch(() => undefined) }
+    const body: unknown = await response.json().catch(() => NOT_JSON)
+    return response.status >= 500 || body === NOT_JSON ? { kind: 'unreachable' } : { status: response.status, body }
   } catch {
     return { kind: 'unreachable' }
   }
@@ -28,20 +35,36 @@ async function asked(context: BackendContext, request: Request): Promise<{ statu
 
 const field = (body: unknown, name: string): unknown => (typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[name] : undefined)
 
+/** How long a refresh waits for GitHub before giving up on it: 10 seconds, well inside its claim's 30. */
+const REFRESH_TIMEOUT_MS = 10_000
+
 /** The tokens GitHub gives for `exchange`'s code, each expiry counted from now. */
 export async function tokensForCode(context: BackendContext, exchange: CodeExchange): Promise<{ kind: 'tokens'; tokens: TokenSet } | GitHubFailure> {
+  return tokensGiven(context, {
+    code: exchange.code,
+    code_verifier: exchange.verifier,
+    redirect_uri: exchange.redirectUri,
+  })
+}
+
+/** The new tokens GitHub gives for `refreshToken`, which then no longer works; given up on after 10 seconds. */
+export async function tokensForRefresh(context: BackendContext, refreshToken: string): Promise<{ kind: 'tokens'; tokens: TokenSet } | GitHubFailure> {
+  return tokensGiven(context, { grant_type: 'refresh_token', refresh_token: refreshToken }, AbortSignal.timeout(REFRESH_TIMEOUT_MS))
+}
+
+/** The tokens GitHub's token endpoint gives for `grant`, sent with the App's client ID and secret. */
+async function tokensGiven(
+  context: BackendContext,
+  grant: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<{ kind: 'tokens'; tokens: TokenSet } | GitHubFailure> {
   const answer = await asked(
     context,
     new Request('https://github.com/login/oauth/access_token', {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'Forecaster' },
-      body: JSON.stringify({
-        client_id: context.clientId,
-        client_secret: context.clientSecret,
-        code: exchange.code,
-        code_verifier: exchange.verifier,
-        redirect_uri: exchange.redirectUri,
-      }),
+      body: JSON.stringify({ client_id: context.clientId, client_secret: context.clientSecret, ...grant }),
+      ...(signal && { signal }),
     }),
   )
   if ('kind' in answer) return answer

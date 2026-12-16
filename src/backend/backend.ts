@@ -9,9 +9,10 @@ import { failedStore, type SqlDatabase } from './lib/store.js'
 import { keyRing } from './lib/encryption.js'
 import { endedSessionsDeleted } from './lib/sessions.js'
 import { jsonResponse, type Answer } from './lib/responses.js'
-import type { BackendContext } from './lib/context.js'
+import type { BackendContext, Clock } from './lib/context.js'
 
 export type { SqlDatabase, SqlStatement, SqlValue, SqlRun } from './lib/store.js'
+export type { Clock } from './lib/context.js'
 
 /** What the backend reaches GitHub with: `fetch`, in the Worker; a canned GitHub in Seam E. */
 export type GitHub = (request: Request) => Promise<Response>
@@ -35,8 +36,7 @@ export interface BackendSettings {
 export interface BackendOptions {
   store: SqlDatabase
   github: GitHub
-  /** Milliseconds since the epoch, now. */
-  clock: { now(): number }
+  clock: Clock
   /** `length` random bytes: `crypto.getRandomValues` in the Worker, seeded in Seam E. */
   randomBytes(length: number): Uint8Array<ArrayBuffer>
   settings: BackendSettings

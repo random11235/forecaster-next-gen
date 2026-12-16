@@ -4,6 +4,7 @@ import { clearCookie, cookieOf, OAUTH_COOKIE, setCookie } from './cookies.js'
 import { sameText, sha256, toBase64Url } from './encoding.js'
 import { gitHubUser, tokensForCode, type CodeExchange } from './gitHubOAuth.js'
 import { jsonResponse, redirect, signInPage, CONNECT_PAGE, type Answer } from './responses.js'
+import { usableTokens } from './refresh.js'
 import { carriesSession, sessionStarted, signedIn, signedOut } from './sessions.js'
 import { tokensStored } from './tokenRecords.js'
 
@@ -31,12 +32,14 @@ export async function handleAuth(context: BackendContext, request: Request): Pro
 }
 
 /**
- * Whether the EM is signed in, for the page to show, with the GitHub App's page to install it from where it's set
- * (#544); a cookie of a session that has ended is cleared.
+ * Whether the EM is signed in, for the page to show, their access token refreshed if it is due, with the GitHub App's
+ * page to install it from where it's set (#544); a cookie of a session that has ended, or that GitHub's refusal to
+ * refresh has ended, is cleared.
  */
 async function sessionAnswer(context: BackendContext, request: Request): Promise<Answer> {
   const app = context.app === undefined ? {} : { app: context.app }
-  if (await signedIn(context, request)) return jsonResponse(200, { signedIn: true, ...app })
+  const session = await signedIn(context, request)
+  if (session && (await usableTokens(context, session)).kind !== 'ended') return jsonResponse(200, { signedIn: true, ...app })
   return jsonResponse(200, { signedIn: false, ...app }, carriesSession(request) ? [await signedOut(context, request)] : [])
 }
 
