@@ -12,7 +12,7 @@ import { attributed, picksReadAlone, readSince } from './teamReads.js'
 import { COMPARABLE_WORK, hasQuery, MILESTONE_QUERY, type QueryName, type StepQuery } from './stepQuery.js'
 import { readOn } from './calendarDate.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
-import { tokenRefused, type Connecting } from './connection.js'
+import { refusalMended, tokenRefused, type Connecting } from './connection.js'
 
 /**
  * Setup done: the tracker, the repo or project read, and when the milestone's tickets were last read, if they were;
@@ -82,7 +82,7 @@ export interface SummaryFlag {
  * What the summary reads: the saved queries and their reads, dated in the EM's time zone, why the last reads failed,
  * and where the token is kept, which says how a refused one is mended.
  */
-export type SummaryReading = TeamQueries & Pick<Connecting, 'secrets'> & { setup: Pick<SetupStorage, 'readFailures'>; timeZone: string }
+export type SummaryReading = TeamQueries & Pick<Connecting, 'signIn'> & { setup: Pick<SetupStorage, 'readFailures'>; timeZone: string }
 
 /**
  * The summary of the team's setup, done, on `connection`: its tracker and where it reads, when the milestone query
@@ -224,7 +224,7 @@ function failedRead(reading: SummaryReading, connection: Connection, { failure }
     case 'keychainFailed':
       return { flag: KEYCHAIN_UNUSED }
     case 'unauthorised':
-      return { flag: tokenRefused(reading, connection), change: reading.secrets === 'signIn' ? 'signIn' : 'connect' }
+      return { flag: tokenRefused(reading, connection), change: refusalMended(reading) }
     case 'notFound':
       return { flag: tracker.notFound(connection), change: 'connect' }
     default:

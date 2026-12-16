@@ -8,14 +8,14 @@ const PROXY = '/api/github'
 /**
  * The web build's connectors, served with its backend (#545): GitHub's own connector, its reads sent through the
  * backend's proxy on the page's origin with the session's cookie, in place of to GitHub; none of its headers go, so no
- * token: the backend adds the EM's own. Jira isn't offered in the web build, so a Jira connection reads nothing.
+ * token (`signInConnecting`'s stand-in stays here): the backend adds the EM's own. Jira isn't offered in the web build, so a Jira connection reads nothing.
  */
 export function proxiedConnector(fetch: typeof window.fetch): Connecting['connector'] {
   const proxied: Transport = (url) => {
     const { pathname, search } = new URL(url)
     return fetch(`${PROXY}${pathname}${search}`, { credentials: 'same-origin' })
   }
-  return (connection) => (connection.tracker === 'github' ? githubConnector(connection, '', proxied) : UNREAD)
+  return (connection, token) => (connection.tracker === 'github' ? githubConnector(connection, token, proxied) : UNREAD)
 }
 
 const unavailable = async () => ({ ok: false as const, failure: 'unavailable' as const })

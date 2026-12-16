@@ -136,7 +136,7 @@ const NOT_CONNECTED = 'The team isn’t connected to a tracker, so it can’t be
 const KEYCHAIN_FAILED = 'This computer’s keychain couldn’t give the token, so it can’t be read. Check it’s unlocked, then open it again.'
 
 /** Why a candidate's read failed, worded for the step. */
-function failureOf(connecting: Pick<Connecting, 'secrets'>, connection: Connection, failure: Failure): string {
+function failureOf(connecting: Pick<Connecting, 'signIn'>, connection: Connection, failure: Failure): string {
   const tracker = trackerOf(connection)
   switch (failure.failure) {
     case 'invalidQuery':
@@ -146,8 +146,7 @@ function failureOf(connecting: Pick<Connecting, 'secrets'>, connection: Connecti
     case 'unavailable':
       return `${tracker.name} couldn’t read it just now. Open it again in a few minutes.`
     case 'unauthorised':
-      if (connecting.secrets === 'signIn') return tokenRefused(connecting, connection)
-      return `${tracker.name} refused to read it. Check the connection.`
+      return tokenRefused(connecting, connection, `${tracker.name} refused to read it. Check the connection.`)
     case 'notFound':
       return `${tracker.name} refused to read it. Check the connection.`
   }

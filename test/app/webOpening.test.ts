@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { cannedConnector } from '../../src/connectors/canned.js'
-import type { Connecting } from '../../src/forecast/index.js'
+import { signInConnecting, type Connecting } from '../../src/forecast/index.js'
 import { openWebApp } from '../../src/app/webApp.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
 import { CHECKOUT, finishedOn, open, TODAY } from '../trackerScenario.js'
@@ -28,7 +28,7 @@ async function connectedAndRead(stillOpen = false): Promise<Map<string, string>>
     milestoneChoices: [{ kind: 'milestone' as const, choices: [CHECKOUT], pastLimit: false }],
     reads: { [CHECKOUT.query]: { tickets: [...open(7), ...finishedOn('f', '2026-11-03', 6)], incomplete: false } },
   }
-  const connecting: Connecting = { connections: storage, queries: storage, setup: storage, secrets: 'signIn', connector: () => cannedConnector(fixture) }
+  const connecting: Connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: () => cannedConnector(fixture) })
   const app = openWebApp({ storage, connecting, signIn: { signedIn: true }, clock: { now: () => `${TODAY}T09:00:00Z`, timeZone: 'UTC' } })
   const post = (path: string, fields: Record<string, string> = {}) => app.show({ method: 'POST', path, form: new URLSearchParams(fields) })
   await post('/inputs/milestone', { name: 'Checkout v2', startDate: '2026-09-01', ticketsRemaining: '30' })

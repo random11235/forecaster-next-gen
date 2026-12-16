@@ -15,7 +15,7 @@ export type {
   QuerySetupStep,
   SubmitOpening,
 } from './lib/forecasting.js'
-export type { Connecting, ConnectionEdit, ConnectStep } from './lib/connection.js'
+export { signInConnecting, type Connecting, type ConnectionEdit, type ConnectStep } from './lib/connection.js'
 export type { CountsCleared } from './lib/countsCleared.js'
 export { DEFAULT_SETTINGS, type ForecastSettings } from './lib/settings.js'
 export { APP_VERSION } from './lib/appVersion.js'

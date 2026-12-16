@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { cannedConnector, type CannedFixture } from '../../src/connectors/canned.js'
-import type { Connecting } from '../../src/forecast/index.js'
+import { signInConnecting, type Connecting } from '../../src/forecast/index.js'
 import { openWebApp, type WebApp } from '../../src/app/webApp.js'
 import { openWebStorage, type KeyValueStore } from '../../src/storage/webStorage.js'
 import { CHECKOUT, finishedOn, open, TODAY } from '../trackerScenario.js'
@@ -51,7 +51,7 @@ async function signedIn(): Promise<WebSetup> {
   let instant = `${TODAY}T09:00:00Z`
   const opened = (): WebApp => {
     const storage = openWebStorage(store)
-    const connecting: Connecting = { connections: storage, queries: storage, setup: storage, secrets: 'signIn', connector: () => cannedConnector(fixture) }
+    const connecting: Connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: () => cannedConnector(fixture) })
     return openWebApp({ storage, connecting, signIn: { signedIn: true }, clock: { now: () => instant, timeZone: 'UTC' } })
   }
   let app = opened()
@@ -86,13 +86,12 @@ describe('the web build’s Connect step, signed in', () => {
 
   test('signed out, offers Sign in with GitHub in place of the form, and Skip', async () => {
     const storage = openWebStorage(browserStore())
-    const connecting: Connecting = {
+    const connecting: Connecting = signInConnecting({
       connections: storage,
       queries: storage,
       setup: storage,
-      secrets: 'signIn',
       connector: () => cannedConnector({ milestoneChoices: [], reads: {} }),
-    }
+    })
     const app = openWebApp({ storage, connecting, signIn: { signedIn: false } })
 
     const page = render((await app.show({ method: 'GET', path: '/inputs' })).html)

@@ -220,7 +220,7 @@ describe('Disconnect, served with the backend (#547)', () => {
     for (const [href, title] of [
       ['/how-it-works', 'How it works · Forecaster'],
       ['/', 'Milestone forecast · Forecaster'],
-    ]) {
+    ] as const) {
       page.find(`a[href="${href}"]`, page.window.HTMLAnchorElement).click()
       await page.until(title, () => page.window.document.title === title)
     }

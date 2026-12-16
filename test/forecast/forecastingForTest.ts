@@ -4,6 +4,7 @@ import { openCosting, type PriceSource } from '../../src/cost/index.js'
 import {
   DEFAULT_SETTINGS,
   openForecasting,
+  signInConnecting,
   type Connecting,
   type CostingPort,
   type Forecasting,
@@ -16,6 +17,7 @@ import {
 import type { GrowthRange } from '../../src/model/ambiguity.js'
 import type { Connection } from '../../src/model/connection.js'
 import { openMemorySecrets } from '../../src/secrets/memorySecrets.js'
+import type { Secrets } from '../../src/secrets/secrets.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import type { Storage } from '../../src/storage/storage.js'
 import { CHECKOUT, TEAM, type TeamStorage } from '../trackerScenario.js'
@@ -81,7 +83,7 @@ export interface ForecastingForTest extends Forecasting {
     marked: { marker: string; cap: number }[]
   }
   /** Where the team's token is kept, in memory in place of the keychain, read as it is, failing at nothing; none is, signed in. */
-  secrets: Exclude<Connecting['secrets'], 'signIn'>
+  secrets: Secrets
   /** Set one to make the keychain or the stored connection fail at it from now on. */
   fails: Fails
   /** Moves the clock to `now`. */
@@ -99,7 +101,7 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
   const calls: ForecastingForTest['calls'] = { choices: 0, reads: [], since: [], mostAtOnce: 0, searches: [], built: [], marked: [] }
   const secrets = openMemorySecrets()
   const fails: Fails = {}
-  const connecting = options.browser ? undefined : failing(cannedConnecting(storage, options.signIn ? 'signIn' : secrets, fixture, calls), fails)
+  const connecting = options.browser ? undefined : failing(cannedConnecting(storage, secrets, fixture, calls, options.signIn), fails)
   const moving = movingClock(clock)
   const costing: CostingPort | undefined = options.costing
     ? openCosting({ storage: storage.costStore(), prices: options.costing === true ? listingNothing : options.costing, clock: moving.clock })
@@ -169,9 +171,9 @@ function movingClock({ now = NOW, timeZone = 'UTC' }: NonNullable<ForecastingFor
   return { clock: { now: () => at, timeZone }, at: (later: string) => void (at = later) }
 }
 
-/** The local server build's means to connect, on the canned connector answering from `fixture` as it is when read. */
-function cannedConnecting(storage: TeamStorage, secrets: Connecting['secrets'], fixture: CannedFixture, calls: ForecastingForTest['calls']): Connecting {
-  return {
+/** The local server build's means to connect (the web build's, `signIn`), on the canned connector answering from `fixture` as it is when read. */
+function cannedConnecting(storage: TeamStorage, secrets: Secrets, fixture: CannedFixture, calls: ForecastingForTest['calls'], signIn = false): Connecting {
+  const connecting: Connecting = {
     connections: storage,
     queries: storage,
     setup: storage,
@@ -197,6 +199,7 @@ function cannedConnecting(storage: TeamStorage, secrets: Connecting['secrets'], 
       }
     },
   }
+  return signIn ? signInConnecting(connecting) : connecting
 }
 
 /** `using`, its keychain, connection storage and saved read failures failing as `fails` says when called. */
@@ -211,14 +214,11 @@ function failing(using: Connecting, fails: Fails): Connecting {
       ...setup,
       saveReadFailures: (teamId, failures) => (fails.saveReadFailures ? fail('saveReadFailures') : setup.saveReadFailures(teamId, failures)),
     },
-    secrets:
-      secrets === 'signIn'
-        ? secrets
-        : {
-            saveToken: async (teamId, token) => (fails.saveToken ? fail('saveToken') : secrets.saveToken(teamId, token)),
-            token: async (teamId) => (fails.token ? fail('token') : secrets.token(teamId)),
-            deleteToken: async (teamId) => (fails.deleteToken ? fail('deleteToken') : secrets.deleteToken(teamId)),
-          },
+    secrets: {
+      saveToken: async (teamId, token) => (fails.saveToken ? fail('saveToken') : secrets.saveToken(teamId, token)),
+      token: async (teamId) => (fails.token ? fail('token') : secrets.token(teamId)),
+      deleteToken: async (teamId) => (fails.deleteToken ? fail('deleteToken') : secrets.deleteToken(teamId)),
+    },
     connections: {
       saveConnection: (teamId, connection) => (fails.saveConnection ? fail('saveConnection') : connections.saveConnection(teamId, connection)),
       connection: (teamId) => connections.connection(teamId),

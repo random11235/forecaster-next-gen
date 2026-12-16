@@ -16,6 +16,7 @@ import type { Disconnected, SignIn } from './signInSection.js'
 import { CONNECT_PATHS } from './connectSection.js'
 import { receiveMove } from './pagesMove.js'
 import { proxiedConnector } from './proxiedConnector.js'
+import { signInConnecting } from '../forecast/index.js'
 
 // opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
 // screen shows, which saves the team it opens on
@@ -42,7 +43,7 @@ const storage = openWebStorage(browserStorage())
 const costing = openAppCosting(storage, window.fetch.bind(window), systemClock())
 const browserFetch = window.fetch.bind(window)
 // served with its backend, the setup steps read GitHub through its proxy (#545); the shared file has none
-const connecting = { connections: storage, queries: storage, setup: storage, secrets: 'signIn' as const, connector: proxiedConnector(browserFetch) }
+const connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: proxiedConnector(browserFetch) })
 
 /** The app as the backend has answered: connecting, where it answered whether the EM is signed in; not, where it can't. */
 const opened = (signIn: SignIn | undefined): WebApp => openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting }) })
