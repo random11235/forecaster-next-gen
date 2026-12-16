@@ -239,9 +239,12 @@ window.fetch = async (input, init) => {
   }
   const answering = app
   let page = await app.show(request)
-  // answered by the app as it was before the backend's answer, a read or a save (each the same made again) is answered
-  // again, so its reply doesn't put back what the page said before it
-  if (app !== answering && (request.method === 'GET' || request.saveInPlace)) page = await app.show(request)
+  // answered by the app as it was before the backend's answer, the reply is the app's as it is now, so it doesn't put
+  // back what the page said before: a read, or a save refused, asked again; a save made, not made twice (an Add count
+  // would add two), but its screen asked for
+  if (app !== answering && (request.method === 'GET' || request.saveInPlace)) {
+    page = await app.show(request.method === 'GET' || page.status !== 200 ? request : { method: 'GET', path: shownPath })
+  }
   return new Response(page.html, { status: page.status, headers: { 'content-type': 'text/html; charset=utf-8' } })
 }
 

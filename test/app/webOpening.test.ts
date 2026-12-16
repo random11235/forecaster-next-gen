@@ -7,6 +7,7 @@ import { openWebStorage } from '../../src/storage/webStorage.js'
 import { CHECKOUT, finishedOn, open, TODAY } from '../trackerScenario.js'
 import { SETUP_STEP_PATHS } from '../../src/app/setupSection.js'
 import { text } from './dom.js'
+import { SAVE_IN_PLACE } from './forms.js'
 import { webPages, type SessionAnswer, type WebPage } from './webPage.js'
 
 // The web build's page opening before its backend answers (spec #399, story 23): the Milestone forecast screen opens
@@ -123,5 +124,23 @@ describe('the Connect step, opened before the backend answers', () => {
   test('with the backend at capacity, says it hasn’t answered, the summary keeping the saved reads', async () => {
     expect(said(await openedOnTheReads('atCapacity', CONNECT, true))).toContain(UNANSWERED)
     expect(said(await openedOnTheReads('atCapacity', '#/inputs'))).toContain('Checkout v2 (milestone) 7 open · 6 finished')
+  })
+})
+
+describe('a save on its way as the backend answers', () => {
+  test('an Add count answered after the answer adds the one count, not two', async () => {
+    let answer = (): void => {}
+    const page = await openedOnTheReads({ heldUntil: new Promise((resolve) => (answer = resolve)) }, '#/inputs', true)
+    // the old app answers the save, the backend's answer coming in while it does
+    const saved = page.window.fetch('/inputs/pace-counts/add', {
+      method: 'POST',
+      body: 'count=7',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', [SAVE_IN_PLACE.header]: SAVE_IN_PLACE.value },
+    })
+    answer()
+    await saved
+
+    const screen = new page.window.DOMParser().parseFromString(await (await page.window.fetch('/inputs')).text(), 'text/html')
+    expect(screen.querySelector<HTMLInputElement>('form[action^="/inputs/pace-counts#"] [name="counts"]')?.value).toBe('7')
   })
 })
