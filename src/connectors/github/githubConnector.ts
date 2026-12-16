@@ -176,7 +176,7 @@ function rateLimited({ status, headers, body }: Received): boolean {
  * 401 refuses the sign-in (spec #399): GitHub's 403 refuses it the repo (SSO, or the app not on it); the backend's says
  * nothing of the repo.
  */
-export type Through = 'direct' | 'proxy'
+type Through = 'direct' | 'proxy'
 
 /** The failure an unsuccessful response stands for, but a refused query; a rate limit outlasting backoff is unavailable. */
 function failureOf(received: Received, through: Through): FailedCall {
