@@ -240,3 +240,21 @@ async function savedAfter(page: WebPage): Promise<void> {
   tickets.dispatchEvent(new Event('change', { bubbles: true }))
   await page.until('the tickets remaining saved', () => page.window.document.querySelector('#milestone .saved') !== null)
 }
+
+describe('Check, on the web build’s page', () => {
+  // Check's script posts a source as it is chosen; the page answers it in place, as it does a form submitted, and never
+  // leaves for the path the form posts to, which the Worker that hosts the page doesn't serve (#567)
+  test('a source chosen is answered by the page in place, showing Check again with it chosen, and kept', async () => {
+    const page = await openedOnTheReads('offline', `#${SETUP_STEP_PATHS.check}`, true)
+    const typed = (): HTMLInputElement => page.find('#check form.source input[name=source][value=typed]', HTMLInputElement)
+    const chosen = typed()
+
+    chosen.checked = true
+    chosen.dispatchEvent(new Event('change', { bubbles: true }))
+    await page.until('Check again, typed chosen', () => typed() !== chosen && typed().checked)
+
+    expect(page.window.location.pathname).not.toBe('/inputs/setup/source')
+    expect(page.window.location.hash).toBe(`#${SETUP_STEP_PATHS.check}`)
+    expect([...page.stored().values()].join()).toContain('"ticketsRemaining":"typed"')
+  })
+})
