@@ -1,0 +1,90 @@
+import { describe, expect, test } from 'vitest'
+import type { CannedFixture } from '../../src/connectors/canned.js'
+import { finishedOn, open } from '../trackerScenario.js'
+import { CHECKOUT, forecastingForTest, pick, submitInputs, TEAM, type ForecastingForTest } from './forecastingForTest.js'
+import { github, refusal } from './connectionScenario.js'
+
+// The web build (#545; spec #399): the EM signs in with GitHub, and the backend holds the token, so the Connect step
+// takes none and the page keeps none. A refusal is then of the sign-in, which signing in again mends.
+
+const SIGN_IN_AGAIN =
+  'GitHub refused the Forecaster’s sign-in: it has ended, or its access was taken back. Sign in with GitHub again; your setup and reads are kept.'
+
+const signedIn = (fixture?: CannedFixture) => forecastingForTest({ signIn: true, setupOpen: true, ...(fixture && { fixture }) })
+
+describe('signed in with GitHub', () => {
+  test('connects a repo with no token, keeping none, and the Milestone step is next', async () => {
+    const team = await signedIn()
+
+    expect(await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })).toMatchObject({ kind: 'saved' })
+    expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'shop' })
+    expect(team.calls.built).toEqual([{ connection: { tracker: 'github', owner: 'shop-team', repo: 'shop' }, token: '' }])
+    expect(await team.secrets.token(TEAM)).toBeUndefined()
+    expect((await team.inputsScreen()).setup).toMatchObject({ kind: 'steps', step: 'milestone' })
+  })
+
+  test('a connect GitHub refuses says to sign in again', async () => {
+    const team = await signedIn({ milestoneChoices: { failure: 'unauthorised' }, reads: {} })
+
+    expect(refusal(await team.submit({ form: 'connection', edit: github('shop-team/shop', '') }))).toBe(SIGN_IN_AGAIN)
+    expect(team.storage.connection(TEAM)).toBeUndefined()
+  })
+
+  test('disconnects, with no token to forget', async () => {
+    const team = await signedIn()
+    await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+
+    expect(await team.submit({ form: 'connection', edit: { kind: 'disconnect' } })).toMatchObject({ kind: 'saved' })
+    expect(team.storage.connection(TEAM)).toBeUndefined()
+  })
+
+  describe('Read again refused', () => {
+    async function setUpAndRefused(): Promise<ForecastingForTest> {
+      const team = await signedIn({
+        milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT], pastLimit: false }],
+        reads: { [CHECKOUT.query]: { tickets: open(3), incomplete: false } },
+      })
+      await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+      await submitInputs(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-11-02', ticketsRemaining: '30' })
+      await pick(team, '2026-11-12T09:05:00Z')
+      await team.submit({ form: 'setup', edit: { kind: 'useThese' } })
+      team.fixture.reads[CHECKOUT.query] = { failure: 'unauthorised' }
+      team.at('2026-11-12T14:30:00Z')
+      await team.submit({ form: 'readAgain' })
+      return team
+    }
+
+    test('says to sign in again, offering it, the saved reads kept', async () => {
+      const team = await setUpAndRefused()
+
+      expect((await team.inputsScreen()).setup).toMatchObject({
+        kind: 'summary',
+        readOn: '12 Nov 09:05',
+        failing: true,
+        flags: [{ flag: SIGN_IN_AGAIN, change: 'signIn' }],
+      })
+      expect(team.storage.savedRead({ teamId: TEAM, query: CHECKOUT.query })).toMatchObject({ tickets: { length: 3 } })
+    })
+
+    test('then read again, signed in once more, no longer says so', async () => {
+      const team = await setUpAndRefused()
+      team.fixture.reads[CHECKOUT.query] = { tickets: finishedOn('c', '2026-11-11', 1), incomplete: false }
+
+      await team.submit({ form: 'readAgain' })
+
+      expect((await team.inputsScreen()).setup).toMatchObject({ kind: 'summary', readOn: '12 Nov 14:30', flags: [] })
+    })
+  })
+
+  test('a candidate GitHub refuses to read says to sign in again', async () => {
+    const team = await signedIn({
+      milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT], pastLimit: false }],
+      reads: { [CHECKOUT.query]: { failure: 'unauthorised' } },
+    })
+    await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+
+    const candidates = await (await team.openCandidates()).read([CHECKOUT])
+
+    expect(candidates.groups[0]?.candidates[0]).toMatchObject({ failure: SIGN_IN_AGAIN })
+  })
+})

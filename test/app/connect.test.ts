@@ -5,6 +5,7 @@ import { post, redirectedTo } from './forms.js'
 import { openWebApp } from '../../src/app/webApp.js'
 import type { Connecting } from '../../src/forecast/index.js'
 import { openMemorySecrets } from '../../src/secrets/memorySecrets.js'
+import type { Secrets } from '../../src/secrets/secrets.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import type { TeamStorage } from '../trackerScenario.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
@@ -37,10 +38,10 @@ type Answer = CannedFixture['milestoneChoices']
  */
 async function startConnecting(
   answer: Answer = CHOICES,
-): Promise<{ app: RunningApp; storage: TeamStorage; connecting: Connecting; answerWith: (next: Answer) => void }> {
+): Promise<{ app: RunningApp; storage: TeamStorage; connecting: Connecting & { secrets: Secrets }; answerWith: (next: Answer) => void }> {
   const opened = (storage = openSqliteStorage(':memory:'))
   const canned = { answer }
-  const connecting: Connecting = {
+  const connecting: Connecting & { secrets: Secrets } = {
     connections: opened,
     queries: opened,
     setup: opened,
