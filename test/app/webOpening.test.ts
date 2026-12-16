@@ -111,6 +111,24 @@ describe('the Connect step, opened before the backend answers', () => {
     expect(page.window.scrollY).toBe(400)
   })
 
+  test('opened with no connection kept, saves the text it kept once the EM leaves the field', async () => {
+    let answer = (): void => {}
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: true, session: { heldUntil: new Promise((resolve) => (answer = resolve)) } } })
+    const name = (): HTMLInputElement => page.find('form[action^="/inputs/milestone"] [name="name"]', HTMLInputElement)
+    name().focus()
+    name().value = 'Checkout v3'
+    answer()
+    await page.until('the EM signed in', () => said(page).includes('Signed in with GitHub.'))
+    const saves: string[] = []
+    const fetched = page.window.fetch
+    page.window.fetch = (request, init) => (init?.method === 'POST' && saves.push(`${String(request)} ${String(init.body)}`), fetched(request, init))
+
+    // a browser fires no change here: the text was there when the field took focus
+    name().blur()
+
+    await page.until('the name saved', () => saves.some((save) => save.startsWith('/inputs/milestone name=Checkout+v3&')))
+  })
+
   test('on the Connect step opened after the first screen, shows the EM signed in once the backend answers', async () => {
     let answer = (): void => {}
     const page = await openedOnTheReads({ heldUntil: new Promise((resolve) => (answer = resolve)) }, '#/inputs', true)

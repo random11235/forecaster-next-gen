@@ -172,9 +172,13 @@ function renderKeeping(page: Page): void {
   const { scrollX, scrollY } = window
   render(page, undefined)
   for (const field of typedFields()) {
-    const value = values.get(fieldKey(field))
-    if (value !== undefined) field.value = value
     if (fieldKey(field) === focusedKey) field.focus()
+    const value = values.get(fieldKey(field))
+    if (value === undefined) continue
+    // focused, or focused later, with the text already in it, a browser fires no change on leaving it: the screen's
+    // script saves a kept field on leaving it instead
+    field.value = value
+    field.dataset.kept = ''
   }
   if (focusedKey?.startsWith('#')) document.getElementById(focusedKey.slice(1))?.focus()
   window.scrollTo(scrollX, scrollY)

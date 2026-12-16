@@ -43,8 +43,9 @@ export const INPUTS_SCRIPT = `
     const form = [...document.forms].find((form) => form.getAttribute('action') === focus.action)
     const field = form && [...form.elements].find((field) => field.name === focus.name && (focus.value === undefined || field.value === focus.value))
     if (!field || !replaced.some((section) => section.contains(field))) return
-    if (focus.typed !== undefined) field.value = focus.typed
+    // focused first, so a browser fires change on leaving it if the text typed isn't what was saved
     field.focus({ preventScroll: true })
+    if (focus.typed !== undefined) field.value = focus.typed
     if (focus.selection) {
       try { field.setSelectionRange(focus.selection[0], focus.selection[1]) } catch {}
     }
@@ -112,7 +113,8 @@ export const INPUTS_SCRIPT = `
   for (const form of document.forms) lastSaved.set(form, bodyOf(form))
   // A date field fires change as each of its parts is typed, once the date is whole: typing 16 into the day changes
   // it on the 1. Saving then would swap in a new field, so the 6 would start the day again. It saves on leaving it, or
-  // on Enter, as a text field does.
+  // on Enter, as a text field does. A field whose text the page kept as it was shown again (webMain.ts) fires no
+  // change on leaving it, so it saves then too.
   const typingDate = (field) => field.type === 'date' && field === document.activeElement
   main.addEventListener('change', (event) => {
     const form = event.target.form
@@ -120,7 +122,10 @@ export const INPUTS_SCRIPT = `
   })
   main.addEventListener('focusout', (event) => {
     const form = event.target.form
-    if (event.target.type === 'date' && form && sectionOf(form)) queue(form)
+    if ((event.target.type === 'date' || event.target.dataset.kept !== undefined) && form && sectionOf(form)) {
+      delete event.target.dataset.kept
+      queue(form)
+    }
   })
   // a chip opened on a read not opened before: says so, clearing its dot, with no reply to show
   main.addEventListener('toggle', (event) => {
