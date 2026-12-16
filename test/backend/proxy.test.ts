@@ -5,6 +5,8 @@ import { CookieJar, ORIGIN, openBackendForTest } from './backendForTest.js'
 // which forwards to GitHub only a GET of an endpoint the connector reads, with the signed-in user's token.
 
 const LABELS = '/repos/random11235/forecaster-synthetic/labels?per_page=100'
+/** From sign-in to under 5 minutes left on the 8-hour access token, which the proxy refreshes first (#546). */
+const NEARLY_EXPIRED = 8 * 60 * 60_000 - 4 * 60_000
 
 /** The reads of GitHub's API the canned GitHub was asked for: every request but sign-in's. */
 function reads(harness: ReturnType<typeof openBackendForTest>) {
@@ -91,6 +93,45 @@ describe('the proxy', () => {
 
     expect(response.status).toBe(404)
     expect(reads(harness)).toEqual([])
+  })
+
+  describe('with the access token about to expire', () => {
+    test('refreshes it first, and reads with the new one', async () => {
+      const harness = openBackendForTest()
+      const { jar } = await harness.signIn(4001)
+      const before = reads(harness).length
+      harness.later(NEARLY_EXPIRED)
+
+      expect((await harness.get(`/api/github${LABELS}`, jar)).status).toBe(200)
+
+      expect(harness.github.refreshes).toBe(1)
+      const forwarded = reads(harness).slice(before).at(-1)
+      expect(forwarded?.headers.get('Authorization')).toBe(`Bearer ${harness.github.given.at(-2) ?? ''}`)
+    })
+
+    test('GitHub refusing the refresh says to sign in again, the cookie cleared, reading nothing', async () => {
+      const harness = openBackendForTest()
+      const { jar } = await harness.signIn(4001)
+      harness.later(NEARLY_EXPIRED)
+      harness.github.refusingRefresh = true
+
+      const response = await harness.get(`/api/github${LABELS}`, jar)
+
+      expect(response.status).toBe(401)
+      expect(jar.cookies.size).toBe(0)
+      expect(reads(harness)).toEqual([])
+    })
+
+    test('GitHub not reached answers 502, still signed in', async () => {
+      const harness = openBackendForTest()
+      const { jar } = await harness.signIn(4001)
+      harness.later(NEARLY_EXPIRED)
+      harness.github.down = true
+
+      expect((await harness.get(`/api/github${LABELS}`, jar)).status).toBe(502)
+      harness.github.down = false
+      expect(await harness.signedIn(jar)).toBe(true)
+    })
   })
 
   test('answers 502 when GitHub can’t be reached', async () => {

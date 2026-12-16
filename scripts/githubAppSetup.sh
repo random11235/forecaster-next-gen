@@ -227,6 +227,7 @@ new_app_url() {
   printf 'https://github.com/settings/apps/new?name=%s&description=%s&url=%s&callback_urls[]=%s' \
     "$(uri "$1")" "$(uri "Forecasts when a milestone will finish. Reads issues, milestones and labels; never writes.")" \
     "$(uri "$2")" "$(uri "$2/api/auth/callback")"
+  printf '&setup_url=%s' "$(uri "$2/")"
   printf '&request_oauth_on_install=false&setup_on_update=false&webhook_active=false&public=%s&issues=read&metadata=read' "$3"
 }
 
@@ -307,6 +308,7 @@ step "The form is filled in. Check each part:"
 note "  Name: Forecaster. If GitHub says it's taken, try \"Forecaster for EMs\" or similar."
 note "  Homepage URL: $SITE"
 note "  Callback URL: $SITE/api/auth/callback"
+note "  Setup URL: $SITE/ (GitHub sends EMs back there after an install, or a request to their org's admin)."
 note "  Expire user authorization tokens: ticked."
 note "  Request user authorization (OAuth) during installation: unticked. Device Flow: unticked."
 note "  Webhook → Active: unticked."
@@ -360,7 +362,7 @@ say "so the real App's secret never leaves the Worker."
 open_url "$(new_app_url "Forecaster dev" "$DEV_SITE" false)"
 step "Check the form as before, with:"
 note "  Name: Forecaster dev (or another free name)."
-note "  Homepage URL: $DEV_SITE, Callback URL: $DEV_SITE/api/auth/callback"
+note "  Homepage URL: $DEV_SITE, Callback URL: $DEV_SITE/api/auth/callback, Setup URL: $DEV_SITE/"
 note "  Where can this GitHub App be installed?: Only on this account."
 step "Select Create GitHub App. No private key here either."
 pause "Created? Press Enter"

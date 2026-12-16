@@ -1,7 +1,7 @@
 // A GitHub user's token record (#543): their tokens, encrypted, keyed by their user ID.
 import type { BackendContext } from './context.js'
 import { opened, sealed } from './encryption.js'
-import { recordWritten, storedRecord } from './store.js'
+import { recordWritten, refreshWritten, storedRecord } from './store.js'
 
 /** A user's tokens from GitHub, each expiry in milliseconds since the epoch; a refresh token only where the App issues one. */
 export interface TokenSet {
@@ -20,14 +20,27 @@ export async function tokensStored(context: BackendContext, userId: number, toke
   return recordWritten(context.store, { userId, ...record, lastUsed: context.clock.now() }, context.maxTokenRecords)
 }
 
+/** Stores `userId`'s refreshed `tokens` and ends the refresh claim `claimId`, only while that claim is still theirs. Whether it was. */
+export async function tokensRefreshed(context: BackendContext, userId: number, tokens: TokenSet, claimId: string): Promise<boolean> {
+  const record = await sealed(context.keys, userId, JSON.stringify(tokens), context.randomBytes(12))
+  return refreshWritten(context.store, userId, record, claimId)
+}
+
+/** A user's token record, opened. */
+export interface TokenRecord {
+  tokens: TokenSet
+  lastUsed: number
+  /** Until when a refresh claim on it lasts, if one was made: it is live until then. */
+  claimedUntil: number | null
+}
+
 /**
- * `userId`'s tokens, and when their record was last used; none without a record, or for one under a retired key,
- * tampered with or moved from another user.
+ * `userId`'s token record; none without one, or for one under a retired key, tampered with or moved from another user.
  */
-export async function tokenRecordOf(context: BackendContext, userId: number): Promise<{ tokens: TokenSet; lastUsed: number } | undefined> {
+export async function tokenRecordOf(context: BackendContext, userId: number): Promise<TokenRecord | undefined> {
   const record = await storedRecord(context.store, userId)
   const plain = record && (await opened(context.keys, userId, record))
   if (record === undefined || plain === undefined) return undefined
   // GCM authenticated it as the record this backend wrote
-  return { tokens: JSON.parse(plain) as TokenSet, lastUsed: record.lastUsed }
+  return { tokens: JSON.parse(plain) as TokenSet, lastUsed: record.lastUsed, claimedUntil: record.claimedUntil }
 }

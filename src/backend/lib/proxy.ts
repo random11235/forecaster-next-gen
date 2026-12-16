@@ -2,10 +2,10 @@
 // forwards to GitHub only a read of an endpoint the connector makes, with the signed-in user's token. Repo scope stays
 // the connector's (ADR-0003); the token's own permissions are the backend's limit.
 import { GITHUB_API, GITHUB_HEADERS, githubEndpointListed } from '../../connectors/githubEndpoints.js'
-import { accessTokenOf } from './accessToken.js'
+import { usableTokens } from './refresh.js'
 import type { BackendContext } from './context.js'
 import { DENY_ALL, jsonResponse, type Answer } from './responses.js'
-import { signedIn } from './sessions.js'
+import { signedIn, signedOut } from './sessions.js'
 
 const PREFIX = '/api/github'
 
@@ -13,16 +13,24 @@ const PREFIX = '/api/github'
 const PASSED_BACK = /^(x-ratelimit-.*|retry-after)$/i
 
 const notFound = (): Answer => jsonResponse(404, { error: 'Not found.' })
+const signInAgain = (headers: HeadersInit = []): Answer => jsonResponse(401, { error: 'Sign in to GitHub again.' }, headers)
+const unreachable = (): Answer => jsonResponse(502, { error: 'GitHub can’t be reached.' })
 
-/** The answer to a request to `/api/github/*`; none for any other path. */
+/**
+ * The answer to a request to `/api/github/*`; none for any other path. Its token is refreshed first if it is about to
+ * expire (#546): GitHub refusing the refresh ends the user's sessions, so the page is told to sign in again, its cookie
+ * cleared; GitHub not reached ends none.
+ */
 export async function handleProxy(context: BackendContext, request: Request): Promise<Answer | undefined> {
   const url = new URL(request.url)
   if (!url.pathname.startsWith(`${PREFIX}/`)) return undefined
   const path = listedPath(url)
   if (request.method !== 'GET' || path === undefined) return notFound()
   const session = await signedIn(context, request)
-  const token = session && (await accessTokenOf(context, session))
-  if (!session || !token) return jsonResponse(401, { error: 'Sign in to GitHub again.' })
+  if (!session) return signInAgain()
+  const usable = await usableTokens(context, session)
+  if (usable.kind === 'ended') return signInAgain([await signedOut(context, request)])
+  if (usable.kind === 'unreachable') return unreachable()
   if (!(await context.rateLimit.limit({ key: String(session.userId) })).success) {
     return jsonResponse(429, { error: 'Too many reads of GitHub this minute.' }, { 'Retry-After': '60' })
   }
@@ -32,9 +40,11 @@ export async function handleProxy(context: BackendContext, request: Request): Pr
   target.search = url.search
   let answer: Response
   try {
-    answer = await context.github(new Request(target, { headers: { ...GITHUB_HEADERS, authorization: `Bearer ${token}`, 'user-agent': 'Forecaster' } }))
+    answer = await context.github(
+      new Request(target, { headers: { ...GITHUB_HEADERS, authorization: `Bearer ${usable.tokens.accessToken}`, 'user-agent': 'Forecaster' } }),
+    )
   } catch {
-    return jsonResponse(502, { error: 'GitHub can’t be reached.' })
+    return unreachable()
   }
   return passedBack(answer)
 }
