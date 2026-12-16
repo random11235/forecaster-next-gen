@@ -168,6 +168,20 @@ describe('the setup steps, read through the backend’s proxy (#545)', () => {
       'GitHub refused the Forecaster’s sign-in: it has ended, or its access was taken back. Sign in with GitHub again; your setup and reads are kept.',
     )
   })
+
+  test('GitHub answering 403, its organisation’s SSO or the app not on the repo, says what to check, not to sign in again', async () => {
+    const forbidden = () => ({ status: 403, body: { message: 'Resource protected by organization SAML enforcement.' } })
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: true, github: forbidden } })
+
+    connect(page, 'shop-team/shop')
+    await page.until('the refusal', () => page.window.document.querySelector('form.connect [role="alert"], form.connect .error') !== null)
+
+    const said = text(page.find('form.connect', page.window.HTMLFormElement))
+    expect(said).toContain(
+      'GitHub won’t let the Forecaster read shop-team/shop for you. Check the repo’s name, that the Forecaster app is installed on it, and, if its organisation uses single sign-on, that your GitHub session there is active.',
+    )
+    expect(said).not.toContain('Sign in with GitHub again')
+  })
 })
 
 describe('Disconnect, served with the backend (#547)', () => {

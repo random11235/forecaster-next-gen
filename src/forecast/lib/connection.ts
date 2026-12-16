@@ -54,6 +54,16 @@ export function refusalMended({ signIn }: Pick<Connecting, 'signIn'>): 'signIn' 
 }
 
 /**
+ * Why the tracker can't see the repo or project, worded for the step: in the web build, out of the sign-in's reach;
+ * otherwise of the token's.
+ */
+export function notFound(connecting: Pick<Connecting, 'signIn'>, connection: Connection): string {
+  if (refusalMended(connecting) !== 'signIn') return trackerOf(connection).notFound(connection)
+  const where = trackerOf(connection).where(connection)
+  return `GitHub won’t let the Forecaster read ${where} for you. Check the repo’s name, that the Forecaster app is installed on it, and, if its organisation uses single sign-on, that your GitHub session there is active.`
+}
+
+/**
  * Why the tracker refused the token, worded for the step: in the web build, to sign in again; else as `typed` says,
  * the tracker's own wording unless given.
  */
@@ -262,7 +272,7 @@ function refusalOf(connecting: Connecting, connection: Connection, { failure }: 
     case 'unauthorised':
       return tokenRefused(connecting, connection)
     case 'notFound':
-      return tracker.notFound(connection)
+      return notFound(connecting, connection)
     case 'unavailable':
       return `${tracker.name} can’t be reached just now, or is limiting requests. Try again in a few minutes.`
     // the check asks for no query of the EM's, so neither is expected of it

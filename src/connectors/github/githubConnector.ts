@@ -163,7 +163,7 @@ interface ErrorResponse {
 }
 
 /** GitHub answers a rate limit with a 429, or with a 403 that says so in its headers. */
-function rateLimited({ status, headers }: Received): boolean {
+export function rateLimited({ status, headers }: Pick<Received, 'status' | 'headers'>): boolean {
   return status === 429 || (status === 403 && (headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after')))
 }
 

@@ -40,7 +40,7 @@ describe('signed in with GitHub', () => {
   })
 
   describe('Read again refused', () => {
-    async function setUpAndRefused(): Promise<ForecastingForTest> {
+    async function setUpAndRefused(failure: 'unauthorised' | 'notFound' = 'unauthorised'): Promise<ForecastingForTest> {
       const team = await signedIn({
         milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT], pastLimit: false }],
         reads: { [CHECKOUT.query]: { tickets: open(3), incomplete: false } },
@@ -49,7 +49,7 @@ describe('signed in with GitHub', () => {
       await submitInputs(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-11-02', ticketsRemaining: '30' })
       await pick(team, '2026-11-12T09:05:00Z')
       await team.submit({ form: 'setup', edit: { kind: 'useThese' } })
-      team.fixture.reads[CHECKOUT.query] = { failure: 'unauthorised' }
+      team.fixture.reads[CHECKOUT.query] = { failure }
       team.at('2026-11-12T14:30:00Z')
       await team.submit({ form: 'readAgain' })
       return team
@@ -65,6 +65,20 @@ describe('signed in with GitHub', () => {
         flags: [{ flag: SIGN_IN_AGAIN, change: 'signIn' }],
       })
       expect(team.storage.savedRead({ teamId: TEAM, query: CHECKOUT.query })).toMatchObject({ tickets: { length: 3 } })
+    })
+
+    test('the repo out of the sign-in’s reach says what to check, offering Change, not to sign in again', async () => {
+      const team = await setUpAndRefused('notFound')
+
+      expect((await team.inputsScreen()).setup).toMatchObject({
+        kind: 'summary',
+        flags: [
+          {
+            flag: 'GitHub won’t let the Forecaster read shop-team/shop for you. Check the repo’s name, that the Forecaster app is installed on it, and, if its organisation uses single sign-on, that your GitHub session there is active.',
+            change: 'connect',
+          },
+        ],
+      })
     })
 
     test('then read again, signed in once more, no longer says so', async () => {

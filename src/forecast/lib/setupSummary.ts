@@ -12,7 +12,7 @@ import { attributed, picksReadAlone, readSince } from './teamReads.js'
 import { COMPARABLE_WORK, hasQuery, MILESTONE_QUERY, type QueryName, type StepQuery } from './stepQuery.js'
 import { readOn } from './calendarDate.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
-import { refusalMended, tokenRefused, type Connecting } from './connection.js'
+import { notFound, refusalMended, tokenRefused, type Connecting } from './connection.js'
 
 /**
  * Setup done: the tracker, the repo or project read, and when the milestone's tickets were last read, if they were;
@@ -226,7 +226,7 @@ function failedRead(reading: SummaryReading, connection: Connection, { failure }
     case 'unauthorised':
       return { flag: tokenRefused(reading, connection), change: refusalMended(reading) }
     case 'notFound':
-      return { flag: tracker.notFound(connection), change: 'connect' }
+      return { flag: notFound(reading, connection), change: 'connect' }
     default:
       return { flag: `${tracker.name} can’t be reached just now, or is limiting requests, so the last read stays in use. Try again in a few minutes.` }
   }
