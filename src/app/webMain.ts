@@ -160,10 +160,43 @@ function renderSignIn(page: Page): void {
 const pathTo = (root: Element, element: Element): number[] =>
   element === root || !element.parentElement ? [] : [...pathTo(root, element.parentElement), [...element.parentElement.children].indexOf(element)]
 
+/**
+ * Puts `page` in place whole, keeping what the EM did on the screen it replaces, as the Inputs screen's saves do
+ * (`inputsScript.ts`): text typed and not yet saved, focus and scroll.
+ */
+function renderKeeping(page: Page): void {
+  const typed = typedFields().filter((field) => field.value !== field.defaultValue)
+  const values = new Map(typed.map((field) => [fieldKey(field), field.value]))
+  const focused = document.activeElement
+  const focusedKey = focused?.matches('input, textarea') ? fieldKey(focused as HTMLInputElement) : focused?.id ? `#${focused.id}` : undefined
+  const { scrollX, scrollY } = window
+  render(page, undefined)
+  for (const field of typedFields()) {
+    const value = values.get(fieldKey(field))
+    if (value !== undefined) field.value = value
+    if (fieldKey(field) === focusedKey) field.focus()
+  }
+  if (focusedKey?.startsWith('#')) document.getElementById(focusedKey.slice(1))?.focus()
+  window.scrollTo(scrollX, scrollY)
+}
+
+/** The screen's fields the EM types in. */
+const typedFields = (): (HTMLInputElement | HTMLTextAreaElement)[] => [
+  ...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="hidden"], [type="radio"], [type="checkbox"]), textarea'),
+]
+
+/** A field as the screen names it, the same on the screen shown again: its form's action, and its name. */
+const fieldKey = (field: HTMLInputElement | HTMLTextAreaElement): string => `${field.form?.getAttribute('action') ?? ''} ${field.name}`
+
 /** The screen showing, or about to: the latest asked for. */
 let showing: Promise<void> = Promise.resolve()
+/** How many screens the page has been asked for: one asked for later shows in place of an answer on its way. */
+let asks = 0
 
-const show = (request: Request, fragment?: string): Promise<void> => (showing = (async () => render(await app.show(request), fragment))())
+const show = (request: Request, fragment?: string): Promise<void> => {
+  asks += 1
+  return (showing = (async () => render(await app.show(request), fragment))())
+}
 
 /** Waits until no screen is on its way, so one asked of the app as it was opened before is in place. */
 async function shown(): Promise<void> {
@@ -198,12 +231,17 @@ window.addEventListener('popstate', () => {
 window.fetch = async (input, init) => {
   if (typeof input !== 'string' || !answeredHere(input)) return browserFetch(input, init)
   const headers = new Headers(init?.headers)
-  const page = await app.show({
+  const request: Request = {
     method: init?.method ?? 'GET',
     path: pathOf(input),
     form: new URLSearchParams(typeof init?.body === 'string' ? init.body : ''),
     saveInPlace: headers.get(SAVE_IN_PLACE.header) === SAVE_IN_PLACE.value,
-  })
+  }
+  const answering = app
+  let page = await app.show(request)
+  // answered by the app as it was before the backend's answer, a read or a save (each the same made again) is answered
+  // again, so its reply doesn't put back what the page said before it
+  if (app !== answering && (request.method === 'GET' || request.saveInPlace)) page = await app.show(request)
   return new Response(page.html, { status: page.status, headers: { 'content-type': 'text/html; charset=utf-8' } })
 }
 
@@ -212,14 +250,17 @@ window.fetch = async (input, init) => {
 void (disconnected && openedUnanswered ? show({ method: 'POST', path: CONNECT_PATHS.disconnect }, 'connect') : show({ method: 'GET', path: pathInUrl() }))
 
 // the backend's answer opens the app again on it, and the Inputs screen, whichever screen the EM is on by then, shows
-// it: opened connecting, in the parts that follow the sign-in, the rest left as the EM left it; opened with nothing to
-// connect with, whole
+// it: opened connecting, in the parts that follow the sign-in; opened with nothing to connect with, whole; either way,
+// what the EM did on it kept
 void signInOf().then(async (signIn) => {
   if (!signIn) return
   app = opened(signIn)
   await shown()
-  if (!shownPath.startsWith('/inputs')) return
-  const page = await app.show({ method: 'GET', path: shownPath })
+  const [path, ask] = [shownPath, asks]
+  if (!path.startsWith('/inputs')) return
+  const page = await app.show({ method: 'GET', path })
+  // a screen asked for meanwhile is answered by the app as it is now, and shows the answer itself
+  if (asks !== ask || shownPath !== path) return
   if (openedUnanswered) renderSignIn(page)
-  else render(page, disconnected ? 'connect' : undefined)
+  else renderKeeping(page)
 })

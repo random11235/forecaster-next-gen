@@ -94,6 +94,22 @@ describe('the Connect step, opened before the backend answers', () => {
     expect(page.window.scrollY).toBe(400)
   })
 
+  test('opened with no connection kept, keeps what the EM did meanwhile once the backend answers: the text typed, unsaved, focus and scroll', async () => {
+    let answer = (): void => {}
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: true, session: { heldUntil: new Promise((resolve) => (answer = resolve)) } } })
+    const name = (): HTMLInputElement => page.find('form[action^="/inputs/milestone"] [name="name"]', HTMLInputElement)
+    name().value = 'Checkout v3'
+    name().focus()
+    page.window.scrollTo(0, 400)
+
+    answer()
+    await page.until('the EM signed in', () => said(page).includes('Signed in with GitHub.'))
+
+    expect(name().value).toBe('Checkout v3')
+    expect(page.window.document.activeElement).toBe(name())
+    expect(page.window.scrollY).toBe(400)
+  })
+
   test('on the Connect step opened after the first screen, shows the EM signed in once the backend answers', async () => {
     let answer = (): void => {}
     const page = await openedOnTheReads({ heldUntil: new Promise((resolve) => (answer = resolve)) }, '#/inputs', true)
