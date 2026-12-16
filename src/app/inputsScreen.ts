@@ -101,8 +101,7 @@ export function renderInputsScreen(view: InputsScreen, keep: KeepOpening, sideba
     heading: 'Inputs',
     lede: 'What drives the forecast: the milestone, the team’s pace, and how work grows.',
   }
-  // each script is a call, so one following another would be taken to call its result: `;` ends each (#275)
-  const script = [INPUTS_SCRIPT, ...(setup?.kind === 'steps' && setup.step === 'check' ? [CHECK_SCRIPT] : []), ...(picker?.scripts ?? [])].join(';')
+  const script = inputsScript(setup?.kind === 'steps' && setup.step === 'check', picker?.scripts)
   const closed = setup?.kind === 'summary' ? setupSummaryHtml(setup) : setup?.kind === 'skipped' ? setupSkippedHtml() : setup === undefined ? noSetupHtml() : ''
   return htmlPage('/inputs', header, closed + sections.map((section, index) => section(index + 1)).join('\n'), { sidebar, script })
 }
@@ -119,16 +118,33 @@ export type KeepOpening = (opening: CandidateOpening) => string
 interface Picker {
   section: StepSection
   html: string
-  scripts: string[]
+  scripts: readonly string[]
 }
 
+/** The pickers' scripts, by what the step shows: Milestone's, or Comparable work's without candidates or with. */
+const PICKER_SCRIPTS = {
+  milestone: [queryStepScript(MILESTONE_STEP)],
+  comparableWork: [queryStepScript(COMPARABLE_WORK_STEP)],
+  candidates: [queryStepScript(COMPARABLE_WORK_STEP), candidatesScript(COMPARABLE_WORK_STEP)],
+} as const
+
+/** The screen's script: the inputs', then Check's if on Check, then the picker's. */
+function inputsScript(check: boolean, pickerScripts: readonly string[] = []): string {
+  // each script is a call, so one following another would be taken to call its result: `;` ends each (#275)
+  return [INPUTS_SCRIPT, ...(check ? [CHECK_SCRIPT] : []), ...pickerScripts].join(';')
+}
+
+/** Every script the screen can render, for the web build's CSP to hash (#541). */
+export const INPUTS_SCREEN_SCRIPTS: readonly string[] = [false, true].flatMap((check) =>
+  [undefined, ...Object.values(PICKER_SCRIPTS)].map((pickerScripts) => inputsScript(check, pickerScripts)),
+)
+
 function shownStep(view: QueryStep, keep: KeepOpening): Picker {
-  if (view.kind === 'milestoneStep')
-    return { section: MILESTONE_STEP, html: queryStepSection(view, MILESTONE_STEP), scripts: [queryStepScript(MILESTONE_STEP)] }
+  if (view.kind === 'milestoneStep') return { section: MILESTONE_STEP, html: queryStepSection(view, MILESTONE_STEP), scripts: PICKER_SCRIPTS.milestone }
   const section = COMPARABLE_WORK_STEP
   const { candidates } = view
   const shown = candidates ? candidatesHtml(candidates.shown, keep(candidates.opening), section) : ''
-  return { section, html: queryStepSection(view, section) + shown, scripts: [queryStepScript(section), ...(candidates ? [candidatesScript(section)] : [])] }
+  return { section, html: queryStepSection(view, section) + shown, scripts: candidates ? PICKER_SCRIPTS.candidates : PICKER_SCRIPTS.comparableWork }
 }
 
 /** The setup step the EM is on, as its section, with the steps' list and Back and Next; none once setup is closed, or in the browser build. */

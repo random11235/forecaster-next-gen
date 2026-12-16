@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { connectSection } from '../../../src/app/connectSection.js'
 import type { ConnectStep } from '../../../src/forecast/index.js'
-import { allByRole, byRole, hasRole, one, postsTo, render, text } from '../dom.js'
+import { all, allByRole, byRole, hasRole, one, postsTo, render, text } from '../dom.js'
 
 // The Connect step (#236), rendered from a view built by hand: before connecting, refused, and connected. Which view
 // the team is shown, and why a connect is refused, are Seam B's (test/forecast/connection.test.ts).
@@ -67,6 +67,17 @@ describe('the Connect step', () => {
     expect(hasRole(page, 'button', { name: 'Change connection' })).toBe(false)
     expect(hasRole(page, 'button', { name: /Skip/ })).toBe(false)
     expect(one(page, 'input[name="token"]').getAttribute('placeholder')).toBe('blank keeps the saved token')
+  })
+
+  test('connected: the OK dot beside the connection', () => {
+    expect(all(step(connected), '.connection .ok-dot')).toHaveLength(1)
+  })
+
+  test('connected but refused: no OK dot beside the connection, the refusal said in the form opened', () => {
+    const page = step({ ...connected, refusal: 'GitHub refused the token.' })
+
+    expect(all(page, '.ok-dot')).toEqual([])
+    expect(text(byRole(page, 'alert'))).toBe('GitHub refused the token.')
   })
 
   test('connected, a change refused: the change form open, saying why, with the repo as typed', () => {

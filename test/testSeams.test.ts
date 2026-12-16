@@ -42,9 +42,11 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   secrets: ['secrets/secrets.js', 'secrets/memorySecrets.js', 'secrets/keychainSecrets.js'],
   // The app as it launches, local server or web build, with what it is built on, and the version its footer shows; the
   // routes the local server answers with, and the web build's page script, which its page's tests answer and run
-  // in-process (#237); and each screen's render function, which its component test calls with a view (#236).
+  // in-process (#237); each screen's render function, which its component test calls with a view (#236); and the
+  // headers the Worker serves the web build's page with (#541).
   app: [
     'app/launch.js',
+    'app/contentSecurity.js',
     'app/costing.js',
     'app/routes.js',
     'app/webApp.js',

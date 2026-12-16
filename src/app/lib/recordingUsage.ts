@@ -54,11 +54,12 @@ ${rows}
       <pre aria-label="An example record"><code>${escapeHtml(example)}</code></pre>
     </section>
     <p><a href="${AGENT_SETUPS_PATH}">Back to Agent setups</a></p>
-    <style>${STYLE}</style>`
+    <style>${RECORDING_USAGE_STYLE}</style>`
   return htmlPage(AGENT_SETUPS_PATH, HEADER, main, { sidebar: { agentSetups: true }, title: 'Recording usage' })
 }
 
-const STYLE = `
+/** The screen's style, as the page holds it; the web build's CSP hashes it (#541). */
+export const RECORDING_USAGE_STYLE = `
     section.recording { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
     section.recording h2 { margin: 0; font-size: 20px; }
     section.recording p { margin: 0; line-height: 1.5; }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { Choice, Ticket } from '../../src/connectors/connector.js'
 import { finishedOn, open } from '../trackerScenario.js'
-import { CHECKOUT, pick, TEAM, type ForecastingForTest, submitInputs } from './forecastingForTest.js'
+import { CHECKOUT, CONNECTIONS, pick, TEAM, type ForecastingForTest, submitInputs } from './forecastingForTest.js'
 import { READ_AT, Q3_POLISH, anyCounted, atCheck, connect, inputs, setup, setupAt, team } from './setupScenario.js'
 
 // Seam B: the setup summary's Read again, and a read that fails (#217). Arranged through setupScenario.ts. Read
@@ -142,9 +142,11 @@ describe('Read again', () => {
     fixture.reads[BUG.query] = { failure: 'notFound' }
 
     await readAgain()
-    expect(await summary()).toMatchObject({
-      flags: [{ of: 'Milestone query', flag: 'bug couldn’t be read on its own, so it shows no count. Change, then Check, reads it again.' }],
-    })
+    const pickFailed = { of: 'Milestone query', flag: 'bug couldn’t be read on its own, so it shows no count. Change, then Check, reads it again.' }
+    expect(await summary()).toMatchObject({ flags: [pickFailed] })
+
+    await current.submit({ form: 'connection', edit: { ...CONNECTIONS.github, token: 'github_pat_22NEWTOKEN9876543210_secret' } })
+    expect(await summary()).toMatchObject({ flags: [pickFailed] })
   })
 
   test('leaves no note on a row whose picks’ counts are as Check read them, or of one pick', async () => {
@@ -225,12 +227,14 @@ describe('a failed read', () => {
     expect(await summary()).toMatchObject({
       kind: 'summary',
       readOn: '12 Nov 09:05',
+      failing: true,
       flags: [{ flag: 'GitHub can’t be reached just now, or is limiting requests, so the last read stays in use. Try again in a few minutes.' }],
     })
 
     fixture.reads[CHECKOUT.query] = { tickets: open(2), incomplete: false }
     await readAgain()
     expect(await summary()).toMatchObject({ readOn: '12 Nov 14:30', flags: [] })
+    expect(await summary()).not.toHaveProperty('failing')
   })
 
   test('of a token refused says so, and offers Change, which opens the Connect step', async () => {
@@ -239,6 +243,7 @@ describe('a failed read', () => {
 
     await readAgain()
     expect(await summary()).toMatchObject({
+      failing: true,
       flags: [
         {
           flag: 'GitHub refused the token. Check it hasn’t expired, and that it has Issues: read on this repo.',
@@ -248,6 +253,67 @@ describe('a failed read', () => {
     })
     expect(await setup(current, { kind: 'change' })).toMatchObject({ kind: 'saved' })
     expect(await setupAt(current, 'connect')).toMatchObject({ kind: 'steps', step: 'connect' })
+  })
+
+  describe('refused, then a change of connection', () => {
+    const REFUSED = 'GitHub refused the token. Check it hasn’t expired, and that it has Issues: read on this repo.'
+    const NEW_TOKEN = 'github_pat_22NEWTOKEN9876543210_secret'
+    const change = (token: string) => current.submit({ form: 'connection', edit: { ...CONNECTIONS.github, token } })
+
+    /** Set up, then Read again with the milestone query's read failing as `failure` says. */
+    async function failed(failure: 'unauthorised' | 'notFound' | 'unavailable'): Promise<ForecastingForTest> {
+      const { fixture } = await setUp()
+      fixture.reads[CHECKOUT.query] = { failure }
+      await readAgain()
+      return current
+    }
+
+    test.each([
+      ['a new token', NEW_TOKEN],
+      ['the token left blank, the saved one kept', ''],
+    ])('with %s the tracker accepts no longer says the token was refused, the saved reads kept as read', async (_, token) => {
+      const { storage } = await failed('unauthorised')
+
+      expect(await change(token)).toMatchObject({ kind: 'saved' })
+      expect(await summary()).toMatchObject({ readOn: '12 Nov 09:05', flags: [] })
+      expect(storage.savedRead({ teamId: TEAM, query: CHECKOUT.query })).toMatchObject({ readAt: READ_AT })
+    })
+
+    test('accepted, no longer says the repo wasn’t found, and still says the tracker couldn’t be reached', async () => {
+      await failed('notFound')
+      await change(NEW_TOKEN)
+      expect(await summary()).toMatchObject({ flags: [] })
+
+      await failed('unavailable')
+      await change(NEW_TOKEN)
+      expect(await summary()).toMatchObject({ flags: [{ flag: expect.stringContaining('can’t be reached') }] })
+    })
+
+    test('refused keeps saying the token was refused', async () => {
+      const { fixture } = await failed('unauthorised')
+      fixture.milestoneChoices = { failure: 'unauthorised' }
+
+      expect(await change(NEW_TOKEN)).toMatchObject({ kind: 'refused' })
+      expect(await summary()).toMatchObject({ flags: [{ flag: REFUSED, change: 'connect' }] })
+    })
+
+    test('accepted with the data file failing to forget the refusal, still connects, the refusal still said', async () => {
+      await failed('unauthorised')
+      current.fails.saveReadFailures = true
+
+      expect(await change(NEW_TOKEN)).toMatchObject({ kind: 'saved' })
+      expect(await current.secrets.token(TEAM)).toBe(NEW_TOKEN)
+      expect(await summary()).toMatchObject({ flags: [{ flag: REFUSED }] })
+    })
+
+    test('accepted keeps a query’s own failure', async () => {
+      const { fixture } = await setUp()
+      fixture.reads[Q3_POLISH.query] = { failure: 'invalidQuery', message: 'The milestone Q3 polish doesn’t exist.' }
+      await readAgain()
+
+      await change(NEW_TOKEN)
+      expect(await summary()).toMatchObject({ flags: [{ of: 'Comparable-work query', flag: expect.stringContaining('rejected') }] })
+    })
   })
 
   test('of a repo the token can’t see says so, and offers Change', async () => {

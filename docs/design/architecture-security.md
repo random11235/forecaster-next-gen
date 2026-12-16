@@ -22,7 +22,7 @@ The installed app is a local, single-user tool, so items 1 to 3 are what matter 
    - The PRNG does **not** need to be cryptographic. A fast seeded PRNG is correct.
 5. **Dependencies.**
    - Keep `engine/` free of dependencies.
-   - Commit a lockfile and run `npm audit` or Dependabot.
+   - Commit a lockfile and run `npm audit` or Dependabot. CI's `check` job runs `npm audit --audit-level=high`.
    - TypeScript and Rust/WASM are both memory-safe, so the language choice doesn't change the security picture.
 6. **Later, for multi-team use:**
    - Scope every query by team. Aggregators and stakeholders see summaries only, never item-level data.

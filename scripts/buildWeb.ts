@@ -2,7 +2,9 @@
 // (#57). Run with `npm run build:web`, which builds the app first; the file lands at dist/web/forecaster.html.
 // The page is the Milestone forecast screen in its empty state, as a first open shows it, with the app's script
 // inline at the end: once it runs, it shows the screen and data the EM's browser has kept. `npm run build:web --
-// --no-cost` builds it without cost: no Agent setups, and no cost code in the file.
+// --no-cost` builds it without cost: no Agent setups, and no cost code in the file. It also writes the Worker's assets
+// (#541), deployed with wrangler.toml: dist/worker/index.html, the page, and dist/worker/_headers, the headers Cloudflare
+// serves it with, its Content-Security-Policy hashing the page's bundle and every script and style its screens render.
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -10,10 +12,12 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const out = new URL('../dist/web/forecaster.html', import.meta.url)
+const worker = new URL('../dist/worker/', import.meta.url)
 
 const { FONT_FACES }: typeof import('../src/app/fonts.js') = await import(new URL('../dist/app/fonts.js', import.meta.url).href)
 const { APP_VERSION }: typeof import('../src/forecast/index.js') = await import(new URL('../dist/forecast/index.js', import.meta.url).href)
 const { FEEDBACK_REPO }: typeof import('../src/app/feedbackRepo.js') = await import(new URL('../dist/app/feedbackRepo.js', import.meta.url).href)
+const { workerHeaders }: typeof import('../src/app/contentSecurity.js') = await import(new URL('../dist/app/contentSecurity.js', import.meta.url).href)
 
 /**
  * What the bundles get in place of a file, matched by the file an import resolves to: another folder's file of the same
@@ -105,4 +109,8 @@ if (import.meta.main) {
   mkdirSync(new URL('.', out), { recursive: true })
   writeFileSync(out, page)
   console.log(`Wrote ${fileURLToPath(out)} (${Math.round(page.length / 1024)} KB)`)
+  mkdirSync(worker, { recursive: true })
+  writeFileSync(new URL('index.html', worker), page)
+  writeFileSync(new URL('_headers', worker), workerHeaders(page))
+  console.log(`Wrote the Worker's assets to ${fileURLToPath(worker)}`)
 }
