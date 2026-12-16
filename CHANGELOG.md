@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 5.0.2 (2026-12-16)
+
+- Choosing a source at Check on the hosted Forecaster shows Check again with it chosen, not a refusal page (#567, PR #568)
+
 ## 5.0.1 (2026-12-16)
 
 - Sign in with GitHub works on the web build: the deploy now gives the Forecaster's server the GitHub App's client ID and slug, which it had been deploying without (#565, PR #566)
