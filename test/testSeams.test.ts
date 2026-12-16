@@ -31,8 +31,17 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // trackerScenario.ts and tempDatabase.ts, which forecast/ and app/ tests share, reach only what Seam B reaches.
   '': SEAM_B,
   // Seam C: the interface, each connector's entry point (the canned one, GitHub's, Jira's), connectors/remote.js that the
-  // network connectors share, and the connection a connector is built from (model/connection.js).
-  connectors: ['connectors/connector.js', 'connectors/canned.js', 'connectors/github.js', 'connectors/jira.js', 'connectors/remote.js', 'model/connection.js'],
+  // network connectors share, the GitHub endpoints the backend's proxy forwards (connectors/githubEndpoints.js), and the
+  // connection a connector is built from (model/connection.js).
+  connectors: [
+    'connectors/connector.js',
+    'connectors/canned.js',
+    'connectors/github.js',
+    'connectors/githubEndpoints.js',
+    'connectors/jira.js',
+    'connectors/remote.js',
+    'model/connection.js',
+  ],
   // Seam D: the costing, through its entry points: opening it, what it stores in, and models.dev's prices; opened on
   // storage/'s own cost store, in an in-memory SQLite file.
   cost: ['cost/index.js', 'cost/costStorage.js', 'cost/modelsDev.js', 'cost/usageRecord.js', 'storage/sqliteStorage.js'],

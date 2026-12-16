@@ -56,10 +56,12 @@ describe('the GitHub endpoints the proxy forwards', () => {
     ['an unlisted path', '/user'],
     ['an unlisted parameter', '/repos/o/r/labels?per_page=1&state=open'],
     ['a parameter twice', '/search/issues?q=a&q=b'],
-    ['a dot segment for a repo', '/repos/o/../labels'],
+    ['a dot-dot segment for a repo', '/repos/o/../labels'],
+    ['a dot segment for a repo', '/repos/o/./labels'],
     ['a path past a listed one', '/repos/o/r/labels/extra'],
     ['a write path', '/repos/o/r/issues/1/comments/2'],
-  ])('refuse %s', (_, path) => {
-    expect(listed(`${GITHUB_API}${path}`)).toBe(false)
+  ])('refuse %s', (_, asked) => {
+    const [path = '', query] = asked.split('?')
+    expect(githubEndpointListed(path, new URLSearchParams(query))).toBe(false)
   })
 })

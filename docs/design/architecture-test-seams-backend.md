@@ -15,4 +15,4 @@ The backend reaches nothing but what it is given, so the same code runs in a tes
 
 What a test checks is in the test: the sign-in's redirect, PKCE and cookies, the callback's refusals, the session's limits, the token store's encryption, rotation and cap, the proxy's allowlist, headers and rate limit (`proxy.test.ts`), and that no secret reaches a body, a header or the log.
 
-`test/app/` checks only the page's side: `webPage.ts` answers `/api/auth/session` as the test's `backend` option says, and `signIn.test.ts` that the Connect step offers Sign in with GitHub, or Sign out, and leaves `/api/*` to the browser.
+`test/app/` checks only the page's side: `webPage.ts` answers `/api/auth/session`, and the proxy's `/api/github/*` reads, as the test's `backend` option says, and `signIn.test.ts` that the Connect step offers Sign in with GitHub, or Sign out, leaves `/api/auth/*` to the browser, and reads GitHub through the proxy with the session's cookie and no token. `webSetup.test.ts` runs the web build's setup steps end to end on the browser's storage and the canned connector.

@@ -16,7 +16,6 @@ import {
 import type { GrowthRange } from '../../src/model/ambiguity.js'
 import type { Connection } from '../../src/model/connection.js'
 import { openMemorySecrets } from '../../src/secrets/memorySecrets.js'
-import type { Secrets } from '../../src/secrets/secrets.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import type { Storage } from '../../src/storage/storage.js'
 import { CHECKOUT, TEAM, type TeamStorage } from '../trackerScenario.js'
@@ -82,7 +81,7 @@ export interface ForecastingForTest extends Forecasting {
     marked: { marker: string; cap: number }[]
   }
   /** Where the team's token is kept, in memory in place of the keychain, read as it is, failing at nothing; none is, signed in. */
-  secrets: Secrets
+  secrets: Exclude<Connecting['secrets'], 'signIn'>
   /** Set one to make the keychain or the stored connection fail at it from now on. */
   fails: Fails
   /** Moves the clock to `now`. */
