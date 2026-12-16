@@ -11,8 +11,10 @@ import { watchPage } from './pageWatch.js'
 /** The web build's page open in happy-dom. */
 export interface WebPage {
   readonly window: Window
-  /** The URLs the page fetched past the app, from the browser's own `fetch`, in the order asked. */
+  /** The URLs the page fetched past the app and its backend, from the browser's own `fetch`, in the order asked. */
   readonly fetchedElsewhere: readonly string[]
+  /** What the page asked its backend (`/api/*`), from the browser's own `fetch`: each request's method and path. */
+  readonly askedBackend: readonly string[]
   /** The first element `selector` finds, as the page holds it now, which must be a `kind`. */
   find<T extends Element>(selector: string, kind: abstract new (...args: never[]) => T): T
   /** What the page keeps in the browser's storage now, by key. */
@@ -32,6 +34,11 @@ export interface Opening {
   stored?: ReadonlyMap<string, string>
   storageBlocked?: boolean
   historyRefused?: boolean
+  /**
+   * The Worker's backend the page is served with (#543), saying whether the EM is signed in; none, as for a shared file
+   * or a host serving no `/api/*`, unless given.
+   */
+  backend?: { signedIn: boolean }
   /** The window that opened the page, as `window.opener` gives it. */
   opener?: unknown
 }
@@ -50,7 +57,7 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
     window = undefined
   })
   return {
-    async open({ hash = '', stored = new Map(), storageBlocked = false, historyRefused = false, opener = null } = {}) {
+    async open({ hash = '', stored = new Map(), storageBlocked = false, historyRefused = false, opener = null, backend } = {}) {
       const opened = new Window({
         url: `https://forecaster.test/forecaster.html${hash}`,
         settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true },
@@ -73,9 +80,15 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
         }
       }
       const fetchedElsewhere: string[] = []
-      opened.fetch = async (input) => {
-        fetchedElsewhere.push(String(input))
-        return new opened.Response('elsewhere')
+      const askedBackend: string[] = []
+      opened.fetch = async (input, init) => {
+        if (!String(input).startsWith('/api/')) {
+          fetchedElsewhere.push(String(input))
+          return new opened.Response('elsewhere')
+        }
+        askedBackend.push(`${init?.method ?? 'GET'} ${String(input)}`)
+        const answer = backend && String(input) === '/api/auth/session' ? JSON.stringify(backend) : undefined
+        return answer ? new opened.Response(answer, { headers: { 'Content-Type': 'application/json' } }) : new opened.Response('Not found', { status: 404 })
       }
       const globals = { window: opened, document: opened.document, location: opened.location, history: opened.history }
       const constructors = { DOMParser: opened.DOMParser, FormData: opened.FormData, Headers: opened.Headers, Response: opened.Response }
@@ -85,6 +98,7 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
       const page: WebPage = {
         window: opened,
         fetchedElsewhere,
+        askedBackend,
         stored: () => {
           const { localStorage } = opened
           const keys = Array.from({ length: localStorage.length }, (_, at) => localStorage.key(at) ?? '')

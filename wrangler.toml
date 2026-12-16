@@ -1,7 +1,12 @@
 # The Worker that serves the web build (#541; spec #399's "Hosting and origin" and "Deploying"), at
-# forecaster.<subdomain>.workers.dev. It is assets alone for now: dist/worker/, which `npm run build:web` writes, holds the
-# page and _headers, its Content-Security-Policy. CI's deploy job runs `wrangler deploy` with them, from main only.
+# forecaster.<subdomain>.workers.dev. dist/worker/, which `npm run build:web` writes, holds the page and _headers, its
+# Content-Security-Policy, served as assets. Requests to /api/* go first to the backend (#543): sign-in with GitHub,
+# sessions and the token store, bundled by `npm run build:web` into dist/backendWorker/worker.js. CI's deploy job
+# applies the store's migrations, then runs `wrangler deploy`, from main only.
 name = "forecaster"
+main = "dist/backendWorker/worker.js"
+# already bundled, so what is deployed is what the build made and the tests ran
+no_bundle = true
 compatibility_date = "2026-12-01"
 workers_dev = true
 # no URL per version, so no older version stays reachable (#538)
@@ -9,3 +14,21 @@ preview_urls = false
 
 [assets]
 directory = "dist/worker"
+run_worker_first = ["/api/*"]
+
+# The token store (spec #399's "Token store"): token records and sessions. Its ID isn't secret; the token's own account
+# holds nothing else.
+[[d1_databases]]
+binding = "DB"
+database_name = "forecaster"
+database_id = "2e016ab6-a99b-4a02-968e-124c8583df7b"
+migrations_dir = "src/backend/migrations"
+
+# The hourly clean-up: sessions past their idle or absolute limit deleted
+[triggers]
+crons = ["0 * * * *"]
+
+# The Worker's secrets, set with `wrangler secret put` (scripts/githubAppSetup.sh walks through them), never here:
+# GITHUB_CLIENT_SECRET, and TOKEN_KEY_V<n>, the token store's encryption keys. Its public settings, the GitHub App's
+# client ID (GITHUB_CLIENT_ID) and slug (GITHUB_APP_SLUG), the deploy job passes as variables from the `cloudflare`
+# environment's. Locally, `wrangler dev` reads all of them from .dev.vars, which git ignores.

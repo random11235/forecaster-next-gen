@@ -25,7 +25,7 @@ import {
   STEP_SECTIONS,
   type StepSection,
 } from './queryStepSection.js'
-import { SETUP_FORMS, SETUP_PATHS, SETUP_STEP_PATHS, STEP_FIELD } from './setupSection.js'
+import { SETUP_FORMS, SETUP_PATHS, SETUP_STEP_PATHS, STEP_FIELD, type SignIn } from './setupSection.js'
 import { CANDIDATES_PATH, candidatesHtml, choicesAsked, keepOpening, OPENING_FIELD, openingKept } from './candidatesSection.js'
 import type { Reply, Request } from './appContext.js'
 
@@ -33,12 +33,15 @@ import type { Reply, Request } from './appContext.js'
  * The Milestone forecast screen at `/`, the Inputs screen at `/inputs` and How it works at `/how-it-works`, and the
  * forms they post; not found for everything else. The setup steps' requests are answered only where the handle
  * connects a tracker (the local server build), and Agent setups at `/agent-setups`, with its Recording usage page, only
- * where it costs, its sidebar linking Agent setups on every screen. Each request makes one call of the handle.
+ * where it costs, its sidebar linking Agent setups on every screen. Each request makes one call of the handle. Where
+ * the page is served with a backend (the Worker's, #543), `signIn` says whether the EM is signed in with GitHub, which
+ * the Inputs screen shows.
  */
-export async function route(request: Request, forecasting: Forecasting): Promise<Reply> {
+export async function route(request: Request, forecasting: Forecasting, signIn?: SignIn): Promise<Reply> {
   const { pathname, searchParams } = new URL(request.path, 'http://app')
   const opening = openingOf(searchParams)
   const sidebar: Sidebar = { agentSetups: forecasting.costs }
+  const shown: Shown = { sidebar, ...(signIn && { signIn }) }
   if (request.method === 'GET' && pathname === '/') {
     return { kind: 'html', status: 200, html: renderMilestoneForecastScreen(await forecasting.milestoneForecastView(opening), sidebar) }
   }
@@ -51,7 +54,7 @@ export async function route(request: Request, forecasting: Forecasting): Promise
   if (request.method === 'GET' && pathname === RECORDING_USAGE_PATH && forecasting.costs) {
     return { kind: 'html', status: 200, html: renderRecordingUsageScreen(await forecasting.recordingUsageView()) }
   }
-  if (request.method === 'GET' && pathname === SCREEN_PATHS.inputs) return inputsReply(request, 200, await forecasting.inputsScreen(opening), sidebar)
+  if (request.method === 'GET' && pathname === SCREEN_PATHS.inputs) return inputsReply(request, 200, await forecasting.inputsScreen(opening), shown)
   if (request.method === 'GET' && forecasting.connects) {
     const searchedFor = STEP_SECTIONS.find((section) => section.searchedChoicesPath === pathname)
     if (searchedFor) return searchedChoices(forecasting, searchParams, searchedFor)
@@ -60,7 +63,13 @@ export async function route(request: Request, forecasting: Forecasting): Promise
   const posted = request.method === 'POST' ? postedForm(pathname, request.form ?? new URLSearchParams(), forecasting) : undefined
   if (!posted) return { kind: 'notFound' }
   const outcome = await forecasting.submit(posted, { ...opening, inPlace: request.saveInPlace === true })
-  return outcomeReply(request, outcome, { capacityOpen: opening.capacityOpen === true, sidebar })
+  return outcomeReply(request, outcome, { capacityOpen: opening.capacityOpen === true, shown })
+}
+
+/** What every screen is shown with: the sidebar, and on the Inputs screen whether the EM is signed in, where it can be. */
+interface Shown {
+  sidebar: Sidebar
+  signIn?: SignIn
 }
 
 /** How the Inputs screen, or the Milestone forecast screen, opens, as its URL asks. */
@@ -135,16 +144,17 @@ function postedForm(pathname: string, form: URLSearchParams, { connects, costs }
  * there; or to the step asking to confirm going back to finding clears its query; saved in place, the Inputs screen,
  * or the Agent setups screen; or the screen to show again, refused.
  */
-function outcomeReply(request: Request, outcome: Outcome, { capacityOpen, sidebar }: { capacityOpen: boolean; sidebar: Sidebar }): Reply {
+function outcomeReply(request: Request, outcome: Outcome, { capacityOpen, shown }: { capacityOpen: boolean; shown: Shown }): Reply {
+  const { sidebar } = shown
   switch (outcome.kind) {
     case 'saved':
     case 'refusedThere':
     case 'confirmClear':
       return { kind: 'redirect', location: placePath(outcome.next, capacityOpen) }
     case 'savedInPlace':
-      return inputsReply(request, 200, outcome.view, sidebar)
+      return inputsReply(request, 200, outcome.view, shown)
     case 'refused':
-      return inputsReply(request, 400, outcome.view, sidebar)
+      return inputsReply(request, 400, outcome.view, shown)
     case 'refusedOnForecast': {
       const path = capacityOpen ? CAPACITY_OPEN_PATH : SCREEN_PATHS.forecast
       return { kind: 'html', status: 400, html: renderMilestoneForecastScreen(outcome.view, sidebar), path }
@@ -157,8 +167,8 @@ function outcomeReply(request: Request, outcome: Outcome, { capacityOpen, sideba
 }
 
 /** The Inputs screen, served at `/inputs` with `status`; its candidates' opening kept for the page's script to read more in. */
-function inputsReply(request: Request, status: number, screen: InputsScreen, sidebar: Sidebar): Reply {
-  const html = renderInputsScreen(screen, keepOpening, sidebar)
+function inputsReply(request: Request, status: number, screen: InputsScreen, { sidebar, signIn }: Shown): Reply {
+  const html = renderInputsScreen(screen, keepOpening, sidebar, signIn)
   return { kind: 'html', status, html, ...(request.method === 'POST' && { path: SCREEN_PATHS.inputs }) }
 }
 

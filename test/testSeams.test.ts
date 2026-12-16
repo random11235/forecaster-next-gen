@@ -39,6 +39,9 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // The Storage contract and the migration tests, through each storage's opening, and the types it keeps: the ledger's
   // and cost's.
   storage: ['storage/storage.js', 'storage/sqliteStorage.js', 'storage/webStorage.js', 'ledger/ledger.js', 'cost/costStorage.js', 'model/'],
+  // Seam E: the Worker's backend, through its entry point, opened on an in-memory D1 and a canned GitHub; and the
+  // Worker's own entry, for the settings it reads from Cloudflare's (#543).
+  backend: ['backend/backend.js', 'backend/worker.js'],
   secrets: ['secrets/secrets.js', 'secrets/memorySecrets.js', 'secrets/keychainSecrets.js'],
   // The app as it launches, local server or web build, with what it is built on, and the version its footer shows; the
   // routes the local server answers with, and the web build's page script, which its page's tests answer and run

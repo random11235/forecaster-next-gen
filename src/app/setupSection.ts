@@ -297,6 +297,23 @@ export function noSetupHtml(): string {
   return summaryBoxHtml(`      <span class="muted">The Forecaster can also ${connect}.</span>`)
 }
 
+/** Whether the EM is signed in with GitHub, as the Worker's backend says (#543); a page with no backend has none. */
+export interface SignIn {
+  signedIn: boolean
+}
+
+/** The backend's paths the page links and posts to (#543): the page's own script leaves them to the browser. */
+export const SIGN_IN_PATHS = { start: '/api/auth/start', signOut: '/api/auth/signout' } as const
+
+/** The web build served with a backend, and no tracker connected: Sign in with GitHub, or, signed in, Sign out; above the inputs. */
+export function signInHtml({ signedIn }: SignIn): string {
+  return signedIn
+    ? summaryBoxHtml(`      <span>Signed in with GitHub.</span>
+      ${changeHtml(SIGN_IN_PATHS.signOut, 'Sign out')}`)
+    : summaryBoxHtml(`      <span class="muted">Sign in with GitHub to forecast from your repository’s issues.</span>
+      <a href="${SIGN_IN_PATHS.start}" class="button primary">Sign in with GitHub</a>`)
+}
+
 /** Connecting skipped: the inputs typed, as the MVP has them, with a way to connect a tracker after all; above the inputs. */
 export function setupSkippedHtml(): string {
   return summaryBoxHtml(`      <span class="muted">No tracker connected.</span>

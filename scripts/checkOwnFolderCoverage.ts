@@ -23,7 +23,7 @@ for (const folder of Object.keys(OWN_FOLDER_THRESHOLDS)) {
       'test:coverage',
       '--',
       `test/${folder}/`,
-      `--coverage.include=src/${folder}/**`,
+      `--coverage.include=src/${folder}/**/*.ts`,
       '--coverage.reporter=json-summary',
       `--coverage.reportsDirectory=${reports}`,
       // the whole suite's thresholds (vitest.config.ts) don't apply to one folder's tests

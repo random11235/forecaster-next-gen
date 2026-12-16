@@ -3,6 +3,7 @@ import { escapeHtml } from './html.js'
 import { openForecasting, type Clock, type CostingPort, type Forecasting } from '../forecast/index.js'
 import { systemClock, type Request } from './appContext.js'
 import { route } from './routes.js'
+import type { SignIn } from './setupSection.js'
 
 /**
  * A screen to show: its status, the whole page, and the path it is at, after any redirect; a failed post has none, so
@@ -26,6 +27,8 @@ export interface WebAppOptions {
   costing?: CostingPort
   /** The UTC instant now, and the EM's time zone, which today is the date in; the browser's clock unless given. */
   clock?: Clock
+  /** Whether the EM is signed in with GitHub, where the page is served with the Worker's backend (#543); none where it isn't. */
+  signIn?: SignIn
 }
 
 /** A page with no screen of the app's: `title` and the paragraph `body`, already escaped. */
@@ -61,7 +64,7 @@ export function openWebApp(options: WebAppOptions): WebApp {
     async show(request) {
       if ('error' in opened) return failed(request, opened.error)
       try {
-        const reply = await route(request, opened.forecasting)
+        const reply = await route(request, opened.forecasting, options.signIn)
         switch (reply.kind) {
           case 'html':
             // a post answered with a page names the screen it shows

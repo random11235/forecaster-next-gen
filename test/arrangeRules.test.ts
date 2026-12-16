@@ -38,6 +38,10 @@ const EXCEPTIONS: Record<string, string> = {
   'forecast/forecastLedger.unreadableResult.test.ts': 'writes a logged result this version does not read',
   // Reads the stored values themselves, which no storage function shows.
   'storage/storageContract.storedValues.test.ts': 'reads which values storage writes',
+  // Seam E's token store is D1's interface over SQLite, which it opens with the backend's migrations; what the backend
+  // keeps at rest, encrypted, is only seen in the store, as a tampered or moved record is only made there.
+  'backend/memoryD1.ts': 'opens the in-memory SQLite database Seam E runs the backend on',
+  'backend/tokenStore.test.ts': 'tampers with and moves token records, which the backend never does',
   // The scan tests, whose SQL is the text they scan, in no database.
   'arrangeRules.test.ts': 'its cases',
   'sourceCode.test.ts': 'its cases',

@@ -3,13 +3,15 @@
  * itself: a link or form shows the screen the app answers with, and the Inputs screen's saves (`fetch`, see
  * `inputsScript.ts`) are answered here too. The screen's path is kept in the URL's fragment, so a reload or the back
  * button finds it again. The EM's data stays in their browser's storage, where the page left at the old Pages address
- * may hand it over (`pagesMove.ts`).
+ * may hand it over (`pagesMove.ts`). Served by the Worker (#543), the page first asks its backend whether the EM is
+ * signed in with GitHub, and leaves the backend's own paths, `/api/*`, to the browser.
  */
 import { openWebStorage } from '../storage/webStorage.js'
 import { SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Request } from './appContext.js'
 import { openAppCosting } from './costing.js'
-import { openWebApp, type Page } from './webApp.js'
+import { openWebApp, type Page, type WebApp } from './webApp.js'
+import type { SignIn } from './setupSection.js'
 import { receiveMove } from './pagesMove.js'
 
 // opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
@@ -20,7 +22,8 @@ const storage = openWebStorage(browserStorage())
 // costing fetches prices from the page, with the browser's own fetch, before the app answers its own paths with it below;
 // a build without cost opens none
 const costing = openAppCosting(storage, window.fetch.bind(window), systemClock())
-const app = openWebApp({ storage, ...(costing && { costing }) })
+const browserFetch = window.fetch.bind(window)
+const app: Promise<WebApp> = signInOf().then((signIn) => openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn }) }))
 /** The path of the screen on show. */
 let shownPath = ''
 
@@ -32,6 +35,24 @@ function browserStorage(): globalThis.Storage | undefined {
     return undefined
   }
 }
+
+/**
+ * Whether the EM is signed in, as the Worker's backend says; none where the page has none to ask (a shared file, or a
+ * host that serves no `/api/*`), or it can't answer now.
+ */
+async function signInOf(): Promise<SignIn | undefined> {
+  try {
+    const answer = await browserFetch('/api/auth/session', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    const body: unknown = answer.ok ? await answer.json() : undefined
+    const signedIn = typeof body === 'object' && body !== null && 'signedIn' in body ? body.signedIn : undefined
+    return typeof signedIn === 'boolean' ? { signedIn } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether `path` is the page's own, which the app answers, rather than the backend's, which the browser asks. */
+const answeredHere = (path: string | null | undefined): path is string => path?.startsWith('/') === true && !path.startsWith('/api/')
 
 const pathOf = (href: string): string => href.split('#')[0]!
 const fragmentOf = (href: string): string | undefined => href.split('#')[1]
@@ -66,12 +87,12 @@ function render(page: Page, fragment: string | undefined): void {
   else window.scrollTo(0, 0)
 }
 
-const show = async (request: Request, fragment?: string): Promise<void> => render(await app.show(request), fragment)
+const show = async (request: Request, fragment?: string): Promise<void> => render(await (await app).show(request), fragment)
 
 document.addEventListener('click', (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   const href = (event.target as Element).closest('a[href]')?.getAttribute('href')
-  if (!href?.startsWith('/')) return
+  if (!answeredHere(href)) return
   event.preventDefault()
   void show({ method: 'GET', path: pathOf(href) }, fragmentOf(href))
 })
@@ -80,7 +101,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('submit', (event) => {
   const form = event.target as HTMLFormElement
   const action = form.getAttribute('action')
-  if (event.defaultPrevented || !action?.startsWith('/')) return
+  if (event.defaultPrevented || !answeredHere(action)) return
   event.preventDefault()
   const fields = [...new FormData(form, event.submitter)].map(([name, value]): [string, string] => [name, String(value)])
   void show({ method: 'POST', path: pathOf(action), form: new URLSearchParams(fields) }, fragmentOf(action))
@@ -90,11 +111,12 @@ window.addEventListener('popstate', () => {
   if (pathInUrl() !== shownPath) void show({ method: 'GET', path: pathInUrl() })
 })
 
-const browserFetch = window.fetch.bind(window)
 window.fetch = async (input, init) => {
-  if (typeof input !== 'string' || !input.startsWith('/')) return browserFetch(input, init)
+  if (typeof input !== 'string' || !answeredHere(input)) return browserFetch(input, init)
   const headers = new Headers(init?.headers)
-  const page = await app.show({
+  const page = await (
+    await app
+  ).show({
     method: init?.method ?? 'GET',
     path: pathOf(input),
     form: new URLSearchParams(typeof init?.body === 'string' ? init.body : ''),

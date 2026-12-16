@@ -200,18 +200,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
         run: |
-          tar -czf "forecaster-$TAG.tar.gz" --exclude=dist/web --exclude=dist/worker dist package.json package-lock.json LICENSE
+          tar -czf "forecaster-$TAG.tar.gz" --exclude=dist/web --exclude=dist/worker --exclude=dist/backendWorker dist package.json package-lock.json LICENSE
           cp dist/web/forecaster.html "forecaster-$TAG.html"
           gh release create "$TAG" --verify-tag --title "Forecaster $TAG" --generate-notes \
             "forecaster-$TAG.tar.gz" "forecaster-$TAG.html"
-      # the Worker's assets (the page and its _headers), its config and the lockfile that pins wrangler, as the tag holds
-      # them, deployed by the deploy job
+      # the Worker's assets (the page and its _headers), its script (the backend, #543) and the D1 migrations it needs,
+      # its config and the lockfile that pins wrangler, as the tag holds them, deployed by the deploy job
       - if: steps.published.outputs.published == 'false'
         uses: actions/upload-artifact@v7
         with:
           name: worker
           path: |
             dist/worker/
+            dist/backendWorker/
+            src/backend/migrations/
             wrangler.toml
             package.json
             package-lock.json
@@ -244,10 +246,19 @@ jobs:
           cache: npm
       # wrangler and everything it pulls in, from the lockfile (architecture-security.md, item 5), installed without the
       # token and without install scripts, so nothing fetched outside the lockfile runs in this job (an assets-only deploy
-      # needs none: workerd's and esbuild's binaries are packages of their own); `--no` refuses to fetch a wrangler the
-      # lockfile doesn't hold
+      # needs none: workerd's and esbuild's binaries are packages of their own, and the script comes bundled, so
+      # `no_bundle` runs no esbuild); `--no` refuses to fetch a wrangler the lockfile doesn't hold
       - run: npm ci --ignore-scripts
+      # the token store's schema first, so the script deployed never meets an older one (#543); applying is idempotent
       - env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --no -- wrangler deploy
+        run: npx --no -- wrangler d1 migrations apply forecaster --remote
+      # the GitHub App's client ID and slug are public, so variables of the `cloudflare` environment, passed to the Worker
+      # as its own (its client secret and token keys are Worker secrets, put by hand: scripts/githubAppSetup.sh)
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLIENT_ID: ${{ vars.GITHUB_APP_CLIENT_ID }}
+          APP_SLUG: ${{ vars.GITHUB_APP_SLUG }}
+        run: npx --no -- wrangler deploy --var "GITHUB_CLIENT_ID:$CLIENT_ID" --var "GITHUB_APP_SLUG:$APP_SLUG"
