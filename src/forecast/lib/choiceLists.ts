@@ -1,5 +1,7 @@
-import type { Choice, ChoiceKind, ChoicesOfKind, Connector } from '../../connectors/connector.js'
+import type { Choice, ChoiceKind, ChoicesOfKind, Connector, Failure } from '../../connectors/connector.js'
+import type { Connection } from '../../model/connection.js'
 import type { MilestoneQueryStorage } from '../../storage/storage.js'
+import { refusalMended, tokenRefused, type Connecting } from './connection.js'
 
 // The query steps' choice lists: each kind's choices as the picker lists them, filtered here or searched in the tracker.
 
@@ -75,4 +77,20 @@ export async function foundInTracker(connector: Connector, kind: ChoiceKind, typ
 
 export const KEYCHAIN_FAILED = 'This computer’s keychain couldn’t give the token, so nothing can be listed. Check it’s unlocked, then open the step again.'
 
-export const CHOICES_FAILED = 'The tracker couldn’t list what to pick from just now. Open the step again in a few minutes.'
+const CHOICES_FAILED = 'The tracker couldn’t list what to pick from just now. Open the step again in a few minutes.'
+
+/** Why a query step's choices couldn't be listed: and, where signing in with GitHub again mends it, offering that. */
+export interface ChoicesFailed {
+  choicesFailure: string
+  choicesChange?: 'signIn'
+}
+
+/**
+ * Why the tracker couldn't list the choices: in the web build, GitHub refusing the EM's sign-in, which signing in again
+ * mends (#545); otherwise to try again.
+ */
+export function choicesFailed(connecting: Pick<Connecting, 'signIn'>, connection: Connection, { failure }: Failure): ChoicesFailed {
+  if (failure === 'unauthorised' && refusalMended(connecting) === 'signIn')
+    return { choicesFailure: tokenRefused(connecting, connection), choicesChange: 'signIn' }
+  return { choicesFailure: CHOICES_FAILED }
+}

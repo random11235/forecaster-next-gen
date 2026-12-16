@@ -3,6 +3,7 @@ import type { CannedFixture } from '../../src/connectors/canned.js'
 import { finishedOn, open } from '../trackerScenario.js'
 import { CHECKOUT, forecastingForTest, pick, submitInputs, TEAM, type ForecastingForTest } from './forecastingForTest.js'
 import { github, refusal } from './connectionScenario.js'
+import { stepView } from './queryStepScenario.js'
 
 // The web build (#545; spec #399): the EM signs in with GitHub, and the backend holds the token, so the Connect step
 // takes none and the page keeps none. A refusal is then of the sign-in, which signing in again mends.
@@ -74,6 +75,25 @@ describe('signed in with GitHub', () => {
 
       expect((await team.inputsScreen()).setup).toMatchObject({ kind: 'summary', readOn: '12 Nov 14:30', flags: [] })
     })
+  })
+
+  test('a Milestone step whose choices GitHub refuses says to sign in again, offering it', async () => {
+    const team = await signedIn({ milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT], pastLimit: false }], reads: {} })
+    await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+    team.fixture.milestoneChoices = { failure: 'unauthorised' }
+
+    expect(await stepView(team)).toMatchObject({ choicesFailure: SIGN_IN_AGAIN, choicesChange: 'signIn' })
+  })
+
+  test('a Milestone step whose choices GitHub can’t list just now says to try again, offering no sign-in', async () => {
+    const team = await signedIn({ milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT], pastLimit: false }], reads: {} })
+    await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+    team.fixture.milestoneChoices = { failure: 'unavailable' }
+
+    const view = await stepView(team)
+
+    expect(view.choicesFailure).toBe('The tracker couldn’t list what to pick from just now. Open the step again in a few minutes.')
+    expect(view.choicesChange).toBeUndefined()
   })
 
   test('a candidate GitHub refuses to read says to sign in again', async () => {

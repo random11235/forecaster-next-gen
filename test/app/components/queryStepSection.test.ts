@@ -73,6 +73,13 @@ describe('a query step, finding choices to pick', () => {
     expect(allByRole(page, 'alert').map((alert) => text(alert))).toEqual(['GitHub didn’t answer.', 'GitHub couldn’t search labels.'])
   })
 
+  test('the choices refused as the sign-in: why, then Sign in with GitHub beside it', () => {
+    const page = milestone({ choicesFailure: 'GitHub refused the Forecaster’s sign-in.', choicesChange: 'signIn' })
+
+    expect(text(byRole(page, 'alert'))).toBe('GitHub refused the Forecaster’s sign-in. Sign in with GitHub')
+    expect(byRole(page, 'link', { name: 'Sign in with GitHub' }).getAttribute('href')).toBe('/api/auth/start')
+  })
+
   test('a change of the picks refused: why, beside the chips still in use', () => {
     const page = milestone({ picks: [checkout], query: checkout.query, refusal: 'GitHub refused the query: <bad>' })
 
