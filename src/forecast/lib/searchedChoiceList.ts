@@ -1,5 +1,5 @@
 import type { ChoiceKind } from '../../connectors/connector.js'
-import { choicesFailed, foundInTracker, KEYCHAIN_FAILED, listedHere, markedThisMilestone, notPicked, type ChoiceList } from './choiceLists.js'
+import { choicesFailed, failedList, foundInTracker, KEYCHAIN_FAILED, listedHere, markedThisMilestone, notPicked, type ChoiceList } from './choiceLists.js'
 import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
 import { MILESTONE_QUERY, type StepQuery } from './stepQuery.js'
 
@@ -21,13 +21,14 @@ export async function searchedChoiceList(
   const { milestoneQueries } = withTeamQueries(connecting, 'current')
   const connected = await teamConnection(connecting, teamId)
   if (!connected) return undefined
-  if (connected.connector === 'keychainFailed') return { kind, choices: [], searchedInTracker: true, failure: KEYCHAIN_FAILED }
+  const { connection, connector } = connected
+  if (connector === 'keychainFailed') return failedList(kind, { choicesFailure: KEYCHAIN_FAILED })
   const unpicked = notPicked(stepQuery.saved(milestoneQueries, teamId)?.picks ?? [])
   const marked = markedThisMilestone(milestoneQueries, teamId)
   const typed = find.trim()
-  if (typed !== '') return marked(await foundInTracker(connected.connector, kind, typed, unpicked))
-  const choices = await connected.connector.milestoneChoices()
-  if (!choices.ok) return { kind, choices: [], searchedInTracker: true, failure: choicesFailed(connecting, connected.connection, choices).choicesFailure }
+  if (typed !== '') return marked(await foundInTracker({ connecting, connection, connector }, kind, typed, unpicked))
+  const choices = await connector.milestoneChoices()
+  if (!choices.ok) return failedList(kind, choicesFailed(connecting, connection, choices))
   const listed = choices.kinds.find((each) => each.kind === kind)
   return listed ? marked(listedHere(listed, '', unpicked)) : { kind, choices: [], searchedInTracker: true }
 }

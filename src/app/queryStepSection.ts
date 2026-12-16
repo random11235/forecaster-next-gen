@@ -11,7 +11,7 @@ import {
 import { choiceKindOf, type Choice } from '../model/choice.js'
 import { escapeHtml } from './html.js'
 import { inputsAt, SETUP_STEP_IDS, STEP_FIELD } from './setupSection.js'
-import { SIGN_IN_PATHS } from './signInSection.js'
+import { SIGN_IN_BUTTON } from './signInSection.js'
 import { paceHtml, pickPaceHtml } from './lib/stepPace.js'
 
 /** Reads a submitted step's form, by the field names this section gives them; none when it isn't one of its forms as sent. */
@@ -208,13 +208,7 @@ function findingSection(view: QueryStep, section: StepSection, pace: ComparableW
   const refusal = view.refusal === undefined ? '' : `\n          <p class="error" role="alert">${escapeHtml(view.refusal)}</p>`
   const lists = view.lists.map((list) => choiceListHtml(list, section)).join('\n')
   // the choices not listed: why, and, the sign-in refused, Sign in with GitHub beneath it (#545)
-  const failure =
-    view.choicesFailure === undefined
-      ? ''
-      : view.choicesChange === 'signIn'
-        ? `\n          <div class="mend" role="alert"><p class="error">${escapeHtml(view.choicesFailure)}</p>
-            <a href="${SIGN_IN_PATHS.start}" class="button primary">Sign in with GitHub</a></div>`
-        : `\n          <p class="error" role="alert">${escapeHtml(view.choicesFailure)}</p>`
+  const failure = view.choicesFailure === undefined ? '' : `\n          ${failureHtml(view.choicesFailure, view.choicesChange)}`
   const query = view.query === '' ? '<span class="none">Nothing picked yet.</span>' : `<code>${escapeHtml(view.query)}</code>`
   return `        <div class="picker">${paceHtml(pace)}${failure}${chips === '' ? '' : `\n          <ul class="chips">\n${chips}\n          </ul>`}${refusal}
           <form method="get" action="/inputs#${id}" class="find">${section.setupStep === 'milestone' ? '' : `\n            <input type="hidden" name="${STEP_FIELD}" value="${section.setupStep}">`}
@@ -248,11 +242,18 @@ export function choiceListHtml(list: ChoiceList, { paths, id, setupStep }: StepS
               </form>`,
     )
     .join('\n')
-  const failure = list.failure === undefined ? '' : `\n              <p class="error" role="alert">${escapeHtml(list.failure)}</p>`
+  const failure = list.failure === undefined ? '' : `\n              ${failureHtml(list.failure, list.failureChange)}`
   return `            <div class="kind-list" data-kind="${escapeHtml(list.kind)}"${list.searchedInTracker ? ' data-searched' : ''}>
               <h3>${escapeHtml(KIND_NAMES[list.kind].heading)}</h3>${failure}
 ${choices}
             </div>`
+}
+
+/** Why choices weren't listed, as an alert; the sign-in refused, with Sign in with GitHub beneath it (#545). */
+function failureHtml(failure: string, change: 'signIn' | undefined): string {
+  if (change === undefined) return `<p class="error" role="alert">${escapeHtml(failure)}</p>`
+  return `<div class="mend" role="alert"><p class="error">${escapeHtml(failure)}</p>
+            ${SIGN_IN_BUTTON}</div>`
 }
 
 /** The field, at `/inputs`, opening a candidate without the page's script: `/inputs?comparableOpen=<query>` (#205). */

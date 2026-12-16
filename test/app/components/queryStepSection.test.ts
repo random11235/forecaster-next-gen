@@ -122,6 +122,20 @@ describe('one kind’s list, alone, as the find box’s script asks for it', () 
     expect(text(byRole(page, 'alert'))).toBe('GitHub couldn’t search milestones.')
     expect(hasRole(page, 'button')).toBe(false)
   })
+
+  test('the kind refused as the sign-in: why, then Sign in with GitHub beneath it', () => {
+    const refused: ChoiceList = {
+      kind: 'milestone',
+      choices: [],
+      searchedInTracker: true,
+      failure: 'GitHub refused the Forecaster’s sign-in.',
+      failureChange: 'signIn',
+    } as const
+    const page = render(choiceListHtml(refused, MILESTONE_STEP))
+
+    expect(text(byRole(page, 'alert'))).toBe('GitHub refused the Forecaster’s sign-in. Sign in with GitHub')
+    expect(byRole(page, 'link', { name: 'Sign in with GitHub' }).getAttribute('href')).toBe('/api/auth/start')
+  })
 })
 
 describe('a query step, its query open for editing', () => {

@@ -110,6 +110,41 @@ describe('signed in with GitHub', () => {
     expect(view.choicesChange).toBeUndefined()
   })
 
+  describe('a kind past the limit GitHub refuses', () => {
+    // a fixture of its own each time, as a test changes what GitHub answers
+    const pastLimit = (searchable?: CannedFixture['searchable']): CannedFixture => ({
+      milestoneChoices: [{ kind: 'epic', choices: [], pastLimit: true }],
+      reads: {},
+      ...(searchable && { searchable }),
+    })
+
+    test('searched as the EM types says to sign in again, offering it', async () => {
+      const team = await signedIn(pastLimit({ epic: { failure: 'unauthorised' } }))
+      await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+
+      expect((await stepView(team, 'pay')).lists[0]).toMatchObject({ failure: SIGN_IN_AGAIN, failureChange: 'signIn' })
+      expect(await team.searchedChoiceList('epic', 'pay', 'milestone')).toMatchObject({ failure: SIGN_IN_AGAIN, failureChange: 'signIn' })
+    })
+
+    test('listed again, the find box cleared, says to sign in again, offering it', async () => {
+      const team = await signedIn(pastLimit())
+      await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+      team.fixture.milestoneChoices = { failure: 'unauthorised' }
+
+      expect(await team.searchedChoiceList('epic', '', 'milestone')).toMatchObject({ failure: SIGN_IN_AGAIN, failureChange: 'signIn' })
+    })
+
+    test('searched when GitHub can’t just now says to try again, offering no sign-in', async () => {
+      const team = await signedIn(pastLimit({ epic: { failure: 'unavailable' } }))
+      await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+
+      const list = await team.searchedChoiceList('epic', 'pay', 'milestone')
+
+      expect(list?.failure).toBe('The tracker couldn’t search its epics just now. Try again in a few minutes.')
+      expect(list?.failureChange).toBeUndefined()
+    })
+  })
+
   test('a candidate GitHub refuses to read says to sign in again', async () => {
     const team = await signedIn({
       milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT], pastLimit: false }],

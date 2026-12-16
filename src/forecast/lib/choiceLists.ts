@@ -35,6 +35,8 @@ export interface ChoiceList {
   thisMilestone?: string
   /** Why the tracker couldn't search this kind; none when it could. */
   failure?: string
+  /** Where signing in with GitHub again mends the failure, offering that (#545). */
+  failureChange?: 'signIn'
 }
 
 /** One kind's list as the tracker listed it, filtered here by what is `typed` and less the choices not `unpicked`. */
@@ -61,18 +63,30 @@ export function notPicked(picks: Choice[]): (choice: Choice) => boolean {
   return (choice) => !picked.has(choice.query)
 }
 
+/** Where the tracker is searched: the team's connector, its connection, and how the EM connects. */
+export interface Searching {
+  connecting: Pick<Connecting, 'signIn'>
+  connection: Connection
+  connector: Connector
+}
+
 /** One kind's list as the tracker's search finds it for `typed`, less the choices not `unpicked`; or why it couldn't search. */
-export async function foundInTracker(connector: Connector, kind: ChoiceKind, typed: string, unpicked: (choice: Choice) => boolean): Promise<ChoiceList> {
+export async function foundInTracker(
+  { connecting, connection, connector }: Searching,
+  kind: ChoiceKind,
+  typed: string,
+  unpicked: (choice: Choice) => boolean,
+): Promise<ChoiceList> {
   const found = await connector.searchChoices(kind, typed)
-  if (!found.ok) {
-    return {
-      kind,
-      choices: [],
-      searchedInTracker: true,
-      failure: `The tracker couldn’t search its ${KIND_NAMES[kind].heading.toLowerCase()} just now. Try again in a few minutes.`,
-    }
-  }
-  return { kind, choices: found.choices.filter(unpicked), searchedInTracker: true }
+  if (found.ok) return { kind, choices: found.choices.filter(unpicked), searchedInTracker: true }
+  const { choicesFailure, choicesChange } = choicesFailed(connecting, connection, found)
+  if (choicesChange) return failedList(kind, { choicesFailure, choicesChange })
+  return failedList(kind, { choicesFailure: `The tracker couldn’t search its ${KIND_NAMES[kind].heading.toLowerCase()} just now. Try again in a few minutes.` })
+}
+
+/** One kind's list the tracker couldn't list or search: none, saying why, and offering to sign in again where that mends it. */
+export function failedList(kind: ChoiceKind, { choicesFailure, choicesChange }: ChoicesFailed): ChoiceList {
+  return { kind, choices: [], searchedInTracker: true, failure: choicesFailure, ...(choicesChange && { failureChange: choicesChange }) }
 }
 
 export const KEYCHAIN_FAILED = 'This computer’s keychain couldn’t give the token, so nothing can be listed. Check it’s unlocked, then open the step again.'

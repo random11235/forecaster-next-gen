@@ -27,6 +27,9 @@ export type Disconnected = 'revoked' | 'unrevoked'
 /** The backend's paths the page links and posts to (#543): the page's own script leaves them to the browser. */
 export const SIGN_IN_PATHS = { start: '/api/auth/start', signOut: '/api/auth/signout', disconnect: '/api/auth/disconnect' } as const
 
+/** Sign in with GitHub: the sign-in section's, and beneath a refusal that signing in again mends (#545). */
+export const SIGN_IN_BUTTON = `<a href="${SIGN_IN_PATHS.start}" class="button primary">Sign in with GitHub</a>`
+
 /** The web build's hosted page, served by the Worker with its backend: where connecting to GitHub works. */
 export const HOSTED_PAGE = 'https://forecaster.ralph-hockley.workers.dev/'
 
@@ -56,7 +59,7 @@ export function signInHtml(signIn: SignIn): string {
         </form>
       <p class="note">Install ${appName} on your team’s repo, if it isn’t yet.</p>`
       : `      <span class="muted">Sign in with GitHub to forecast from your repo’s issues.</span>
-      <a href="${SIGN_IN_PATHS.start}" class="button primary">Sign in with GitHub</a>
+      ${SIGN_IN_BUTTON}
       <ul class="sign-in-means" aria-label="What signing in means">
         <li>The Forecaster can read issues, milestones and labels, and nothing else: it can’t write, comment, close or change anything.</li>
         <li>It reads only the repos ${appName} is installed on that you can see yourself. In an organisation, an admin approves the install.</li>

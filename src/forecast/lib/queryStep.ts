@@ -252,7 +252,13 @@ async function pickedQuery(
   const lists: ChoiceList[] = []
   // A kind past the limit is searched once something is typed, one kind after another, to spare the rate limit.
   for (const kind of choices.kinds) {
-    lists.push(marked(kind.pastLimit && typed !== '' ? await foundInTracker(connector, kind.kind, typed, unpicked) : listedHere(kind, typed, unpicked)))
+    lists.push(
+      marked(
+        kind.pastLimit && typed !== ''
+          ? await foundInTracker({ connecting, connection, connector }, kind.kind, typed, unpicked)
+          : listedHere(kind, typed, unpicked),
+      ),
+    )
   }
   return { ...step, lists }
 }
