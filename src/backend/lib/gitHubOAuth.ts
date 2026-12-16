@@ -1,5 +1,5 @@
 // What the backend asks GitHub's OAuth: the code exchanged for the user's tokens, and who the user is (#543); a
-// refresh token exchanged for new tokens (#546). Each call goes to a fixed GitHub URL; neither a token nor the code is
+// refresh token exchanged for new tokens (#546); a user's grant revoked (#547). Each call goes to a fixed GitHub URL; neither a token nor the code is
 // ever put in a log or an answer.
 import type { BackendContext } from './context.js'
 import type { TokenSet } from './tokenRecords.js'
@@ -98,4 +98,26 @@ export async function gitHubUser(context: BackendContext, accessToken: string): 
   if ('kind' in answer) return answer
   const id = field(answer.body, 'id')
   return answer.status === 200 && typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? { kind: 'user', id } : { kind: 'refused' }
+}
+
+/** What asking GitHub to revoke a grant came to: revoked; refused (the token no longer works, or GitHub said no); or GitHub not reached. */
+export type GrantRevoked = 'revoked' | 'refused' | 'unreachable'
+
+/**
+ * Revokes the grant of the user `accessToken` is for, which ends every token the App holds for them:
+ * `DELETE /applications/{client_id}/grant`, with the App's client ID and secret as basic auth, answered 204.
+ */
+export async function grantRevoked(context: BackendContext, accessToken: string): Promise<GrantRevoked> {
+  try {
+    const response = await context.github(
+      new Request(`https://api.github.com/applications/${encodeURIComponent(context.clientId)}/grant`, {
+        method: 'DELETE',
+        headers: { ...GITHUB_API_HEADERS, 'Content-Type': 'application/json', Authorization: `Basic ${btoa(`${context.clientId}:${context.clientSecret}`)}` },
+        body: JSON.stringify({ access_token: accessToken }),
+      }),
+    )
+    return response.status === 204 ? 'revoked' : response.status >= 500 ? 'unreachable' : 'refused'
+  } catch {
+    return 'unreachable'
+  }
 }

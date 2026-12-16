@@ -1,7 +1,7 @@
 import type { ConnectStep, ConnectionEdit, Tracker } from '../forecast/index.js'
 import { escapeHtml } from './html.js'
 import { SETUP_PATHS } from './setupSection.js'
-import { signInHtml, type SignIn } from './signInSection.js'
+import { SIGN_IN_PATHS, signInHtml, type SignIn } from './signInSection.js'
 
 /** Where the Connect step's forms post: connect (or change the connection), and disconnect. */
 export const CONNECT_PATHS = { connect: '/inputs/connect', disconnect: '/inputs/connect/disconnect' } as const
@@ -31,26 +31,35 @@ export const CONNECT_FORMS: ReadonlyMap<string, ConnectFormReader> = new Map<str
  * changes, as its check asks the tracker. In the local server build, the token field is always blank: the token is
  * never put back into the page; once connected, leaving it blank keeps the saved token. In the web build, served with
  * its backend (`signIn`, #545), the backend holds the token: the step opens with signing in with GitHub, and, signed
- * in, names the repo alone; signed out, it offers Skip alone.
+ * in, names the repo alone, and Disconnect goes to the backend, which takes back GitHub access too (#547); signed out,
+ * it offers Skip alone.
  */
 export function connectSection(view: ConnectStep, signIn?: SignIn): string {
   if (signIn === undefined) return view.kind === 'connected' ? connectedBody(view, connectForm(view, 'Change connection')) : connectForm(view, 'Connect')
   const form = (button: string): string => (signIn.signedIn ? repoForm(view, button) : skipForm(view))
-  return signInHtml(signIn) + (view.kind === 'connected' ? connectedBody(view, form('Change repo')) : form('Connect'))
+  return signInHtml(signIn) + (view.kind === 'connected' ? connectedBody(view, form('Change repo'), signIn.signedIn) : form('Connect'))
 }
 
 /** What the section says in its label column. */
 export const CONNECT_HINT = 'Read the milestone’s tickets from a GitHub repo or Jira project, or skip and type the inputs.'
 
-/** Connected: to what, with Disconnect, and the form to change it folded away; opened, and with no OK dot, while it shows a refusal (#560). */
-function connectedBody(step: Extract<ConnectStep, { kind: 'connected' }>, changeForm: string): string {
+/**
+ * Connected: to what, with Disconnect, and the form to change it folded away; opened, and with no OK dot, while it
+ * shows a refusal (#560). Signed in with GitHub (`revokes`), Disconnect posts to the backend, saying beside it that it
+ * takes back GitHub access as well (#547).
+ */
+function connectedBody(step: Extract<ConnectStep, { kind: 'connected' }>, changeForm: string, revokes = false): string {
   const refused = step.refusal !== undefined
   const dot = refused ? '' : `\n          <span class="ok-dot" aria-hidden="true"></span>`
+  const action = revokes ? SIGN_IN_PATHS.disconnect : `${CONNECT_PATHS.disconnect}#connect`
+  const note = revokes
+    ? `\n          <span class="note muted">Disconnect also takes back the Forecaster’s access to GitHub, and signs you out on every browser.</span>`
+    : ''
   return `        <div class="connection">${dot}
           <span>Connected to ${step.trackerName} · <b>${escapeHtml(step.where)}</b></span>
-          <form method="post" action="${CONNECT_PATHS.disconnect}#connect">
+          <form method="post" action="${action}">
             <button type="submit" class="linkish">Disconnect</button>
-          </form>
+          </form>${note}
         </div>
         <details class="change"${refused ? ' open' : ''}>
           <summary>Change the connection</summary>

@@ -12,10 +12,15 @@ export interface SignIn {
   app?: string
   installRequested?: boolean
   cookiesBlocked?: boolean
+  /** Back from Disconnect (#547): whether GitHub took back the Forecaster's access, or didn't. */
+  disconnected?: Disconnected
 }
 
+/** What Disconnect came to, as the backend sends the page back with it: `?disconnected=revoked` or `unrevoked`. */
+export type Disconnected = 'revoked' | 'unrevoked'
+
 /** The backend's paths the page links and posts to (#543): the page's own script leaves them to the browser. */
-export const SIGN_IN_PATHS = { start: '/api/auth/start', signOut: '/api/auth/signout' } as const
+export const SIGN_IN_PATHS = { start: '/api/auth/start', signOut: '/api/auth/signout', disconnect: '/api/auth/disconnect' } as const
 
 /** The web build's hosted page, served by the Worker with its backend: where connecting to GitHub works. */
 export const HOSTED_PAGE = 'https://forecaster.ralph-hockley.workers.dev/'
@@ -32,10 +37,10 @@ export const GITHUB_SETTINGS = {
 /**
  * The Connect step of the web build served with its backend, with no tracker connected, above the inputs: signed out,
  * what signing in means and Sign in with GitHub; signed in, Sign out and where to install the app. Either way, an
- * install waiting for an admin or cookies blocked said as such, the privacy page, and Jira's line.
+ * install waiting for an admin, cookies blocked or what Disconnect came to said as such, the privacy page, and Jira's line.
  */
 export function signInHtml(signIn: SignIn): string {
-  const { signedIn, app, installRequested, cookiesBlocked } = signIn
+  const { signedIn, app, installRequested, cookiesBlocked, disconnected } = signIn
   const appName = app ? link(app, 'the Forecaster app') : 'the Forecaster app'
   const head = signedIn
     ? `      <span>Signed in with GitHub.</span>
@@ -49,7 +54,7 @@ export function signInHtml(signIn: SignIn): string {
         <li>The Forecaster can read issues, milestones and labels, and nothing else: it can’t write, comment, close or change anything.</li>
         <li>It reads only the repos ${appName} is installed on that you can see yourself. In an organisation, an admin approves the install.</li>
         <li>Your sign-in token is kept encrypted on the Forecaster’s server. Your forecast and setup stay in this browser only.</li>
-        <li>To undo it: Disconnect, which deletes your sign-in from the Forecaster’s server; revoke the Forecaster in ${link(GITHUB_SETTINGS.authorizations, 'GitHub’s settings')}; or ${link(GITHUB_SETTINGS.installations, 'uninstall the app')} from your repos.</li>
+        <li>To undo it: Disconnect, which deletes your sign-in from the Forecaster’s server and takes back its access to GitHub; revoke the Forecaster in ${link(GITHUB_SETTINGS.authorizations, 'GitHub’s settings')}; or ${link(GITHUB_SETTINGS.installations, 'uninstall the app')} from your repos.</li>
       </ul>`
   const waiting = installRequested
     ? `\n      <p class="note warn">Your install of the Forecaster app is waiting for an admin of your organisation to approve it. GitHub has sent them your request; until they approve it, the Forecaster can’t read the repo.</p>`
@@ -58,9 +63,22 @@ export function signInHtml(signIn: SignIn): string {
     cookiesBlocked && !signedIn
       ? `\n      <p class="note warn">Your browser is blocking cookies for this page. Signing in needs them: allow cookies for this site, then sign in.</p>`
       : ''
-  return box(`${head}${waiting}${cookies}
+  const done = disconnected ? `      <p class="note${disconnected === 'revoked' ? '' : ' warn'}">${disconnectedNote(disconnected)}</p>\n` : ''
+  return box(`${done}${head}${waiting}${cookies}
       <p class="note muted"><a href="${PRIVACY_PATH}">What signing in keeps, where, and for how long</a></p>
 ${jiraLine()}`)
+}
+
+/**
+ * What Disconnect came to: GitHub took back the Forecaster's access, or the EM is asked to revoke it in GitHub's
+ * settings; either way, the app is still installed on their repos until they uninstall it.
+ */
+function disconnectedNote(disconnected: Disconnected): string {
+  const revoked =
+    disconnected === 'revoked'
+      ? 'Disconnected: your sign-in is deleted from the Forecaster’s server, and GitHub has taken back its access.'
+      : `Disconnected, but GitHub didn’t take back the Forecaster’s access: ${link(GITHUB_SETTINGS.authorizations, 'revoke the Forecaster in GitHub’s settings')}.`
+  return `${revoked} The Forecaster app is still installed on your repos: ${link(GITHUB_SETTINGS.installations, 'uninstall the app')} there if you’re done with it.`
 }
 
 /**

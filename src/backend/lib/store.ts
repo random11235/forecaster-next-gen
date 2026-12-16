@@ -159,6 +159,38 @@ export async function recordDeletedUnderClaim(db: SqlDatabase, userId: number, c
   return meta.changes === 1
 }
 
+/** Deletes `userId`'s token record, and with it (the foreign key cascading) every session of theirs. */
+export async function recordDeleted(db: SqlDatabase, userId: number): Promise<void> {
+  await attempt(() => db.prepare('DELETE FROM users WHERE id = ?1').bind(userId).run())
+}
+
+/** The users of at most `limit` token records last used before `unusedBefore`, the longest unused first. */
+export async function recordsUnusedBefore(db: SqlDatabase, unusedBefore: number, limit: number): Promise<number[]> {
+  const { results } = await attempt(() =>
+    db.prepare('SELECT id FROM users WHERE last_used < ?1 ORDER BY last_used, id LIMIT ?2').bind(unusedBefore, limit).all<{ id: number }>(),
+  )
+  return results.map((row) => row.id)
+}
+
+/**
+ * Deletes `userId`'s token record, and every session of theirs, only while it is still unused since `unusedBefore`: a
+ * sign-in meanwhile keeps it.
+ */
+export async function unusedRecordDeleted(db: SqlDatabase, userId: number, unusedBefore: number): Promise<void> {
+  await attempt(() => db.prepare('DELETE FROM users WHERE id = ?1 AND last_used < ?2').bind(userId, unusedBefore).run())
+}
+
+/** Deletes every token record, and its sessions, encrypted under a key version that isn't one of `versions`. */
+export async function recordsDeletedOutside(db: SqlDatabase, versions: number[]): Promise<void> {
+  const listed = versions.map((_, at) => `?${at + 1}`).join(', ')
+  await attempt(() =>
+    db
+      .prepare(`DELETE FROM users WHERE key_version NOT IN (${listed})`)
+      .bind(...versions)
+      .run(),
+  )
+}
+
 /** Marks the token record of `userId` used at `now`. */
 export async function recordUsed(db: SqlDatabase, userId: number, now: number): Promise<void> {
   await attempt(() => db.prepare('UPDATE users SET last_used = ?2 WHERE id = ?1').bind(userId, now).run())

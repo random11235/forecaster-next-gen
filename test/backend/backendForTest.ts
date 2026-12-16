@@ -44,6 +44,8 @@ export class CannedGitHub {
   lastingTokens = false
   /** When set, GitHub refuses every refresh token, as it does once the EM has revoked the App. */
   refusingRefresh = false
+  /** The users whose grant the App revoked, in order: their tokens no longer work. */
+  readonly revokedGrants: number[] = []
   private readonly codes = new Map<string, { userId: number; challenge: string; redirectUri: string }>()
   private issued = 0
   private readonly refreshTokens = new Map<string, number>()
@@ -92,12 +94,27 @@ export class CannedGitHub {
       const asked = JSON.parse(body) as Record<string, string>
       return asked.grant_type === 'refresh_token' ? this.refreshed(asked) : this.exchanged(asked)
     }
+    if (request.url === `https://api.github.com/applications/${CLIENT_ID}/grant` && request.method === 'DELETE') return this.grantDeleted(request, body)
     if (request.url === 'https://api.github.com/user') {
       const userId = /^Bearer ghu_(\d+)_/.exec(request.headers.get('Authorization') ?? '')?.[1]
       return userId ? Response.json({ id: Number(userId), login: `em${userId}` }) : Response.json({ message: 'Bad credentials' }, { status: 401 })
     }
     if (request.url.startsWith('https://api.github.com/') && this.given.includes(bearerOf(request))) return this.reads(request)
     return Response.json({ message: 'Not Found' }, { status: 404 })
+  }
+
+  /**
+   * Revokes the grant of the user an access token it gave is for, asked with the App's client ID and secret as basic
+   * auth, as GitHub's `DELETE /applications/{client_id}/grant` is; their tokens then no longer work.
+   */
+  private grantDeleted(request: Request, body: string): Response {
+    if (request.headers.get('Authorization') !== `Basic ${btoa(`${CLIENT_ID}:${CLIENT_SECRET}`)}`)
+      return Response.json({ message: 'Requires authentication' }, { status: 401 })
+    const accessToken = (JSON.parse(body || '{}') as Record<string, string>).access_token ?? ''
+    const userId = Number(/^ghu_(\d+)_/.exec(accessToken)?.[1])
+    if (!this.given.includes(accessToken) || this.revokedGrants.includes(userId)) return Response.json({ message: 'Validation Failed' }, { status: 422 })
+    this.revokedGrants.push(userId)
+    return new Response(null, { status: 204 })
   }
 
   private exchanged(body: Record<string, string>): Response {
@@ -120,7 +137,7 @@ export class CannedGitHub {
     const userId = this.refreshTokens.get(body.refresh_token ?? '')
     this.refreshTokens.delete(body.refresh_token ?? '')
     const fits = userId !== undefined && body.client_id === CLIENT_ID && body.client_secret === CLIENT_SECRET
-    if (!fits || this.refusingRefresh) return Response.json({ error: 'bad_refresh_token' })
+    if (!fits || this.refusingRefresh || this.revokedGrants.includes(userId)) return Response.json({ error: 'bad_refresh_token' })
     this.issued++
     return this.tokensFor(userId)
   }
