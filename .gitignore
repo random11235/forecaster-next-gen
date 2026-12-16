@@ -20,3 +20,6 @@ coverage-folders/
 reports/
 .stryker-tmp/
 .wrangler/
+
+# wrangler dev reads the dev GitHub App's values from it (scripts/githubAppSetup.sh)
+.dev.vars
