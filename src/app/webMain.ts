@@ -4,14 +4,16 @@
  * `inputsScript.ts`) are answered here too. The screen's path is kept in the URL's fragment, so a reload or the back
  * button finds it again. The EM's data stays in their browser's storage, where the page left at the old Pages address
  * may hand it over (`pagesMove.ts`). Served by the Worker (#543), the page first asks its backend whether the EM is
- * signed in with GitHub, and leaves the backend's own paths, `/api/*`, to the browser.
+ * signed in with GitHub, and leaves the backend's own paths, `/api/*`, to the browser: Disconnect among them (#547), which
+ * sends the page back here to remove the connection from the browser's storage.
  */
 import { openWebStorage } from '../storage/webStorage.js'
 import { SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Request } from './appContext.js'
 import { openAppCosting } from './costing.js'
 import { openWebApp, type Page, type WebApp } from './webApp.js'
-import type { SignIn } from './signInSection.js'
+import type { Disconnected, SignIn } from './signInSection.js'
+import { CONNECT_PATHS } from './connectSection.js'
 import { receiveMove } from './pagesMove.js'
 import { proxiedConnector } from './proxiedConnector.js'
 
@@ -20,9 +22,13 @@ import { proxiedConnector } from './proxiedConnector.js'
 receiveMove(window, browserStorage())
 
 // back from installing the Forecaster app, GitHub's redirect to the page's root (the App's Setup URL) says whether the
-// install waits for an admin (#544): the page opens on the Connect step instead, its URL cleared of GitHub's query
-const fromInstall = new URLSearchParams(location.search).get('setup_action')
-if (fromInstall !== null) {
+// install waits for an admin (#544); back from Disconnect, the backend's redirect says whether GitHub took back the
+// Forecaster's access (#547): the page opens on the Connect step instead, its URL cleared of the query
+const query = new URLSearchParams(location.search)
+const fromInstall = query.get('setup_action')
+const disconnectedAs = query.get('disconnected')
+const disconnected: Disconnected | undefined = disconnectedAs === null ? undefined : disconnectedAs === 'revoked' ? 'revoked' : 'unrevoked'
+if (fromInstall !== null || disconnected !== undefined) {
   try {
     history.replaceState(null, '', `${location.pathname}#/inputs`)
   } catch {
@@ -66,7 +72,7 @@ async function signInOf(): Promise<SignIn | undefined> {
     const app = 'app' in body && typeof body.app === 'string' && body.app.startsWith('https://github.com/apps/') ? { app: body.app } : {}
     const installRequested = fromInstall === 'request' ? { installRequested: true } : {}
     const cookiesBlocked = window.navigator.cookieEnabled ? {} : { cookiesBlocked: true }
-    return { signedIn: body.signedIn, ...app, ...installRequested, ...cookiesBlocked }
+    return { signedIn: body.signedIn, ...app, ...installRequested, ...cookiesBlocked, ...(disconnected && { disconnected }) }
   } catch {
     return undefined
   }
@@ -129,7 +135,9 @@ document.addEventListener('submit', (event) => {
 })
 
 window.addEventListener('popstate', () => {
-  if (pathInUrl() !== shownPath) void show({ method: 'GET', path: pathInUrl() })
+  if (pathInUrl() !== shownPath)
+    // back from Disconnect, the connection goes from this browser's storage too, as Disconnect does without a backend
+    void (disconnected ? show({ method: 'POST', path: CONNECT_PATHS.disconnect }, 'connect') : show({ method: 'GET', path: pathInUrl() }))
 })
 
 window.fetch = async (input, init) => {
@@ -146,4 +154,5 @@ window.fetch = async (input, init) => {
   return new Response(page.html, { status: page.status, headers: { 'content-type': 'text/html; charset=utf-8' } })
 }
 
-void show({ method: 'GET', path: pathInUrl() })
+// back from Disconnect, the connection goes from this browser's storage too, as Disconnect does without a backend
+void (disconnected ? show({ method: 'POST', path: CONNECT_PATHS.disconnect }, 'connect') : show({ method: 'GET', path: pathInUrl() }))

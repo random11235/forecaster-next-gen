@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { byRole, text } from './dom.js'
 import { webPages, type WebPage } from './webPage.js'
+import { SETUP_STEP_PATHS } from '../../src/app/setupSection.js'
 
 // The web build's page served by the Worker with its backend (#543): it asks the backend whether the EM is signed in
 // with GitHub, and the Inputs screen offers Sign in with GitHub, or Sign out. Signing in and out are the backend's
@@ -60,7 +61,7 @@ describe('the Connect step, before signing in (#544)', () => {
         'The Forecaster can read issues, milestones and labels, and nothing else: it can’t write, comment, close or change anything.',
         'It reads only the repos the Forecaster app is installed on that you can see yourself. In an organisation, an admin approves the install.',
         'Your sign-in token is kept encrypted on the Forecaster’s server. Your forecast and setup stay in this browser only.',
-        'To undo it: Disconnect, which deletes your sign-in from the Forecaster’s server; revoke the Forecaster in GitHub’s settings; or uninstall the app from your repos.',
+        'To undo it: Disconnect, which deletes your sign-in from the Forecaster’s server and takes back its access to GitHub; revoke the Forecaster in GitHub’s settings; or uninstall the app from your repos.',
       ].join(' '),
     )
     expect(byRole(page.window.document, 'link', { name: 'GitHub’s settings' }).getAttribute('href')).toBe('https://github.com/settings/apps/authorizations')
@@ -166,5 +167,61 @@ describe('the setup steps, read through the backend’s proxy (#545)', () => {
     expect(text(page.find('form.connect', page.window.HTMLFormElement))).toContain(
       'GitHub refused the Forecaster’s sign-in: it has ended, or its access was taken back. Sign in with GitHub again; your setup and reads are kept.',
     )
+  })
+})
+
+describe('Disconnect, served with the backend (#547)', () => {
+  const github = (path: string) => {
+    if (path.startsWith('/repos/shop-team/shop/milestones')) return { status: 200, body: [{ number: 1, title: 'Checkout v2', open_issues: 3 }] }
+    if (path.startsWith('/search/issues')) return { status: 200, body: { total_count: 0, incomplete_results: false, items: [] } }
+    return { status: 200, body: [] }
+  }
+
+  /** What the browser's storage holds once the EM has connected the team to `shop-team/shop`. */
+  async function connectedStorage(): Promise<ReadonlyMap<string, string>> {
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: true, github } })
+    page.find('input[name="repo"]', page.window.HTMLInputElement).value = 'shop-team/shop'
+    page.find('form.connect button.primary', page.window.HTMLButtonElement).click()
+    await page.until('the Milestone step', () => text(page.window.document).includes('Checkout v2'))
+    return page.stored()
+  }
+
+  const connected = (page: WebPage): boolean => [...page.stored().values()].some((value) => value.includes('shop-team/shop'))
+
+  test('signed in, posts to the backend, left to the browser, saying beside it that it takes back GitHub access too', async () => {
+    const page = await pages.open({ hash: `#${SETUP_STEP_PATHS.connect}`, stored: await connectedStorage(), backend: { signedIn: true, github } })
+
+    const disconnect = byRole(page.window.document, 'button', { name: 'Disconnect' })
+    const form = disconnect.closest('form')
+    expect(form?.getAttribute('action')).toBe('/api/auth/disconnect')
+    expect(form?.getAttribute('method')).toBe('post')
+    expect(form && leftToBrowser(page, 'submit', form)).toBe(true)
+    expect(text(page.find('.connection', page.window.HTMLElement))).toContain(
+      'Disconnect also takes back the Forecaster’s access to GitHub, and signs you out on every browser.',
+    )
+  })
+
+  test('back from the backend with the grant revoked, removes the connection from this browser and says how to uninstall the app', async () => {
+    const page = await pages.open({ search: '?disconnected=revoked', stored: await connectedStorage(), backend: { signedIn: false, github } })
+    await page.until('the connection removed', () => !connected(page))
+
+    expect(page.window.document.title).toBe('Inputs · Forecaster')
+    expect(page.window.location.search).toBe('')
+    expect(setupBox(page)).toContain(
+      'Disconnected: your sign-in is deleted from the Forecaster’s server, and GitHub has taken back its access. The Forecaster app is still installed on your repos: uninstall the app there if you’re done with it.',
+    )
+    const links = page.window.document.querySelectorAll('.setup-summary > .note a[href="https://github.com/settings/installations"]')
+    expect([...links].map((link) => link.textContent)).toEqual(['uninstall the app'])
+  })
+
+  test('back from the backend with the revoke failed, says to revoke the Forecaster in GitHub’s settings', async () => {
+    const page = await pages.open({ search: '?disconnected=unrevoked', stored: await connectedStorage(), backend: { signedIn: false, github } })
+    await page.until('the connection removed', () => !connected(page))
+
+    expect(setupBox(page)).toContain(
+      'Disconnected, but GitHub didn’t take back the Forecaster’s access: revoke the Forecaster in GitHub’s settings. The Forecaster app is still installed on your repos: uninstall the app there if you’re done with it.',
+    )
+    const links = page.window.document.querySelectorAll('.setup-summary > .note a[href="https://github.com/settings/apps/authorizations"]')
+    expect([...links].map((link) => link.textContent)).toContain('revoke the Forecaster in GitHub’s settings')
   })
 })

@@ -1,13 +1,13 @@
 /**
  * The web build's backend (ADR-0008; spec #399), served by the Worker at `/api/*`: sign-in with GitHub, sessions and
- * the encrypted token store, and the proxy the page reads GitHub through. `openBackend` gives the Worker's `fetch` and `scheduled` handlers, opened on what they
+ * the encrypted token store, the proxy the page reads GitHub through, and Disconnect and the clean-up that revoke access. `openBackend` gives the Worker's `fetch` and `scheduled` handlers, opened on what they
  * reach the world through, each behind a small interface: the token store (D1, or SQLite in Seam E), GitHub, a clock
  * and randomness. `worker.ts` wires the real ones; Seam E (`test/backend/`) opens it on its own.
  */
 import { handleAuth } from './lib/auth.js'
 import { failedStore, type SqlDatabase } from './lib/store.js'
 import { keyRing } from './lib/encryption.js'
-import { endedSessionsDeleted } from './lib/sessions.js'
+import { cleanedUp, unusedRecords } from './lib/revoking.js'
 import { jsonResponse, type Answer } from './lib/responses.js'
 import type { BackendContext, Clock, RateLimit } from './lib/context.js'
 import { handleProxy } from './lib/proxy.js'
@@ -51,7 +51,10 @@ export interface BackendOptions {
 export interface Backend {
   /** Answers a request to `/api/*`. */
   fetch(request: Request): Promise<Response>
-  /** The hourly clean-up: deletes sessions past their idle or absolute limit. */
+  /**
+   * The hourly clean-up: revokes with GitHub and deletes at most 20 token records unused for 90 days, deletes records
+   * under a retired key, and deletes sessions past their idle or absolute limit.
+   */
   scheduled(): Promise<void>
 }
 
@@ -77,7 +80,7 @@ export function openBackend(options: BackendOptions): Backend {
       return response
     },
     async scheduled() {
-      await endedSessionsDeleted(context)
+      await cleanedUp(context, unusedRecords(context))
     },
   }
 }

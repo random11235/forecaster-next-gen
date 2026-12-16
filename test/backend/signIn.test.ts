@@ -144,7 +144,7 @@ describe('GitHub’s redirect back', () => {
 })
 
 describe('the store’s cap on token records', () => {
-  test('refuses a new user once the store holds as many records as it may, saying so', async () => {
+  test('refuses a new user once the store holds as many records as it may, saying so, and revokes the grant they just gave', async () => {
     const harness = openBackendForTest({ maxTokenRecords: 2 })
     await harness.signIn(4001)
     await harness.signIn(4002)
@@ -154,6 +154,7 @@ describe('the store’s cap on token records', () => {
     expect(callback.status).toBe(503)
     expect(await callback.text()).toContain('can’t take new sign-ins')
     expect(await harness.signedIn(jar)).toBe(false)
+    expect(harness.github.revokedGrants).toEqual([4003])
   })
 
   test('still signs a returning user in', async () => {
