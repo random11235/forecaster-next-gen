@@ -1,3 +1,4 @@
+import { createCipheriv, randomBytes } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
 import { CLIENT_SECRET, openBackendForTest, tokenKey, type BackendForTest } from './backendForTest.js'
 
@@ -39,6 +40,21 @@ describe('a token record', () => {
     const bytes = Buffer.from(rows(harness)[0]?.tokens ?? '', 'base64')
     bytes[0] = (bytes[0] ?? 0) ^ 1
     harness.store.sqlite.prepare('UPDATE users SET tokens = ? WHERE id = 4001').run(bytes.toString('base64'))
+
+    expect(await harness.signedIn(jar)).toBe(false)
+  })
+
+  test.each([
+    ['isn’t JSON', 'not json'],
+    ['isn’t a token set', '{"accessToken":4001}'],
+  ])('sealed under the key, but whose content %s, ends its user’s sessions, as one tampered with', async (_, content) => {
+    const harness = openBackendForTest()
+    const { jar } = await harness.signIn(4001)
+    // sealed as the backend seals a record: AES-GCM, the user ID and key version as additional data, the tag after
+    const iv = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm', Buffer.from(tokenKey('one'), 'base64'), iv).setAAD(Buffer.from('forecaster-token-record:4001:1'))
+    const sealed = Buffer.concat([cipher.update(content, 'utf8'), cipher.final(), cipher.getAuthTag()])
+    harness.store.sqlite.prepare('UPDATE users SET tokens = ?, iv = ? WHERE id = 4001').run(sealed.toString('base64'), iv.toString('base64'))
 
     expect(await harness.signedIn(jar)).toBe(false)
   })

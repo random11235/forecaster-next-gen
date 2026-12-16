@@ -35,12 +35,37 @@ export interface TokenRecord {
 }
 
 /**
- * `userId`'s token record; none without one, or for one under a retired key, tampered with or moved from another user.
+ * `userId`'s token record; none without one, or for one under a retired key, tampered with or moved from another user,
+ * or whose content isn't a token set.
  */
 export async function tokenRecordOf(context: BackendContext, userId: number): Promise<TokenRecord | undefined> {
   const record = await storedRecord(context.store, userId)
   const plain = record && (await opened(context.keys, userId, record))
-  if (record === undefined || plain === undefined) return undefined
-  // GCM authenticated it as the record this backend wrote
-  return { tokens: JSON.parse(plain) as TokenSet, lastUsed: record.lastUsed, claimedUntil: record.claimedUntil }
+  const tokens = plain === undefined ? undefined : tokenSetIn(plain)
+  if (record === undefined || tokens === undefined) return undefined
+  return { tokens, lastUsed: record.lastUsed, claimedUntil: record.claimedUntil }
+}
+
+/**
+ * The token set `plain` holds, checked, as a stored value outlives the release that wrote it; none for anything else.
+ * GCM has authenticated it as a record this backend wrote, but not that this release reads it.
+ */
+function tokenSetIn(plain: string): TokenSet | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(plain)
+  } catch {
+    return undefined
+  }
+  if (typeof parsed !== 'object' || parsed === null) return undefined
+  const { accessToken, accessExpiresAt, refreshToken, refreshExpiresAt } = parsed as Record<string, unknown>
+  if (typeof accessToken !== 'string' || typeof accessExpiresAt !== 'number') return undefined
+  if (refreshToken !== undefined && typeof refreshToken !== 'string') return undefined
+  if (refreshExpiresAt !== undefined && typeof refreshExpiresAt !== 'number') return undefined
+  return {
+    accessToken,
+    accessExpiresAt,
+    ...(refreshToken !== undefined && { refreshToken }),
+    ...(refreshExpiresAt !== undefined && { refreshExpiresAt }),
+  }
 }
