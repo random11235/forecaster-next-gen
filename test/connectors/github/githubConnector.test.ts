@@ -1,7 +1,7 @@
 import { assert, describe, expect, test } from 'vitest'
 import type { Transport } from '../../../src/connectors/connector.js'
 import { githubConnector } from '../../../src/connectors/github.js'
-import { mustNotWait, recordingWait } from '../backoff.js'
+import { mustNotWait } from '../backoff.js'
 import { answering } from '../standIn.js'
 import { replayTransport } from '../replayTransport.js'
 import { FROM_THE_START, GITHUB_QUIRKS } from '../scenarios.js'
@@ -18,12 +18,6 @@ function searchOf(url: string): string {
 // names another repo, or closes the wrapper's parenthesis, would reach past the connection.
 
 const CONNECTION = { tracker: 'github', owner: 'random11235', repo: 'forecaster-synthetic' } as const
-
-/** A stand-in GitHub whose primary rate limit is spent until `reset`, in seconds since the epoch. */
-function primaryRateLimit(reset: string) {
-  const headers = { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset }
-  return answering(async () => new Response('{"message":"API rate limit exceeded"}', { status: 403, headers }))
-}
 
 describe('GitHub connector', () => {
   test.each([
@@ -54,60 +48,6 @@ describe('GitHub connector', () => {
     expect(searched).toEqual([
       `repo:random11235/forecaster-synthetic is:issue no:sub-issue (${query}) (is:open OR (reason:completed closed:>=2026-01-01T00:00:00+00:00))`,
     ])
-  })
-
-  // GitHub rate limits with a 429, or with a 403 that says so in its headers; a 403 without them is a refusal.
-  test.each([
-    ['a 429', 429, {}, [1000, 2000, 4000]],
-    ['a 403 with no requests left', 403, { 'x-ratelimit-remaining': '0' }, [1000, 2000, 4000]],
-    ['a 403 asking to retry later', 403, { 'retry-after': '30' }, [30_000, 30_000, 30_000]],
-  ])('%s from GitHub is a rate limit, backed off, then unavailable', async (_, status, headers, backoff) => {
-    const github = answering(async () => new Response('{"message":"rate limited"}', { status, headers }))
-    const { wait, waits } = recordingWait()
-    const connector = githubConnector(CONNECTION, 'token', github.transport, wait)
-
-    expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure: 'unavailable' })
-    expect(waits).toEqual(backoff)
-    expect(github.sent).toHaveLength(4)
-  })
-
-  test('a primary rate limit (no requests left) waits until its reset, which GitHub gives as an instant, not a retry-after', async () => {
-    const reset = String(Math.floor(Date.now() / 1000) + 30)
-    const { wait, waits } = recordingWait()
-    const connector = githubConnector(CONNECTION, 'token', primaryRateLimit(reset).transport, wait)
-
-    expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure: 'unavailable' })
-    expect(waits).toHaveLength(3)
-    for (const each of waits) {
-      expect(each).toBeGreaterThan(28_000)
-      expect(each).toBeLessThanOrEqual(30_000)
-    }
-  })
-
-  test.each([
-    ['a primary rate limit resetting more than a minute away', () => primaryRateLimit(String(Math.ceil(Date.now() / 1000) + 3600))],
-    [
-      'a 403 asking to retry after more than a minute',
-      () => answering(async () => new Response('{"message":"rate limited"}', { status: 403, headers: { 'retry-after': '3600' } })),
-    ],
-  ])("%s is unavailable at once, so a read doesn't hang", async (_, standIn) => {
-    const github = standIn()
-    const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
-
-    expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure: 'unavailable' })
-    expect(github.sent).toHaveLength(1)
-  })
-
-  test.each([
-    ['a 502 (GitHub down) is unavailable', 502, {}, 'unavailable'],
-    ['a 403 that is not a rate limit (the token lacks permission) is unauthorised', 403, { 'x-ratelimit-remaining': '4999' }, 'unauthorised'],
-  ])('%s, sent once with no backoff', async (_, status, headers, failure) => {
-    const github = answering(async () => new Response('{"message":"Resource not accessible by personal access token"}', { status, headers }))
-    const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
-
-    expect(await connector.milestoneChoices()).toEqual({ ok: false, failure })
-    expect(await connector.read('label:a', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure })
-    expect(github.sent).toHaveLength(2)
   })
 
   describe('milestone choices', () => {
@@ -158,7 +98,7 @@ describe('GitHub connector', () => {
       ['label', { epic: 3, label: 101, milestone: 3 }],
       ['milestone', { epic: 3, label: 3, milestone: 101 }],
     ] as const)('with more than 100 of a kind (%s), list 100 of it, marked past the limit, and the others in full', async (kind, counts) => {
-      const connector = githubConnector(CONNECTION, 'token', withChoices(counts).transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', withChoices(counts).transport, { wait: mustNotWait })
 
       const result = await connector.milestoneChoices()
 
@@ -179,7 +119,7 @@ describe('GitHub connector', () => {
           const items = [{ node_id: 'I_140', number: 140, title: 'Card payments', state: 'open', closed_at: null }]
           return json({ total_count: 1, incomplete_results: false, items })
         })
-        const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+        const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
         expect(await connector.searchChoices('epic', 'card "payments')).toEqual({
           ok: true,
@@ -198,7 +138,7 @@ describe('GitHub connector', () => {
           }
           return json({ message: 'Not Found' }, 404)
         })
-        const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+        const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
         expect(await connector.searchChoices('label', 'pay')).toEqual({
           ok: true,
@@ -213,7 +153,7 @@ describe('GitHub connector', () => {
       })
 
       test('a milestone, which GitHub has no search for, is found among every page of open milestones, matching part of a word', async () => {
-        const connector = githubConnector(CONNECTION, 'token', withChoices({ epic: 0, label: 0, milestone: 250 }).transport, mustNotWait)
+        const connector = githubConnector(CONNECTION, 'token', withChoices({ epic: 0, label: 0, milestone: 250 }).transport, { wait: mustNotWait })
 
         const found = await connector.searchChoices('milestone', 'm24')
 
@@ -225,7 +165,7 @@ describe('GitHub connector', () => {
 
       test('a search the tracker fails is that failure', async () => {
         const github = answering(async () => json({ message: 'Server Error' }, 502))
-        const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+        const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
         for (const kind of ['epic', 'label', 'milestone'] as const)
           expect(await connector.searchChoices(kind, 'pay')).toEqual({ ok: false, failure: 'unavailable' })
@@ -233,7 +173,7 @@ describe('GitHub connector', () => {
     })
 
     test('with exactly 100 of each kind, list them all, none past the limit', async () => {
-      const connector = githubConnector(CONNECTION, 'token', withChoices({ epic: 100, label: 100, milestone: 100 }).transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', withChoices({ epic: 100, label: 100, milestone: 100 }).transport, { wait: mustNotWait })
 
       const result = await connector.milestoneChoices()
 
@@ -281,7 +221,7 @@ describe('GitHub connector', () => {
 
     test('picks up, on a later read, a sub-epic added since the last', async () => {
       const children = new Map([[106, [111]]])
-      const connector = githubConnector(CONNECTION, 'token', nested(children).transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', nested(children).transport, { wait: mustNotWait })
       const query = `parent-issue:${REPO}#106`
 
       expect(await connector.read(query, FROM_THE_START)).toEqual({ ok: true, tickets: [{ id: 'I_111', choices: [query] }], incomplete: false })
@@ -300,7 +240,7 @@ describe('GitHub connector', () => {
           [200, [201]],
         ]),
       )
-      const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
       await connector.read(`(parent-issue:${REPO}#106 label:"checkout") OR parent-issue:${REPO}#200`, '2026-01-01T00:00:00Z')
 
@@ -313,7 +253,7 @@ describe('GitHub connector', () => {
       // A chain of epics 12 deep, each the only sub-issue of the one above.
       const chain = new Map(Array.from({ length: 12 }, (_, k) => [1 + k, [2 + k]] as [number, number[]]))
       const github = nested(chain)
-      const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
       await connector.read(`parent-issue:${REPO}#1`, FROM_THE_START)
 
@@ -322,7 +262,7 @@ describe('GitHub connector', () => {
 
     test('a query naming no epic is read with no search for sub-epics', async () => {
       const github = nested(new Map())
-      const connector = githubConnector(CONNECTION, 'token', github.transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', github.transport, { wait: mustNotWait })
 
       await connector.read('label:"checkout"', FROM_THE_START)
 
@@ -346,7 +286,7 @@ describe('GitHub connector', () => {
             ]
         return new Response(JSON.stringify({ total_count: items.length, incomplete_results: false, items }), { status: 200 })
       }
-      const connector = githubConnector(CONNECTION, 'token', transport, mustNotWait)
+      const connector = githubConnector(CONNECTION, 'token', transport, { wait: mustNotWait })
 
       expect(await connector.read(query, FROM_THE_START)).toEqual({
         ok: true,

@@ -84,7 +84,7 @@ function standIn(repo: string): Transport {
   }
 }
 
-const connect = (transport: Transport, token = 'token'): Connector => githubConnector(REPO, token, transport, noWait)
+const connect = (transport: Transport, token = 'token'): Connector => githubConnector(REPO, token, transport, { wait: noWait })
 
 /** `transport`, answering each issue's comments with a server error. */
 function failingComments(transport: Transport): Transport {
@@ -94,7 +94,7 @@ function failingComments(transport: Transport): Transport {
 export const githubMarked: MarkedSubject = {
   synthetic: () => connect(standIn(`${REPO.owner}/${REPO.repo}`)),
   refusedToken: () => connect(standIn(`${REPO.owner}/${REPO.repo}`), 'refused'),
-  unknown: () => githubConnector({ ...REPO, repo: 'forecaster-synthetic-unknown' }, 'token', standIn(`${REPO.owner}/${REPO.repo}`), noWait),
+  unknown: () => githubConnector({ ...REPO, repo: 'forecaster-synthetic-unknown' }, 'token', standIn(`${REPO.owner}/${REPO.repo}`), { wait: noWait }),
   unreachable: () =>
     connect(async () => {
       throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })

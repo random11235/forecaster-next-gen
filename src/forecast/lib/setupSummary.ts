@@ -12,6 +12,7 @@ import { attributed, picksReadAlone, readSince } from './teamReads.js'
 import { COMPARABLE_WORK, hasQuery, MILESTONE_QUERY, type QueryName, type StepQuery } from './stepQuery.js'
 import { readOn } from './calendarDate.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
+import { notFound, refusalMended, tokenRefused, type Connecting } from './connection.js'
 
 /**
  * Setup done: the tracker, the repo or project read, and when the milestone's tickets were last read, if they were;
@@ -69,16 +70,19 @@ const ANY_OF = 'A ticket counts when any pick matches it.'
  * What is wrong with a query's saved read, or why its last read or one of its picks' failed, and which query's it is
  * (`of`, by its name as its step labels it); or, with no query named, why the last read by hand failed as a whole, the
  * saved reads staying in use. `change: 'connect'` offers Change, opening the Connect step, for a token or repo the
- * tracker refused.
+ * tracker refused; `change: 'signIn'`, in the web build, Sign in with GitHub, for a sign-in GitHub refused (#545).
  */
 export interface SummaryFlag {
   of?: QueryName
   flag: string
-  change?: 'connect'
+  change?: 'connect' | 'signIn'
 }
 
-/** What the summary reads: the saved queries and their reads, dated in the EM's time zone, and why the last reads failed. */
-export type SummaryReading = TeamQueries & { setup: Pick<SetupStorage, 'readFailures'>; timeZone: string }
+/**
+ * What the summary reads: the saved queries and their reads, dated in the EM's time zone, why the last reads failed,
+ * and where the token is kept, which says how a refused one is mended.
+ */
+export type SummaryReading = TeamQueries & Pick<Connecting, 'signIn'> & { setup: Pick<SetupStorage, 'readFailures'>; timeZone: string }
 
 /**
  * The summary of the team's setup, done, on `connection`: its tracker and where it reads, when the milestone query
@@ -127,11 +131,11 @@ function failedFlags(reading: SummaryReading, teamId: string, connection: Connec
   }
   const saved = reading.milestoneQueries.milestoneQuery(teamId)
   return {
-    whole: since(whole, saved?.query) ? [failedRead(connection, whole)] : [],
+    whole: since(whole, saved?.query) ? [failedRead(reading, connection, whole)] : [],
     of(stepQuery: StepQuery, savedQuery: MilestoneQuery | undefined): SummaryFlag[] | undefined {
       if (!hasQuery(savedQuery)) return undefined
       const failed = queries[savedQuery.query]
-      if (since(failed, savedQuery.query)) return [{ ...queryFailedFlag(connection, failed), of: stepQuery.name }]
+      if (since(failed, savedQuery.query)) return [{ ...queryFailedFlag(reading, connection, failed), of: stepQuery.name }]
       const queryRead = reading.reads.savedRead({ teamId, query: savedQuery.query })
       const alone = picksReadAlone(trackerOf(connection), stepQuery, savedQuery, queryRead)
       const picks = savedQuery.picks.filter((pick) => alone.includes(pick.query) && since(pickFailures[pick.query], pick.query))
@@ -141,9 +145,9 @@ function failedFlags(reading: SummaryReading, teamId: string, connection: Connec
 }
 
 /** A query's own read failed: rejected or reaching outside the connection, as its step says it; else as a read failing whole. */
-function queryFailedFlag(connection: Connection, failed: FailedRead): SummaryFlag {
+function queryFailedFlag(reading: SummaryReading, connection: Connection, failed: FailedRead): SummaryFlag {
   const rejection = failed.failure === 'keychainFailed' ? undefined : rejectionOf(connection, failed)
-  return rejection === undefined ? failedRead(connection, failed) : { flag: rejection }
+  return rejection === undefined ? failedRead(reading, connection, failed) : { flag: rejection }
 }
 
 /** A pick whose own read at Check failed: "#57 Search revamp couldn’t be read on its own, so it shows no count…". */
@@ -214,15 +218,15 @@ function pickCounts(pickRead: SavedRead | undefined, queryRead: SavedRead): Pick
  * Why a read failed as a whole, the saved reads staying in use: the tracker unreachable or rate-limited, the token or
  * repo refused, or this computer's keychain not giving the token.
  */
-function failedRead(connection: Connection, { failure }: FailedRead): SummaryFlag {
+function failedRead(reading: SummaryReading, connection: Connection, { failure }: FailedRead): SummaryFlag {
   const tracker = trackerOf(connection)
   switch (failure) {
     case 'keychainFailed':
       return { flag: KEYCHAIN_UNUSED }
     case 'unauthorised':
-      return { flag: tracker.refused(connection), change: 'connect' }
+      return { flag: tokenRefused(reading, connection), change: refusalMended(reading) }
     case 'notFound':
-      return { flag: tracker.notFound(connection), change: 'connect' }
+      return { flag: notFound(reading, connection), change: 'connect' }
     default:
       return { flag: `${tracker.name} can’t be reached just now, or is limiting requests, so the last read stays in use. Try again in a few minutes.` }
   }

@@ -32,7 +32,7 @@ export interface Branch {
 
 /**
  * What the check reads of the branch at its head: its Branch files, and the web build's storage, read at the head only,
- * since it must still read a value gone.
+ * since it must still read a value gone: `FILES.webStorage` and every file of src/storage/ it imports, at any depth.
  */
 export interface Head extends Branch {
   webStorage: string
@@ -153,7 +153,7 @@ export function storedValueProblems(listed: StoredUnions, base: Branch, head: He
         )
       if (keptByTheWeb(name, columns) && !mappedForTheWeb(value))
         unmapped.push(
-          `the web build's storage keeps it too, so ${FILES.webStorage} must map it as it reads, and on this branch its code doesn't name '${value}'`,
+          `the web build's storage keeps it too, so ${FILES.webStorage}, or a file of src/storage/ it reads with, must map it as it reads, and on this branch that code doesn't name '${value}'`,
         )
       if (unmapped.length > 0) return [`${name} '${value}' is no longer a value, but saved data may hold it: ${unmapped.join('; ')}.`]
       // a union no longer listed is taken out of the snapshot whole (unlisted, below)

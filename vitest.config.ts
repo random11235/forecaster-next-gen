@@ -11,8 +11,9 @@ export default defineConfig({
     setupFiles: ['test/withoutGitHookEnv.ts'],
     // with --coverage (`npm run test:coverage`): what the tests run, failing a little below the figures at #101
     coverage: {
-      // the web build's page script too: its tests run it in happy-dom, in Vitest's own process (#237)
-      include: ['src/**'],
+      // the web build's page script too: its tests run it in happy-dom, in Vitest's own process (#237); the code alone,
+      // not the backend's SQL migrations (#543)
+      include: ['src/**/*.ts'],
       reporter: ['text', 'html'],
       thresholds: { statements: 92, branches: 88, functions: 94, lines: 92 },
     },

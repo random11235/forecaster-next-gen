@@ -10,16 +10,62 @@ import { BLANK_CONNECTION_FORM, connectionOf, TRACKERS, trackerOf, type Connecti
 type ConnectorFactory = (connection: Connection, token: string) => Connector
 
 /**
- * What the local server build connects with: where the connection is kept, where its token is kept, how a connector is
- * built, where the milestone's picks and query and their reads are kept, by target (`teamQueries`: setup's draft is
- * held behind it), and how setup was closed. The browser build has none of these, so it has no setup steps.
+ * What the local server build, or the web build served with its backend, connects with: where the connection is kept,
+ * where its token is kept, how a connector is built, where the milestone's picks and query and their reads are kept,
+ * by target (`teamQueries`: setup's draft is held behind it), and how setup was closed. The shared HTML file has none
+ * of these, so it has no setup steps.
  */
 export interface Connecting {
   connections: ConnectionStorage
   queries: TeamQueryStorage
   setup: SetupStorage
+  /** Where the token is kept: this computer's keychain; in the web build, nowhere here (`signInConnecting`). */
   secrets: Secrets
+  /**
+   * Set in the web build, served with its backend (#545): the token is the EM's sign-in with GitHub, so a refused one
+   * is mended by signing in again, not by typing another. Set only by `signInConnecting`.
+   */
+  signIn?: true
   connector: ConnectorFactory
+}
+
+/**
+ * The web build's connecting (#545): the backend holds the token, behind the EM's sign-in with GitHub, so none is
+ * typed or kept here, and the connector is built with a stand-in its proxy doesn't send.
+ */
+export function signInConnecting(connecting: Omit<Connecting, 'secrets' | 'signIn'>): Connecting {
+  return { ...connecting, secrets: SIGN_IN_SECRETS, signIn: true }
+}
+
+/** Keeps no token, saving and deleting alike doing nothing: the stand-in is what every team's connector is built with. */
+const keepNothing = async (): Promise<void> => undefined
+const SIGN_IN_SECRETS: Secrets = { saveToken: keepNothing, token: async () => 'signed in with GitHub', deleteToken: keepNothing }
+
+/** Why GitHub refused the web build's read: the EM's sign-in, not a token they typed (#545). */
+const SIGN_IN_AGAIN =
+  'GitHub refused the Forecaster’s sign-in: it has ended, or its access was taken back. Sign in with GitHub again; your setup and reads are kept.'
+
+/** How a refused token is mended: by signing in with GitHub again, in the web build; else on the Connect step. */
+export function refusalMended({ signIn }: Pick<Connecting, 'signIn'>): 'signIn' | 'connect' {
+  return signIn ? 'signIn' : 'connect'
+}
+
+/**
+ * Why the tracker can't see the repo or project, worded for the step: in the web build, out of the sign-in's reach;
+ * otherwise of the token's.
+ */
+export function notFound(connecting: Pick<Connecting, 'signIn'>, connection: Connection): string {
+  if (refusalMended(connecting) !== 'signIn') return trackerOf(connection).notFound(connection)
+  const where = trackerOf(connection).where(connection)
+  return `GitHub won’t let the Forecaster read ${where} for you. Check the repo’s name, that the Forecaster app is installed on it, and, if its organisation uses single sign-on, that your GitHub session there is active.`
+}
+
+/**
+ * Why the tracker refused the token, worded for the step: in the web build, to sign in again; else as `typed` says,
+ * the tracker's own wording unless given.
+ */
+export function tokenRefused(connecting: Pick<Connecting, 'signIn'>, connection: Connection, typed = trackerOf(connection).refused(connection)): string {
+  return refusalMended(connecting) === 'signIn' ? SIGN_IN_AGAIN : typed
 }
 
 /** `connecting` with the team's queries and their reads in `target`: the one way `forecast/` asks for a target. */
@@ -116,7 +162,7 @@ async function connect(connecting: Connecting, teamId: string, edit: Extract<Con
   const token = typed || (await savedToken(connecting, teamId))
   if (typeof token !== 'string') return refused(token.refusal)
   const checked = await connecting.connector(connection, token).milestoneChoices()
-  if (!checked.ok) return refused(refusalOf(connection, checked))
+  if (!checked.ok) return refused(refusalOf(connecting, connection, checked))
   const failed = await replaceConnection(connecting, teamId, connection, typed || undefined)
   if (failed) return refused(failed)
   forgetDisprovedFailure(connecting, teamId)
@@ -141,10 +187,10 @@ function forgetDisprovedFailure({ setup }: Connecting, teamId: string): void {
   }
 }
 
-/** The token a change with a blank token is checked with: the one saved, while the team is connected. */
-async function savedToken({ connections, secrets }: Connecting, teamId: string): Promise<string | { refusal: string }> {
+/** The token a change with a blank token is checked with: the one saved, while the team is connected; signed in, always. */
+async function savedToken({ connections, secrets, signIn }: Connecting, teamId: string): Promise<string | { refusal: string }> {
   const noToken = { refusal: 'Paste a token to connect.' }
-  if (!connections.connection(teamId)) return noToken
+  if (!connections.connection(teamId) && !signIn) return noToken
   try {
     return (await secrets.token(teamId)) || noToken
   } catch {
@@ -217,13 +263,13 @@ function putBack(connections: ConnectionStorage, teamId: string, connection: Con
 }
 
 /** A failed connection check, worded for the Connect step. */
-function refusalOf(connection: Connection, { failure }: Failure): string {
+function refusalOf(connecting: Connecting, connection: Connection, { failure }: Failure): string {
   const tracker = trackerOf(connection)
   switch (failure) {
     case 'unauthorised':
-      return tracker.refused(connection)
+      return tokenRefused(connecting, connection)
     case 'notFound':
-      return tracker.notFound(connection)
+      return notFound(connecting, connection)
     case 'unavailable':
       return `${tracker.name} can’t be reached just now, or is limiting requests. Try again in a few minutes.`
     // the check asks for no query of the EM's, so neither is expected of it

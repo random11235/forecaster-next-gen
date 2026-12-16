@@ -87,8 +87,9 @@ module.exports = {
       comment:
         "connectors/ import only the interface (connector.ts), what the network connectors share (remote.ts), their own connector's folder, and model/. An entry point's own folder is its connector's; it imports no other entry point.",
       severity: 'error',
-      // $1 is the connector: `github` for connectors/github.ts and every file in connectors/github/.
-      from: { path: `^${R}/connectors/([^/]+?)(?:\\.ts$|/)` },
+      // $1 is the connector: `github` for connectors/github.ts, its second entry point connectors/githubEndpoints.ts
+      // (the endpoints the backend forwards, #545) and every file in connectors/github/.
+      from: { path: `^${R}/connectors/([^/]+?)(?:Endpoints)?(?:\\.ts$|/)` },
       to: { path: `^${R}/`, pathNot: [`^${R}/model/`, `^${R}/connectors/(connector|remote)\\.ts$`, `^${R}/connectors/$1/`] },
     },
     {
@@ -188,6 +189,23 @@ module.exports = {
       severity: 'error',
       from: { path: '^scripts/' },
       to: { path: `^${R}/cost/`, pathNot: `^${R}/cost/usageRecord\\.ts$` },
+    },
+    // backend/ (ADR-0008; spec #399) runs in the Worker, apart from the page: it holds the EM's GitHub tokens, so it
+    // reaches the app only for model/'s types and constants, and GitHub only through the endpoints the connector names.
+    {
+      name: 'backend-imports-only-model-and-github-endpoints',
+      comment:
+        'backend/ imports nothing from the rest of src/ but model/ and the GitHub endpoints the connector names (connectors/githubEndpoints.ts); never secrets/.',
+      severity: 'error',
+      from: { path: `^${R}/backend/` },
+      to: { path: `^${R}/`, pathNot: [`^${R}/backend/`, `^${R}/model/`, `^${R}/connectors/githubEndpoints\\.ts$`] },
+    },
+    {
+      name: 'backend-imported-by-nothing',
+      comment: 'Nothing else in src/ imports backend/: the page reaches it only over HTTP, at /api/*.',
+      severity: 'error',
+      from: { path: `^${R}/`, pathNot: `^${R}/backend/` },
+      to: { path: `^${R}/backend/` },
     },
     // The factory (factory/, docs/agents/factory.md) is a module apart from the app: src/, its scripts and its tests.
     // It may import Sandcastle and Node's built-ins.

@@ -1,7 +1,7 @@
 import type { ForecastLog, ForecastLogStamp, Ledger } from '../../ledger/ledger.js'
 import { isForecastResult, isSimulationCase } from './forecastLogJson.js'
 import { checkStored, isListOf, isNumber, isObject, isRecordOf, isString, optional, type ShapeCheck } from './storedJson.js'
-import { held, readKey, storedAt, writeKey, type Kept, type KeyValueStore } from './webStore.js'
+import { held, readKey, storedAt, writeKey, type Kept, type KeyValueStore, type StoredKey } from './webStore.js'
 
 /*
  * The forecast ledger in the browser's storage, behind webStorage.ts: each team's logged forecasts, numbered in the
@@ -135,3 +135,6 @@ const isStoredLog = (value: unknown): value is StoredLog =>
   isString(value.result.caseHash)
 
 const isStoredTeamLedger = (value: unknown): value is StoredTeamLedger => isObject(value) && isNumber(value.lastId) && isListOf(isStoredLog)(value.logs)
+
+/** The ledger's key, and the check it is read with. */
+export const LEDGER_STORED: StoredKey = { key: LEDGER_KEY, check: isRecordOf(isStoredTeamLedger) }

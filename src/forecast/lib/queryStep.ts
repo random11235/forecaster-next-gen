@@ -7,7 +7,7 @@ import { readQuery, type QueryRead, type StartDateReaching } from './queryRead.j
 import { MILESTONE_QUERY, type QueryName, type StepQuery } from './stepQuery.js'
 import type { ReadClock } from './pace.js'
 import { trackerOf, type TrackerFacts } from './trackers.js'
-import { CHOICES_FAILED, foundInTracker, KEYCHAIN_FAILED, listedHere, markedThisMilestone, notPicked, type ChoiceList } from './choiceLists.js'
+import { choicesFailed, foundInTracker, KEYCHAIN_FAILED, listedHere, markedThisMilestone, notPicked, type ChoiceList } from './choiceLists.js'
 import { readFlag, readLine, rejectionOf } from './readSaid.js'
 import { readPicksOnSave } from './teamReads.js'
 import { chipsShow, editedQuery, NO_QUERY, picksChanged, type PicksEdit } from './stepQueryEdit.js'
@@ -84,6 +84,8 @@ interface PickedQuery {
   lists: ChoiceList[]
   /** Why the choices couldn't be listed; none when they were. */
   choicesFailure?: string
+  /** What mends that: signing in with GitHub again, offered beside it (#545); none when trying again later does. */
+  choicesChange?: 'signIn'
   picks: Choice[]
   /** The query: the picks joined with OR, or as edited by hand; empty until something is picked. */
   query: string
@@ -243,14 +245,20 @@ async function pickedQuery(
   if (opening.unlisted) return step
   if (connector === 'keychainFailed') return { ...step, choicesFailure: KEYCHAIN_FAILED }
   const choices = await connector.milestoneChoices()
-  if (!choices.ok) return { ...step, choicesFailure: CHOICES_FAILED }
+  if (!choices.ok) return { ...step, ...choicesFailed(connecting, connection, choices) }
   const typed = find.trim()
   const unpicked = notPicked(saved.picks)
   const marked = markedThisMilestone(connecting.milestoneQueries, teamId)
   const lists: ChoiceList[] = []
   // A kind past the limit is searched once something is typed, one kind after another, to spare the rate limit.
   for (const kind of choices.kinds) {
-    lists.push(marked(kind.pastLimit && typed !== '' ? await foundInTracker(connector, kind.kind, typed, unpicked) : listedHere(kind, typed, unpicked)))
+    lists.push(
+      marked(
+        kind.pastLimit && typed !== ''
+          ? await foundInTracker({ connecting, connection, connector }, kind.kind, typed, unpicked)
+          : listedHere(kind, typed, unpicked),
+      ),
+    )
   }
   return { ...step, lists }
 }

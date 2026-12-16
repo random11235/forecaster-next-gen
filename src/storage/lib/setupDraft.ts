@@ -1,10 +1,10 @@
 import type { SavedRead, TeamQuery } from '../../model/savedRead.js'
 import type { SetupDraft } from '../../model/setupDraft.js'
-import type { KeptFromDraft, MilestoneQueryStorage, QueryTarget, SavedReadStorage, SetupStorage, TeamQueries } from '../storage.js'
+import type { KeptFromDraft, MilestoneQueryStorage, QueryTarget, SavedReadStorage, SetupStorage, TeamQueries, TeamQueryStorage } from '../storage.js'
 
 /*
- * The team's setup draft, behind sqliteStorage.ts: the team's queries and reads in each target, the draft over what's
- * saved; the draft's own fields saved; and "Use these" applying it.
+ * The team's setup draft, behind sqliteStorage.ts and webStorage.ts alike: the team's queries and reads in each
+ * target, the draft over what's saved; the draft's own fields saved; and "Use these" applying it.
  */
 
 /** Whether setup is open, and reading and saving the team's setup draft. */
@@ -19,8 +19,21 @@ export type TeamQueriesWithDraft = TeamQueries & { setup: SetupWithDraft }
 /** A draft with nothing chosen yet: the steps show the saved queries and reads. */
 const NO_DRAFT: SetupDraft = { reads: [] }
 
+/**
+ * What either storage makes over the queries, reads and setup it keeps (`withDraft`): the targets, the draft's sources
+ * and picks' failures saved into it, and "Use these".
+ */
+export function overSetupDraft(withDraft: TeamQueriesWithDraft): TeamQueryStorage & Pick<SetupStorage, 'saveDraftSources' | 'saveDraftPickFailures'> {
+  return {
+    saveDraftSources: (teamId, sources) => saveDraftSources(withDraft.setup, teamId, sources),
+    saveDraftPickFailures: (teamId, pickFailures) => saveDraftPickFailures(withDraft.setup, teamId, pickFailures),
+    teamQueries: (target) => draftedQueries(withDraft, target),
+    applySetupDraft: (teamId, kept) => applySetupDraft(withDraft, teamId, kept),
+  }
+}
+
 /** The team's queries and reads in `target`, as `QueryTarget` says. */
-export function draftedQueries(withDraft: TeamQueriesWithDraft, target: QueryTarget): TeamQueries {
+function draftedQueries(withDraft: TeamQueriesWithDraft, target: QueryTarget): TeamQueries {
   return target === 'current' ? current(withDraft) : { milestoneQueries: withDraft.milestoneQueries, reads: withDraft.reads }
 }
 
@@ -35,7 +48,7 @@ function intoDraft(setup: DraftStorage, teamId: string, change: (draft: SetupDra
 }
 
 /** Saves the draft's sources (`SetupStorage.saveDraftSources`), the rest of it as it was, while setup is open. */
-export function saveDraftSources(setup: DraftStorage, teamId: string, sources: SetupDraft['sources']): void {
+function saveDraftSources(setup: DraftStorage, teamId: string, sources: SetupDraft['sources']): void {
   intoDraft(setup, teamId, ({ sources: _, ...draft }) => ({ ...draft, ...(sources && { sources }) }))
 }
 
@@ -43,7 +56,7 @@ export function saveDraftSources(setup: DraftStorage, teamId: string, sources: S
  * Saves why the draft's picks failed to read (`SetupStorage.saveDraftPickFailures`), the rest of it as it was, while
  * setup is open.
  */
-export function saveDraftPickFailures(setup: DraftStorage, teamId: string, pickFailures: SetupDraft['pickFailures']): void {
+function saveDraftPickFailures(setup: DraftStorage, teamId: string, pickFailures: SetupDraft['pickFailures']): void {
   intoDraft(setup, teamId, ({ pickFailures: _, ...draft }) => ({ ...draft, ...(pickFailures && { pickFailures }) }))
 }
 
@@ -81,7 +94,7 @@ function current({ milestoneQueries: saved, reads: savedReads, setup }: TeamQuer
  * Applies the team's setup draft ("Use these"), if it has one, as `kept` says (`TeamQueryStorage.applySetupDraft`):
  * its queries saved over the saved ones, the reads `kept` names, why reads failed as `kept` has it; then discards it.
  */
-export function applySetupDraft({ milestoneQueries, reads, setup }: TeamQueriesWithDraft, teamId: string, kept: KeptFromDraft): void {
+function applySetupDraft({ milestoneQueries, reads, setup }: TeamQueriesWithDraft, teamId: string, kept: KeptFromDraft): void {
   const draft = setup.setupDraft(teamId)
   if (!draft) return
   if (draft.milestoneQuery) milestoneQueries.saveMilestoneQuery(teamId, draft.milestoneQuery)

@@ -44,6 +44,7 @@ export const SETUP_STEPS_STYLE = `    /* The Connect step: a tracker's fields sh
       border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; padding: 6px 0;
     }
     .picker p.error { margin: 0; font-size: 13px; color: var(--risk); }
+    .picker .mend { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
     .picker code { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
     .picker form.back { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; border-top: 1px solid var(--hairline); padding-top: 12px; }
     .picker .warn { margin: 0; color: var(--risk); }

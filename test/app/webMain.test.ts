@@ -226,4 +226,11 @@ describe('the web build’s page script', () => {
     expect(page.window.location.hash).toBe('#/inputs')
     expect(text(page.window.document)).toContain('Forecaster error')
   })
+
+  test('opened by another window, tells it, at the old Pages origin only, that it is ready to take a move (#542)', async () => {
+    const sent: unknown[] = []
+    await pages.open({ opener: { postMessage: (message: unknown, origin: string) => void sent.push([message, origin]) } })
+
+    expect(sent).toEqual([[{ forecasterMove: 'ready' }, 'https://random11235.github.io']])
+  })
 })

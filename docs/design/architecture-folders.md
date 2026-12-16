@@ -78,10 +78,11 @@ src/
     canned.ts             # the canned connector's entry point: its factory, its fixture's type and demo mode's connector; outside code imports this, never canned/
     github.ts             # the GitHub connector's entry point: its factory; outside code imports this, never github/
     jira.ts               # the Jira connector's entry point: its factory; outside code imports this, never jira/
+    githubEndpoints.ts    # a second entry point: the endpoints the GitHub connector reads (github/endpoints.ts), all the backend's proxy forwards
     canned/               # the canned connector, answering from a fixture in the connector's own shape; Seam B tests use it
       demo.ts             # demo mode's connector: the synthetic fixture, refusing the token `refused` and a repo or project named `unknown`
       demoFixture.json    # demo mode's synthetic fixture: made up, no real team's data
-    github/               # the GitHub connector
+    github/               # the GitHub connector; endpoints.ts, the endpoints it builds its URLs from
     jira/                 # the Jira Cloud connector
 
   secrets/                # the team's tracker token, keyed by team; the local server build only
@@ -102,14 +103,23 @@ src/
     lib/savedReadTables.ts # behind sqliteStorage.ts: each query's last read and previous read, with their tickets
     lib/milestoneQueryTables.ts # behind sqliteStorage.ts: the milestone query and comparable work's, and the picks as a row keeps them
     lib/setupTables.ts    # behind sqliteStorage.ts: where setup stands, the setup draft's rows, and why the last reads failed
-    lib/setupDraft.ts     # behind sqliteStorage.ts: the team's queries and reads in each target, the setup draft over what's saved; the draft's fields saved; "Use these" applying it
+    lib/setupDraft.ts     # behind sqliteStorage.ts and webStorage.ts: the team's queries and reads in each target, the setup draft over what's saved; the draft's fields saved; "Use these" applying it
     lib/storedJson.ts     # the one parser for stored JSON (`parseStored`) and the checks each reader builds its shapes from: a shape it doesn't know refused, naming its column
+    lib/setupValues.ts    # the values setup keeps read back alike by the SQLite file and browser storage, one this version doesn't know read as nothing
     lib/milestoneInputsJson.ts # the milestone inputs' JSON parts checked, as the SQLite file and browser storage both read them
     lib/forecastLogTable.ts # behind sqliteStorage.ts: the forecast ledger, each team's logged forecasts, only ever added to
-    lib/webStore.ts       # behind webStorage.ts and webLedger.ts: browser storage's JSON value by key, read (what it holds, nothing, or refused) and written back whole: the rest once as storage opens, the ledger again at each call
+    lib/webStore.ts       # behind webStorage.ts and its lib/ files: browser storage's JSON value by key, read (what it holds, nothing, or refused) and written back whole: the ledger again at each call, the rest once as storage opens
     lib/webLedger.ts      # behind webStorage.ts: the forecast ledger under a key of its own, the newest logs within its bound
+    lib/webSetup.ts       # behind webStorage.ts: the connection, queries, where setup stands and why reads failed, under a key of their own
+    lib/webReads.ts       # behind webStorage.ts: the saved and previous reads, and the setup draft, each under a key of its own
+    lib/webSetupJson.ts   # what setup keeps, as browser storage keeps it as JSON: each part's shape checked, and kept
     lib/forecastLogJson.ts # a logged forecast's case and result checked, as the SQLite file and browser storage both read them
-  app/                    # local server (localhost only), screens, the routes, on the team's `Forecasting` handle, and the request, reply and system clock they run on (`routes.ts`, `appContext.ts`), `npm start` entry point; each screen's HTML, and reading the fields of the forms it posts; the web build's app and page script (`webApp.ts`, `webMain.ts`); the stylesheet every page shares (`html.ts`), each screen's styles in `lib/`, and what is behind the Inputs screen (`inputsScreen.ts`): its Milestone and Pace sections, the parts its sections share (`inputSection.ts`), and the chip on a typed value the tracker reads differently (`readsDifferently.ts`); the Milestone forecast screen's Capacity section (`lib/capacitySection.ts`); the Comparable work step's pace (`lib/stepPace.ts`); the app's version (`APP_VERSION`, from `forecast/index.ts`) in every screen's footer and streamed on the server's `/live`, which each page it serves listens on to reload when the version changes (the web build's pages don't)
+  backend/                # the web build's backend, the Worker's `/api/*` (ADR-0008): sign-in with GitHub, sessions, the encrypted token store, the proxy to GitHub, Disconnect; imports only model/ and connectors/githubEndpoints.ts
+    backend.ts            # the entry point, `openBackend`: the Worker's handlers, opened on the token store, GitHub, a clock and random bytes
+    worker.ts             # the Worker's entry: the backend opened on D1, `fetch`, `Date` and the Worker's settings
+    lib/                  # the rest: sign-in, sessions and cookies, the token records, their encryption and store, refreshing, revoking, the proxy
+    migrations/           # the token store's D1 schema
+  app/                    # local server (localhost only), screens, the routes, on the team's `Forecasting` handle, and the request, reply and system clock they run on (`routes.ts`, `appContext.ts`), `npm start` entry point; each screen's HTML, and reading the fields of the forms it posts; the web build's app and page script (`webApp.ts`, `webMain.ts`), its sign-in (`signInSection.ts`), privacy page (`privacyScreen.ts`), reads through the backend's proxy (`proxiedConnector.ts`) and move from the Pages site (`pagesMove.ts`); the stylesheet every page shares (`html.ts`), each screen's styles in `lib/`, and what is behind the Inputs screen (`inputsScreen.ts`): its Milestone and Pace sections, the parts its sections share (`inputSection.ts`), and the chip on a typed value the tracker reads differently (`readsDifferently.ts`); the Milestone forecast screen's Capacity section (`lib/capacitySection.ts`); the Comparable work step's pace (`lib/stepPace.ts`); the app's version (`APP_VERSION`, from `forecast/index.ts`) in every screen's footer and streamed on the server's `/live`, which each page it serves listens on to reload when the version changes (the web build's pages don't)
 
 test/
   app/                    # the screens, launch, and the launch smoke test: start the app, check the screen is served; the web build's app and its smoke test; the Inputs screen's scripts run in happy-dom (`browserPage.ts` opens a page of the app, answered in-process, `pagesOnTracker.ts` one for each test; `webPage.ts` the web build's page)
@@ -117,6 +127,7 @@ test/
   forecast/               # Seam B: stored inputs + settings → the screens' views
   connectors/             # Seam C: the connector contract suite, its replay transport, the backoff tests' stand-in tracker and waits, and the scenarios and queries recorded for it; each tracker's quirks and recordings in its own folder; the canned connector
   secrets/                # the Secrets contract, run against the in-memory fake and the OS keychain (where one answers); no error quotes the token
+  backend/                # Seam E: the backend's requests, on an in-memory D1, a canned GitHub and a clock
   storage/                # the schema's migrations; the Storage contract, run against SQLite and browser storage; the stored values' snapshot (`storedValues.snapshot`), the unions it freezes (`storedUnions.ts`) and the check that keeps it (`storedValues.ts`, run by `storedValues.test.ts`)
   testSeams.test.ts       # each test folder imports only its seam's entry points (architecture-test-seams.md): TEST_SEAMS, the one list
   storedJsonRules.test.ts # nothing in src/storage/ uses JSON but to stringify, but lib/storedJson.ts

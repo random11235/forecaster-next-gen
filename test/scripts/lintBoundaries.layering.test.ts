@@ -126,6 +126,14 @@ test('a connector importing another connector, its entry point or its folder, or
   expectBreaks('connectors-only-interface-own-folder-and-model', reading("import { inputs } from '../../forecast/inputs.ts'"))
 })
 
+test("a connector's second entry point importing its own folder passes, and its other entry point fails", () => {
+  const endpoints = (imports: string) => ({ ...connectors, 'src/connectors/githubEndpoints.ts': `${imports}\nexport const endpoints = 1\n` })
+
+  expectPasses(endpoints("import { read } from './github/read.ts'"))
+  expectBreaks('connectors-only-interface-own-folder-and-model', endpoints("import { github } from './github.ts'"))
+  expectBreaks('connectors-only-interface-own-folder-and-model', endpoints("import { query } from './jira/query.ts'"))
+})
+
 test('forecast/ importing the connector interface passes, and a concrete connector fails', () => {
   const forecast = (imports: string) => ({ ...connectors, 'src/forecast/inputs.ts': `${imports}\nexport const inputs = 1\n` })
 

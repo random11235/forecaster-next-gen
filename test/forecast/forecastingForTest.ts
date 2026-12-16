@@ -4,6 +4,7 @@ import { openCosting, type PriceSource } from '../../src/cost/index.js'
 import {
   DEFAULT_SETTINGS,
   openForecasting,
+  signInConnecting,
   type Connecting,
   type CostingPort,
   type Forecasting,
@@ -19,6 +20,9 @@ import { openMemorySecrets } from '../../src/secrets/memorySecrets.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import type { Storage } from '../../src/storage/storage.js'
 import { CHECKOUT, TEAM, type TeamStorage } from '../trackerScenario.js'
+
+/** Where the local server build keeps the team's token: Seam B reaches it only through what connecting is given. */
+type Secrets = Connecting['secrets']
 
 // Seam B's one arrangement (#233): the team's handle itself, opened as either build opens it, on an in-memory SQLite
 // storage, the canned connector answering from a fixture the test can change between reads, `openMemorySecrets` in
@@ -57,6 +61,8 @@ export interface ForecastingForTestOptions {
   settings?: ForecastSettings
   /** The browser build, which connects nothing. */
   browser?: boolean
+  /** The web build, signed in with GitHub: the backend holds the token, so none is typed or kept (#545). */
+  signIn?: boolean
   /** Costing, with the real costing on a price source that lists nothing, or on the one given; none unless given, as a build without cost. */
   costing?: boolean | PriceSource
 }
@@ -78,8 +84,8 @@ export interface ForecastingForTest extends Forecasting {
     built: { connection: Connection; token: string }[]
     marked: { marker: string; cap: number }[]
   }
-  /** Where the team's token is kept, in memory in place of the keychain, read as it is, failing at nothing. */
-  secrets: Connecting['secrets']
+  /** Where the team's token is kept, in memory in place of the keychain, read as it is, failing at nothing; none is, signed in. */
+  secrets: Secrets
   /** Set one to make the keychain or the stored connection fail at it from now on. */
   fails: Fails
   /** Moves the clock to `now`. */
@@ -97,7 +103,7 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
   const calls: ForecastingForTest['calls'] = { choices: 0, reads: [], since: [], mostAtOnce: 0, searches: [], built: [], marked: [] }
   const secrets = openMemorySecrets()
   const fails: Fails = {}
-  const connecting = options.browser ? undefined : failing(cannedConnecting(storage, secrets, fixture, calls), fails)
+  const connecting = options.browser ? undefined : failing(cannedConnecting(storage, secrets, fixture, calls, options.signIn), fails)
   const moving = movingClock(clock)
   const costing: CostingPort | undefined = options.costing
     ? openCosting({ storage: storage.costStore(), prices: options.costing === true ? listingNothing : options.costing, clock: moving.clock })
@@ -167,9 +173,9 @@ function movingClock({ now = NOW, timeZone = 'UTC' }: NonNullable<ForecastingFor
   return { clock: { now: () => at, timeZone }, at: (later: string) => void (at = later) }
 }
 
-/** The local server build's means to connect, on the canned connector answering from `fixture` as it is when read. */
-function cannedConnecting(storage: TeamStorage, secrets: Connecting['secrets'], fixture: CannedFixture, calls: ForecastingForTest['calls']): Connecting {
-  return {
+/** The local server build's means to connect (the web build's, `signIn`), on the canned connector answering from `fixture` as it is when read. */
+function cannedConnecting(storage: TeamStorage, secrets: Secrets, fixture: CannedFixture, calls: ForecastingForTest['calls'], signIn = false): Connecting {
+  const connecting: Connecting = {
     connections: storage,
     queries: storage,
     setup: storage,
@@ -195,6 +201,7 @@ function cannedConnecting(storage: TeamStorage, secrets: Connecting['secrets'], 
       }
     },
   }
+  return signIn ? signInConnecting(connecting) : connecting
 }
 
 /** `using`, its keychain, connection storage and saved read failures failing as `fails` says when called. */

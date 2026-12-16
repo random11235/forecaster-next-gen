@@ -43,8 +43,8 @@ export interface Storage extends Ledger {
 }
 
 /**
- * Where the local server build keeps the team's connection, beside its other data. The browser build has no
- * connectors, so its storage has no connection. Never a token: that is kept in the OS keychain, by `secrets/`.
+ * Where either storage keeps the team's connection, beside its other data. Never a token: the installed app keeps that
+ * in the OS keychain, by `secrets/`.
  */
 export interface ConnectionStorage {
   /** Adds the team's connection, or replaces the one it has: a team has at most one. */
@@ -56,10 +56,10 @@ export interface ConnectionStorage {
 }
 
 /**
- * Where the local server build keeps the last read of each of a team's queries, beside its connection, so screens open
- * without a network call. Not the append-only facts earlier releases wrote: a read replaces the query's saved read
- * whole, keeping the one it replaced as the previous read, one back. Nothing of a ticket but its id and finish time is
- * kept. The browser build has no connectors, so no saved reads.
+ * Where either storage keeps the last read of each of a team's queries, beside its connection, so screens open without
+ * a network call. Not the append-only facts earlier releases wrote: a read replaces the query's saved read whole,
+ * keeping the one it replaced as the previous read, one back. Nothing of a ticket but its id, finish time and choices
+ * is kept.
  */
 export interface SavedReadStorage {
   /** Saves the query's read, replacing whatever was saved for it, which becomes its previous read. */
@@ -71,10 +71,9 @@ export interface SavedReadStorage {
 }
 
 /**
- * Where the local server build keeps the milestone's picks and query, and comparable work's, beside its inputs, so
- * they outlast restarts. Comparable work's are kept apart from the milestone's, and nothing but the EM clears them: a
- * new name or start date for the milestone leaves them as they are (#158). The browser build has no connectors, so it
- * keeps none.
+ * Where either storage keeps the milestone's picks and query, and comparable work's, beside its inputs, so they
+ * outlast restarts. Comparable work's are kept apart from the milestone's, and nothing but the EM clears them: a new
+ * name or start date for the milestone leaves them as they are (#158).
  */
 export interface MilestoneQueryStorage {
   /** Saves the milestone's picks and query, replacing both. */
@@ -106,7 +105,7 @@ export type ConnectionChange = 'made' | 'changed'
 
 /**
  * Where the team's setup steps stand (#217), and beside it the setup draft: what the EM has chosen in the steps and not
- * yet applied (#218); and why the last reads failed (#222). The browser build has no setup steps.
+ * yet applied (#218); and why the last reads failed (#222).
  */
 export interface SetupStorage {
   /** Where the team's setup steps stand: open, in a first setup, until saved otherwise. */
@@ -158,8 +157,8 @@ export interface KeptFromDraft {
 }
 
 /**
- * Where the local server build keeps the team's queries and reads, by target, the setup draft held behind it: only
- * storage puts the setup draft over what's saved. The browser build has no connectors, so it keeps none.
+ * Where either storage keeps the team's queries and reads, by target, the setup draft held behind it: only storage
+ * puts the setup draft over what's saved.
  */
 export interface TeamQueryStorage {
   /** The team's queries and reads in `target`. */
@@ -172,6 +171,13 @@ export interface TeamQueryStorage {
    */
   applySetupDraft(teamId: string, kept: KeptFromDraft): void
 }
+
+/**
+ * What either storage keeps for setup, beside the rest (#540): the team's connection, its queries and their saved
+ * reads, by target, and where its setup stands, with its draft; and, when asked, the cost store. The SQLite file
+ * (`openSqliteStorage`) and browser storage (`openWebStorage`) keep it alike, proved by the same contract tests.
+ */
+export type ConnectedStorage = Storage & CostStoring & ConnectionStorage & SavedReadStorage & MilestoneQueryStorage & SetupStorage & TeamQueryStorage
 
 /**
  * Where either build keeps what cost/ stores (`CostStorage`), beside its other data: opened only when asked, so a build

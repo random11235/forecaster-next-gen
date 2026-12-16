@@ -1,8 +1,9 @@
 import type { Storage } from '../storage/storage.js'
 import { escapeHtml } from './html.js'
-import { openForecasting, type Clock, type CostingPort, type Forecasting } from '../forecast/index.js'
+import { openForecasting, type Clock, type Connecting, type CostingPort, type Forecasting } from '../forecast/index.js'
 import { systemClock, type Request } from './appContext.js'
 import { route } from './routes.js'
+import type { SignIn } from './signInSection.js'
 
 /**
  * A screen to show: its status, the whole page, and the path it is at, after any redirect; a failed post has none, so
@@ -26,6 +27,13 @@ export interface WebAppOptions {
   costing?: CostingPort
   /** The UTC instant now, and the EM's time zone, which today is the date in; the browser's clock unless given. */
   clock?: Clock
+  /** Whether the EM is signed in with GitHub, where the page is served with the Worker's backend (#543); none where it isn't. */
+  signIn?: SignIn
+  /**
+   * What the setup steps connect with, where the page is served with its backend (#545): the browser's storage, and
+   * GitHub's connector reading through the backend's proxy. None in the shared file, which has no setup steps.
+   */
+  connecting?: Connecting
 }
 
 /** A page with no screen of the app's: `title` and the paragraph `body`, already escaped. */
@@ -52,8 +60,8 @@ function failed(request: Request, error: unknown): Page {
 export function openWebApp(options: WebAppOptions): WebApp {
   let opened: { forecasting: Forecasting } | { error: unknown }
   try {
-    const { storage, costing, clock = systemClock() } = options
-    opened = { forecasting: openForecasting({ storage, clock, ...(costing && { costing }) }) }
+    const { storage, costing, connecting, clock = systemClock() } = options
+    opened = { forecasting: openForecasting({ storage, clock, ...(connecting && { connecting }), ...(costing && { costing }) }) }
   } catch (error) {
     opened = { error }
   }
@@ -61,7 +69,7 @@ export function openWebApp(options: WebAppOptions): WebApp {
     async show(request) {
       if ('error' in opened) return failed(request, opened.error)
       try {
-        const reply = await route(request, opened.forecasting)
+        const reply = await route(request, opened.forecasting, options.signIn)
         switch (reply.kind) {
           case 'html':
             // a post answered with a page names the screen it shows

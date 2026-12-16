@@ -28,13 +28,13 @@ const searchCapped: Transport = async (url) => {
 }
 
 export const githubSubject = replayedSubject({
-  connect: githubConnector,
+  connect: (connection, credential, transport, wait) => githubConnector(connection, credential, transport, { wait }),
   cases: GITHUB_CASES,
   recordings: { synthetic, refusedToken, unknown },
   idOf: (role) => issues[role]?.node_id,
   ids: Object.values(issues).map((issue) => issue.node_id),
   batches: manifest.batches,
-  capped: () => githubConnector(GITHUB_CASES.scenarios.synthetic.connection, REPLAYED_CREDENTIAL, searchCapped, noWait),
+  capped: () => githubConnector(GITHUB_CASES.scenarios.synthetic.connection, REPLAYED_CREDENTIAL, searchCapped, { wait: noWait }),
   // stands in for GitHub until the synthetic repo's marked comments are seeded and recorded
   marked: githubMarked,
   roles: {

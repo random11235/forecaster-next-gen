@@ -13,7 +13,7 @@ import type {
 import { isListOf, isNumber, isObject, isOneOf, isRecordOf, isString, optional, type ShapeCheck } from './storedJson.js'
 import { COLUMNS, EFFORTS, HARNESSES, KINDS, PLANS, textOrNone, USAGE_SOURCES } from './costValues.js'
 import { isWebUsageRecords, sqliteUsageRecords, webUsageRecords, type WebUsageRecords } from './usageRecordsStore.js'
-import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
+import { held, readKey, writeKey, type KeyValueStore, type StoredKey } from './webStore.js'
 
 /*
  * What cost/ keeps (`CostStorage`), behind sqliteStorage.ts and webStorage.ts: the team's agent setups, the one it costs
@@ -221,6 +221,9 @@ const isStoredCost: ShapeCheck<Partial<StoredCost>> = (value): value is Partial<
   optional(isRecordOf(isNumber))(value.costedSetups) &&
   optional(isRecordOf(isPriceFetch))(value.priceFetches) &&
   optional(isRecordOf(isWebUsageRecords))(value.usageRecords)
+
+/** Cost's key, and the check it is read with. */
+export const COST_STORED: StoredKey = { key: KEY, check: isStoredCost }
 
 /**
  * The cost store in the browser's `store`, as the rest of the web build's storage keeps its own: read once as it opens,

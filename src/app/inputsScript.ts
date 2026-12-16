@@ -15,6 +15,14 @@
 /** The header the script sends with each save, asking for the Inputs screen back rather than a redirect. */
 export const SAVE_IN_PLACE = { header: 'forecaster-save', value: 'in-place' } as const
 
+/**
+ * Marks a field whose typed text was put back when its section, or the whole screen (`webMain.ts`), was shown again.
+ * The text goes back before the field is focused, so a browser fires no change on leaving it; the script saves a marked
+ * field on leaving it instead. Text that the save in flight sent for the field isn't put back, so it isn't saved twice:
+ * an Add count would add two.
+ */
+export const KEPT_MARK = 'data-kept'
+
 export const INPUTS_SCRIPT = `
 (() => {
   document.documentElement.classList.add('saves-as-changed')
@@ -38,20 +46,24 @@ export const INPUTS_SCRIPT = `
     }
   }
 
-  function refocus(focus, replaced) {
+  function refocus(focus, replaced, sent) {
     if (!focus) return
     const form = [...document.forms].find((form) => form.getAttribute('action') === focus.action)
     const field = form && [...form.elements].find((field) => field.name === focus.name && (focus.value === undefined || field.value === focus.value))
     if (!field || !replaced.some((section) => section.contains(field))) return
-    if (focus.typed !== undefined) field.value = focus.typed
+    const sentHere = focus.action === sent.action && new URLSearchParams(sent.body).get(focus.name) === focus.typed
+    if (focus.typed !== undefined && focus.typed !== field.value && !sentHere) {
+      field.value = focus.typed
+      field.setAttribute('${KEPT_MARK}', '')
+    }
     field.focus({ preventScroll: true })
     if (focus.selection) {
       try { field.setSelectionRange(focus.selection[0], focus.selection[1]) } catch {}
     }
   }
 
-  /** Swaps in \`ids\`' sections from the reply, keeping the focus and scroll position. */
-  function swap(reply, ids) {
+  /** Swaps in \`ids\`' sections from the reply to \`sent\`, the save, keeping the focus and scroll position. */
+  function swap(reply, ids, sent) {
     const focus = focusNow()
     const scroll = window.scrollY
     const replaced = []
@@ -66,7 +78,7 @@ export const INPUTS_SCRIPT = `
     const header = reply.querySelector('main > header')
     if (header) main.querySelector(':scope > header').replaceWith(document.importNode(header, true))
     for (const form of document.forms) lastSaved.set(form, bodyOf(form))
-    refocus(focus, replaced)
+    refocus(focus, replaced, sent)
     window.scrollTo(window.scrollX, scroll)
     return replaced
   }
@@ -86,6 +98,7 @@ export const INPUTS_SCRIPT = `
     if (lastSaved.get(form) === body) return
     lastSaved.set(form, body)
     const id = sectionOf(form).id
+    const sent = { action: form.getAttribute('action'), body }
     try {
       const response = await fetch(form.getAttribute('action').split('#')[0], {
         method: 'POST',
@@ -94,10 +107,10 @@ export const INPUTS_SCRIPT = `
       })
       const reply = new DOMParser().parseFromString(await response.text(), 'text/html')
       if (response.ok) {
-        swap(reply, ['setup-summary', ...[...reply.querySelectorAll('section.input:not(.submits)')].map((section) => section.id)])
+        swap(reply, ['setup-summary', ...[...reply.querySelectorAll('section.input:not(.submits)')].map((section) => section.id)], sent)
         note(document.getElementById(id), 'Saved', 'saved')
       } else {
-        swap(reply, [id])
+        swap(reply, [id], sent)
         lastSaved.delete(form)
       }
     } catch {
@@ -112,7 +125,7 @@ export const INPUTS_SCRIPT = `
   for (const form of document.forms) lastSaved.set(form, bodyOf(form))
   // A date field fires change as each of its parts is typed, once the date is whole: typing 16 into the day changes
   // it on the 1. Saving then would swap in a new field, so the 6 would start the day again. It saves on leaving it, or
-  // on Enter, as a text field does.
+  // on Enter, as a text field does. A field marked kept (KEPT_MARK) saves on leaving it too.
   const typingDate = (field) => field.type === 'date' && field === document.activeElement
   main.addEventListener('change', (event) => {
     const form = event.target.form
@@ -120,7 +133,10 @@ export const INPUTS_SCRIPT = `
   })
   main.addEventListener('focusout', (event) => {
     const form = event.target.form
-    if (event.target.type === 'date' && form && sectionOf(form)) queue(form)
+    if ((event.target.type === 'date' || event.target.hasAttribute('${KEPT_MARK}')) && form && sectionOf(form)) {
+      event.target.removeAttribute('${KEPT_MARK}')
+      queue(form)
+    }
   })
   // a chip opened on a read not opened before: says so, clearing its dot, with no reply to show
   main.addEventListener('toggle', (event) => {

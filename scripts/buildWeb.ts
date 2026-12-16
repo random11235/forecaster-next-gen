@@ -4,7 +4,8 @@
 // inline at the end: once it runs, it shows the screen and data the EM's browser has kept. `npm run build:web --
 // --no-cost` builds it without cost: no Agent setups, and no cost code in the file. It also writes the Worker's assets
 // (#541), deployed with wrangler.toml: dist/worker/index.html, the page, and dist/worker/_headers, the headers Cloudflare
-// serves it with, its Content-Security-Policy hashing the page's bundle and every script and style its screens render.
+// serves it with, its Content-Security-Policy hashing the page's bundle and every script and style its screens render;
+// and the Worker's script (#543), the backend that answers /api/*, bundled into dist/backendWorker/worker.js.
 import { build, type BuildOptions, type Plugin } from 'esbuild'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const out = new URL('../dist/web/forecaster.html', import.meta.url)
 const worker = new URL('../dist/worker/', import.meta.url)
+const workerScript = new URL('../dist/backendWorker/worker.js', import.meta.url)
 
 const { FONT_FACES }: typeof import('../src/app/fonts.js') = await import(new URL('../dist/app/fonts.js', import.meta.url).href)
 const { APP_VERSION }: typeof import('../src/forecast/index.js') = await import(new URL('../dist/forecast/index.js', import.meta.url).href)
@@ -113,4 +115,15 @@ if (import.meta.main) {
   writeFileSync(new URL('index.html', worker), page)
   writeFileSync(new URL('_headers', worker), workerHeaders(page))
   console.log(`Wrote the Worker's assets to ${fileURLToPath(worker)}`)
+  await build({
+    absWorkingDir: root,
+    entryPoints: ['src/backend/worker.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    target: 'es2022',
+    outfile: fileURLToPath(workerScript),
+    logLevel: 'warning',
+  })
+  console.log(`Wrote the Worker's script to ${fileURLToPath(workerScript)}`)
 }

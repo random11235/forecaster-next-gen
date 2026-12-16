@@ -31,19 +31,31 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // trackerScenario.ts and tempDatabase.ts, which forecast/ and app/ tests share, reach only what Seam B reaches.
   '': SEAM_B,
   // Seam C: the interface, each connector's entry point (the canned one, GitHub's, Jira's), connectors/remote.js that the
-  // network connectors share, and the connection a connector is built from (model/connection.js).
-  connectors: ['connectors/connector.js', 'connectors/canned.js', 'connectors/github.js', 'connectors/jira.js', 'connectors/remote.js', 'model/connection.js'],
+  // network connectors share, the GitHub endpoints the backend's proxy forwards (connectors/githubEndpoints.js), and the
+  // connection a connector is built from (model/connection.js).
+  connectors: [
+    'connectors/connector.js',
+    'connectors/canned.js',
+    'connectors/github.js',
+    'connectors/githubEndpoints.js',
+    'connectors/jira.js',
+    'connectors/remote.js',
+    'model/connection.js',
+  ],
   // Seam D: the costing, through its entry points: opening it, what it stores in, and models.dev's prices; opened on
   // storage/'s own cost store, in an in-memory SQLite file.
   cost: ['cost/index.js', 'cost/costStorage.js', 'cost/modelsDev.js', 'cost/usageRecord.js', 'storage/sqliteStorage.js'],
   // The Storage contract and the migration tests, through each storage's opening, and the types it keeps: the ledger's
   // and cost's.
   storage: ['storage/storage.js', 'storage/sqliteStorage.js', 'storage/webStorage.js', 'ledger/ledger.js', 'cost/costStorage.js', 'model/'],
+  // Seam E: the Worker's backend, through its entry point, opened on an in-memory D1 and a canned GitHub; and the
+  // Worker's own entry, for the settings it reads from Cloudflare's (#543).
+  backend: ['backend/backend.js', 'backend/worker.js'],
   secrets: ['secrets/secrets.js', 'secrets/memorySecrets.js', 'secrets/keychainSecrets.js'],
   // The app as it launches, local server or web build, with what it is built on, and the version its footer shows; the
   // routes the local server answers with, and the web build's page script, which its page's tests answer and run
   // in-process (#237); each screen's render function, which its component test calls with a view (#236); and the
-  // headers the Worker serves the web build's page with (#541).
+  // headers the Worker serves the web build's page with (#541); and the move from the Pages site, both its sides (#542).
   app: [
     'app/launch.js',
     'app/contentSecurity.js',
@@ -51,6 +63,7 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
     'app/routes.js',
     'app/webApp.js',
     'app/webMain.js',
+    'app/pagesMove.js',
     'app/inputsScreen.js',
     'app/agentSetupsScreen.js',
     'app/milestoneForecastScreen.js',
