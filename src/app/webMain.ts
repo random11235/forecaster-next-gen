@@ -8,7 +8,7 @@
  * sends the page back here to remove the connection from the browser's storage.
  */
 import { openWebStorage } from '../storage/webStorage.js'
-import { SAVE_IN_PLACE } from './inputsScript.js'
+import { KEPT_MARK, SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Request } from './appContext.js'
 import { openAppCosting } from './costing.js'
 import { openWebApp, type Page, type WebApp } from './webApp.js'
@@ -165,20 +165,20 @@ const pathTo = (root: Element, element: Element): number[] =>
  * (`inputsScript.ts`): text typed and not yet saved, focus and scroll.
  */
 function renderKeeping(page: Page): void {
-  const typed = typedFields().filter((field) => field.value !== field.defaultValue)
+  // as KEPT_MARK says: text the last save sent isn't kept; the text kept is put back marked, before focusing
+  const typed = typedFields().filter((field) => field.value !== field.defaultValue && field.value !== sentFor(field))
   const values = new Map(typed.map((field) => [fieldKey(field), field.value]))
   const focused = document.activeElement
   const focusedKey = focused?.matches('input, textarea') ? fieldKey(focused as HTMLInputElement) : focused?.id ? `#${focused.id}` : undefined
   const { scrollX, scrollY } = window
   render(page, undefined)
   for (const field of typedFields()) {
-    if (fieldKey(field) === focusedKey) field.focus()
     const value = values.get(fieldKey(field))
-    if (value === undefined) continue
-    // focused, or focused later, with the text already in it, a browser fires no change on leaving it: the screen's
-    // script saves a kept field on leaving it instead
-    field.value = value
-    field.dataset.kept = ''
+    if (value !== undefined) {
+      field.value = value
+      field.setAttribute(KEPT_MARK, '')
+    }
+    if (fieldKey(field) === focusedKey) field.focus()
   }
   if (focusedKey?.startsWith('#')) document.getElementById(focusedKey.slice(1))?.focus()
   window.scrollTo(scrollX, scrollY)
@@ -188,6 +188,13 @@ function renderKeeping(page: Page): void {
 const typedFields = (): (HTMLInputElement | HTMLTextAreaElement)[] => [
   ...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="hidden"], [type="radio"], [type="checkbox"]), textarea'),
 ]
+
+/** Each form's fields as last posted to its path, by fetch: what the screen's script last sent to save it. */
+const lastSent = new Map<string, URLSearchParams>()
+
+/** What the last save sent for `field`, if any. */
+const sentFor = (field: HTMLInputElement | HTMLTextAreaElement): string | null | undefined =>
+  lastSent.get(pathOf(field.form?.getAttribute('action') ?? ''))?.get(field.name)
 
 /** A field as the screen names it, the same on the screen shown again: its form's action, and its name. */
 const fieldKey = (field: HTMLInputElement | HTMLTextAreaElement): string => `${field.form?.getAttribute('action') ?? ''} ${field.name}`
@@ -241,6 +248,7 @@ window.fetch = async (input, init) => {
     form: new URLSearchParams(typeof init?.body === 'string' ? init.body : ''),
     saveInPlace: headers.get(SAVE_IN_PLACE.header) === SAVE_IN_PLACE.value,
   }
+  if (request.method === 'POST') lastSent.set(request.path, request.form ?? new URLSearchParams())
   const answering = app
   let page = await app.show(request)
   // answered by the app as it was before the backend's answer, the reply is the app's as it is now, so it doesn't put

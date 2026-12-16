@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { HTMLDetailsElement, HTMLElement, HTMLInputElement } from 'happy-dom'
+import { Event, HTMLDetailsElement, HTMLElement, HTMLInputElement } from 'happy-dom'
 import { cannedConnector } from '../../src/connectors/canned.js'
 import { signInConnecting, type Connecting } from '../../src/forecast/index.js'
 import { openWebApp } from '../../src/app/webApp.js'
@@ -39,6 +39,18 @@ async function connectedAndRead(stillOpen = false): Promise<Map<string, string>>
   await post('/inputs/milestone-query/add', { ...CHECKOUT })
   await post('/inputs/setup/source', { value: 'ticketsRemaining', source: 'tracker' })
   if (!stillOpen) await post('/inputs/setup/use-these')
+  return items
+}
+
+/** What the browser's storage holds once the EM, with nothing connected, typed counts and chose them as the pace. */
+async function countsTyped(): Promise<Map<string, string>> {
+  const items = new Map<string, string>()
+  const storage = openWebStorage({ getItem: (key) => items.get(key) ?? null, setItem: (key, value) => void items.set(key, value) })
+  const app = openWebApp({ storage, clock: { now: () => `${TODAY}T09:00:00Z`, timeZone: 'UTC' } })
+  const post = (path: string, fields: Record<string, string>) => app.show({ method: 'POST', path, form: new URLSearchParams(fields) })
+  await post('/inputs/milestone', { name: 'Checkout v2', startDate: '2026-09-01', ticketsRemaining: '30' })
+  await post('/inputs/pace-counts', { counts: '6, 4, 9' })
+  await post('/inputs/pace-mode', { paceMode: 'counts' })
   return items
 }
 
@@ -160,5 +172,36 @@ describe('a save on its way as the backend answers', () => {
 
     const screen = new page.window.DOMParser().parseFromString(await (await page.window.fetch('/inputs')).text(), 'text/html')
     expect(screen.querySelector<HTMLInputElement>('form[action^="/inputs/pace-counts#"] [name="counts"]')?.value).toBe('7')
+  })
+
+  test('a count added as the backend answers is added once, though the EM then leaves its field, the count still in it', async () => {
+    let answer = (): void => {}
+    const page = await pages.open({
+      hash: '#/inputs',
+      stored: await countsTyped(),
+      backend: { signedIn: true, session: { heldUntil: new Promise((resolve) => (answer = resolve)) } },
+    })
+    const adds: string[] = []
+    const fetched = page.window.fetch
+    page.window.fetch = (request, init) => (String(request) === '/inputs/pace-counts/add' && adds.push(String(init?.body)), fetched(request, init))
+    const count = (): HTMLInputElement => page.find('form[action^="/inputs/pace-counts/add"] [name="count"]', HTMLInputElement)
+    count().focus()
+    count().value = '7'
+
+    // the save the screen's script posts on Enter, the screen shown again before its reply is swapped in
+    const saved = page.window.fetch('/inputs/pace-counts/add', {
+      method: 'POST',
+      body: 'count=7',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', [SAVE_IN_PLACE.header]: SAVE_IN_PLACE.value },
+    })
+    answer()
+    await page.until('the EM signed in', () => said(page).includes('Signed in with GitHub.'))
+    // as Chromium does on leaving a field whose text isn't what it held when it took focus
+    count().dispatchEvent(new Event('change', { bubbles: true }))
+    count().blur()
+    await saved
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(adds).toEqual(['count=7'])
   })
 })

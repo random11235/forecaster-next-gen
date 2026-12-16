@@ -15,6 +15,7 @@ import { pagesOnTracker } from './pagesOnTracker.js'
 
 const MILESTONE = '/inputs/milestone#milestone'
 const CADENCE = '/inputs/cadence#cadence'
+const ADD_COUNT = '/inputs/pace-counts/add#pace-counts'
 
 const CHECKOUT_V3 = { kind: 'milestone', name: 'Checkout v3', query: 'milestone:"Checkout v3"' } as const
 
@@ -182,6 +183,44 @@ describe('the Inputs screen’s script', () => {
     const swapped = field(page, MILESTONE, 'name')
     expect(swapped).not.toBe(name)
     expect(swapped.value).toBe('Checkout v3.1')
+  })
+
+  test('a count added with Enter is added once, though the EM then leaves its field', async () => {
+    const { page } = await pages.open(FIXTURE, '/inputs', async (app) => {
+      await app.post('/inputs/milestone', { name: 'Checkout v2', startDate: '2026-10-05', ticketsRemaining: '30' })
+      await app.post('/inputs/pace-counts', { counts: '6, 4, 9' })
+      await app.post('/inputs/pace-mode', { paceMode: 'counts' })
+    })
+    const count = field(page, ADD_COUNT, 'count')
+
+    count.focus()
+    count.value = '7'
+    page.find(`form[action="${ADD_COUNT}"]`, HTMLFormElement).requestSubmit()
+    await page.settled()
+    // as Chromium does on leaving a field whose text isn't what it held when it took focus
+    changed(field(page, ADD_COUNT, 'count'))
+    field(page, ADD_COUNT, 'count').blur()
+    await page.settled()
+
+    expect(posted(page)).toEqual(['/inputs/pace-counts/add'])
+  })
+
+  test('what is typed into a field while its save is answered is saved once, on leaving it', async () => {
+    const { app, page } = await openInputs()
+    const name = field(page, MILESTONE, 'name')
+    const saving = page.holdAnswer('/inputs/milestone')
+
+    name.focus()
+    change(name, 'Checkout v3')
+    await saving.held
+    name.value = 'Checkout v3.1'
+    saving.release()
+    await page.settled()
+    field(page, MILESTONE, 'name').blur()
+    await page.settled()
+
+    expect(posted(page)).toEqual(['/inputs/milestone', '/inputs/milestone'])
+    expect(app.storage.milestoneInputs(TEAM)?.name).toBe('Checkout v3.1')
   })
 
   test('the Connect step isn’t saved as it changes, and a save elsewhere leaves what is typed in it', async () => {
