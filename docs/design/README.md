@@ -25,6 +25,7 @@ Read [`architecture.md`](architecture.md) first, an index of the architecture's 
 - [`../research/`](../research/): the evidence behind the decisions.
 - [`../agents/`](../agents/): how agents work in this repo: tickets, triage labels, domain docs, demos.
 - [`../demos/`](../demos/): screenshots that tickets ship in their PRs.
+- [`../breach-plan.md`](../breach-plan.md): what the maintainer does if the web build's backend is breached. Reporting a vulnerability: [`SECURITY.md`](../../SECURITY.md).
 - [`redesign-1b/`](redesign-1b/): UI prototypes for the screens' look.
 
 ## Where terms live

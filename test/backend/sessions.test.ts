@@ -113,7 +113,7 @@ describe('the hourly clean-up', () => {
     harness.later(31 * DAY)
     const { jar } = await harness.signIn(4002)
 
-    await harness.backend.scheduled()
+    await harness.backend.scheduled('hourly')
 
     // a deleted session is only seen in the store: an ended one is refused just the same
     expect(harness.store.sqlite.prepare('SELECT user_id FROM sessions').all()).toEqual([{ user_id: 4002 }])

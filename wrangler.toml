@@ -34,11 +34,14 @@ namespace_id = "1001"
 limit = 60
 period = 60
 
-# The hourly clean-up: sessions past their idle or absolute limit deleted
+# The hourly clean-up: token records unused for 90 days revoked and deleted, sessions past their idle or absolute limit
+# deleted. The trigger each minute does nothing unless the Worker's REVOKE_ALL is `true`, the breach plan's revoke-all
+# mode (docs/breach-plan.md), which takes every token record, 25 a run, and stops the hourly one meanwhile.
 [triggers]
-crons = ["0 * * * *"]
+crons = ["0 * * * *", "* * * * *"]
 
 # The Worker's secrets, set with `wrangler secret put` (scripts/githubAppSetup.sh walks through them), never here:
-# GITHUB_CLIENT_SECRET, and TOKEN_KEY_V<n>, the token store's encryption keys. Its public settings, the GitHub App's
-# client ID (GITHUB_CLIENT_ID) and slug (GITHUB_APP_SLUG), the deploy job passes as variables from the `cloudflare`
-# environment's. Locally, `wrangler dev` reads all of them from .dev.vars, which git ignores.
+# GITHUB_CLIENT_SECRET, TOKEN_KEY_V<n>, the token store's encryption keys, and REVOKE_ALL while the breach plan runs
+# (a secret so it takes effect without a deploy and survives one). Its public settings, the GitHub App's client ID
+# (GITHUB_CLIENT_ID) and slug (GITHUB_APP_SLUG), the deploy job passes as variables from the `cloudflare` environment's.
+# Locally, `wrangler dev` reads all of them from .dev.vars, which git ignores.
