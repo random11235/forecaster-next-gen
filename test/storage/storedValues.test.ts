@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { MAIN_REF, MAIN_REF_HINT, mergeBase } from '../../scripts/mergeBase.ts'
@@ -18,6 +19,25 @@ function required(read: (path: string) => string | undefined, path: string): str
   const text = read(path)
   if (text === undefined) throw new Error(`no ${path}`)
   return text
+}
+
+/**
+ * The web build's storage as `read` gives it: `FILES.webStorage` and every file of src/storage/ it imports, at any
+ * depth, as each reads its stored values with its own.
+ */
+function webStorageOf(read: (path: string) => string | undefined): string {
+  const files = new Map<string, string>()
+  const visit = (path: string): void => {
+    if (files.has(path)) return
+    const text = required(read, path)
+    files.set(path, text)
+    for (const [, relative] of text.matchAll(/from '(\.[^']+)\.js'/g)) {
+      const imported = posix.join(posix.dirname(path), `${relative}.ts`)
+      if (imported.startsWith('src/storage/')) visit(imported)
+    }
+  }
+  visit(FILES.webStorage)
+  return [...files.values()].join('\n')
 }
 
 /**
@@ -42,7 +62,7 @@ function branchAtBase(): Branch {
 
 test('on this branch, the snapshot holds every stored value, and a value renamed or removed since its base is mapped by a migration', () => {
   const read = (path: string) => (existsSync(`${root}/${path}`) ? readFileSync(`${root}/${path}`, 'utf8') : undefined)
-  const head: Head = { ...branchOf(read), webStorage: required(read, FILES.webStorage) }
+  const head: Head = { ...branchOf(read), webStorage: webStorageOf(read) }
 
   expect(storedValueProblems(STORED_UNIONS, branchAtBase(), head)).toEqual([])
 })
@@ -123,7 +143,7 @@ describe('stored values', () => {
       const read = "const source = (stored: string) => (stored === 'typed' ? 'manual' : stored)"
 
       expect(storedValueProblems(typedManual, released, migrated)).toEqual([
-        "TicketsSource 'typed' is no longer a value, but saved data may hold it: the web build's storage keeps it too, so src/storage/webStorage.ts must map it as it reads, and on this branch its code doesn't name 'typed'.",
+        "TicketsSource 'typed' is no longer a value, but saved data may hold it: the web build's storage keeps it too, so src/storage/webStorage.ts, or a file of src/storage/ it reads with, must map it as it reads, and on this branch that code doesn't name 'typed'.",
       ])
       expect(storedValueProblems(typedManual, released, { ...migrated, webStorage: read })).toEqual([])
       expect(storedValueProblems(typedManual, released, { ...head, webStorage: read })).toEqual([
