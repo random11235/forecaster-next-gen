@@ -35,8 +35,10 @@ export function openMemoryD1(): MemoryD1 {
     }
     if (fail === true || (fail === 'writes' && writes)) throw new Error('D1_ERROR: the database is over its limits')
   }
+  // what each statement runs, so a batch can run them in one transaction
+  const bound = new WeakMap<SqlStatement, { sql: string; values: SqlValue[] }>()
   const statement = (sql: string, values: SqlValue[]): SqlStatement => {
-    return {
+    const made: SqlStatement = {
       bind: (...more) => statement(sql, [...values, ...more]),
       first: async <T>() => {
         checked(sql)
@@ -51,6 +53,8 @@ export function openMemoryD1(): MemoryD1 {
         return { meta: { changes: Number(sqlite.prepare(sql).run(...(values as SQLInputValue[])).changes) } }
       },
     }
+    bound.set(made, { sql, values })
+    return made
   }
   return {
     sqlite,
@@ -59,5 +63,23 @@ export function openMemoryD1(): MemoryD1 {
       else fail = value
     },
     prepare: (sql) => statement(sql, []),
+    // run at once, with no await between, so no other request's query joins the transaction
+    batch: async (statements) => {
+      sqlite.exec('BEGIN')
+      try {
+        const runs = statements.map((each): SqlRun => {
+          const made = bound.get(each)
+          if (!made) throw new Error('A batch takes only statements this database prepared.')
+          const { sql, values } = made
+          checked(sql)
+          return { meta: { changes: Number(sqlite.prepare(sql).run(...(values as SQLInputValue[])).changes) } }
+        })
+        sqlite.exec('COMMIT')
+        return runs
+      } catch (error) {
+        sqlite.exec('ROLLBACK')
+        throw error
+      }
+    },
   }
 }

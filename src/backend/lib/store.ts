@@ -20,6 +20,8 @@ export interface SqlStatement {
 /** The part of D1's database the backend uses. */
 export interface SqlDatabase {
   prepare(sql: string): SqlStatement
+  /** Runs `statements` in order as one transaction: all of them, or, if one fails, none. */
+  batch(statements: SqlStatement[]): Promise<SqlRun[]>
 }
 
 class StoreFailed extends Error {}
@@ -151,17 +153,28 @@ export async function claimEnded(db: SqlDatabase, userId: number, claimId: strin
 }
 
 /**
- * Deletes `userId`'s token record, and with it (the foreign key cascading) every session of theirs, only while
- * `claimId` is still the claim on it. Whether it did.
+ * Deletes the token records `where` picks (given `values`), and every session of theirs, in one batch: D1's
+ * transaction, so a record never outlives its sessions or they it. The foreign key cascades too, but isn't relied on.
+ * How many records it deleted.
  */
-export async function recordDeletedUnderClaim(db: SqlDatabase, userId: number, claimId: string): Promise<boolean> {
-  const { meta } = await attempt(() => db.prepare('DELETE FROM users WHERE id = ?1 AND refresh_claim = ?2').bind(userId, claimId).run())
-  return meta.changes === 1
+async function recordsDeletedWhere(db: SqlDatabase, where: string, values: SqlValue[]): Promise<number> {
+  const runs = await attempt(() =>
+    db.batch([
+      db.prepare(`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE ${where})`).bind(...values),
+      db.prepare(`DELETE FROM users WHERE ${where}`).bind(...values),
+    ]),
+  )
+  return runs[1]?.meta.changes ?? 0
 }
 
-/** Deletes `userId`'s token record, and with it (the foreign key cascading) every session of theirs. */
+/** Deletes `userId`'s token record, and every session of theirs, only while `claimId` is still the claim on it. Whether it did. */
+export async function recordDeletedUnderClaim(db: SqlDatabase, userId: number, claimId: string): Promise<boolean> {
+  return (await recordsDeletedWhere(db, 'id = ?1 AND refresh_claim = ?2', [userId, claimId])) === 1
+}
+
+/** Deletes `userId`'s token record, and every session of theirs. */
 export async function recordDeleted(db: SqlDatabase, userId: number): Promise<void> {
-  await attempt(() => db.prepare('DELETE FROM users WHERE id = ?1').bind(userId).run())
+  await recordsDeletedWhere(db, 'id = ?1', [userId])
 }
 
 /** The users of at most `limit` token records last used before `unusedBefore`, the longest unused first. */
@@ -177,18 +190,13 @@ export async function recordsUnusedBefore(db: SqlDatabase, unusedBefore: number,
  * sign-in meanwhile keeps it.
  */
 export async function unusedRecordDeleted(db: SqlDatabase, userId: number, unusedBefore: number): Promise<void> {
-  await attempt(() => db.prepare('DELETE FROM users WHERE id = ?1 AND last_used < ?2').bind(userId, unusedBefore).run())
+  await recordsDeletedWhere(db, 'id = ?1 AND last_used < ?2', [userId, unusedBefore])
 }
 
 /** Deletes every token record, and its sessions, encrypted under a key version that isn't one of `versions`. */
 export async function recordsDeletedOutside(db: SqlDatabase, versions: number[]): Promise<void> {
   const listed = versions.map((_, at) => `?${at + 1}`).join(', ')
-  await attempt(() =>
-    db
-      .prepare(`DELETE FROM users WHERE key_version NOT IN (${listed})`)
-      .bind(...versions)
-      .run(),
-  )
+  await recordsDeletedWhere(db, `key_version NOT IN (${listed})`, versions)
 }
 
 /** Marks the token record of `userId` used at `now`. */

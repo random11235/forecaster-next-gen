@@ -1,6 +1,6 @@
 import { createCipheriv, randomBytes } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
-import { CLIENT_SECRET, openBackendForTest, tokenKey, type BackendForTest } from './backendForTest.js'
+import { CLIENT_SECRET, openBackendForTest, tokenKey, type BackendForTest, type CookieJar } from './backendForTest.js'
 
 // Seam E: the token store's encryption, and what the backend never shows (#543; spec #399's "Token store" and
 // "Never in a log"). What is at rest is only seen in the store, so these tests read and change its rows there.
@@ -119,5 +119,51 @@ describe('what the backend never shows', () => {
     await harness.signIn(4001)
 
     expect(harness.logs).toEqual(['GET /api 302', 'GET /api 200'])
+  })
+})
+
+describe('deleting a token record', () => {
+  const HOUR = 60 * 60 * 1000
+  const sessionsKept = (harness: BackendForTest): unknown[] =>
+    harness.store.sqlite
+      .prepare('SELECT user_id FROM sessions ORDER BY user_id')
+      .all()
+      .map((row) => row.user_id)
+
+  // D1 enforces the foreign key, which also cascades; these turn it off, so only the batch deletes the sessions.
+  test.each([
+    ['Disconnect', async (harness: BackendForTest, jar: CookieJar) => void (await harness.post('/api/auth/disconnect', jar))],
+    [
+      'GitHub refusing the refresh token twice',
+      async (harness: BackendForTest, jar: CookieJar) => {
+        harness.later(8 * HOUR)
+        harness.github.refusingRefresh = true
+        await harness.signedIn(jar)
+      },
+    ],
+    [
+      'the clean-up, for a record unused for 90 days',
+      async (harness: BackendForTest) => {
+        harness.later(91 * 24 * HOUR)
+        await harness.backend.scheduled('hourly')
+      },
+    ],
+    [
+      'the clean-up, for a record under a retired key',
+      async (harness: BackendForTest) => {
+        harness.reopened({ tokenKeys: { 2: tokenKey('two') } })
+        await harness.backend.scheduled('hourly')
+      },
+    ],
+  ])('by %s deletes its sessions with it, in one batch, not by the foreign key alone', async (_, deleted) => {
+    const harness = openBackendForTest()
+    const { jar } = await harness.signIn(4001)
+    await harness.signIn(4001)
+    harness.store.sqlite.exec('PRAGMA foreign_keys = OFF')
+
+    await deleted(harness, jar)
+
+    expect(rows(harness)).toEqual([])
+    expect(sessionsKept(harness)).toEqual([])
   })
 })

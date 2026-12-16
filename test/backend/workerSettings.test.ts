@@ -7,7 +7,7 @@ import { scheduleOf, settingsOf } from '../../src/backend/worker.js'
 test('reads the client ID and secret, the App’s slug, and each TOKEN_KEY_V<n> secret as the key of version n', () => {
   // as Cloudflare gives them, with a variable of another name beside them
   const env = {
-    DB: { prepare: () => expect.fail('no query') },
+    DB: { prepare: () => expect.fail('no query'), batch: () => expect.fail('no query') },
     GITHUB_CLIENT_ID: 'Iv23li',
     GITHUB_CLIENT_SECRET: 'secret',
     GITHUB_APP_SLUG: 'forecaster',
@@ -21,11 +21,15 @@ test('reads the client ID and secret, the App’s slug, and each TOKEN_KEY_V<n> 
 })
 
 test('with none of them set, gives empty ones, which sign-in answers as not set up', () => {
-  expect(settingsOf({ DB: { prepare: () => expect.fail('no query') } })).toEqual({ clientId: '', clientSecret: '', tokenKeys: {} })
+  expect(settingsOf({ DB: { prepare: () => expect.fail('no query'), batch: () => expect.fail('no query') } })).toEqual({
+    clientId: '',
+    clientSecret: '',
+    tokenKeys: {},
+  })
 })
 
 test('turns revoke-all mode on only where REVOKE_ALL is true', () => {
-  const env = { DB: { prepare: () => expect.fail('no query') } }
+  const env = { DB: { prepare: () => expect.fail('no query'), batch: () => expect.fail('no query') } }
 
   expect(settingsOf({ ...env, REVOKE_ALL: 'true' }).revokeAll).toBe(true)
   expect(settingsOf({ ...env, REVOKE_ALL: 'false' }).revokeAll).toBeUndefined()
