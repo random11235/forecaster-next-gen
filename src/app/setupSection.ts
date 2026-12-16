@@ -200,7 +200,10 @@ function sourceFormHtml<T extends string>(value: string, ariaLabel: string, sour
               </form>`
 }
 
-/** Check's script: a source chosen posts at once, so its Choose button is hidden. */
+/**
+ * Check's script: a source chosen posts at once, so its Choose button is hidden. The script presses it, by
+ * `requestSubmit`, so the form fires `submit` and the web build's page answers it in place (#567).
+ */
 export const CHECK_SCRIPT = `
 (() => {
   const check = document.getElementById('check')
@@ -208,7 +211,7 @@ export const CHECK_SCRIPT = `
   check.classList.add('chooses-as-changed')
   check.addEventListener('change', (event) => {
     const form = event.target.form
-    if (form && form.classList.contains('source')) form.submit()
+    if (form && form.classList.contains('source')) form.requestSubmit(form.querySelector('.choose'))
   })
 })()
 `
