@@ -46,7 +46,7 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // The app as it launches, local server or web build, with what it is built on, and the version its footer shows; the
   // routes the local server answers with, and the web build's page script, which its page's tests answer and run
   // in-process (#237); each screen's render function, which its component test calls with a view (#236); and the
-  // headers the Worker serves the web build's page with (#541).
+  // headers the Worker serves the web build's page with (#541); and the move from the Pages site, both its sides (#542).
   app: [
     'app/launch.js',
     'app/contentSecurity.js',
@@ -54,6 +54,7 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
     'app/routes.js',
     'app/webApp.js',
     'app/webMain.js',
+    'app/pagesMove.js',
     'app/inputsScreen.js',
     'app/agentSetupsScreen.js',
     'app/milestoneForecastScreen.js',

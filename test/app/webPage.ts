@@ -39,6 +39,8 @@ export interface Opening {
    * or a host serving no `/api/*`, unless given.
    */
   backend?: { signedIn: boolean }
+  /** The window that opened the page, as `window.opener` gives it. */
+  opener?: unknown
 }
 
 /**
@@ -55,7 +57,7 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
     window = undefined
   })
   return {
-    async open({ hash = '', stored = new Map(), storageBlocked = false, historyRefused = false, backend } = {}) {
+    async open({ hash = '', stored = new Map(), storageBlocked = false, historyRefused = false, opener = null, backend } = {}) {
       const opened = new Window({
         url: `https://forecaster.test/forecaster.html${hash}`,
         settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true },
@@ -71,6 +73,7 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
           },
         })
       }
+      Object.defineProperty(opened, 'opener', { value: opener })
       if (historyRefused) {
         opened.history.pushState = () => {
           throw new opened.DOMException('A sandboxed frame refuses a history entry', 'SecurityError')

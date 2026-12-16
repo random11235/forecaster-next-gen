@@ -16,7 +16,7 @@ import {
 } from './webSetupJson.js'
 import { failedReadOf, readFailuresOf, setupStateOf } from './setupValues.js'
 import { isBoolean, isObject, isRecordOf, isString, optional } from './storedJson.js'
-import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
+import { held, readKey, writeKey, type KeyValueStore, type StoredKey } from './webStore.js'
 
 /*
  * What browser storage keeps for setup, behind webStorage.ts: each team's connection, its milestone query and
@@ -70,6 +70,9 @@ function isStoredSetup(value: unknown): value is Partial<StoredSetup> {
     optional(isRecordOf(isStoredReadFailures))(readFailures)
   )
 }
+
+/** Setup's key, and the check it is read with. */
+export const SETUP_STORED: StoredKey = { key: SETUP_KEY, check: isStoredSetup }
 
 /**
  * What setup keeps in `store`, under its own key, read once as the storage opens, as the main value is. When the

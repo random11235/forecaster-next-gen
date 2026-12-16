@@ -221,7 +221,8 @@ jobs:
 
   # The Worker shows the web build's page of the release the release job just published, at
   # https://forecaster.<subdomain>.workers.dev (#541; spec #399's "Deploying"). GitHub Pages keeps serving its last
-  # deploy until the move to the Worker. A run that publishes no release deploys nothing; a failed deploy is re-run on
+  # deploy until pages-move.yml, run by hand once this job has deployed, puts the page that moves EMs here in its place
+  # (#542). A run that publishes no release deploys nothing; a failed deploy is re-run on
   # its own, the release job's artifact kept. The token lives in the `cloudflare` environment, open to main only, which
   # scripts/cloudflareSetup.sh sets up; it can edit Workers and D1 in an account that holds nothing else.
   deploy:

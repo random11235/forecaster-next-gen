@@ -12,6 +12,12 @@ export interface KeyValueStore {
   setItem(key: string, value: string): void
 }
 
+/** A key browser storage keeps a value under, and the check the value is read with. */
+export interface StoredKey {
+  key: string
+  check: ShapeCheck<object>
+}
+
 /** Where browser storage keeps the value under `key`, as a refusal of it names it. */
 export const storedAt = (key: string): string => `browser storage's "${key}"`
 

@@ -14,7 +14,7 @@ import {
 } from './webSetupJson.js'
 import { sourcesOf } from './setupValues.js'
 import { isListOf, isObject, isRecordOf, isString, optional } from './storedJson.js'
-import { held, readKey, writeKey, type KeyValueStore } from './webStore.js'
+import { held, readKey, writeKey, type KeyValueStore, type StoredKey } from './webStore.js'
 
 /*
  * The reads in browser storage, behind webStorage.ts: each query's saved read and the one it replaced, and the setup
@@ -151,3 +151,9 @@ export function webSetupDrafts(store: KeyValueStore | undefined): Pick<SetupStor
     },
   }
 }
+
+/** The reads' and the setup drafts' keys, each with the check it is read with. */
+export const READS_STORED: readonly StoredKey[] = [
+  { key: READS_KEY, check: isStoredReads },
+  { key: DRAFTS_KEY, check: isStoredDrafts },
+]

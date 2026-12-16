@@ -36,7 +36,7 @@ The How it works screen, `http://127.0.0.1:5180/how-it-works`, explains in pictu
 
 To use another port, start it with `PORT=5181 npm start`. `PORT=0` picks a free port.
 
-Each merge to `main` is a release. It's named by the version every screen's footer shows ("Forecaster 0.3.0"). Its GitHub release (tag `v0.3.0`) carries the built app, `forecaster-v0.3.0.tar.gz`. To run that, unpack it, run `npm ci` and then run `node dist/app/main.js`. The release also carries the web build's page, `forecaster-v0.3.0.html`, which opens in a browser with nothing installed.
+Each merge to `main` is a release. It's named by the version every screen's footer shows ("Forecaster 0.3.0"). Its GitHub release (tag `v0.3.0`) carries the built app, `forecaster-v0.3.0.tar.gz`. To run that, unpack it, run `npm ci` and then run `node dist/app/main.js`. The release also carries the web build's page, `forecaster-v0.3.0.html`, which opens in a browser with nothing installed. The web build is also online at https://forecaster.ralph-hockley.workers.dev/. Its old GitHub Pages address sends you there, and first offers to move the data your browser kept at the old address.
 
 ## Using it, in pictures
 

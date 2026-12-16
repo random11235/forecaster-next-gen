@@ -2,8 +2,9 @@
  * The web build's page script (#114): the whole app in one page, with no server. It answers what the server would
  * itself: a link or form shows the screen the app answers with, and the Inputs screen's saves (`fetch`, see
  * `inputsScript.ts`) are answered here too. The screen's path is kept in the URL's fragment, so a reload or the back
- * button finds it again. The EM's data stays in their browser's storage. Served by the Worker (#543), the page first
- * asks its backend whether the EM is signed in with GitHub, and leaves the backend's own paths, `/api/*`, to the browser.
+ * button finds it again. The EM's data stays in their browser's storage, where the page left at the old Pages address
+ * may hand it over (`pagesMove.ts`). Served by the Worker (#543), the page first asks its backend whether the EM is
+ * signed in with GitHub, and leaves the backend's own paths, `/api/*`, to the browser.
  */
 import { openWebStorage } from '../storage/webStorage.js'
 import { SAVE_IN_PLACE } from './inputsScript.js'
@@ -11,6 +12,11 @@ import { systemClock, type Request } from './appContext.js'
 import { openAppCosting } from './costing.js'
 import { openWebApp, type Page, type WebApp } from './webApp.js'
 import type { SignIn } from './setupSection.js'
+import { receiveMove } from './pagesMove.js'
+
+// opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
+// screen shows, which saves the team it opens on
+receiveMove(window, browserStorage())
 
 const storage = openWebStorage(browserStorage())
 // costing fetches prices from the page, with the browser's own fetch, before the app answers its own paths with it below;
