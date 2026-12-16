@@ -48,12 +48,14 @@ const connecting = signInConnecting({ connections: storage, queries: storage, se
 /** The app as the backend has answered: connecting, where it answered whether the EM is signed in; not, where it can't. */
 const opened = (signIn: SignIn | undefined): WebApp => openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting }) })
 
+/** Whether the page opens connecting before the backend answers: where this browser keeps a connection. */
+const openedUnanswered = connectedBefore()
 /**
  * The app, opened at once, before the backend answers, so the Milestone forecast screen opens from the saved reads
  * without a network call (spec #399, story 23): connecting, where this browser keeps a connection, the backend's answer
  * not yet in; once it answers, opened again on what it says.
  */
-let app: WebApp = opened(connectedBefore() ? { signedIn: false, unanswered: true, ...signInHere() } : undefined)
+let app: WebApp = opened(openedUnanswered ? { signedIn: false, unanswered: true, ...signInHere() } : undefined)
 /** The path of the screen on show. */
 let shownPath = ''
 
@@ -135,12 +137,40 @@ function render(page: Page, fragment: string | undefined): void {
   else window.scrollTo(0, 0)
 }
 
-/** How many screens the page has shown, or begun to. */
-let shows = 0
+/**
+ * Puts in place, from `page`, the parts of the screen on show that follow whether the EM is signed in (`data-sign-in`),
+ * keeping the rest as the EM left it, as the Inputs screen's saves do (`inputsScript.ts`): text typed and not yet saved,
+ * what is open, focus and scroll (spec #399, story 23).
+ */
+function renderSignIn(page: Page): void {
+  const next = new DOMParser().parseFromString(page.html, 'text/html')
+  for (const now of document.querySelectorAll<HTMLElement>('[data-sign-in]')) {
+    const part = next.querySelector(`[data-sign-in="${now.dataset.signIn}"]`)
+    if (!part || !now.isConnected) continue
+    const adopted = document.importNode(part, true)
+    if (now.tagName === 'DETAILS') adopted.toggleAttribute('open', now.hasAttribute('open'))
+    const focused = document.activeElement
+    const at = focused && now.contains(focused) ? pathTo(now, focused) : undefined
+    now.replaceWith(adopted)
+    if (at) (at.reduce<Element | undefined>((element, index) => element?.children[index], adopted) as HTMLElement | undefined)?.focus()
+  }
+}
 
-const show = async (request: Request, fragment?: string): Promise<void> => {
-  shows += 1
-  render(await app.show(request), fragment)
+/** Where `element` is within `root`: the index among its parent's children of each element down to it. */
+const pathTo = (root: Element, element: Element): number[] =>
+  element === root || !element.parentElement ? [] : [...pathTo(root, element.parentElement), [...element.parentElement.children].indexOf(element)]
+
+/** The screen showing, or about to: the latest asked for. */
+let showing: Promise<void> = Promise.resolve()
+
+const show = (request: Request, fragment?: string): Promise<void> => (showing = (async () => render(await app.show(request), fragment))())
+
+/** Waits until no screen is on its way, so one asked of the app as it was opened before is in place. */
+async function shown(): Promise<void> {
+  for (let latest = showing; ; latest = showing) {
+    await latest
+    if (latest === showing) return
+  }
 }
 
 document.addEventListener('click', (event) => {
@@ -179,14 +209,17 @@ window.fetch = async (input, init) => {
 
 // back from Disconnect, the connection goes from this browser's storage too, as Disconnect does without a backend: once,
 // on opening, so the back button later shows its screen
-const firstFragment = disconnected ? 'connect' : undefined
-const first =
-  disconnected && connectedBefore() ? show({ method: 'POST', path: CONNECT_PATHS.disconnect }, firstFragment) : show({ method: 'GET', path: pathInUrl() })
+void (disconnected && openedUnanswered ? show({ method: 'POST', path: CONNECT_PATHS.disconnect }, 'connect') : show({ method: 'GET', path: pathInUrl() }))
 
-// the backend's answer opens the app again on it; the Inputs screen, if it is still the first screen shown, shows it
+// the backend's answer opens the app again on it, and the Inputs screen, whichever screen the EM is on by then, shows
+// it: opened connecting, in the parts that follow the sign-in, the rest left as the EM left it; opened with nothing to
+// connect with, whole
 void signInOf().then(async (signIn) => {
   if (!signIn) return
   app = opened(signIn)
-  await first
-  if (shows === 1 && shownPath.startsWith('/inputs')) await show({ method: 'GET', path: shownPath }, firstFragment)
+  await shown()
+  if (!shownPath.startsWith('/inputs')) return
+  const page = await app.show({ method: 'GET', path: shownPath })
+  if (openedUnanswered) renderSignIn(page)
+  else render(page, disconnected ? 'connect' : undefined)
 })

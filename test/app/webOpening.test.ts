@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { HTMLDetailsElement, HTMLElement, HTMLInputElement } from 'happy-dom'
 import { cannedConnector } from '../../src/connectors/canned.js'
 import { signInConnecting, type Connecting } from '../../src/forecast/index.js'
 import { openWebApp } from '../../src/app/webApp.js'
@@ -72,6 +73,35 @@ describe('the Connect step, opened before the backend answers', () => {
     answer()
     await page.until('the EM signed in', () => said(page).includes('Signed in with GitHub.'))
     expect(said(page)).not.toContain(UNANSWERED)
+  })
+
+  test('once the backend answers, keeps what the EM did meanwhile: the text typed, unsaved, what is open, focus and scroll', async () => {
+    let answer = (): void => {}
+    const page = await openedOnTheReads({ heldUntil: new Promise((resolve) => (answer = resolve)) }, CONNECT, true)
+    const name = (): HTMLInputElement => page.find('form[action^="/inputs/milestone"] [name="name"]', HTMLInputElement)
+    const change = (): HTMLDetailsElement => page.find('details.change', HTMLDetailsElement)
+    name().value = 'Checkout v3'
+    change().open = true
+    page.find('details.change summary', HTMLElement).focus()
+    page.window.scrollTo(0, 400)
+
+    answer()
+    await page.until('the EM signed in', () => said(page).includes('Signed in with GitHub.'))
+
+    expect(name().value).toBe('Checkout v3')
+    expect(change().open).toBe(true)
+    expect(page.window.document.activeElement).toBe(page.find('details.change summary', HTMLElement))
+    expect(page.window.scrollY).toBe(400)
+  })
+
+  test('on the Connect step opened after the first screen, shows the EM signed in once the backend answers', async () => {
+    let answer = (): void => {}
+    const page = await openedOnTheReads({ heldUntil: new Promise((resolve) => (answer = resolve)) }, '#/inputs', true)
+    page.find('a[href^="/inputs?step=connect"]', HTMLElement).click()
+    await page.until('the Inputs screen, its backend unanswered', () => said(page).includes(UNANSWERED))
+
+    answer()
+    await page.until('the EM signed in', () => !said(page).includes(UNANSWERED))
   })
 
   test('with the backend at capacity, says it hasn’t answered, the summary keeping the saved reads', async () => {

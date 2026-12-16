@@ -32,7 +32,8 @@ export const CONNECT_FORMS: ReadonlyMap<string, ConnectFormReader> = new Map<str
  * never put back into the page; once connected, leaving it blank keeps the saved token. In the web build, served with
  * its backend (`signIn`, #545), the backend holds the token: the step opens with signing in with GitHub, and, signed
  * in, names the repo alone, and Disconnect goes to the backend, which takes back GitHub access too (#547); signed out,
- * it offers Skip alone.
+ * it offers Skip alone. The parts that follow the sign-in are marked `data-sign-in`, for the web page's script to put in
+ * place once the backend answers (`webMain.ts`).
  */
 export function connectSection(view: ConnectStep, signIn?: SignIn): string {
   if (signIn === undefined) return view.kind === 'connected' ? connectedBody(view, connectForm(view, 'Change connection')) : connectForm(view, 'Connect')
@@ -55,13 +56,13 @@ function connectedBody(step: Extract<ConnectStep, { kind: 'connected' }>, change
   const note = revokes
     ? `\n          <span class="note muted">Disconnect also takes back the Forecaster’s access to GitHub, and signs you out on every browser.</span>`
     : ''
-  return `        <div class="connection">${dot}
+  return `        <div class="connection" data-sign-in="connection">${dot}
           <span>Connected to ${step.trackerName} · <b>${escapeHtml(step.where)}</b></span>
           <form method="post" action="${action}">
             <button type="submit" class="linkish">Disconnect</button>
           </form>${note}
         </div>
-        <details class="change"${refused ? ' open' : ''}>
+        <details class="change"${refused ? ' open' : ''} data-sign-in="change">
           <summary>Change the connection</summary>
 ${changeForm}
         </details>`
@@ -80,7 +81,7 @@ const refusalHtml = ({ refusal }: ConnectStep): string => (refusal === undefined
 
 /** The web build's form, signed in: GitHub's repo alone, its token the backend's. */
 function repoForm(step: ConnectStep, button: string): string {
-  return `        <form method="post" action="${CONNECT_PATHS.connect}#connect" class="connect">${refusalHtml(step)}
+  return `        <form method="post" action="${CONNECT_PATHS.connect}#connect" class="connect" data-sign-in="form">${refusalHtml(step)}
           <input type="hidden" name="tracker" value="github">
           <div class="fields">
 ${field('Repo', 'repo', step.form.repo, 'owner/repo')}
@@ -94,7 +95,7 @@ ${field('Repo', 'repo', step.form.repo, 'owner/repo')}
 /** The web build's form, signed out: Skip alone, connecting waiting on signing in. */
 function skipForm(step: ConnectStep): string {
   if (step.kind !== 'connect') return ''
-  return `        <form method="post" action="${SETUP_PATHS.skip}#connect" class="connect">${refusalHtml(step)}
+  return `        <form method="post" action="${SETUP_PATHS.skip}#connect" class="connect" data-sign-in="form">${refusalHtml(step)}
           <div class="actions">
             <button type="submit" class="linkish skip">Skip: type the inputs instead</button>
           </div>

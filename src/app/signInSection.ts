@@ -112,8 +112,9 @@ function jiraLine(): string {
 
 const link = (href: string, label: string): string => `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${label}</a>`
 
+/** The sign-in's box, marked as following the sign-in (`data-sign-in`), as the Connect step's parts are. */
 function box(body: string): string {
-  return `    <div class="setup-summary" id="setup-summary" aria-label="Tracker">
+  return `    <div class="setup-summary" id="setup-summary" aria-label="Tracker" data-sign-in="box">
 ${body}
     </div>
 `
