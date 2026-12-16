@@ -10,16 +10,30 @@ import { BLANK_CONNECTION_FORM, connectionOf, TRACKERS, trackerOf, type Connecti
 type ConnectorFactory = (connection: Connection, token: string) => Connector
 
 /**
- * What the local server build connects with: where the connection is kept, where its token is kept, how a connector is
- * built, where the milestone's picks and query and their reads are kept, by target (`teamQueries`: setup's draft is
- * held behind it), and how setup was closed. The browser build has none of these, so it has no setup steps.
+ * What the local server build, or the web build served with its backend, connects with: where the connection is kept,
+ * where its token is kept, how a connector is built, where the milestone's picks and query and their reads are kept,
+ * by target (`teamQueries`: setup's draft is held behind it), and how setup was closed. The shared HTML file has none
+ * of these, so it has no setup steps.
  */
 export interface Connecting {
   connections: ConnectionStorage
   queries: TeamQueryStorage
   setup: SetupStorage
-  secrets: Secrets
+  /**
+   * Where the token is kept: this computer's keychain; or, in the web build (`'signIn'`, #545), the backend, behind the
+   * EM's sign-in with GitHub, so no token is typed or kept here, and the connector is built with none.
+   */
+  secrets: Secrets | 'signIn'
   connector: ConnectorFactory
+}
+
+/** Why GitHub refused the web build's read: the EM's sign-in, not a token they typed (#545). */
+const SIGN_IN_AGAIN =
+  'GitHub refused the Forecaster’s sign-in: it has ended, or its access was taken back. Sign in with GitHub again; your setup and reads are kept.'
+
+/** Why the tracker refused the token, worded for the step: in the web build, to sign in again. */
+export function tokenRefused({ secrets }: Pick<Connecting, 'secrets'>, connection: Connection): string {
+  return secrets === 'signIn' ? SIGN_IN_AGAIN : trackerOf(connection).refused(connection)
 }
 
 /** `connecting` with the team's queries and their reads in `target`: the one way `forecast/` asks for a target. */
@@ -112,11 +126,11 @@ async function connect(connecting: Connecting, teamId: string, edit: Extract<Con
   const connection = connectionOf(form)
   const missing = trackerOf(connection).missing(connection)
   if (missing) return refused(missing)
-  const typed = edit.token.trim()
-  const token = typed || (await savedToken(connecting, teamId))
+  const typed = connecting.secrets === 'signIn' ? '' : edit.token.trim()
+  const token = connecting.secrets === 'signIn' ? '' : typed || (await savedToken(connecting, teamId))
   if (typeof token !== 'string') return refused(token.refusal)
   const checked = await connecting.connector(connection, token).milestoneChoices()
-  if (!checked.ok) return refused(refusalOf(connection, checked))
+  if (!checked.ok) return refused(refusalOf(connecting, connection, checked))
   const failed = await replaceConnection(connecting, teamId, connection, typed || undefined)
   if (failed) return refused(failed)
   forgetDisprovedFailure(connecting, teamId)
@@ -144,7 +158,7 @@ function forgetDisprovedFailure({ setup }: Connecting, teamId: string): void {
 /** The token a change with a blank token is checked with: the one saved, while the team is connected. */
 async function savedToken({ connections, secrets }: Connecting, teamId: string): Promise<string | { refusal: string }> {
   const noToken = { refusal: 'Paste a token to connect.' }
-  if (!connections.connection(teamId)) return noToken
+  if (!connections.connection(teamId) || secrets === 'signIn') return noToken
   try {
     return (await secrets.token(teamId)) || noToken
   } catch {
@@ -174,7 +188,7 @@ async function replaceConnection(
   } catch {
     return DATA_FILE_FAILED
   }
-  if (token === undefined) return undefined
+  if (token === undefined || secrets === 'signIn') return undefined
   try {
     await secrets.saveToken(teamId, token)
   } catch {
@@ -198,7 +212,7 @@ async function disconnect(connecting: Connecting, teamId: string): Promise<Conne
     return refused(DATA_FILE_FAILED)
   }
   try {
-    await secrets.deleteToken(teamId)
+    if (secrets !== 'signIn') await secrets.deleteToken(teamId)
   } catch {
     putBack(connections, teamId, before)
     return refused(KEYCHAIN_FAILED)
@@ -217,11 +231,11 @@ function putBack(connections: ConnectionStorage, teamId: string, connection: Con
 }
 
 /** A failed connection check, worded for the Connect step. */
-function refusalOf(connection: Connection, { failure }: Failure): string {
+function refusalOf(connecting: Connecting, connection: Connection, { failure }: Failure): string {
   const tracker = trackerOf(connection)
   switch (failure) {
     case 'unauthorised':
-      return tracker.refused(connection)
+      return tokenRefused(connecting, connection)
     case 'notFound':
       return tracker.notFound(connection)
     case 'unavailable':
@@ -243,6 +257,7 @@ export interface TeamConnection {
 export async function teamConnection({ connections, secrets, connector }: Connecting, teamId: string): Promise<TeamConnection | undefined> {
   const connection = connections.connection(teamId)
   if (!connection) return undefined
+  if (secrets === 'signIn') return { connection, connector: connector(connection, '') }
   try {
     const token = await secrets.token(teamId)
     return { connection, connector: token ? connector(connection, token) : 'keychainFailed' }

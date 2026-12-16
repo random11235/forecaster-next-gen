@@ -4,7 +4,7 @@ import type { MilestoneInputs } from '../../model/milestoneInputs.js'
 import type { SavedRead } from '../../model/savedRead.js'
 import type { Storage } from '../../storage/storage.js'
 import { periodName, type PeriodName } from './cadence.js'
-import { teamConnection, withTeamQueries, type Connecting } from './connection.js'
+import { teamConnection, tokenRefused, withTeamQueries, type Connecting } from './connection.js'
 import type { ChoiceList } from './choiceLists.js'
 import { milestoneOwnWindow, paceOf, readWindow, savedPaceReads, type DatedCounts, type ReadCalendar, type ReadClock } from './pace.js'
 import { completeRead, readQuery, ticketsRemaining, weeksRead, type StartDateReaching } from './queryRead.js'
@@ -109,7 +109,7 @@ export function openCandidates(
     if (!team) return { ...marked, failure: NOT_CONNECTED }
     if (team.connector === 'keychainFailed') return { ...marked, failure: KEYCHAIN_FAILED }
     const result = await readQuery(team.connector, current, { teamId, query: choice.query, readAt: at.readAt })
-    if (!result.ok) return { ...marked, failure: failureOf(team.connection, result) }
+    if (!result.ok) return { ...marked, failure: failureOf(connecting, team.connection, result) }
     if (result.read.incomplete) return { ...marked, failure: `${trackerOf(team.connection).name} gave only part of what it matches, so it isn’t counted.` }
     return { ...marked, read: candidateRead(result.read, ownCounts, picked, calendar) }
   }
@@ -136,7 +136,7 @@ const NOT_CONNECTED = 'The team isn’t connected to a tracker, so it can’t be
 const KEYCHAIN_FAILED = 'This computer’s keychain couldn’t give the token, so it can’t be read. Check it’s unlocked, then open it again.'
 
 /** Why a candidate's read failed, worded for the step. */
-function failureOf(connection: Connection, failure: Failure): string {
+function failureOf(connecting: Pick<Connecting, 'secrets'>, connection: Connection, failure: Failure): string {
   const tracker = trackerOf(connection)
   switch (failure.failure) {
     case 'invalidQuery':
@@ -145,8 +145,10 @@ function failureOf(connection: Connection, failure: Failure): string {
       return tracker.outOfScope(connection)
     case 'unavailable':
       return `${tracker.name} couldn’t read it just now. Open it again in a few minutes.`
-    case 'notFound':
     case 'unauthorised':
+      if (connecting.secrets === 'signIn') return tokenRefused(connecting, connection)
+      return `${tracker.name} refused to read it. Check the connection.`
+    case 'notFound':
       return `${tracker.name} refused to read it. Check the connection.`
   }
 }

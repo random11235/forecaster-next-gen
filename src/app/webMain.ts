@@ -13,6 +13,7 @@ import { openAppCosting } from './costing.js'
 import { openWebApp, type Page, type WebApp } from './webApp.js'
 import type { SignIn } from './signInSection.js'
 import { receiveMove } from './pagesMove.js'
+import { proxiedConnector } from './proxiedConnector.js'
 
 // opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
 // screen shows, which saves the team it opens on
@@ -34,7 +35,12 @@ const storage = openWebStorage(browserStorage())
 // a build without cost opens none
 const costing = openAppCosting(storage, window.fetch.bind(window), systemClock())
 const browserFetch = window.fetch.bind(window)
-const app: Promise<WebApp> = signInOf().then((signIn) => openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn }) }))
+// served with its backend, the setup steps read GitHub through its proxy (#545); the shared file has none
+const app: Promise<WebApp> = signInOf().then((signIn) => {
+  if (!signIn) return openWebApp({ storage, ...(costing && { costing }) })
+  const connecting = { connections: storage, queries: storage, setup: storage, secrets: 'signIn' as const, connector: proxiedConnector(browserFetch) }
+  return openWebApp({ storage, ...(costing && { costing }), signIn, connecting })
+})
 /** The path of the screen on show. */
 let shownPath = ''
 

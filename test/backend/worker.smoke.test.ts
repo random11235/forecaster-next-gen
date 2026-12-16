@@ -5,7 +5,7 @@ import { CannedGitHub, CLIENT_ID, CLIENT_SECRET, tokenKey } from './backendForTe
 
 // The Worker's script as `npm run build:web` bundles it (test/buildOnce.ts builds it before any test file), run in
 // workerd with a local D1 holding the store's migrations and every request out of the Worker answered by a canned
-// GitHub: an EM signs in, then out. The rest of Seam E runs the backend in Node; this shows the bundle runs where it
+// GitHub: an EM signs in, reads GitHub through the proxy, then signs out. The rest of Seam E runs the backend in Node; this shows the bundle runs where it
 // is deployed, on D1, its settings read from the Worker's secrets.
 
 const ORIGIN = 'https://forecaster.test'
@@ -21,6 +21,7 @@ beforeAll(async () => {
       scriptPath: new URL('../../dist/backendWorker/worker.js', import.meta.url).pathname,
       compatibilityDate: '2026-12-01',
       d1Databases: { DB: 'forecaster' },
+      ratelimits: { PROXY_LIMIT: { namespace_id: '1001', simple: { limit: 60, period: 60 } } },
       bindings: { GITHUB_CLIENT_ID: CLIENT_ID, GITHUB_CLIENT_SECRET: CLIENT_SECRET, TOKEN_KEY_V1: tokenKey('one') },
       outboundService: async (request: WorkerRequest) => {
         const body = request.method === 'POST' ? await request.text() : null
@@ -63,7 +64,7 @@ async function sent(path: string, init: { method?: string; origin?: boolean } = 
 
 const signedIn = async (): Promise<boolean> => ((await (await sent('/api/auth/session')).json()) as { signedIn: boolean }).signedIn
 
-test('in workerd, an EM signs in with GitHub, then signs out', async () => {
+test('in workerd, an EM signs in with GitHub, reads through the proxy, then signs out', async () => {
   expect(await signedIn()).toBe(false)
 
   const started = await sent('/api/auth/start')
@@ -73,6 +74,11 @@ test('in workerd, an EM signs in with GitHub, then signs out', async () => {
   expect(callback.status).toBe(200)
   await callback.arrayBuffer()
   expect(await signedIn()).toBe(true)
+
+  const read = await sent('/api/github/repos/random11235/forecaster-synthetic/labels?per_page=100')
+  expect(read.status).toBe(200)
+  expect(await read.json()).toEqual({ read: 'https://api.github.com/repos/random11235/forecaster-synthetic/labels?per_page=100' })
+  expect(read.headers.get('Content-Type')).toBe('application/json')
 
   const signedOut = await sent('/api/auth/signout', { method: 'POST', origin: true })
   await signedOut.arrayBuffer()

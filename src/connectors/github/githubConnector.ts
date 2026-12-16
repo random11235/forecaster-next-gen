@@ -36,6 +36,7 @@ import {
   type Received,
   type Wait,
 } from '../remote.js'
+import { GITHUB_API, GITHUB_HEADERS, githubPaths } from './endpoints.js'
 
 /**
  * The GitHub connector. It reads through GitHub's REST API: issue search, rather than GraphQL's, because only REST
@@ -58,7 +59,6 @@ import {
  * marker, until the cap has tickets that have one; each issue's comments are read oldest first.
  */
 
-const API = 'https://api.github.com'
 const PAGE = 100
 /** How many issues' comments a read of marked comments asks for at once. */
 const COMMENT_READS = 5
@@ -194,16 +194,16 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
   const repo = `${connection.owner}/${connection.repo}`
   const backoff: Backoff = { rateLimited, wait }
 
-  const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' }
+  const headers = { authorization: `Bearer ${token}`, ...GITHUB_HEADERS }
 
   /** What GitHub answers at `path`, rate limits backed off; or the failure its answer stands for, as `failure` reads it. */
   async function get<T>(path: string, failure: (received: Received) => FailedCall = failureOf): Promise<Got<T>> {
-    return answered(await send(transport, `${API}${path}`, { headers }, backoff), failure)
+    return answered(await send(transport, `${GITHUB_API}${path}`, { headers }, backoff), failure)
   }
 
   /** One page of what issue search finds for `q`, `paging` naming the page. */
   function search(q: string, paging: string): Promise<Got<SearchResponse>> {
-    return get<SearchResponse>(`/search/issues?q=${encodeURIComponent(q)}&advanced_search=true&${paging}`, searchFailure)
+    return get<SearchResponse>(`${githubPaths.searchIssues}?q=${encodeURIComponent(q)}&advanced_search=true&${paging}`, searchFailure)
   }
 
   /**
@@ -251,11 +251,11 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
   /** The labels search finds for `text` in the repo, which it names by id, looked up once; up to the limit. */
   async function searchedLabels(text: string): Promise<SearchedChoices> {
     if (repoId === undefined) {
-      const found = await get<{ id: number }>(`/repos/${repo}`)
+      const found = await get<{ id: number }>(githubPaths.repo(repo))
       if (!found.ok) return found
       repoId = found.value.id
     }
-    const path = `/search/labels?repository_id=${repoId}&q=${encodeURIComponent(text)}&per_page=${CHOICES_LIMIT}`
+    const path = `${githubPaths.searchLabels}?repository_id=${repoId}&q=${encodeURIComponent(text)}&per_page=${CHOICES_LIMIT}`
     const found = await get<{ items: { name: string }[] }>(path, searchFailure)
     return found.ok ? { ok: true, choices: found.value.items.map(({ name }) => labelChoice(name)) } : found
   }
@@ -268,7 +268,7 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
     const typed = text.toLowerCase()
     const choices: Choice[] = []
     for (let page = 1; ; page++) {
-      const milestones = await get<{ title: string }[]>(`/repos/${repo}/milestones?state=open&per_page=${PAGE}&page=${page}`)
+      const milestones = await get<{ title: string }[]>(`${githubPaths.milestones(repo)}?state=open&per_page=${PAGE}&page=${page}`)
       if (!milestones.ok) return milestones
       for (const { title } of milestones.value) {
         if (title.toLowerCase().includes(typed)) choices.push(milestoneChoice(title))
@@ -337,7 +337,7 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
   async function markedComments(number: number, marker: string): Promise<Got<string[]>> {
     const bodies: string[] = []
     for (let page = 1; ; page++) {
-      const comments = await get<{ body?: string | null }[]>(`/repos/${repo}/issues/${number}/comments?per_page=${PAGE}&page=${page}`)
+      const comments = await get<{ body?: string | null }[]>(`${githubPaths.issueComments(repo, number)}?per_page=${PAGE}&page=${page}`)
       if (!comments.ok) return comments.failure === 'notFound' ? got([]) : comments
       for (const { body } of comments.value) if (typeof body === 'string' && body.trimStart().startsWith(marker)) bodies.push(body)
       if (comments.value.length < PAGE) return got(bodies)
@@ -379,8 +379,8 @@ export function githubConnector(connection: Extract<Connection, { tracker: 'gith
     milestoneChoices: () =>
       milestoneChoicesOf([
         () => epics(),
-        () => listed<{ name: string }>('label', `/repos/${repo}/labels?`, ({ name }) => labelChoice(name)),
-        () => listed<{ title: string }>('milestone', `/repos/${repo}/milestones?state=open&`, ({ title }) => milestoneChoice(title)),
+        () => listed<{ name: string }>('label', `${githubPaths.labels(repo)}?`, ({ name }) => labelChoice(name)),
+        () => listed<{ title: string }>('milestone', `${githubPaths.milestones(repo)}?state=open&`, ({ title }) => milestoneChoice(title)),
       ]),
 
     read: async (query, since): Promise<ReadResult> => {

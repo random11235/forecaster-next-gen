@@ -90,7 +90,7 @@ export function renderInputsScreen(view: InputsScreen, keep: KeepOpening, sideba
   const picker = step && shownStep(step, keep)
   const error: FormError = (form) => (screen.refusal?.form === form ? screen.refusal.error : undefined)
   const sections = [
-    ...setupStepSection(view, picker),
+    ...setupStepSection(view, picker, signIn),
     milestoneSection(screen, error),
     cadenceSection(forms.cadence, error('cadence'), screen.countsCleared),
     paceSection(screen, error, milestone.period),
@@ -151,14 +151,14 @@ function shownStep(view: QueryStep, keep: KeepOpening): Picker {
 }
 
 /** The setup step the EM is on, as its section, with the steps' list and Back and Next; none once setup is closed, or in the browser build. */
-function setupStepSection({ setup, connection }: Pick<InputsScreen, 'setup' | 'connection'>, picker: Picker | undefined): Section[] {
+function setupStepSection({ setup, connection }: Pick<InputsScreen, 'setup' | 'connection'>, picker: Picker | undefined, signIn?: SignIn): Section[] {
   if (setup?.kind !== 'steps') return []
   const step = (label: string, hint: string, body: string, id: string): Section[] => [
     inputSection(label, label, hint, setupStepHtml(setup, body), { postsOnSubmit: true, id }),
   ]
   switch (setup.step) {
     case 'connect': {
-      return connection === undefined ? [] : step('Connect', CONNECT_HINT, connectSection(connection), 'connect')
+      return connection === undefined ? [] : step('Connect', CONNECT_HINT, connectSection(connection, signIn), 'connect')
     }
     case 'check':
       return step(CHECK_STEP.title, CHECK_STEP.hint, checkStepHtml(setup.check), CHECK_STEP.id)

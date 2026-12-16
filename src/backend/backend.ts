@@ -1,6 +1,6 @@
 /**
  * The web build's backend (ADR-0008; spec #399), served by the Worker at `/api/*`: sign-in with GitHub, sessions and
- * the encrypted token store. `openBackend` gives the Worker's `fetch` and `scheduled` handlers, opened on what they
+ * the encrypted token store, and the proxy the page reads GitHub through. `openBackend` gives the Worker's `fetch` and `scheduled` handlers, opened on what they
  * reach the world through, each behind a small interface: the token store (D1, or SQLite in Seam E), GitHub, a clock
  * and randomness. `worker.ts` wires the real ones; Seam E (`test/backend/`) opens it on its own.
  */
@@ -9,8 +9,10 @@ import { failedStore, type SqlDatabase } from './lib/store.js'
 import { keyRing } from './lib/encryption.js'
 import { endedSessionsDeleted } from './lib/sessions.js'
 import { jsonResponse, type Answer } from './lib/responses.js'
-import type { BackendContext, Clock } from './lib/context.js'
+import type { BackendContext, Clock, RateLimit } from './lib/context.js'
+import { handleProxy } from './lib/proxy.js'
 
+export type { RateLimit } from './lib/context.js'
 export type { SqlDatabase, SqlStatement, SqlValue, SqlRun } from './lib/store.js'
 export type { Clock } from './lib/context.js'
 
@@ -40,6 +42,8 @@ export interface BackendOptions {
   /** `length` random bytes: `crypto.getRandomValues` in the Worker, seeded in Seam E. */
   randomBytes(length: number): Uint8Array<ArrayBuffer>
   settings: BackendSettings
+  /** The proxy's rate limit, 60 reads a minute, keyed by user: Cloudflare's rate-limiting binding in the Worker. */
+  rateLimit: RateLimit
   /** Where each request's log line goes: its method, its path's first segment and its status, nothing else. */
   log?: (line: string) => void
 }
@@ -52,7 +56,7 @@ export interface Backend {
 }
 
 export function openBackend(options: BackendOptions): Backend {
-  const { store, github, clock, randomBytes, settings, log = () => {} } = options
+  const { store, github, clock, randomBytes, settings, rateLimit, log = () => {} } = options
   const context: BackendContext = {
     store,
     github,
@@ -63,6 +67,7 @@ export function openBackend(options: BackendOptions): Backend {
     ...(settings.appSlug && { app: `https://github.com/apps/${settings.appSlug}` }),
     keys: keyRing(settings.tokenKeys),
     maxTokenRecords: settings.maxTokenRecords ?? 500,
+    rateLimit,
   }
   return {
     async fetch(request) {
@@ -86,7 +91,7 @@ async function answer(context: BackendContext, request: Request): Promise<Answer
     return jsonResponse(403, { error: 'Refused: this request didn’t come from the Forecaster’s own page.' })
   }
   try {
-    return (await handleAuth(context, request)) ?? jsonResponse(404, { error: 'Not found.' })
+    return (await handleAuth(context, request)) ?? (await handleProxy(context, request)) ?? jsonResponse(404, { error: 'Not found.' })
   } catch (error) {
     if (failedStore(error)) return jsonResponse(503, { error: 'The Forecaster’s server is at capacity. Try again later.' })
     throw error

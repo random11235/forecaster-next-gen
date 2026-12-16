@@ -1,6 +1,6 @@
 import type { Storage } from '../storage/storage.js'
 import { escapeHtml } from './html.js'
-import { openForecasting, type Clock, type CostingPort, type Forecasting } from '../forecast/index.js'
+import { openForecasting, type Clock, type Connecting, type CostingPort, type Forecasting } from '../forecast/index.js'
 import { systemClock, type Request } from './appContext.js'
 import { route } from './routes.js'
 import type { SignIn } from './signInSection.js'
@@ -29,6 +29,11 @@ export interface WebAppOptions {
   clock?: Clock
   /** Whether the EM is signed in with GitHub, where the page is served with the Worker's backend (#543); none where it isn't. */
   signIn?: SignIn
+  /**
+   * What the setup steps connect with, where the page is served with its backend (#545): the browser's storage, and
+   * GitHub's connector reading through the backend's proxy. None in the shared file, which has no setup steps.
+   */
+  connecting?: Connecting
 }
 
 /** A page with no screen of the app's: `title` and the paragraph `body`, already escaped. */
@@ -55,8 +60,8 @@ function failed(request: Request, error: unknown): Page {
 export function openWebApp(options: WebAppOptions): WebApp {
   let opened: { forecasting: Forecasting } | { error: unknown }
   try {
-    const { storage, costing, clock = systemClock() } = options
-    opened = { forecasting: openForecasting({ storage, clock, ...(costing && { costing }) }) }
+    const { storage, costing, connecting, clock = systemClock() } = options
+    opened = { forecasting: openForecasting({ storage, clock, ...(connecting && { connecting }), ...(costing && { costing }) }) }
   } catch (error) {
     opened = { error }
   }

@@ -15,6 +15,8 @@ export interface WebPage {
   readonly fetchedElsewhere: readonly string[]
   /** What the page asked its backend (`/api/*`), from the browser's own `fetch`: each request's method and path. */
   readonly askedBackend: readonly string[]
+  /** What the page sent with each request to its backend, in the same order: its credentials mode and headers. */
+  readonly sentBackend: readonly { credentials: string | undefined; headers: [string, string][] }[]
   /** The first element `selector` finds, as the page holds it now, which must be a `kind`. */
   find<T extends Element>(selector: string, kind: abstract new (...args: never[]) => T): T
   /** What the page keeps in the browser's storage now, by key. */
@@ -27,6 +29,9 @@ export interface WebPage {
   until(what: string, shows: () => boolean): Promise<void>
 }
 
+/** The backend's proxy (#545): answers a read of `/api/github/<path>` with its status and JSON body, by the path and query. */
+export type GitHubProxy = (path: string) => { status: number; body: unknown }
+
 /** How the browser treats the page: what its storage holds at the start, or that it is blocked; whether it refuses a history entry. */
 export interface Opening {
   /** The URL's fragment, `#/inputs` naming the Inputs screen. */
@@ -38,7 +43,7 @@ export interface Opening {
    * The Worker's backend the page is served with (#543), saying whether the EM is signed in; none, as for a shared file
    * or a host serving no `/api/*`, unless given.
    */
-  backend?: { signedIn: boolean; app?: string }
+  backend?: { signedIn: boolean; app?: string; github?: GitHubProxy }
   /** The page's URL's query, as GitHub's redirect back from installing its app gives it: `?setup_action=request`. */
   search?: string
   /** Whether the browser blocks the page's cookies, as `navigator.cookieEnabled` says. */
@@ -95,12 +100,16 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
       }
       const fetchedElsewhere: string[] = []
       const askedBackend: string[] = []
+      const sentBackend: WebPage['sentBackend'][number][] = []
       opened.fetch = async (input, init) => {
         if (!String(input).startsWith('/api/')) {
           fetchedElsewhere.push(String(input))
           return new opened.Response('elsewhere')
         }
         askedBackend.push(`${init?.method ?? 'GET'} ${String(input)}`)
+        sentBackend.push({ credentials: init?.credentials, headers: [...new opened.Headers(init?.headers).entries()] })
+        const proxied = backend?.github && String(input).startsWith('/api/github/') ? backend.github(String(input).slice('/api/github'.length)) : undefined
+        if (proxied) return new opened.Response(JSON.stringify(proxied.body), { status: proxied.status, headers: { 'Content-Type': 'application/json' } })
         const answer = backend && String(input) === '/api/auth/session' ? JSON.stringify(backend) : undefined
         return answer ? new opened.Response(answer, { headers: { 'Content-Type': 'application/json' } }) : new opened.Response('Not found', { status: 404 })
       }
@@ -113,6 +122,7 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
         window: opened,
         fetchedElsewhere,
         askedBackend,
+        sentBackend,
         stored: () => {
           const { localStorage } = opened
           const keys = Array.from({ length: localStorage.length }, (_, at) => localStorage.key(at) ?? '')
