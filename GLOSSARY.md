@@ -115,6 +115,15 @@ _Avoid_: measurement, sync result
 **Finished** (of a ticket): done in the team's tracker, whatever the reason, and counted once, at its last finish. Only leaves count.
 _Avoid_: completed, resolved
 
+**Backend** (of the web build): the Forecaster's own server code, run by the Cloudflare Worker at `/api/*`, which signs the EM in with GitHub and keeps their GitHub tokens, encrypted, so the page never holds one. It keeps no tickets and no forecasts: those stay in the browser.
+_Avoid_: server (the local server build's), API, proxy (one thing the backend does)
+
+**Sign-in** (with GitHub): the EM letting the Forecaster's GitHub App act as them, which gives the backend their tokens and the browser a session. Signing out ends that browser's session; the tokens stay until Disconnect.
+_Avoid_: login, auth, connect (a Connection is a tracker and a repo, chosen after signing in)
+
+**Session**: one browser's sign-in, held in a cookie the backend checks on each request. It ends when the EM signs out, after 30 days unused, or 90 days after sign-in, whichever is first.
+_Avoid_: login, token (GitHub's, which the backend keeps)
+
 ## Telling the makers
 
 **Feedback**: what someone using the app tells the people who make it about it, sent from the app as a new issue on the repo the app was built from. That repo is never the team's connection, though both may be on GitHub.
