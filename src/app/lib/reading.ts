@@ -4,8 +4,9 @@
  * (`READING_SCRIPT`), run with the Inputs screen's script: the web build's page script (`webMain.ts`) and the screen's
  * own scripts reach it as the page's `READING_GLOBAL` (`readingOf`). A control pressed starts reading at the part of the
  * screen it changes, saying what it reads (`readAt`); a script asking of its own starts reading at the part its answer
- * replaces (`readingAt`); either way the caller ends it. It knows nothing of screens: `app/` marks what each control
- * reads (`READS`).
+ * replaces (`readingAt`); either way the caller ends it. The local build's full submits and links start it as the page
+ * navigates (`readingOnSubmit.ts`), and cancel it on a page shown again from the back-forward cache. It knows nothing
+ * of screens: `app/` marks what each control reads (`READS`).
  *
  * The area is marked `aria-busy` at once; a `role="status"` line, empty until then, says "Reading `<query>` from
  * <tracker>…" beside the scanning ticket glyph only once the read has run `SHOWS_AFTER_MS`, so a quick read shows
@@ -38,6 +39,11 @@ export const READS = {
 export interface Reading {
   /** Ends it, once its line, if shown, has stayed `STAYS_MS`: the area is no longer busy, and its line is gone. */
   end(): Promise<void>
+  /**
+   * Ends it at once, its line gone though it may not have stayed `STAYS_MS`: for a page the browser shows again from its
+   * back-forward cache, the read it started gone with the navigation it left for.
+   */
+  cancel(): void
 }
 
 /** A control pressed in a part of the screen already reading: the press does nothing. */
@@ -102,16 +108,21 @@ export const READING_SCRIPT = `
       stayed = new Promise((resolve) => setTimeout(resolve, ${STAYS_MS}))
     }, ${SHOWS_AFTER_MS})
     let ended = false
+    function cancel() {
+      clearTimeout(shows)
+      if (ended) return
+      ended = true
+      line.remove()
+      reads.set(area, reads.get(area) - 1)
+      if (reads.get(area) === 0) area.removeAttribute('aria-busy')
+    }
     return {
       async end() {
         clearTimeout(shows)
         await stayed
-        if (ended) return
-        ended = true
-        line.remove()
-        reads.set(area, reads.get(area) - 1)
-        if (reads.get(area) === 0) area.removeAttribute('aria-busy')
+        cancel()
       },
+      cancel,
     }
   }
 

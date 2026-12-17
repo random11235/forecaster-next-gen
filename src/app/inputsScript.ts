@@ -11,11 +11,13 @@
  * its button is pressed, and a save elsewhere doesn't replace it, so what is typed in it stays.
  *
  * A save that reads the tracker, by what `app/` marks its fields (`READS.when`), shows the reading state on its
- * section meanwhile (`reading.ts`), whose piece this script puts on the page for the screen's scripts.
+ * section meanwhile (`reading.ts`), whose piece this script puts on the page for the screen's scripts, with the
+ * reading state on the screen's full submits and links (`readingOnSubmit.ts`).
  *
  * Without it the screen works as before: the buttons are in the markup, and this hides them.
  */
 import { BUSY, READING_GLOBAL, READING_SCRIPT, READS } from './lib/reading.js'
+import { READING_ON_SUBMIT_SCRIPT } from './lib/readingOnSubmit.js'
 
 /** The header the script sends with each save, asking for the Inputs screen back rather than a redirect. */
 export const SAVE_IN_PLACE = { header: 'forecaster-save', value: 'in-place' } as const
@@ -28,7 +30,7 @@ export const SAVE_IN_PLACE = { header: 'forecaster-save', value: 'in-place' } as
  */
 export const KEPT_MARK = 'data-kept'
 
-export const INPUTS_SCRIPT = `${READING_SCRIPT};
+export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
 (() => {
   document.documentElement.classList.add('saves-as-changed')
   const main = document.querySelector('main')
