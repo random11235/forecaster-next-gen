@@ -95,6 +95,71 @@ describe('the local server build', () => {
     expect(one(screen, 'form#follow-records input[name=source]').getAttribute('value')).toBe('measured')
   })
 
+  describe('the typed ranges (ticket #570)', () => {
+    const TYPED = {
+      setup: '1',
+      'input-low': '100',
+      'input-high': '200',
+      'output-low': '300',
+      'output-high': '400',
+      'cacheWrite-low': '500',
+      'cacheWrite-high': '600',
+      'cacheRead-low': '700',
+      'cacheRead-high': '800',
+    }
+    const rangesShown = (usage: ReturnType<typeof byRole>): boolean => hasRole(usage, 'button', { name: 'Save usage' }) || hasRole(usage, 'table')
+
+    test('Measured in use hides them and Save usage, showing the Source and the measured average', async () => {
+      const forecasting = await team(tickets(5))
+      await post(forecasting, '/agent-setups/usage-source', { setup: '1', source: 'measured' })
+
+      const usage = byRole(await screenOf(forecasting), 'region', { name: 'Usage per ticket' })
+
+      expect(rangesShown(usage)).toBe(false)
+      expect(hasRole(usage, 'spinbutton', { name: 'Input, low' })).toBe(false)
+      expect(byRole(usage, 'radio', { name: 'Measured' })).toHaveProperty('checked', true)
+      expect(text(usage)).toContain('Measured from the 5 tickets finished most recently. On average a ticket took Input 1,000')
+      expect(text(usage)).toContain('Recording usage')
+    })
+
+    test('Measured in use, a refused source still says why', async () => {
+      const forecasting = await team(tickets(5))
+      await post(forecasting, '/agent-setups/usage-source', { setup: '1', source: 'measured' })
+
+      const reply = await post(forecasting, '/agent-setups/usage-source', { setup: '1', source: 'guessed' })
+      if (reply.kind !== 'html') throw new Error(`a refused source answers with no screen: ${reply.kind}`)
+
+      expect(text(byRole(render(reply.html), 'region', { name: 'Usage per ticket' }))).toContain('Pick where usage comes from: typed or measured.')
+    })
+
+    test('Measured falling back shows them, with the warning', async () => {
+      const forecasting = await team(tickets(5))
+      await post(forecasting, '/agent-setups/usage', TYPED)
+      await post(forecasting, '/agent-setups/usage-source', { setup: '1', source: 'measured' })
+      forecasting.fixture.commented = tickets(4)
+      await post(forecasting, '/agent-setups/read-records', {})
+
+      const usage = byRole(await screenOf(forecasting), 'region', { name: 'Usage per ticket' })
+
+      expect(rangesShown(usage)).toBe(true)
+      expect(text(usage)).toContain('so the typed ranges are used')
+    })
+
+    test('Typed shows them, with the chip; switching back from Measured shows them as saved', async () => {
+      const forecasting = await team(tickets(5))
+      await post(forecasting, '/agent-setups/usage', TYPED)
+      await post(forecasting, '/agent-setups/usage-source', { setup: '1', source: 'measured' })
+      await post(forecasting, '/agent-setups/usage-source', { setup: '1', source: 'typed' })
+
+      const usage = byRole(await screenOf(forecasting), 'region', { name: 'Usage per ticket' })
+
+      expect(rangesShown(usage)).toBe(true)
+      expect(text(usage)).toContain('The records read differently')
+      expect(byRole(usage, 'spinbutton', { name: 'Input, low' })).toHaveProperty('value', '100')
+      expect(byRole(usage, 'spinbutton', { name: 'Cache read, high' })).toHaveProperty('value', '800')
+    })
+  })
+
   test('records matching no setup are offered as a setup, which adds it', async () => {
     const forecasting = await team(tickets(2, 'claude-sonnet-5-5'))
     const screen = await screenOf(forecasting)

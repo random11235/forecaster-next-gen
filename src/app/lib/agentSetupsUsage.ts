@@ -4,7 +4,7 @@ import { KIND_NAMES } from './agentSetupsPrices.js'
 import { radios } from './inputSection.js'
 
 // Behind agentSetupsScreen.ts: usage per ticket's source (ticket #463), Typed or Measured, in 03 Usage per ticket: the
-// measured tickets' count and average beside the typed ranges, the note below 5 measured tickets, the fallback, and
+// measured tickets' count and average beside the typed ranges, which hide while measured usage is in use, the note below 5 measured tickets, the fallback, and
 // the "reads differently" chip offering to follow the records. Nothing in the browser build, which reads no tracker.
 // Reached only through agentSetupsScreen.ts, which a build without cost swaps for a stub, so it holds none of this.
 
@@ -22,6 +22,13 @@ const averageSaid = (average: Record<TokenKind, number>): string => KIND_ORDER.m
 
 /** "1 ticket", "3 tickets". */
 const ticketsSaid = (count: number): string => `${count} ${count === 1 ? 'ticket' : 'tickets'}`
+
+/**
+ * Whether measured usage is in use: Measured chosen, with enough tickets measured. The typed ranges, kept as saved,
+ * aren't shown then, as the forecast doesn't read them, and measured usage is no range (ticket #570).
+ */
+export const measuredInUse = ({ usageSource, measured }: Pick<AgentSetupForm, 'usageSource' | 'measured'>): boolean =>
+  usageSource === 'measured' && measured !== undefined && !measured.fallsBack
 
 /**
  * The Source of usage per ticket, above the typed ranges: Typed or Measured once offered, with the measured average;
