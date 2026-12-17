@@ -153,8 +153,8 @@ const NARROWED_DEBOUNCE_MS = 450
  * The step's candidates script: a candidate's link opens it in place, and typing that narrows the lists to
  * `FEW_CANDIDATES` or fewer opens those once it pauses for `NARROWED_DEBOUNCE_MS`, both read from the candidates
  * block; each opened is asked for once, in the page's opening, and the candidates shown are replaced by the answer.
- * Until the latest asked is answered, the reading state shows on the candidates, naming the candidates it opens
- * (`reading.ts`).
+ * Until the latest asked is answered, the reading state shows on the candidates, naming each candidate asked for and
+ * not yet answered (`reading.ts`).
  */
 export function candidatesScript({ id, findField }: StepSection): string {
   return `
@@ -165,7 +165,9 @@ export function candidatesScript({ id, findField }: StepSection): string {
   const opened = new Map()
   for (const shown of block.querySelectorAll('li[data-query]')) opened.set(shown.dataset.query, { kind: shown.dataset.kind, name: shown.dataset.name, query: shown.dataset.query })
   let latest = 0
+  // the reading while an ask is answered, naming each candidate asked for and not yet answered (\`unanswered\`)
   let asking
+  let unanswered = []
   const choiceOf = (form) => ({
     kind: form.querySelector('input[name=${CHOICE_FIELDS.kind}]').value,
     name: form.querySelector('input[name=${CHOICE_FIELDS.name}]').value,
@@ -178,12 +180,15 @@ export function candidatesScript({ id, findField }: StepSection): string {
     const params = new URLSearchParams({ ${OPENING_FIELD}: block.dataset.opening })
     for (const choice of opened.values()) for (const field of ['kind', 'name', 'query']) params.append(field, choice[field])
     const asked = ++latest
-    asking = asking || window.${READING_GLOBAL}.readingAt(block, fresh.map((choice) => choice.query))
-    const reading = asking
+    unanswered = [...unanswered, ...fresh.map((choice) => choice.query)]
+    const before = asking
+    const reading = (asking = window.${READING_GLOBAL}.readingAt(block, unanswered))
+    if (before) before.end()
     /** Whether the answer is the latest's, to show: its reading ended first, so it has stayed long enough. */
     const latestAnswered = async () => {
       if (asked !== latest || asking !== reading) return false
       asking = undefined
+      unanswered = []
       if (reading) await reading.end()
       return asked === latest
     }

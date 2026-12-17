@@ -39,11 +39,14 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};
   const sectionOf = (element) => element.closest('section.input:not(.submits)')
   const reading = window.${READING_GLOBAL}
 
-  /** Whether saving \`form\` reads the tracker, by what its fields say (READS.when), from what was saved last, \`before\`. */
+  /**
+   * Whether saving \`form\` reads the tracker, by what its fields say (READS.when), from what was saved last, \`before\`;
+   * none known, as after a save that failed, from what the section was shown with.
+   */
   const readsOnSave = (form, before) =>
     [...form.elements].some((field) => {
       const when = field.getAttribute('${READS.when}')
-      const was = before.get(field.name)
+      const was = before.has(field.name) ? before.get(field.name) : field.defaultValue
       if (when === 'changed') return was !== field.value
       return when === 'earlier' && !!was && field.value !== '' && field.value < was
     })

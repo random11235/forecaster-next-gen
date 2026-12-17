@@ -199,6 +199,24 @@ describe('the candidates script', () => {
       expect(candidates(page)).toContain('Slower than the milestone')
     })
 
+    test('a second link pressed before the first is answered names both candidates read', async () => {
+      const page = await openStep()
+      const first = page.holdAnswer(CANDIDATES_PATH)
+
+      openLink(page, payments)
+      await first.held
+      const second = page.holdAnswer(CANDIDATES_PATH)
+      openLink(page, bug)
+      await second.held
+      await wait(320)
+
+      expect(reading(page).says).toBe(`Reading ${payments.query}, ${bug.query} from GitHub…`)
+      first.release()
+      second.release()
+      await page.settled()
+      expect(reading(page)).toEqual({ busy: false, says: undefined })
+    })
+
     test('narrowing names each candidate it reads', async () => {
       const page = await openStep()
       const answer = page.holdAnswer(CANDIDATES_PATH)

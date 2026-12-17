@@ -329,6 +329,23 @@ describe('the Inputs screen’s script', () => {
       await page.settled()
     })
 
+    test('a save after one not answered, renaming nothing, marks nothing busy', async () => {
+      const { page } = await openInputs({ connected: true })
+      pages.stopApp()
+      change(field(page, MILESTONE, 'ticketsRemaining'), '25')
+      await page.settled()
+      let busy = false
+      new page.window.MutationObserver(() => (busy ||= readingIn(sectionOnPage(page, 'milestone')).busy)).observe(page.document, {
+        attributes: true,
+        subtree: true,
+      })
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '24')
+      await page.settled()
+
+      expect(busy).toBe(false)
+    })
+
     test('an earlier start date reads again, marking the section busy', async () => {
       const { page } = await openInputs({ connected: true })
       const saving = page.holdAnswer('/inputs/milestone')
