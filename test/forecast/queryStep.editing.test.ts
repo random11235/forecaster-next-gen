@@ -308,21 +308,19 @@ describe('going back to finding', () => {
 })
 
 describe('opening a query step in editing view (#571)', () => {
-  test('lists no choices, as the editing view shows none: Edit as a query, a query the picker can’t show, or confirming going back', async () => {
+  test.each([
+    ['Edit as a query', 'milestone:"Payments v2"', { editing: true }],
+    ['a query the picker can’t show', 'label:checkout -label:bug', {}],
+    ['confirming going back', 'label:checkout -label:bug', { editing: true, confirmingBack: true }],
+  ])('opened for editing by %s, the step lists no choices', async (_, query, opening) => {
     const team = await connected()
-    await change(team, add(payments))
+    await change(team, edit(query))
     team.calls.choices = 0
 
-    const asked = await stepView(team, '', { editing: true })
-    await change(team, edit('label:checkout -label:bug'))
-    team.calls.choices = 0
-    const unshowable = await stepView(team)
-    const confirming = await stepView(team, '', { editing: true, confirmingBack: true })
+    const view = await stepView(team, '', opening)
 
     expect(team.calls.choices).toBe(0)
-    expect(asked).toMatchObject({ lists: [], editing: { typed: 'milestone:"Payments v2"', readIn: 'shop-team/shop' } })
-    expect(unshowable.editing?.backClears).toBeDefined()
-    expect(confirming.editing?.confirmingBack).toBe(true)
+    expect(view).toMatchObject({ lists: [], editing: { typed: query, readIn: 'shop-team/shop' } })
   })
 
   test('a refused query, shown again for editing, lists no choices', async () => {

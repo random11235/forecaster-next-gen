@@ -164,10 +164,10 @@ export const BACK_CLEARS = 'The picker can’t show this query, so going back to
 /**
  * Seam B: the team's query step, opened, whole: the Milestone step for the milestone query (`stepQuery` unless given),
  * the Comparable work step for comparable work's. The choices are asked for once, here, and kept nowhere, so each
- * opening lists them afresh; none are asked for while the query is open for editing, which shows no lists. Each list holds the choices whose name holds `find`, ignoring case, less those already
- * picked. The query is open for editing when `opening` asks, or when the picker can't show it. The Comparable work
- * step also leads with its pace (`comparableWorkPace`), and, while finding, opens its candidates (`openCandidates`),
- * reading those `opening` names and those `find` narrows its lists to.
+ * opening lists them afresh. Each list holds the choices whose name holds `find`, ignoring case, less those already
+ * picked. The query is open for editing when `opening` asks, or when the picker can't show it; then nothing is listed,
+ * as the step shows no lists. The Comparable work step also leads with its pace (`comparableWorkPace`), and, while
+ * finding, opens its candidates (`openCandidates`), reading those `opening` names and those `find` narrows its lists to.
  */
 export async function queryStepView(
   stepping: QueryStepping | undefined,

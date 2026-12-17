@@ -51,14 +51,14 @@ async function signedIn(): Promise<WebSetup> {
   }
   const store = browserStore()
   let listings = 0
-  const counting = () => {
+  const countingListings = () => {
     const canned = cannedConnector(fixture)
     return { ...canned, milestoneChoices: () => ((listings += 1), canned.milestoneChoices()) }
   }
   let instant = `${TODAY}T09:00:00Z`
   const opened = (): WebApp => {
     const storage = openWebStorage(store)
-    const connecting: Connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: counting })
+    const connecting: Connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: countingListings })
     return openWebApp({ storage, connecting, signIn: { signedIn: true }, clock: { now: () => instant, timeZone: 'UTC' } })
   }
   let app = opened()
@@ -169,7 +169,7 @@ describe('the web build’s setup steps, end to end', () => {
     expect(setupBox(read)).toContain('12 Nov 09:00')
   })
 
-  test('one Enter in the Comparable work query lists the choices once, in its submit, not again in the editing view it opens (#571)', async () => {
+  test('one Enter in the Comparable work query lists the choices once, in its submit (#571)', async () => {
     const web = await signedIn()
     await web.post('/inputs/connect', { tracker: 'github', repo: 'shop-team/shop' })
     await web.post('/inputs/milestone-query/add', { ...CHECKOUT })
