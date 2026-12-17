@@ -18,7 +18,8 @@ export function proxiedConnector(fetch: typeof window.fetch, wait?: Wait): Conne
     const { pathname, search } = new URL(url)
     return fetch(`${PROXY}${pathname}${search}`, { credentials: 'same-origin' })
   }
-  return (connection, token) => (connection.tracker === 'github' ? githubConnector(connection, token, proxied, { through: 'proxy', ...(wait && { wait }) }) : UNREAD)
+  return (connection, token) =>
+    connection.tracker === 'github' ? githubConnector(connection, token, proxied, { through: 'proxy', ...(wait && { wait }) }) : UNREAD
 }
 
 const unavailable = async () => ({ ok: false as const, failure: 'unavailable' as const })

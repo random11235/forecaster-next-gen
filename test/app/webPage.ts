@@ -127,7 +127,11 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
         sentBackend.push({ credentials: init?.credentials, headers: [...new opened.Headers(init?.headers).entries()] })
         const proxied =
           backend?.github && String(input).startsWith('/api/github/') ? await backend.github(String(input).slice('/api/github'.length)) : undefined
-        if (proxied) return new opened.Response(JSON.stringify(proxied.body), { status: proxied.status, headers: { 'Content-Type': 'application/json', ...proxied.headers } })
+        if (proxied)
+          return new opened.Response(JSON.stringify(proxied.body), {
+            status: proxied.status,
+            headers: { 'Content-Type': 'application/json', ...proxied.headers },
+          })
         const session = backend && String(input) === '/api/auth/session'
         if (session && backend.session === 'offline') throw new TypeError('Failed to fetch')
         if (session && backend.session === 'atCapacity') return new opened.Response('{"error":"At capacity."}', { status: 503 })
