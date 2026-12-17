@@ -60,7 +60,7 @@ describe('the Worker’s assets', () => {
     expect(built('worker/_headers')).toBe(workerHeaders(built('worker/index.html')))
   })
 
-  test('serve it with a CSP that allows nothing but its own inline code, data: fonts and icon, and set referrer and sniffing off', () => {
+  test('serve it with a CSP that allows nothing but its own inline code, data: fonts and icon, sends no referrer to other sites but its own Origin on its own POSTs, and sniffs nothing', () => {
     const { 'script-src': scripts, 'style-src': styles, ...rest } = csp
     expect(rest).toEqual({
       'default-src': ["'none'"],
@@ -73,7 +73,7 @@ describe('the Worker’s assets', () => {
       'base-uri': ["'none'"],
     })
     for (const sources of [scripts, styles]) for (const source of sources ?? []) expect(source).toMatch(/^'sha256-[A-Za-z0-9+/]{43}='$/)
-    expect(headers['Referrer-Policy']).toBe('no-referrer')
+    expect(headers['Referrer-Policy']).toBe('same-origin')
     expect(headers['X-Content-Type-Options']).toBe('nosniff')
   })
 
