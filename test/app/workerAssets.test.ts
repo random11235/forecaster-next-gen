@@ -60,7 +60,7 @@ describe('the Worker’s assets', () => {
     expect(built('worker/_headers')).toBe(workerHeaders(built('worker/index.html')))
   })
 
-  test('serve it with a CSP that allows nothing but its own inline code, data: fonts and icon, sends no referrer to other sites but its own Origin on its own POSTs, and sniffs nothing', () => {
+  test('serve it with a CSP that allows nothing but its own inline code, data: fonts and icon, and no sniffing', () => {
     const { 'script-src': scripts, 'style-src': styles, ...rest } = csp
     expect(rest).toEqual({
       'default-src': ["'none'"],
@@ -73,8 +73,12 @@ describe('the Worker’s assets', () => {
       'base-uri': ["'none'"],
     })
     for (const sources of [scripts, styles]) for (const source of sources ?? []) expect(source).toMatch(/^'sha256-[A-Za-z0-9+/]{43}='$/)
-    expect(headers['Referrer-Policy']).toBe('same-origin')
     expect(headers['X-Content-Type-Options']).toBe('nosniff')
+  })
+
+  // Not no-referrer: under it a browser sends `Origin: null` on the page's own POSTs, which the backend refuses (#578).
+  test('serve it sending no referrer to other sites, and its own Origin on its own POSTs', () => {
+    expect(headers['Referrer-Policy']).toBe('same-origin')
   })
 
   test('are what wrangler.toml deploys, on workers.dev, with preview URLs off (#538)', () => {

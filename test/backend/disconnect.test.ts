@@ -98,11 +98,11 @@ describe('Disconnect', () => {
     expect(usersKept(harness)).toEqual([4001])
   })
 
-  test('is refused from another site’s page', async () => {
+  test('is refused from another site’s page, or with no Origin or a null one', async () => {
     const harness = openBackendForTest()
     const { jar } = await harness.signIn(4001)
 
-    expect((await harness.post(DISCONNECT, jar, 'https://evil.test')).status).toBe(403)
+    for (const origin of ['https://evil.test', null, 'null']) expect((await harness.post(DISCONNECT, jar, origin)).status).toBe(403)
     expect(usersKept(harness)).toEqual([4001])
   })
 })
