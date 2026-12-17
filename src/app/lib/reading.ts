@@ -11,7 +11,9 @@
  * The area is marked `aria-busy` at once; a `role="status"` line, empty until then, says "Reading `<query>` from
  * <tracker>…" beside the scanning ticket glyph only once the read has run `SHOWS_AFTER_MS`, so a quick read shows
  * nothing; once shown, it stays at least `STAYS_MS`, so it doesn't flicker. Reads at one area at once each have their
- * line, the area busy until the last ends. Its motion is the shell's stylesheet's (`READING_STYLE`), CSS keyframes and
+ * line, the area busy until the last ends. Where the tracker asks to wait (`waiting`, the web build's proxy rate-limiting
+ * it), each read in flight says so at once, the perforation glyph counting the wait down, then says it is reading again
+ * as the retry is sent. Its motion is the shell's stylesheet's (`READING_STYLE`), CSS keyframes and
  * no script, so the page's CSP needs nothing new. It is a page script, not a module the page's bundle holds, so the
  * local build's pages, which have no bundle, run the same piece.
  */
@@ -62,6 +64,12 @@ export interface ReadingPiece {
    * and the tracker `app/` marks it within; none where it is within none.
    */
   readingAt(area: Element, queries?: readonly string[]): Reading | undefined
+  /**
+   * The tracker asked to wait `ms` before the next request: each read in flight says so at once, counting the wait down
+   * with the perforation glyph, then says it is reading again as the retry is sent. The wait is the connection's, not
+   * one read's, so it shows on every part reading.
+   */
+  waiting(ms: number): void
 }
 
 /** The name the page's scripts reach the piece by: `window.forecasterReading`. */
@@ -77,6 +85,16 @@ const SCANNING_TICKET =
   '<path class="ticket" d="M1.5 4.5h13v2a1.5 1.5 0 0 0 0 3v2h-13v-2a1.5 1.5 0 0 0 0-3z"/>' +
   '<path class="scan" d="M3.5 5.5v5"/></svg>'
 
+/** How many dots the perforation's tear line has: they fill one at a time over a wait. */
+const PERFORATION_DOTS = 5
+
+/** The perforation filling in: the app's ticket shape, the dots of its tear line filling as a wait runs out (`READING_STYLE`). */
+const PERFORATION =
+  '<svg class="glyph perforation" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">' +
+  '<path class="ticket" d="M1.5 4.5h13v2a1.5 1.5 0 0 0 0 3v2h-13v-2a1.5 1.5 0 0 0 0-3z"/>' +
+  Array.from({ length: PERFORATION_DOTS }, (_, at) => `<circle class="dot" cx="11" cy="${5.5 + at * 1.25}" r="0.55"/>`).join('') +
+  '</svg>'
+
 /** The piece, as a page script: put on the page once, however many of the screen's scripts hold it. */
 export const READING_SCRIPT = `
 (() => {
@@ -84,6 +102,12 @@ export const READING_SCRIPT = `
   const BUSY = '${BUSY}'
   /** How many reads are in flight at each area: it is busy until the last ends. */
   const reads = new WeakMap()
+  /** What each read in flight says, by its line: \`reading\` it, or \`waiting\` on the tracker. */
+  const inFlight = new Set()
+  /** The wait the tracker asked for, while it runs: how long it was, and how long is left, in ms. */
+  let wait
+  /** The wait's next tick, a second on, or as it runs out. */
+  let ticks
 
   /** Starts a read at \`area\`, saying \`queries\` read from \`tracker\` once it has run ${SHOWS_AFTER_MS} ms. */
   function start(area, tracker, queries) {
@@ -96,22 +120,46 @@ export const READING_SCRIPT = `
     line.setAttribute('role', 'status')
     ;(area.querySelector('[${READS.line}]') || area).append(line)
     let stayed
+    const read = {
+      /** Says it is reading, once it has run ${SHOWS_AFTER_MS} ms. */
+      reading() {
+        if (!stayed) return
+        line.innerHTML = '${SCANNING_TICKET}'
+        line.append('Reading ')
+        queries.forEach((query, at) => {
+          const code = document.createElement('code')
+          code.textContent = query
+          line.append(...(at === 0 ? [] : [', ']), code)
+        })
+        line.append((queries.length === 0 ? '' : ' ') + 'from ' + tracker + '…')
+      },
+      /** Says the tracker asked to wait, at once, the perforation's dots filled as far as the wait has run. */
+      waiting() {
+        show()
+        line.innerHTML = '${PERFORATION}'
+        const filled = Math.floor(((wait.ms - wait.left) / wait.ms) * ${PERFORATION_DOTS})
+        line.querySelectorAll('.dot').forEach((dot, at) => dot.classList.toggle('filled', at < filled))
+        line.append(tracker + ' asked us to wait — trying again in ' + Math.ceil(wait.left / 1000) + ' s')
+      },
+    }
+    /** Shows the line, from now on, to stay ${STAYS_MS} ms. */
+    function show() {
+      clearTimeout(shows)
+      if (!stayed) stayed = new Promise((resolve) => setTimeout(resolve, ${STAYS_MS}))
+    }
     const shows = setTimeout(() => {
-      line.innerHTML = '${SCANNING_TICKET}'
-      line.append('Reading ')
-      queries.forEach((query, at) => {
-        const code = document.createElement('code')
-        code.textContent = query
-        line.append(...(at === 0 ? [] : [', ']), code)
-      })
-      line.append((queries.length === 0 ? '' : ' ') + 'from ' + tracker + '…')
-      stayed = new Promise((resolve) => setTimeout(resolve, ${STAYS_MS}))
+      show()
+      if (wait) read.waiting()
+      else read.reading()
     }, ${SHOWS_AFTER_MS})
+    inFlight.add(read)
+    if (wait) read.waiting()
     let ended = false
     function cancel() {
       clearTimeout(shows)
       if (ended) return
       ended = true
+      inFlight.delete(read)
       line.remove()
       reads.set(area, reads.get(area) - 1)
       if (reads.get(area) === 0) area.removeAttribute('aria-busy')
@@ -141,13 +189,35 @@ export const READING_SCRIPT = `
     return readingAt(area, query ? [query] : [])
   }
 
-  window.${READING_GLOBAL} = Object.freeze({ readAt, readingAt })
+  function waiting(ms) {
+    clearTimeout(ticks)
+    wait = { ms: Math.max(ms, 1), left: Math.max(ms, 1) }
+    tick()
+  }
+
+  /** Says how long is left of the wait on each read in flight, until it runs out, then that each is reading again. */
+  function tick() {
+    if (wait.left <= 0) {
+      wait = undefined
+      inFlight.forEach((read) => read.reading())
+      return
+    }
+    inFlight.forEach((read) => read.waiting())
+    const step = wait.left % 1000 || 1000
+    ticks = setTimeout(() => {
+      wait.left -= step
+      tick()
+    }, step)
+  }
+
+  window.${READING_GLOBAL} = Object.freeze({ readAt, readingAt, waiting })
 })()
 `
 
 /**
  * The reading line's look, in the shell's stylesheet: the glyph in the 1b tokens, its scan line sweeping across the
- * ticket about once a second, by `transform` and `opacity` alone, and standing still where the EM asks for reduced motion.
+ * ticket about once a second, by `transform` and `opacity` alone; on a wait, the perforation's dots filling by `opacity`.
+ * Either stands still where the EM asks for reduced motion, the wait's text counting it down.
  */
 export const READING_STYLE = `
     .reading-state { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
@@ -159,8 +229,11 @@ export const READING_STYLE = `
       15%, 85% { opacity: 1; }
       100% { transform: translateX(9px); opacity: 0; }
     }
+    .reading-state .perforation .dot { fill: var(--link); opacity: 0.25; transition: opacity 0.3s linear; }
+    .reading-state .perforation .dot.filled { opacity: 1; }
     @media (prefers-reduced-motion: reduce) {
       .reading-state .glyph .scan { animation: none; }
+      .reading-state .perforation .dot, .reading-state .perforation .dot.filled { transition: none; opacity: 0.25; }
     }
     .setup-summary > .reading-state { flex-basis: 100%; }
 `

@@ -241,14 +241,18 @@ describe('reading the tracker, from a control the page shows in place (#574)', (
   const TYPED = 'label:slow'
   /** GitHub behind the proxy: the repo with one milestone, its reads answered at once, but for the typed query's, which `held` answers. */
   const github =
-    (held?: Promise<{ status: number; body: unknown }>): GitHubProxy =>
-    (path) => {
-      if (held && path.includes('slow')) return held
-      if (path.startsWith(`${REPO}/milestones`)) return { status: 200, body: [{ number: 1, title: 'Checkout v2', open_issues: 3 }] }
-      if (path.startsWith('/search/issues')) return { status: 200, body: { total_count: 0, incomplete_results: false, items: [] } }
-      return { status: 200, body: [] }
+    (held?: Promise<{ status: number; body: unknown }>, limitedFirst = false): GitHubProxy => {
+      let slowReads = 0
+      return (path) => {
+        if (held && path.includes('slow')) return limitedFirst && slowReads++ === 0 ? LIMITED : held
+        if (path.startsWith(`${REPO}/milestones`)) return { status: 200, body: [{ number: 1, title: 'Checkout v2', open_issues: 3 }] }
+        if (path.startsWith('/search/issues')) return { status: 200, body: { total_count: 0, incomplete_results: false, items: [] } }
+        return { status: 200, body: [] }
+      }
     }
   const NONE = { status: 200, body: { total_count: 0, incomplete_results: false, items: [] } }
+  /** The proxy's rate limit, as it answers a read past its 60 a minute. */
+  const LIMITED = { status: 429, body: { error: 'Rate limited.' }, headers: { 'Retry-After': '60' } }
 
   /** What the browser's storage holds once the EM has connected to `shop-team/shop` and picked its milestone. */
   async function pickedMilestone(): Promise<ReadonlyMap<string, string>> {
@@ -261,12 +265,15 @@ describe('reading the tracker, from a control the page shows in place (#574)', (
     return page.stored()
   }
 
-  /** The Comparable work step open for editing, the typed query's read held until `answer` is called. */
-  async function editing() {
+  /**
+   * The Comparable work step open for editing, the typed query's read held until `answer` is called; rate-limited
+   * first, where `limitedFirst`, its retry held.
+   */
+  async function editing(limitedFirst = false) {
     let answer: (answered: { status: number; body: unknown }) => void = () => {}
     const held = new Promise<{ status: number; body: unknown }>((resolve) => (answer = resolve))
     const hash = `#${COMPARABLE_WORK_STEP.urls.editing.split('#')[0]}`
-    const page = await pages.open({ hash, stored: await pickedMilestone(), backend: { signedIn: true, github: github(held) } })
+    const page = await pages.open({ hash, stored: await pickedMilestone(), backend: { signedIn: true, github: github(held, limitedFirst) } })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const enter = (): void => {
       field(page, COMPARABLE_WORK_STEP.paths.edit, 'query').value = TYPED
@@ -361,5 +368,53 @@ describe('reading the tracker, from a control the page shows in place (#574)', (
     await vi.advanceTimersByTimeAsync(300)
 
     expect(text(at(page, '[role="status"]'))).toBe('Reading milestone:"Checkout v2" from GitHub…')
+  })
+
+  test('a read the proxy rate-limits says so on the busy step, counting down the wait with the perforation glyph', async () => {
+    const { enter, step, status, reads } = await editing(true)
+
+    enter()
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(step().getAttribute('aria-busy')).toBe('true')
+    expect(status()).toBe('GitHub asked us to wait — trying again in 60 s')
+    const glyph = step().querySelector('[role="status"] svg.perforation')
+    expect(glyph?.getAttribute('aria-hidden')).toBe('true')
+    expect(glyph?.querySelector('[style], animate, animateTransform')).toBeNull()
+    const filled = (): number => step().querySelectorAll('[role="status"] .perforation .dot.filled').length
+    const dots = step().querySelectorAll('[role="status"] .perforation .dot').length
+    expect(dots).toBeGreaterThan(1)
+    expect(filled()).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(status()).toBe('GitHub asked us to wait — trying again in 30 s')
+    expect(filled()).toBeGreaterThan(0)
+    expect(filled()).toBeLessThan(dots)
+    expect(reads()).toBe(1)
+  })
+
+  test('once the wait is out, the retry sent, the step says it is reading again, and clears as the step shows the read', async () => {
+    const { page, answer, enter, step, status, reads } = await editing(true)
+    enter()
+    await vi.advanceTimersByTimeAsync(300)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(reads()).toBe(2)
+    expect(status()).toBe(`Reading ${TYPED} from GitHub…`)
+    expect(step().querySelector('[role="status"] svg.perforation')).toBeNull()
+
+    answer(NONE)
+    await vi.advanceTimersByTimeAsync(400)
+    await page.until('the step shown again', () => !step().hasAttribute('aria-busy'))
+    expect(status()).toBe('')
+  })
+
+  test('the perforation fills by stylesheet opacity alone, and stands still for reduced motion, the text counting down', async () => {
+    const page = await pages.open()
+    const style = [...page.window.document.querySelectorAll('style')].map((sheet) => sheet.textContent).join('\n')
+
+    const filling = style.match(/\.reading-state \.perforation \.dot \{([^}]*)\}/)?.[1] ?? ''
+    expect(filling).toMatch(/transition: opacity /)
+    expect(style).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*\.reading-state \.perforation \.dot(, [^{]*)? \{ transition: none; opacity: [\d.]+; \}/)
   })
 })

@@ -18,6 +18,7 @@ import { receiveMove } from './pagesMove.js'
 import { proxiedConnector } from './proxiedConnector.js'
 import { signInConnecting } from '../forecast/index.js'
 import { BUSY, readingOf, type Reading } from './lib/reading.js'
+import { sleep, type Wait } from '../connectors/remote.js'
 
 // opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
 // screen shows, which saves the team it opens on
@@ -43,8 +44,16 @@ const storage = openWebStorage(browserStorage())
 // a build without cost opens none
 const costing = openAppCosting(storage, window.fetch.bind(window), systemClock())
 const browserFetch = window.fetch.bind(window)
+/**
+ * How the proxy's rate limit is waited out (#577): the page's reads in flight say so, counting the wait down
+ * (`reading.ts`), before it is waited out. The wait is the proxy's, shared by every read, so it isn't one read's.
+ */
+const waitSaying: Wait = (ms) => {
+  readingOf(window)?.waiting(ms)
+  return sleep(ms)
+}
 // served with its backend, the setup steps read GitHub through its proxy (#545); the shared file has none
-const connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: proxiedConnector(browserFetch) })
+const connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: proxiedConnector(browserFetch, waitSaying) })
 
 /** The app as the backend has answered: connecting, where it answered whether the EM is signed in; not, where it can't. */
 const opened = (signIn: SignIn | undefined): WebApp => openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting }) })
