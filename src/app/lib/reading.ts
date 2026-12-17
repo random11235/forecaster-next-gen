@@ -1,7 +1,8 @@
 /**
  * The reading state (spec #573): while a read of the tracker is in flight, the part of the screen that will change says
- * so, at the place the EM acted. Every place that reads uses this one piece: it starts reading at an element, with
- * what it reads, and ends. It knows nothing of screens: `app/` marks what each control reads (`READS`).
+ * so, at the place the EM acted. Every place that reads uses this one piece: a control pressed starts reading at the part
+ * of the screen it changes, saying what it reads (`readAt`), and the caller ends it. It knows nothing of screens: `app/`
+ * marks what each control reads (`READS`).
  *
  * The area is marked `aria-busy` at once; a `role="status"` line, empty until then, says "Reading `<query>` from
  * <tracker>…" beside the scanning ticket glyph only once the read has run `SHOWS_AFTER_MS`, so a quick read shows
@@ -29,11 +30,26 @@ export interface ReadingText {
 
 /** A read in flight. */
 export interface Reading {
-  /**
-   * Ends it: the area is no longer busy, and its line is gone. At once, unless its line shows and hasn't stayed
-   * `STAYS_MS` yet: then once it has, the promise given settling then.
-   */
-  end(): Promise<void> | undefined
+  /** Ends it, once its line, if shown, has stayed `STAYS_MS`: the area is no longer busy, and its line is gone. */
+  end(): Promise<void>
+}
+
+/** A control pressed in a part of the screen already reading: the press does nothing. */
+export const BUSY = 'busy'
+
+/**
+ * The read `control` starts, pressed (a form submitted with the fields `sent`), where `app/` marks it as reading the
+ * tracker (`READS`): saying the query its form names, or that `sent` sends for the field it names. `BUSY` where its part
+ * of the screen is reading already; none where it reads nothing.
+ */
+export function readAt(control: Element, sent?: URLSearchParams): Reading | typeof BUSY | undefined {
+  if (control.closest('[aria-busy="true"]')) return BUSY
+  const area = control.closest(`[${READS.area}]`)
+  if (!area) return undefined
+  const form = control.closest('form')
+  const field = form?.getAttribute(READS.field)
+  const query = form?.getAttribute(READS.query) ?? (field ? sent?.get(field) : undefined)
+  return startReading(area, { tracker: area.getAttribute(READS.area) ?? '', query: query ?? undefined })
 }
 
 /** The scanning ticket: the app's ticket shape, a line sweeping across it (`READING_STYLE`). */
@@ -43,7 +59,7 @@ const SCANNING_TICKET =
   '<path class="scan" d="M3.5 5.5v5"/></svg>'
 
 /** Starts a read at `area`, saying `text` once it has run `SHOWS_AFTER_MS`. */
-export function startReading(area: Element, { tracker, query }: ReadingText): Reading {
+function startReading(area: Element, { tracker, query }: ReadingText): Reading {
   const document = area.ownerDocument
   area.setAttribute('aria-busy', 'true')
   // the status region is in place before it says anything, so a screen reader hears what it comes to say
@@ -54,21 +70,22 @@ export function startReading(area: Element, { tracker, query }: ReadingText): Re
   let stayed: Promise<void> | undefined
   const shows = setTimeout(() => {
     line.innerHTML = SCANNING_TICKET
-    const code = document.createElement('code')
-    code.textContent = query ?? ''
-    line.append(...(query ? ['Reading ', code, ` from ${tracker}…`] : [`Reading from ${tracker}…`]))
-    stayed = new Promise((resolve) => setTimeout(() => resolve((stayed = undefined)), STAYS_MS))
+    if (query) {
+      const code = document.createElement('code')
+      code.textContent = query
+      line.append('Reading ', code, ` from ${tracker}…`)
+    } else line.append(`Reading from ${tracker}…`)
+    stayed = new Promise((resolve) => setTimeout(resolve, STAYS_MS))
   }, SHOWS_AFTER_MS)
   const clear = (): void => {
     line.remove()
     area.removeAttribute('aria-busy')
   }
   return {
-    end() {
+    async end() {
       clearTimeout(shows)
-      if (stayed) return stayed.then(clear)
+      await stayed
       clear()
-      return undefined
     },
   }
 }

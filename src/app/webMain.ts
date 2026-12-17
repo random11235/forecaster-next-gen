@@ -17,7 +17,7 @@ import { CONNECT_PATHS } from './connectSection.js'
 import { receiveMove } from './pagesMove.js'
 import { proxiedConnector } from './proxiedConnector.js'
 import { signInConnecting } from '../forecast/index.js'
-import { READS, startReading, type Reading } from './lib/reading.js'
+import { BUSY, readAt, type Reading } from './lib/reading.js'
 
 // opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
 // screen shows, which saves the team it opens on
@@ -223,22 +223,6 @@ async function readFor(answer: Promise<Page>, reading: Reading): Promise<Page> {
   }
 }
 
-/** Whether `control` is in a part of the screen busy reading: a press of it then does nothing (`reading.ts`). */
-const busy = (control: Element): boolean => control.closest('[aria-busy="true"]') !== null
-
-/**
- * Starts the reading state for `control`, if it is in a part of the screen that reads the tracker (`READS`): saying the
- * query its form names, or that `sent` sends for the field it names.
- */
-function readingAt(control: Element, sent?: URLSearchParams): Reading | undefined {
-  const area = control.closest(`[${READS.area}]`)
-  if (!area) return undefined
-  const form = control.closest('form')
-  const field = form?.getAttribute(READS.field)
-  const query = form?.getAttribute(READS.query) ?? (field ? sent?.get(field) : undefined)
-  return startReading(area, { tracker: area.getAttribute(READS.area) ?? '', query: query ?? undefined })
-}
-
 /** Waits until no screen is on its way, so one asked of the app as it was opened before is in place. */
 async function shown(): Promise<void> {
   for (let latest = showing; ; latest = showing) {
@@ -253,8 +237,8 @@ document.addEventListener('click', (event) => {
   const href = link?.getAttribute('href')
   if (!link || !answeredHere(href)) return
   event.preventDefault()
-  if (busy(link)) return
-  void show({ method: 'GET', path: pathOf(href) }, fragmentOf(href), readingAt(link))
+  const reading = readAt(link)
+  if (reading !== BUSY) void show({ method: 'GET', path: pathOf(href) }, fragmentOf(href), reading)
 })
 
 // the Inputs screen's script saves its own forms, and has already taken their submits
@@ -263,9 +247,9 @@ document.addEventListener('submit', (event) => {
   const action = form.getAttribute('action')
   if (event.defaultPrevented || !answeredHere(action)) return
   event.preventDefault()
-  if (busy(form)) return
   const fields = new URLSearchParams([...new FormData(form, event.submitter)].map(([name, value]): [string, string] => [name, String(value)]))
-  void show({ method: 'POST', path: pathOf(action), form: fields }, fragmentOf(action), readingAt(form, fields))
+  const reading = readAt(form, fields)
+  if (reading !== BUSY) void show({ method: 'POST', path: pathOf(action), form: fields }, fragmentOf(action), reading)
 })
 
 window.addEventListener('popstate', () => {
