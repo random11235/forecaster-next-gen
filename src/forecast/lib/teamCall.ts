@@ -67,9 +67,9 @@ export function openTeamCalls({ storage, connecting, clock, settings = DEFAULT_S
   return () => {
     const readAt = clock.now()
     const at: ReadClock = { readAt, today: calendarDayIn(timeZone)(readAt), timeZone }
-    const listing =
-      connecting && listingOnce(connecting, readAt, handed && Date.parse(readAt) - Date.parse(handed.listedAt) <= HANDED_FOR_MS ? handed : undefined)
+    const fresh = handed && Date.parse(readAt) - Date.parse(handed.listedAt) <= HANDED_FOR_MS ? handed : undefined
     handed = undefined
+    const listing = connecting && listingOnce(connecting, readAt, fresh)
     // with a costing, the milestone query's read reaches its start date, for spent so far
     const reading = listing && { ...listing.connecting, milestoneInputs: storage, today: at.today, timeZone, ...(costing && { reachesStart: true }) }
     const handOn = (): void => void (handed = listing?.listed())
