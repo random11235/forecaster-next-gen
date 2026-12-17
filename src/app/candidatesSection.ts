@@ -12,6 +12,7 @@ import {
 } from '../forecast/index.js'
 import { escapeHtml } from './html.js'
 import { CHOICE_FIELDS, type StepSection } from './queryStepSection.js'
+import { READS } from './lib/reading.js'
 
 /**
  * Candidates for comparable work (#205), as the Comparable work step shows them: below its picker, those read in this
@@ -93,7 +94,7 @@ function overLimitHtml({ groups, overLimit }: Candidates): string {
 
 function candidateHtml(candidate: Candidate, { period }: Candidates, { paths, id }: StepSection): string {
   const { choice } = candidate
-  const add = `<form method="post" action="${paths.add}#${id}"><input type="hidden" name="${CHOICE_FIELDS.kind}" value="${escapeHtml(choice.kind)}"><input type="hidden" name="${CHOICE_FIELDS.name}" value="${escapeHtml(choice.name)}"><input type="hidden" name="${CHOICE_FIELDS.query}" value="${escapeHtml(choice.query)}"><button type="submit">${escapeHtml(choice.name)} <span class="kind">${escapeHtml(KIND_NAMES[choice.kind].name)}</span></button></form>`
+  const add = `<form method="post" action="${paths.add}#${id}" ${READS.query}="${escapeHtml(choice.query)}"><input type="hidden" name="${CHOICE_FIELDS.kind}" value="${escapeHtml(choice.kind)}"><input type="hidden" name="${CHOICE_FIELDS.name}" value="${escapeHtml(choice.name)}"><input type="hidden" name="${CHOICE_FIELDS.query}" value="${escapeHtml(choice.query)}"><button type="submit">${escapeHtml(choice.name)} <span class="kind">${escapeHtml(KIND_NAMES[choice.kind].name)}</span></button></form>`
   const own = candidate.thisMilestone ? ' <span class="this">this milestone: counts its own too</span>' : ''
   const data = (fields: Record<string, string>): string =>
     Object.entries(fields)

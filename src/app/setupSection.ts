@@ -15,6 +15,7 @@ import {
 import { PACE_MODES, TICKETS_SOURCES, type PaceMode } from '../model/milestoneInputs.js'
 import { escapeHtml } from './html.js'
 import { SIGN_IN_BUTTON } from './signInSection.js'
+import { READS } from './lib/reading.js'
 
 /**
  * Where setup's own forms post: "Use these", Change (or Connect a tracker, once skipped), Change from a refused
@@ -227,7 +228,8 @@ export function setupSummaryHtml({ tracker, where, readOn, milestone, comparable
   const read = readOn === undefined ? '' : `\n        <span class="read">read ${escapeHtml(readOn)}</span>`
   const dot = failing ? '' : `\n        <span class="ok-dot" aria-hidden="true"></span>`
   const rows = [rowHtml('Milestone', milestone), ...(comparable ? [rowHtml('Comparable', comparable)] : [])].join('\n')
-  return summaryBoxHtml(`      <div class="setup-head">${dot}
+  return summaryBoxHtml(
+    `      <div class="setup-head">${dot}
         <span>${escapeHtml(tracker)} · <b>${escapeHtml(where)}</b></span>${read}
         <form method="post" action="${SETUP_PATHS.readAgain}">
           <button type="submit" class="linkish">Read again</button>
@@ -237,12 +239,14 @@ export function setupSummaryHtml({ tracker, where, readOn, milestone, comparable
       <dl class="setup-rows">
 ${rows}
       </dl>${countsWait === undefined ? '' : `\n      <p class="note muted">${escapeHtml(countsWait)}</p>`}
-      <p class="note">${escapeHtml(note)}</p>${flags.map(flagHtml).join('')}`)
+      <p class="note">${escapeHtml(note)}</p>${flags.map(flagHtml).join('')}`,
+    tracker,
+  )
 }
 
-/** The box setup's summary sits in above the inputs, around `body`. */
-function summaryBoxHtml(body: string): string {
-  return `    <div class="setup-summary" id="setup-summary" aria-label="Tracker">
+/** The box setup's summary sits in above the inputs, around `body`; reading `tracker`, where its controls read one (`reading.ts`). */
+function summaryBoxHtml(body: string, tracker?: string): string {
+  return `    <div class="setup-summary" id="setup-summary" aria-label="Tracker"${tracker === undefined ? '' : ` ${READS.area}="${escapeHtml(tracker)}"`}>
 ${body}
     </div>
 `

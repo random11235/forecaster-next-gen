@@ -17,6 +17,7 @@ import { CONNECT_PATHS } from './connectSection.js'
 import { receiveMove } from './pagesMove.js'
 import { proxiedConnector } from './proxiedConnector.js'
 import { signInConnecting } from '../forecast/index.js'
+import { READS, startReading, type Reading } from './lib/reading.js'
 
 // opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
 // screen shows, which saves the team it opens on
@@ -204,9 +205,38 @@ let showing: Promise<void> = Promise.resolve()
 /** How many screens the page has been asked for: one asked for later shows in place of an answer on its way. */
 let asks = 0
 
-const show = (request: Request, fragment?: string): Promise<void> => {
+/**
+ * Shows the screen the app answers `request` with, at `fragment`; asked by a control that reads the tracker, the
+ * reading state shows at it meanwhile (`reading.ts`), ending as the screen, or the one saying the read failed, shows.
+ */
+const show = (request: Request, fragment?: string, reading?: Reading): Promise<void> => {
   asks += 1
-  return (showing = (async () => render(await app.show(request), fragment))())
+  return (showing = (async () => render(await (reading ? readFor(app.show(request), reading) : app.show(request)), fragment))())
+}
+
+/** The page `answer` gives, once `reading` has ended, answered or failed. */
+async function readFor(answer: Promise<Page>, reading: Reading): Promise<Page> {
+  try {
+    return await answer
+  } finally {
+    await reading.end()
+  }
+}
+
+/** Whether `control` is in a part of the screen busy reading: a press of it then does nothing (`reading.ts`). */
+const busy = (control: Element): boolean => control.closest('[aria-busy="true"]') !== null
+
+/**
+ * Starts the reading state for `control`, if it is in a part of the screen that reads the tracker (`READS`): saying the
+ * query its form names, or that `sent` sends for the field it names.
+ */
+function readingAt(control: Element, sent?: URLSearchParams): Reading | undefined {
+  const area = control.closest(`[${READS.area}]`)
+  if (!area) return undefined
+  const form = control.closest('form')
+  const field = form?.getAttribute(READS.field)
+  const query = form?.getAttribute(READS.query) ?? (field ? sent?.get(field) : undefined)
+  return startReading(area, { tracker: area.getAttribute(READS.area) ?? '', query: query ?? undefined })
 }
 
 /** Waits until no screen is on its way, so one asked of the app as it was opened before is in place. */
@@ -219,10 +249,12 @@ async function shown(): Promise<void> {
 
 document.addEventListener('click', (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-  const href = (event.target as Element).closest('a[href]')?.getAttribute('href')
-  if (!answeredHere(href)) return
+  const link = (event.target as Element).closest('a[href]')
+  const href = link?.getAttribute('href')
+  if (!link || !answeredHere(href)) return
   event.preventDefault()
-  void show({ method: 'GET', path: pathOf(href) }, fragmentOf(href))
+  if (busy(link)) return
+  void show({ method: 'GET', path: pathOf(href) }, fragmentOf(href), readingAt(link))
 })
 
 // the Inputs screen's script saves its own forms, and has already taken their submits
@@ -231,8 +263,9 @@ document.addEventListener('submit', (event) => {
   const action = form.getAttribute('action')
   if (event.defaultPrevented || !answeredHere(action)) return
   event.preventDefault()
-  const fields = [...new FormData(form, event.submitter)].map(([name, value]): [string, string] => [name, String(value)])
-  void show({ method: 'POST', path: pathOf(action), form: new URLSearchParams(fields) }, fragmentOf(action))
+  if (busy(form)) return
+  const fields = new URLSearchParams([...new FormData(form, event.submitter)].map(([name, value]): [string, string] => [name, String(value)]))
+  void show({ method: 'POST', path: pathOf(action), form: fields }, fragmentOf(action), readingAt(form, fields))
 })
 
 window.addEventListener('popstate', () => {

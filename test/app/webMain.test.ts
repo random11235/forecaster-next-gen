@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { Element, HTMLFormElement, HTMLInputElement } from 'happy-dom'
 import { openWebApp } from '../../src/app/webApp.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
@@ -6,7 +6,8 @@ import { defaultTeam } from './defaultTeam.js'
 import { byRole, text } from './dom.js'
 import { change } from './fieldEvents.js'
 import { SAVE_IN_PLACE } from './forms.js'
-import { webPages, type WebPage } from './webPage.js'
+import { webPages, type GitHubProxy, type WebPage } from './webPage.js'
+import { COMPARABLE_WORK_STEP } from '../../src/app/queryStepSection.js'
 
 // The web build's page script (`webMain.ts`, #114), run in happy-dom (#237): the screen it shows for the URL, the
 // links, forms and back button it answers with the web build's app, and the Inputs screen's saves it answers through
@@ -232,5 +233,133 @@ describe('the web build’s page script', () => {
     await pages.open({ opener: { postMessage: (message: unknown, origin: string) => void sent.push([message, origin]) } })
 
     expect(sent).toEqual([[{ forecasterMove: 'ready' }, 'https://random11235.github.io']])
+  })
+})
+
+describe('reading the tracker, from a control the page shows in place (#574)', () => {
+  const REPO = '/repos/shop-team/shop'
+  const TYPED = 'label:slow'
+  /** GitHub behind the proxy: the repo with one milestone, its reads answered at once, but for the typed query's, which `held` answers. */
+  const github =
+    (held?: Promise<{ status: number; body: unknown }>): GitHubProxy =>
+    (path) => {
+      if (held && path.includes('slow')) return held
+      if (path.startsWith(`${REPO}/milestones`)) return { status: 200, body: [{ number: 1, title: 'Checkout v2', open_issues: 3 }] }
+      if (path.startsWith('/search/issues')) return { status: 200, body: { total_count: 0, incomplete_results: false, items: [] } }
+      return { status: 200, body: [] }
+    }
+  const NONE = { status: 200, body: { total_count: 0, incomplete_results: false, items: [] } }
+
+  /** What the browser's storage holds once the EM has connected to `shop-team/shop` and picked its milestone. */
+  async function pickedMilestone(): Promise<ReadonlyMap<string, string>> {
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: true, github: github() } })
+    page.find('input[name="repo"]', HTMLInputElement).value = 'shop-team/shop'
+    page.find('form.connect button.primary', page.window.HTMLButtonElement).click()
+    await page.until('the Milestone step', () => text(page.window.document).includes('Checkout v2'))
+    click(page, byRole(page.window.document, 'button', { name: /^Checkout v2/ }))
+    await page.until('the milestone picked', () => page.window.document.querySelector('.chips') !== null)
+    return page.stored()
+  }
+
+  /** The Comparable work step open for editing, the typed query's read held until `answer` is called. */
+  async function editing() {
+    let answer: (answered: { status: number; body: unknown }) => void = () => {}
+    const held = new Promise<{ status: number; body: unknown }>((resolve) => (answer = resolve))
+    const hash = `#${COMPARABLE_WORK_STEP.urls.editing.split('#')[0]}`
+    const page = await pages.open({ hash, stored: await pickedMilestone(), backend: { signedIn: true, github: github(held) } })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const enter = (): void => {
+      field(page, COMPARABLE_WORK_STEP.paths.edit, 'query').value = TYPED
+      // Enter in the field submits its form, with no button
+      page
+        .find(`form[action^="${COMPARABLE_WORK_STEP.paths.edit}"]`, HTMLFormElement)
+        .dispatchEvent(new page.window.SubmitEvent('submit', { bubbles: true, cancelable: true }))
+    }
+    const step = (): Element => at(page, `section#${COMPARABLE_WORK_STEP.id}`)
+    const status = (): string => [...page.window.document.querySelectorAll('[role="status"]')].map(text).join(' ')
+    const reads = (): number => page.askedBackend.filter((asked) => asked.includes('slow')).length
+    return { page, answer, enter, step, status, reads }
+  }
+
+  afterEach(() => void vi.useRealTimers())
+
+  test('says nothing for 300 ms, marking the step busy at once, then names the query and the tracker', async () => {
+    const { enter, step, status } = await editing()
+
+    enter()
+    await vi.advanceTimersByTimeAsync(299)
+    expect(step().getAttribute('aria-busy')).toBe('true')
+    expect(status()).toBe('')
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(status()).toBe(`Reading ${TYPED} from GitHub…`)
+    const glyph = step().querySelector('[role="status"] svg')
+    expect(glyph?.getAttribute('aria-hidden')).toBe('true')
+    expect(glyph?.querySelector('[style], animate, animateTransform')).toBeNull()
+  })
+
+  test('the glyph moves by stylesheet keyframes on transform and opacity alone, and stands still for reduced motion', async () => {
+    const page = await pages.open()
+    const style = [...page.window.document.querySelectorAll('style')].map((sheet) => sheet.textContent).join('\n')
+
+    const frames = style.match(/@keyframes reading-scan \{([^]*?)\n {4}\}/)?.[1] ?? ''
+    expect(frames).not.toBe('')
+    expect(new Set([...frames.matchAll(/([a-z-]+):/g)].map(([, property]) => property))).toEqual(new Set(['transform', 'opacity']))
+    expect(style).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.reading \.glyph \.scan \{ animation: none; \}/)
+  })
+
+  test('a second press in the busy step sends no second read', async () => {
+    const { enter, reads } = await editing()
+
+    enter()
+    await vi.advanceTimersByTimeAsync(10)
+    enter()
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(reads()).toBe(1)
+  })
+
+  test('once shown, stays 400 ms, then clears as the step shows the read', async () => {
+    const { page, answer, enter, step, status } = await editing()
+    enter()
+    await vi.advanceTimersByTimeAsync(300)
+
+    answer(NONE)
+    await vi.advanceTimersByTimeAsync(399)
+    expect(status()).toBe(`Reading ${TYPED} from GitHub…`)
+    await vi.advanceTimersByTimeAsync(1)
+    await page.until('the step shown again', () => !step().hasAttribute('aria-busy'))
+
+    expect(step().hasAttribute('aria-busy')).toBe(false)
+    expect(status()).toBe('')
+  })
+
+  test('a read that fails clears the state, the step saying why', async () => {
+    const { page, answer, enter, step, status } = await editing()
+    enter()
+    await vi.advanceTimersByTimeAsync(300)
+
+    answer({ status: 422, body: { message: 'Validation Failed', errors: [{ message: 'The query is not valid.' }] } })
+    await vi.advanceTimersByTimeAsync(400)
+    await page.until('the step shown again', () => !step().hasAttribute('aria-busy'))
+
+    expect(text(step().querySelector('[role="alert"]') ?? step())).toContain('The query is not valid.')
+
+    expect(step().hasAttribute('aria-busy')).toBe(false)
+    expect(status()).toBe('')
+  })
+
+  test('a choice pressed names the query it picks', async () => {
+    const held: GitHubProxy = (path) => (path.startsWith('/search/issues') && path.includes('milestone%3A') ? new Promise(() => {}) : github()(path))
+    const page = await pages.open({ hash: '#/inputs', backend: { signedIn: true, github: held } })
+    page.find('input[name="repo"]', HTMLInputElement).value = 'shop-team/shop'
+    page.find('form.connect button.primary', page.window.HTMLButtonElement).click()
+    await page.until('the Milestone step', () => text(page.window.document).includes('Checkout v2'))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    click(page, byRole(page.window.document, 'button', { name: /^Checkout v2/ }))
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(text(at(page, '[role="status"]'))).toBe('Reading milestone:"Checkout v2" from GitHub…')
   })
 })

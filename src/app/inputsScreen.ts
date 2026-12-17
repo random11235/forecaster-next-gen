@@ -153,8 +153,10 @@ function shownStep(view: QueryStep, keep: KeepOpening): Picker {
 /** The setup step the EM is on, as its section, with the steps' list and Back and Next; none once setup is closed, or in the browser build. */
 function setupStepSection({ setup, connection }: Pick<InputsScreen, 'setup' | 'connection'>, picker: Picker | undefined, signIn?: SignIn): Section[] {
   if (setup?.kind !== 'steps') return []
+  // each step's controls read the connection's tracker, or the one the Connect step's form names
+  const reads = connection && connection.trackerNames[connection.form.tracker]
   const step = (label: string, hint: string, body: string, id: string): Section[] => [
-    inputSection(label, label, hint, setupStepHtml(setup, body), { postsOnSubmit: true, id }),
+    inputSection(label, label, hint, setupStepHtml(setup, body), { postsOnSubmit: true, id, reads }),
   ]
   switch (setup.step) {
     case 'connect': {

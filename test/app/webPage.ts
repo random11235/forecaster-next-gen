@@ -29,8 +29,13 @@ export interface WebPage {
   until(what: string, shows: () => boolean): Promise<void>
 }
 
-/** The backend's proxy (#545): answers a read of `/api/github/<path>` with its status and JSON body, by the path and query. */
-export type GitHubProxy = (path: string) => { status: number; body: unknown }
+/**
+ * The backend's proxy (#545): answers a read of `/api/github/<path>` with its status and JSON body, by the path and
+ * query, at once or once the promise it gives settles, as a read held open.
+ */
+export type GitHubProxy = (path: string) => ProxyAnswer | Promise<ProxyAnswer>
+
+type ProxyAnswer = { status: number; body: unknown }
 
 /**
  * How the backend answers the page's session request: at once unless given; `atCapacity`, its 503; `offline`, the
@@ -114,7 +119,8 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
         }
         askedBackend.push(`${init?.method ?? 'GET'} ${String(input)}`)
         sentBackend.push({ credentials: init?.credentials, headers: [...new opened.Headers(init?.headers).entries()] })
-        const proxied = backend?.github && String(input).startsWith('/api/github/') ? backend.github(String(input).slice('/api/github'.length)) : undefined
+        const proxied =
+          backend?.github && String(input).startsWith('/api/github/') ? await backend.github(String(input).slice('/api/github'.length)) : undefined
         if (proxied) return new opened.Response(JSON.stringify(proxied.body), { status: proxied.status, headers: { 'Content-Type': 'application/json' } })
         const session = backend && String(input) === '/api/auth/session'
         if (session && backend.session === 'offline') throw new TypeError('Failed to fetch')

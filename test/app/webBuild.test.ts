@@ -234,7 +234,7 @@ function openBuiltScript(page = html): {
     get: async (path) => (await pageFetch(path)).text(),
     click: (href) => {
       const preventDefault = vi.fn()
-      const link = { getAttribute: () => href }
+      const link = { getAttribute: () => href, closest: () => null }
       listeners.get('click')?.({ defaultPrevented: false, button: 0, target: { closest: () => link }, preventDefault })
       return preventDefault.mock.calls.length > 0
     },
