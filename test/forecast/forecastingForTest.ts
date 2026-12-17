@@ -123,6 +123,8 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
   if (!setupOpen) storage.saveSetupState(TEAM, { open: false, closed: 'done' })
   if (connected) {
     await team.submit({ form: 'connection', edit: CONNECTIONS[connected === true ? 'github' : connected] })
+    // a call asking the tracker nothing, so the choices the Connect listed serve none of the test's
+    await team.howItWorksView()
     Object.assign(calls, { choices: 0, reads: [], since: [], mostAtOnce: 0, searches: [], built: [], marked: [] })
   }
   return team

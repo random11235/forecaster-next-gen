@@ -1,4 +1,5 @@
-import type { Connector } from '../../connectors/connector.js'
+import type { ChoicesResult } from '../../connectors/connector.js'
+import type { Connection } from '../../model/connection.js'
 import type { Team } from '../../model/team.js'
 import type { Storage } from '../../storage/storage.js'
 import type { CostingPort } from '../costingPort.js'
@@ -40,6 +41,11 @@ export interface TeamCall extends TeamContext {
    * `connected`, which throws without it: setup's forms, a skip, the candidates.
    */
   reading: SetupContext | undefined
+  /**
+   * Hands the milestone choices this call listed, when they were listed, on to the next call, for the screen a submit
+   * redirects to, which would otherwise ask the tracker for them again a moment later.
+   */
+  handOn(): void
 }
 
 /** What setup and its steps read and save with: a submit of one in the browser build, which never sends one, throws. */
@@ -48,17 +54,26 @@ export function connected({ reading }: TeamCall): SetupContext {
   return reading
 }
 
-/** The team's calls, adding the default team on first launch, when nothing is stored yet: a fresh one for each handle call. */
+/**
+ * The team's calls, adding the default team on first launch, when nothing is stored yet: a fresh one for each handle
+ * call. The milestone choices a call hands on (`handOn`) are listed again by none of the next call's connectors for
+ * the same connection and token, if it is made within `HANDED_FOR_MS`; any later call lists them afresh.
+ */
 export function openTeamCalls({ storage, connecting, clock, settings = DEFAULT_SETTINGS, costing }: ForecastingOptions): () => TeamCall {
   const teamId = (storage.teams()[0] ?? addDefaultTeam(storage, clock.now())).id
   const { timeZone } = clock
   const tracker: TrackerReads | undefined = connecting && { ...connecting, timeZone }
+  let handed: Listed | undefined
   return () => {
     const readAt = clock.now()
     const at: ReadClock = { readAt, today: calendarDayIn(timeZone)(readAt), timeZone }
+    const listing =
+      connecting && listingOnce(connecting, readAt, handed && Date.parse(readAt) - Date.parse(handed.listedAt) <= HANDED_FOR_MS ? handed : undefined)
+    handed = undefined
     // with a costing, the milestone query's read reaches its start date, for spent so far
-    const reading = connecting && { ...listingOnce(connecting), milestoneInputs: storage, today: at.today, timeZone, ...(costing && { reachesStart: true }) }
-    return { storage, teamId, settings, at, tracker, reading, ...(costing && { costing }) }
+    const reading = listing && { ...listing.connecting, milestoneInputs: storage, today: at.today, timeZone, ...(costing && { reachesStart: true }) }
+    const handOn = (): void => void (handed = listing?.listed())
+    return { storage, teamId, settings, at, tracker, reading, handOn, ...(costing && { costing }) }
   }
 }
 
@@ -72,19 +87,46 @@ function addDefaultTeam(storage: Storage, installedAt: string): Team {
   return team
 }
 
-/** `connecting`, but its connectors ask the tracker for the milestone choices once between them, however often asked. */
-function listingOnce(connecting: Connecting): Connecting {
-  let listed: ReturnType<Connector['milestoneChoices']> | undefined
+/** How long after a call the choices it handed on serve the next: the redirect that follows a submit comes at once. */
+const HANDED_FOR_MS = 10_000
+
+/** The milestone choices a call listed, for the connection and token they were listed with, and when. */
+interface Listed {
+  connection: Connection
+  token: string
+  listedAt: string
+  choices: ChoicesResult
+}
+
+/**
+ * `connecting`, but its connectors ask the tracker for the milestone choices once between them, however often asked,
+ * and not at all for those `handed` on, for the same connection and token; and the choices last listed, if they were
+ * (`listed`), to hand on in turn.
+ */
+function listingOnce(connecting: Connecting, readAt: string, handed: Listed | undefined): { connecting: Connecting; listed: () => Listed | undefined } {
+  let listing: Promise<ChoicesResult> | undefined
+  let listed: Listed | undefined
   return {
-    ...connecting,
-    connector: (connection, token) => {
-      const connector = connecting.connector(connection, token)
-      return {
-        milestoneChoices: () => (listed ??= connector.milestoneChoices()),
-        searchChoices: (kind, text) => connector.searchChoices(kind, text),
-        read: (query, finishedSince) => connector.read(query, finishedSince),
-        ...(connector.markedTickets && { markedTickets: connector.markedTickets.bind(connector) }),
-      }
+    connecting: {
+      ...connecting,
+      connector: (connection, token) => {
+        const connector = connecting.connector(connection, token)
+        const kept = handed && handed.token === token && JSON.stringify(handed.connection) === JSON.stringify(connection) ? handed.choices : undefined
+        const list = async (): Promise<ChoicesResult> => {
+          const choices = kept ?? (await connector.milestoneChoices())
+          // a failure is no listing to keep: the next call asks again
+          // handed on again, they keep when they were listed, so they never outlive `HANDED_FOR_MS`
+          if (choices.ok) listed = { connection, token, listedAt: kept && handed ? handed.listedAt : readAt, choices }
+          return choices
+        }
+        return {
+          milestoneChoices: () => (listing ??= list()),
+          searchChoices: (kind, text) => connector.searchChoices(kind, text),
+          read: (query, finishedSince) => connector.read(query, finishedSince),
+          ...(connector.markedTickets && { markedTickets: connector.markedTickets.bind(connector) }),
+        }
+      },
     },
+    listed: () => listed,
   }
 }

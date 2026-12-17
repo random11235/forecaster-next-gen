@@ -163,9 +163,10 @@ export const BACK_CLEARS = 'The picker can’t show this query, so going back to
 
 /**
  * Seam B: the team's query step, opened, whole: the Milestone step for the milestone query (`stepQuery` unless given),
- * the Comparable work step for comparable work's. The choices are asked for once, here, and kept nowhere, so each
- * opening lists them afresh. Each list holds the choices whose name holds `find`, ignoring case, less those already
- * picked. The query is open for editing when `opening` asks, or when the picker can't show it. The Comparable work
+ * the Comparable work step for comparable work's. The choices are asked for once, here, and only while finding, as the
+ * query open for editing shows none. They are kept nowhere, so each opening lists them afresh, but for the screen a
+ * submit that listed them redirects to, which reuses them (`openTeamCalls`). Each list holds the choices whose name
+ * holds `find`, ignoring case, less those already picked. The query is open for editing when `opening` asks, or when the picker can't show it. The Comparable work
  * step also leads with its pace (`comparableWorkPace`), and, while finding, opens its candidates (`openCandidates`),
  * reading those `opening` names and those `find` narrows its lists to.
  */
@@ -242,7 +243,8 @@ async function pickedQuery(
     ...(!editing && opening.refused?.fromPicks && { refusal: opening.refused.refusal }),
     ...(editing && { editing }),
   }
-  if (opening.unlisted) return step
+  // the query open for editing shows no lists, so none is asked for
+  if (opening.unlisted || editing) return step
   if (connector === 'keychainFailed') return { ...step, choicesFailure: KEYCHAIN_FAILED }
   const choices = await connector.milestoneChoices()
   if (!choices.ok) return { ...step, ...choicesFailed(connecting, connection, choices) }

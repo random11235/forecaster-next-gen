@@ -46,7 +46,8 @@ export interface Forecasting {
 
 /**
  * Seam B: the team's handle, adding the default team on first launch, when nothing is stored yet. Each call on the
- * team reads the clock once, and asks the tracker for the milestone choices once (`openTeamCalls`); `rerunForecast`,
+ * team reads the clock once, and asks the tracker for the milestone choices once, and a submit's reply redirecting
+ * hands them on to the screen it redirects to (`openTeamCalls`); `rerunForecast`,
  * which re-runs a logged case alone, reads neither the clock nor the team.
  */
 export function openForecasting(options: ForecastingOptions): Forecasting {
@@ -59,7 +60,13 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
     },
     howItWorksView: async () => howItWorksView(call().settings),
     inputsScreen: (opening = {}) => inputsScreen(call(), opening),
-    submit: (edit, opening = {}) => (edit.form === 'cost' ? costSubmitted(options.costing, call(), edit.edit, opening) : submit(call(), edit, opening)),
+    submit: async (edit, opening = {}) => {
+      const team = call()
+      const outcome = edit.form === 'cost' ? await costSubmitted(options.costing, team, edit.edit, opening) : await submit(team, edit, opening)
+      // a reply naming the place to go next redirects there: the choices listed here serve the screen it shows
+      if ('next' in outcome) team.handOn()
+      return outcome
+    },
     searchedChoiceList: async (kind, find, step) => {
       const { reading, teamId } = call()
       return reading && searchedChoiceList(reading, teamId, kind, find, STEP_QUERIES[step])
