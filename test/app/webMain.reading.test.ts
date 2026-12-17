@@ -147,7 +147,9 @@ describe('reading the tracker, from a control the page shows in place (#574)', (
     const { enter, step, status, reads } = await editing(true)
 
     enter()
-    await vi.advanceTimersByTimeAsync(300)
+    await vi.advanceTimersByTimeAsync(299)
+    expect(status()).toBe('')
+    await vi.advanceTimersByTimeAsync(1)
 
     expect(step().getAttribute('aria-busy')).toBe('true')
     expect(status()).toBe('GitHub asked us to wait — trying again in 60 s')
@@ -161,6 +163,8 @@ describe('reading the tracker, from a control the page shows in place (#574)', (
 
     await vi.advanceTimersByTimeAsync(30_000)
     expect(status()).toBe('GitHub asked us to wait — trying again in 30 s')
+    // the seconds left are a region of their own, so a screen reader hears the wait said once, not each second
+    expect(step().querySelector('[role="status"] [aria-live="off"]')?.textContent).toBe('30 s')
     expect(filled()).toBeGreaterThan(0)
     expect(filled()).toBeLessThan(dots)
     expect(reads()).toBe(1)

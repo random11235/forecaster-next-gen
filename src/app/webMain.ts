@@ -45,15 +45,13 @@ const storage = openWebStorage(browserStorage())
 const costing = openAppCosting(storage, window.fetch.bind(window), systemClock())
 const browserFetch = window.fetch.bind(window)
 /**
- * How the proxy's rate limit is waited out (#577): the page's reads in flight say so, counting the wait down
- * (`reading.ts`), before it is waited out. The wait is the proxy's, shared by every read, so it isn't one read's.
+ * How the proxy's rate limit is waited out (#577): by the reading piece (`reading.ts`), the page's reads in flight
+ * counting the wait down as it runs; on a timer, where the screen's script holds no piece. The wait is the proxy's,
+ * shared by every read, so it isn't one read's.
  */
-const waitSaying: Wait = (ms) => {
-  readingOf(window)?.waiting(ms)
-  return sleep(ms)
-}
+const waitCountingDown: Wait = (ms) => readingOf(window)?.waiting(ms) ?? sleep(ms)
 // served with its backend, the setup steps read GitHub through its proxy (#545); the shared file has none
-const connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: proxiedConnector(browserFetch, waitSaying) })
+const connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: proxiedConnector(browserFetch, waitCountingDown) })
 
 /** The app as the backend has answered: connecting, where it answered whether the EM is signed in; not, where it can't. */
 const opened = (signIn: SignIn | undefined): WebApp => openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting }) })

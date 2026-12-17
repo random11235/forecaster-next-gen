@@ -65,11 +65,12 @@ export interface ReadingPiece {
    */
   readingAt(area: Element, queries?: readonly string[]): Reading | undefined
   /**
-   * The tracker asked to wait `ms` before the next request: each read in flight says so at once, counting the wait down
-   * with the perforation glyph, then says it is reading again as the retry is sent. The wait is the connection's, not
-   * one read's, so it shows on every part reading.
+   * Waits `ms`, as the tracker asked before the next request: each read in flight says so, once it has run
+   * `SHOWS_AFTER_MS`, counting the wait down with the perforation glyph, then says it is reading again as the wait
+   * runs out and the retry is sent. The wait is the connection's, not one read's, so it shows on every part reading;
+   * where waits overlap, each says the one with longest left.
    */
-  waiting(ms: number): void
+  waiting(ms: number): Promise<void>
 }
 
 /** The name the page's scripts reach the piece by: `window.forecasterReading`. */
@@ -102,12 +103,13 @@ export const READING_SCRIPT = `
   const BUSY = '${BUSY}'
   /** How many reads are in flight at each area: it is busy until the last ends. */
   const reads = new WeakMap()
-  /** What each read in flight says, by its line: \`reading\` it, or \`waiting\` on the tracker. */
+  /** Each read in flight, by what it says on its line. */
   const inFlight = new Set()
-  /** The wait the tracker asked for, while it runs: how long it was, and how long is left, in ms. */
-  let wait
-  /** The wait's next tick, a second on, or as it runs out. */
-  let ticks
+  /** Each wait the tracker asked for, while it runs: how long it was, and how long is left, in ms. */
+  const waits = new Set()
+
+  /** The wait to say: the one with longest left, the retry the reads in flight wait on last. */
+  const longest = () => [...waits].reduce((most, wait) => (most && most.left >= wait.left ? most : wait), undefined)
 
   /** Starts a read at \`area\`, saying \`queries\` read from \`tracker\` once it has run ${SHOWS_AFTER_MS} ms. */
   function start(area, tracker, queries) {
@@ -120,40 +122,50 @@ export const READING_SCRIPT = `
     line.setAttribute('role', 'status')
     ;(area.querySelector('[${READS.line}]') || area).append(line)
     let stayed
+    /** The countdown on the line, while it says a wait. */
+    let countdown
     const read = {
-      /** Says it is reading, once it has run ${SHOWS_AFTER_MS} ms. */
-      reading() {
+      /** Once it has run ${SHOWS_AFTER_MS} ms, says it is waiting on the longest wait, if any, else reading. */
+      say() {
         if (!stayed) return
-        line.innerHTML = '${SCANNING_TICKET}'
-        line.append('Reading ')
-        queries.forEach((query, at) => {
-          const code = document.createElement('code')
-          code.textContent = query
-          line.append(...(at === 0 ? [] : [', ']), code)
-        })
-        line.append((queries.length === 0 ? '' : ' ') + 'from ' + tracker + '…')
-      },
-      /** Says the tracker asked to wait, at once, the perforation's dots filled as far as the wait has run. */
-      waiting() {
-        show()
-        line.innerHTML = '${PERFORATION}'
-        const filled = Math.floor(((wait.ms - wait.left) / wait.ms) * ${PERFORATION_DOTS})
-        line.querySelectorAll('.dot').forEach((dot, at) => dot.classList.toggle('filled', at < filled))
-        line.append(tracker + ' asked us to wait — trying again in ' + Math.ceil(wait.left / 1000) + ' s')
+        const wait = longest()
+        if (wait) sayWaiting(wait)
+        else sayReading()
       },
     }
-    /** Shows the line, from now on, to stay ${STAYS_MS} ms. */
-    function show() {
-      clearTimeout(shows)
-      if (!stayed) stayed = new Promise((resolve) => setTimeout(resolve, ${STAYS_MS}))
+    /** Says it is reading \`queries\` from \`tracker\`. */
+    function sayReading() {
+      countdown = undefined
+      line.innerHTML = '${SCANNING_TICKET}'
+      line.append('Reading ')
+      queries.forEach((query, at) => {
+        const code = document.createElement('code')
+        code.textContent = query
+        line.append(...(at === 0 ? [] : [', ']), code)
+      })
+      line.append((queries.length === 0 ? '' : ' ') + 'from ' + tracker + '…')
+    }
+    /**
+     * Says the tracker asked to wait, the perforation's dots filled as far as \`wait\` has run, and the seconds left. Only
+     * the dots and the seconds change as it counts down, so the dots fill by the stylesheet's transition; the seconds
+     * are their own region, \`aria-live="off"\`, so a screen reader hears the wait said once, not each second.
+     */
+    function sayWaiting(wait) {
+      if (!countdown) {
+        line.innerHTML = '${PERFORATION}'
+        countdown = document.createElement('span')
+        countdown.setAttribute('aria-live', 'off')
+        line.append(tracker + ' asked us to wait — trying again in ', countdown)
+      }
+      const filled = Math.ceil(((wait.ms - wait.left) / wait.ms) * ${PERFORATION_DOTS})
+      line.querySelectorAll('.dot').forEach((dot, at) => dot.classList.toggle('filled', at < filled))
+      countdown.textContent = Math.ceil(wait.left / 1000) + ' s'
     }
     const shows = setTimeout(() => {
-      show()
-      if (wait) read.waiting()
-      else read.reading()
+      stayed = new Promise((resolve) => setTimeout(resolve, ${STAYS_MS}))
+      read.say()
     }, ${SHOWS_AFTER_MS})
     inFlight.add(read)
-    if (wait) read.waiting()
     let ended = false
     function cancel() {
       clearTimeout(shows)
@@ -167,6 +179,8 @@ export const READING_SCRIPT = `
     return {
       async end() {
         clearTimeout(shows)
+        // ended, it says nothing new while its line stays
+        inFlight.delete(read)
         await stayed
         cancel()
       },
@@ -189,25 +203,27 @@ export const READING_SCRIPT = `
     return readingAt(area, query ? [query] : [])
   }
 
+  /**
+   * Waits \`ms\`, the reads in flight counting it down a second at a time on the same clock as the wait itself, so the
+   * retry is sent as the countdown runs out, and the reads then say they are reading again.
+   */
   function waiting(ms) {
-    clearTimeout(ticks)
-    wait = { ms: Math.max(ms, 1), left: Math.max(ms, 1) }
-    tick()
-  }
-
-  /** Says how long is left of the wait on each read in flight, until it runs out, then that each is reading again. */
-  function tick() {
-    if (wait.left <= 0) {
-      wait = undefined
-      inFlight.forEach((read) => read.reading())
-      return
-    }
-    inFlight.forEach((read) => read.waiting())
-    const step = wait.left % 1000 || 1000
-    ticks = setTimeout(() => {
-      wait.left -= step
+    const wait = { ms, left: ms }
+    waits.add(wait)
+    inFlight.forEach((read) => read.say())
+    return new Promise((resolve) => {
+      function tick() {
+        const step = wait.left > 0 ? wait.left % 1000 || 1000 : 0
+        setTimeout(() => {
+          wait.left -= step
+          if (wait.left <= 0) waits.delete(wait)
+          inFlight.forEach((read) => read.say())
+          if (wait.left <= 0) resolve()
+          else tick()
+        }, step)
+      }
       tick()
-    }, step)
+    })
   }
 
   window.${READING_GLOBAL} = Object.freeze({ readAt, readingAt, waiting })
