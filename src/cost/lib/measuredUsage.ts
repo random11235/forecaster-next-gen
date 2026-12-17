@@ -79,6 +79,7 @@ export function measuredShown(setup: StoredAgentSetup, tickets: readonly TicketT
     offeredFrom,
     ...(average && { average }),
     fallsBack: setup.usageSource === 'measured' && !offered,
+    inUse: measuredInUse(setup, tickets, settings) !== undefined,
     readsDifferently: offered && average !== undefined && KINDS.some((kind) => outside(setup.usage[kind], average[kind])),
   }
 }

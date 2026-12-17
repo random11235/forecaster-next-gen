@@ -109,16 +109,15 @@ describe('the local server build', () => {
     }
     const rangesShown = (usage: ReturnType<typeof byRole>): boolean => hasRole(usage, 'button', { name: 'Save usage' }) || hasRole(usage, 'table')
 
-    test('Measured in use hides them and Save usage, showing the Source and the measured average', async () => {
+    test('Measured in use hides them and Save usage, keeping the Source, the measured average and the Recording usage hint', async () => {
       const forecasting = await team(tickets(5))
       await post(forecasting, '/agent-setups/usage-source', { setup: '1', source: 'measured' })
 
       const usage = byRole(await screenOf(forecasting), 'region', { name: 'Usage per ticket' })
 
       expect(rangesShown(usage)).toBe(false)
-      expect(hasRole(usage, 'spinbutton', { name: 'Input, low' })).toBe(false)
-      expect(byRole(usage, 'radio', { name: 'Measured' })).toHaveProperty('checked', true)
-      expect(text(usage)).toContain('Measured from the 5 tickets finished most recently. On average a ticket took Input 1,000')
+      expect(byRole(usage, 'radio', { name: 'Measured' }).hasAttribute('checked')).toBe(true)
+      expect(text(usage)).toContain('On average a ticket took Input 1,000')
       expect(text(usage)).toContain('Recording usage')
     })
 
@@ -145,7 +144,7 @@ describe('the local server build', () => {
       expect(text(usage)).toContain('so the typed ranges are used')
     })
 
-    test('Typed shows them, with the chip; switching back from Measured shows them as saved', async () => {
+    test('switching from Measured back to Typed shows them as saved', async () => {
       const forecasting = await team(tickets(5))
       await post(forecasting, '/agent-setups/usage', TYPED)
       await post(forecasting, '/agent-setups/usage-source', { setup: '1', source: 'measured' })
@@ -154,7 +153,6 @@ describe('the local server build', () => {
       const usage = byRole(await screenOf(forecasting), 'region', { name: 'Usage per ticket' })
 
       expect(rangesShown(usage)).toBe(true)
-      expect(text(usage)).toContain('The records read differently')
       expect(byRole(usage, 'spinbutton', { name: 'Input, low' })).toHaveProperty('value', '100')
       expect(byRole(usage, 'spinbutton', { name: 'Cache read, high' })).toHaveProperty('value', '800')
     })

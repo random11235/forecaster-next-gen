@@ -77,7 +77,7 @@ describe('adding a setup', () => {
       subscription: { seats: '', fee: '', feeAsOf: '', planPage: 'https://claude.com/pricing' },
       usage: BLANK_USAGE,
       usageSource: 'typed',
-      measured: { tickets: 0, offeredFrom: 5, fallsBack: false, readsDifferently: false },
+      measured: { tickets: 0, offeredFrom: 5, fallsBack: false, inUse: false, readsDifferently: false },
       prices: { input: '', output: '', cacheWrite: '', cacheRead: '' },
       pricesShown: { kinds: { input: NONE, output: NONE, cacheWrite: NONE, cacheRead: NONE } },
       sharingPrices: [],

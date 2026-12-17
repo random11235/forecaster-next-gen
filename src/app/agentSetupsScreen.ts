@@ -3,7 +3,7 @@ import { AGENT_SETUPS_PATH, escapeHtml, FETCH_PRICES_PATH, formatDate, htmlPage,
 import { INPUTS_SCRIPT } from './inputsScript.js'
 import { FOLLOW_PATH, KIND_NAMES, placeholderOf, priceFetchLine, pricesShown } from './lib/agentSetupsPrices.js'
 import { ADD_SETUP_PATH, READ_RECORDS_PATH, recordsReadLine } from './lib/agentSetupsRecords.js'
-import { measuredInUse, USAGE_SOURCE_PATH, usageSourceLines } from './lib/agentSetupsUsage.js'
+import { USAGE_SOURCE_PATH, usageSourceLines } from './lib/agentSetupsUsage.js'
 
 import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
 import { MODEL_PICKER_SCRIPT, MODEL_PICKER_STYLE, modelPicker, option } from './lib/modelPicker.js'
@@ -185,7 +185,7 @@ function setupForm(form: AgentSetupForm): string {
       `<input type="number" name="${kind}-${end}" min="0" step="1" value="${escapeHtml(form.usage[kind][end])}" aria-label="${KINDS[kind]}, ${end}">`
     return `              <tr><td>${KINDS[kind]}</td><td>${field('low')} <span class="to">to</span> ${field('high')} <span class="unit">tokens</span></td></tr>`
   }).join('\n')
-  // hidden while measured usage is in use, kept as saved; its refusals and needs then show without it
+  // hidden while measured usage is in use, as the forecast doesn't read them, kept as saved (#570); a refusal then shows without them
   const usageRanges = `
         <form method="post" action="${PATHS.usage}">${error('usage')}${needs('usage')}
           ${hidden}
@@ -230,7 +230,7 @@ ${radios('plan', 'Pricing plan', ['metered', 'subscription'] as const, form.plan
     'Usage per ticket',
     'Usage per ticket',
     'The tokens a ticket takes with this setup, low to high. Each range is the milestone’s average per ticket, not any one ticket’s. Thinking counts as output, and cache reads usually dominate, around a million a ticket.',
-    `${usageSourceLines(form)}${measuredInUse(form) ? `${error('usage')}${needs('usage')}` : usageRanges}
+    `${usageSourceLines(form)}${form.measured?.inUse ? error('usage') : usageRanges}
         <p class="hint">Runs can record what they use on their tickets: see <a href="${RECORDING_USAGE_PATH}">Recording usage</a>.</p>`,
     { id: 'usage' },
   ),
