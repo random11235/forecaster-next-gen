@@ -20,6 +20,7 @@ import {
   edit,
   back,
   backConfirmed,
+  onComparableWork,
 } from './queryStepScenario.js'
 
 // The Milestone step (#191): editing the milestone query by hand, the queries refused before reading, and going back to finding.
@@ -303,5 +304,58 @@ describe('going back to finding', () => {
     expect(current(team).milestoneQuery(TEAM)).toEqual({ picks: [], query: '' })
     expect(view).toMatchObject({ picks: [], query: '' })
     expect(view.editing ?? view.read).toBeUndefined()
+  })
+})
+
+describe('opening a query step in editing view (#571)', () => {
+  test('lists no choices, as the editing view shows none: Edit as a query, a query the picker can’t show, or confirming going back', async () => {
+    const team = await connected()
+    await change(team, add(payments))
+    team.calls.choices = 0
+
+    const asked = await stepView(team, '', { editing: true })
+    await change(team, edit('label:checkout -label:bug'))
+    team.calls.choices = 0
+    const unshowable = await stepView(team)
+    const confirming = await stepView(team, '', { editing: true, confirmingBack: true })
+
+    expect(team.calls.choices).toBe(0)
+    expect(asked).toMatchObject({ lists: [], editing: { typed: 'milestone:"Payments v2"', readIn: 'shop-team/shop' } })
+    expect(unshowable.editing?.backClears).toBeDefined()
+    expect(confirming.editing?.confirmingBack).toBe(true)
+  })
+
+  test('a refused query, shown again for editing, lists no choices', async () => {
+    const team = await connected()
+
+    const submitted = await change(team, edit('label:checkout payments'))
+
+    expect(refusalOf(submitted).query).toBe('label:checkout payments')
+    expect(team.calls.choices).toBe(0)
+  })
+
+  test('the Comparable work step, opened for editing, lists no choices', async () => {
+    const team = await connected()
+    onComparableWork(team)
+
+    const view = await stepView(team, '', { editing: true }, 'comparableWork')
+
+    expect(team.calls.choices).toBe(0)
+    expect(view.editing).toEqual({ typed: '', readIn: 'shop-team/shop' })
+  })
+
+  test('back to finding lists the choices again', async () => {
+    const team = await connected()
+    await change(team, add(payments))
+    await stepView(team, '', { editing: true })
+
+    await change(team, back)
+    const view = await stepView(team)
+
+    expect(team.calls.choices).toBe(1)
+    expect(view.lists).toMatchObject([
+      { kind: 'milestone', choices: [checkout] },
+      { kind: 'label', choices: [repay, bug] },
+    ])
   })
 })

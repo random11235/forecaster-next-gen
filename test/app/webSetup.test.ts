@@ -27,6 +27,8 @@ function browserStore(): KeyValueStore {
 
 interface WebSetup {
   fixture: CannedFixture
+  /** How many times the tracker has been asked to list the query steps' choices. */
+  listings(): number
   /** The page as it is now: reloading opens the app afresh on the same browser storage. */
   app(): WebApp
   reload(): void
@@ -48,16 +50,22 @@ async function signedIn(): Promise<WebSetup> {
     },
   }
   const store = browserStore()
+  let listings = 0
+  const counting = () => {
+    const canned = cannedConnector(fixture)
+    return { ...canned, milestoneChoices: () => ((listings += 1), canned.milestoneChoices()) }
+  }
   let instant = `${TODAY}T09:00:00Z`
   const opened = (): WebApp => {
     const storage = openWebStorage(store)
-    const connecting: Connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: () => cannedConnector(fixture) })
+    const connecting: Connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: counting })
     return openWebApp({ storage, connecting, signIn: { signedIn: true }, clock: { now: () => instant, timeZone: 'UTC' } })
   }
   let app = opened()
   const page = async (request: Parameters<WebApp['show']>[0]): Promise<Page> => render((await app.show(request)).html)
   const setup: WebSetup = {
     fixture,
+    listings: () => listings,
     app: () => app,
     reload: () => void (app = opened()),
     readAt: (later) => void (instant = later),
@@ -159,5 +167,17 @@ describe('the web build’s setup steps, end to end', () => {
     expect(setupBox(read)).toContain(SIGN_IN_AGAIN)
     expect(byRole(read, 'link', { name: 'Sign in with GitHub' }).getAttribute('href')).toBe('/api/auth/start')
     expect(setupBox(read)).toContain('12 Nov 09:00')
+  })
+
+  test('one Enter in the Comparable work query lists the choices once, in its submit, not again in the editing view it opens (#571)', async () => {
+    const web = await signedIn()
+    await web.post('/inputs/connect', { tracker: 'github', repo: 'shop-team/shop' })
+    await web.post('/inputs/milestone-query/add', { ...CHECKOUT })
+    const before = web.listings()
+
+    const editing = await web.post('/inputs/comparable-work/edit', { query: PAYMENTS.query })
+
+    expect(web.listings() - before).toBe(1)
+    expect((editing.querySelector('#comparable-work-query') as HTMLInputElement | null)?.value).toBe(PAYMENTS.query)
   })
 })
