@@ -175,4 +175,41 @@ describe('the candidates script', () => {
     expect(candidates(page)).toContain('Nothing finished')
     expect(candidates(page)).toContain('Slower than the milestone')
   })
+
+  describe('while the candidates opened are read, the reading state (#575)', () => {
+    /** Whether the candidates block is busy, and what its status line says. */
+    const reading = (shown: BrowserPage): { busy: boolean; says: string | undefined } => {
+      const block = shown.find('#comparable-work .candidates', HTMLElement)
+      return { busy: block.getAttribute('aria-busy') === 'true', says: block.querySelector('.reading-state[role=status]')?.textContent ?? undefined }
+    }
+
+    test('a pace link shows it on the candidates, naming the candidate’s query, until they are shown', async () => {
+      const page = await openStep()
+      const answer = page.holdAnswer(CANDIDATES_PATH)
+
+      openLink(page, payments)
+      await answer.held
+      expect(reading(page)).toEqual({ busy: true, says: '' })
+      await wait(320)
+      expect(reading(page)).toEqual({ busy: true, says: `Reading ${payments.query} from GitHub…` })
+      answer.release()
+      await page.settled()
+
+      expect(reading(page)).toEqual({ busy: false, says: undefined })
+      expect(candidates(page)).toContain('Slower than the milestone')
+    })
+
+    test('narrowing names each candidate it reads', async () => {
+      const page = await openStep()
+      const answer = page.holdAnswer(CANDIDATES_PATH)
+
+      typeInFind(page, 'bu')
+      await answer.held
+      await wait(320)
+
+      expect(reading(page).says).toBe(`Reading ${bug.query} from GitHub…`)
+      answer.release()
+      await page.settled()
+    })
+  })
 })

@@ -10,8 +10,13 @@
  * A section marked `submits` (the Connect step, whose submit asks the tracker) is left alone: its form posts only when
  * its button is pressed, and a save elsewhere doesn't replace it, so what is typed in it stays.
  *
+ * A save that reads the tracker, by what `app/` marks its fields (`READS.when`), shows the reading state on its
+ * section meanwhile (`reading.ts`), whose piece this script puts on the page for the screen's scripts.
+ *
  * Without it the screen works as before: the buttons are in the markup, and this hides them.
  */
+import { BUSY, READING_GLOBAL, READING_SCRIPT, READS } from './lib/reading.js'
+
 /** The header the script sends with each save, asking for the Inputs screen back rather than a redirect. */
 export const SAVE_IN_PLACE = { header: 'forecaster-save', value: 'in-place' } as const
 
@@ -23,7 +28,7 @@ export const SAVE_IN_PLACE = { header: 'forecaster-save', value: 'in-place' } as
  */
 export const KEPT_MARK = 'data-kept'
 
-export const INPUTS_SCRIPT = `
+export const INPUTS_SCRIPT = `${READING_SCRIPT};
 (() => {
   document.documentElement.classList.add('saves-as-changed')
   const main = document.querySelector('main')
@@ -32,6 +37,16 @@ export const INPUTS_SCRIPT = `
 
   const bodyOf = (form) => new URLSearchParams(new FormData(form)).toString()
   const sectionOf = (element) => element.closest('section.input:not(.submits)')
+  const reading = window.${READING_GLOBAL}
+
+  /** Whether saving \`form\` reads the tracker, by what its fields say (READS.when), from what was saved last, \`before\`. */
+  const readsOnSave = (form, before) =>
+    [...form.elements].some((field) => {
+      const when = field.getAttribute('${READS.when}')
+      const was = before.get(field.name)
+      if (when === 'changed') return was !== field.value
+      return when === 'earlier' && !!was && field.value !== '' && field.value < was
+    })
 
   /** Where the focus is, as something to find again in a section that replaces this one. */
   function focusNow() {
@@ -95,10 +110,13 @@ export const INPUTS_SCRIPT = `
 
   async function save(form) {
     const body = bodyOf(form)
-    if (lastSaved.get(form) === body) return
+    const before = lastSaved.get(form)
+    if (before === body) return
     lastSaved.set(form, body)
     const id = sectionOf(form).id
     const sent = { action: form.getAttribute('action'), body }
+    const read = readsOnSave(form, new URLSearchParams(before || '')) ? reading.readAt(form) : undefined
+    const answered = () => (read && read !== '${BUSY}' ? read.end() : undefined)
     try {
       const response = await fetch(form.getAttribute('action').split('#')[0], {
         method: 'POST',
@@ -106,6 +124,7 @@ export const INPUTS_SCRIPT = `
         body,
       })
       const reply = new DOMParser().parseFromString(await response.text(), 'text/html')
+      await answered()
       if (response.ok) {
         swap(reply, ['setup-summary', ...[...reply.querySelectorAll('section.input:not(.submits)')].map((section) => section.id)], sent)
         note(document.getElementById(id), 'Saved', 'saved')
@@ -114,6 +133,7 @@ export const INPUTS_SCRIPT = `
         lastSaved.delete(form)
       }
     } catch {
+      await answered()
       lastSaved.delete(form)
       note(document.getElementById(id), 'Not saved: the Forecaster is not answering. Is it still running?', 'error')
     }

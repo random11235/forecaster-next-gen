@@ -17,7 +17,7 @@ import { CONNECT_PATHS } from './connectSection.js'
 import { receiveMove } from './pagesMove.js'
 import { proxiedConnector } from './proxiedConnector.js'
 import { signInConnecting } from '../forecast/index.js'
-import { BUSY, readAt, type Reading } from './lib/reading.js'
+import { BUSY, readingOf, type Reading } from './lib/reading.js'
 
 // opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
 // screen shows, which saves the team it opens on
@@ -207,7 +207,8 @@ let asks = 0
 
 /**
  * Shows the screen the app answers `request` with, at `fragment`; asked by a control that reads the tracker, the
- * reading state shows at it meanwhile (`reading.ts`), ending as the screen, or the one saying the read failed, shows.
+ * reading state shows at it meanwhile (`reading.ts`, put on the page by the screen's script), ending as the screen, or
+ * the one saying the read failed, shows.
  */
 const show = (request: Request, fragment?: string, reading?: Reading): Promise<void> => {
   asks += 1
@@ -237,7 +238,7 @@ document.addEventListener('click', (event) => {
   const href = link?.getAttribute('href')
   if (!link || !answeredHere(href)) return
   event.preventDefault()
-  const reading = readAt(link)
+  const reading = readingOf(window)?.readAt(link)
   if (reading !== BUSY) void show({ method: 'GET', path: pathOf(href) }, fragmentOf(href), reading)
 })
 
@@ -248,7 +249,7 @@ document.addEventListener('submit', (event) => {
   if (event.defaultPrevented || !answeredHere(action)) return
   event.preventDefault()
   const fields = new URLSearchParams([...new FormData(form, event.submitter)].map(([name, value]): [string, string] => [name, String(value)]))
-  const reading = readAt(form, fields)
+  const reading = readingOf(window)?.readAt(form, fields)
   if (reading !== BUSY) void show({ method: 'POST', path: pathOf(action), form: fields }, fragmentOf(action), reading)
 })
 

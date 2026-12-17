@@ -12,7 +12,7 @@ import {
 } from '../forecast/index.js'
 import { escapeHtml } from './html.js'
 import { CHOICE_FIELDS, type StepSection } from './queryStepSection.js'
-import { READS } from './lib/reading.js'
+import { READING_GLOBAL, READS } from './lib/reading.js'
 
 /**
  * Candidates for comparable work (#205), as the Comparable work step shows them: below its picker, those read in this
@@ -153,6 +153,8 @@ const NARROWED_DEBOUNCE_MS = 450
  * The step's candidates script: a candidate's link opens it in place, and typing that narrows the lists to
  * `FEW_CANDIDATES` or fewer opens those once it pauses for `NARROWED_DEBOUNCE_MS`, both read from the candidates
  * block; each opened is asked for once, in the page's opening, and the candidates shown are replaced by the answer.
+ * Until the latest asked is answered, the reading state shows on the candidates, naming the candidates it opens
+ * (`reading.ts`).
  */
 export function candidatesScript({ id, findField }: StepSection): string {
   return `
@@ -163,6 +165,7 @@ export function candidatesScript({ id, findField }: StepSection): string {
   const opened = new Map()
   for (const shown of block.querySelectorAll('li[data-query]')) opened.set(shown.dataset.query, { kind: shown.dataset.kind, name: shown.dataset.name, query: shown.dataset.query })
   let latest = 0
+  let asking
   const choiceOf = (form) => ({
     kind: form.querySelector('input[name=${CHOICE_FIELDS.kind}]').value,
     name: form.querySelector('input[name=${CHOICE_FIELDS.name}]').value,
@@ -175,10 +178,19 @@ export function candidatesScript({ id, findField }: StepSection): string {
     const params = new URLSearchParams({ ${OPENING_FIELD}: block.dataset.opening })
     for (const choice of opened.values()) for (const field of ['kind', 'name', 'query']) params.append(field, choice[field])
     const asked = ++latest
+    asking = asking || window.${READING_GLOBAL}.readingAt(block, fresh.map((choice) => choice.query))
+    const reading = asking
+    /** Whether the answer is the latest's, to show: its reading ended first, so it has stayed long enough. */
+    const latestAnswered = async () => {
+      if (asked !== latest || asking !== reading) return false
+      asking = undefined
+      if (reading) await reading.end()
+      return asked === latest
+    }
     fetch(block.dataset.path + '?' + params)
       .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
-      .then((html) => {
-        if (asked !== latest) return
+      .then(async (html) => {
+        if (!(await latestAnswered())) return
         const answered = document.createElement('template')
         answered.innerHTML = html
         const fresh = answered.content.querySelector('.candidates')
@@ -187,7 +199,7 @@ export function candidatesScript({ id, findField }: StepSection): string {
           block = fresh
         }
       })
-      .catch(() => {})
+      .catch(() => latestAnswered())
   }
   step.addEventListener('click', (event) => {
     const link = event.target.closest('a.open')

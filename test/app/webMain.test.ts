@@ -305,7 +305,7 @@ describe('reading the tracker, from a control the page shows in place (#574)', (
     const frames = style.match(/@keyframes reading-scan \{([^]*?)\n {4}\}/)?.[1] ?? ''
     expect(frames).not.toBe('')
     expect(new Set([...frames.matchAll(/([a-z-]+):/g)].map(([, property]) => property))).toEqual(new Set(['transform', 'opacity']))
-    expect(style).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.reading \.glyph \.scan \{ animation: none; \}/)
+    expect(style).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.reading-state \.glyph \.scan \{ animation: none; \}/)
   })
 
   test('a second press in the busy step sends no second read', async () => {

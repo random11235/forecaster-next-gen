@@ -92,6 +92,12 @@ export function webPages(): { open(opening?: Opening): Promise<WebPage> } {
         settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true },
       })
       window = opened
+      // the screens' scripts, the reading state's among them, run their timers on the test's clock, as the page script
+      // does: happy-dom's own are Node's as it found them, which Vitest's fake timers don't reach
+      Object.assign(opened, {
+        setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args),
+        clearTimeout: (...args: Parameters<typeof clearTimeout>) => clearTimeout(...args),
+      })
       const watch = watchPage()
       watch.hear(opened)
       for (const [key, value] of stored) opened.localStorage.setItem(key, value)

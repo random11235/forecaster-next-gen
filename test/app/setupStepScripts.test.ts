@@ -118,6 +118,47 @@ describe('the Milestone step’s find box', () => {
     expect(page.requests).toHaveLength(1)
     expect(shownIn(page, 'epic')).toHaveLength(100)
   })
+
+  describe('while the tracker is searched, the reading state (#575)', () => {
+    /** The find box's form, the reading state's place, and what its status line, just under the box, says. */
+    const findForm = (shown: BrowserPage): HTMLElement => shown.find(`${STEP} form.find`, HTMLElement)
+    const underTheBox = (shown: BrowserPage): string | undefined =>
+      shown.document.querySelector(`${STEP} form.find input[name=find] ~ .reading-state[role=status]`)?.textContent ?? undefined
+
+    test('shows under the box once the search has run 300 ms, and clears with its answer', async () => {
+      const page = await openStep()
+      const search = page.holdAnswer('/inputs/milestone-choices')
+
+      setFind(page, 'card')
+      await search.held
+      expect(findForm(page).getAttribute('aria-busy')).toBe('true')
+      expect(underTheBox(page)).toBe('')
+      await new Promise((resolve) => setTimeout(resolve, 320))
+      expect(underTheBox(page)).toBe('Reading from GitHub…')
+      search.release()
+      await page.settled()
+
+      expect(findForm(page).hasAttribute('aria-busy')).toBe(false)
+      expect(underTheBox(page)).toBeUndefined()
+      expect(shownIn(page, 'epic')).toEqual(['Card payments'])
+    })
+
+    test('a search answered under 300 ms shows nothing', async () => {
+      const page = await openStep()
+      const said: string[] = []
+      new page.window.MutationObserver(() => {
+        const text = underTheBox(page)
+        if (text) said.push(text)
+      }).observe(page.document, { childList: true, subtree: true, characterData: true })
+
+      setFind(page, 'card')
+      await page.settled()
+
+      expect(page.requests).toHaveLength(1)
+      expect(said).toEqual([])
+      expect(findForm(page).hasAttribute('aria-busy')).toBe(false)
+    })
+  })
 })
 
 describe('the Check step’s sources', () => {
