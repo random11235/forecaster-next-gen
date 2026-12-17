@@ -4,7 +4,8 @@
  * or a link of the app's own changes, as the browser starts to navigate: the same delay, text and repeat-press rule as
  * the web build's in-place path. A press in a part already reading is dropped, so it sends no second request. A page
  * the browser shows again from its back-forward cache (`pageshow`) is no longer reading: its reads went with the page
- * it left for.
+ * it left for. Nor is a page whose loading the EM stops with Esc, so its part can be pressed again; the browser's Stop
+ * button tells the page nothing, so a page stopped by it stays reading until it is loaded again.
  *
  * A submit or link whose default a script has prevented is left alone: the Inputs screen's in-place saves, the steps'
  * and candidates' own fetches, and the web build's page (`webMain.ts`), which answers them in place and shows the
@@ -21,8 +22,9 @@ export const READING_ON_SUBMIT_SCRIPT = `
   const reading = window.${READING_GLOBAL}
   if (!reading || window.${READING_GLOBAL}OnSubmit) return
   window.${READING_GLOBAL}OnSubmit = true
-  /** The reads started on this page, ended only by the page going, or shown again from the back-forward cache. */
+  /** The reads started on this page, ended by the page going, or cancelled (\`cancelAll\`). */
   const started = []
+  const cancelAll = () => started.splice(0).forEach((read) => read.cancel())
 
   /** Whether going to \`href\` loads a page of the app's: not another site's, nor a place on this page. */
   function loadsHere(href) {
@@ -32,7 +34,7 @@ export const READING_ON_SUBMIT_SCRIPT = `
   }
 
   /** Starts the read \`control\` starts as the page navigates; drops the navigation where its part is reading already. */
-  function navigating(event, control, sent) {
+  function startReading(event, control, sent) {
     const read = reading.readAt(control, sent)
     if (read === '${BUSY}') event.preventDefault()
     else if (read) started.push(read)
@@ -42,7 +44,7 @@ export const READING_ON_SUBMIT_SCRIPT = `
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     const link = event.target.closest && event.target.closest('a[href]')
     if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download') || !loadsHere(link.href)) return
-    navigating(event, link)
+    startReading(event, link)
   })
 
   document.addEventListener('submit', (event) => {
@@ -51,9 +53,11 @@ export const READING_ON_SUBMIT_SCRIPT = `
     const action = (submitter && submitter.getAttribute('formaction')) || form.action
     if (event.defaultPrevented || (form.target && form.target !== '_self') || !loadsHere(action)) return
     const sent = new URLSearchParams([...new FormData(form, submitter)].map(([name, value]) => [name, String(value)]))
-    navigating(event, form, sent)
+    startReading(event, form, sent)
   })
 
-  window.addEventListener('pageshow', () => started.splice(0).forEach((read) => read.cancel()))
+  window.addEventListener('pageshow', cancelAll)
+  // Esc stops the page loading, as the browser's Stop does
+  document.addEventListener('keydown', (event) => event.key === 'Escape' && cancelAll())
 })()
 `

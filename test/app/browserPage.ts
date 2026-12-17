@@ -13,7 +13,7 @@ import {
 import type { AppInProcess, RouteReply, RouteRequest } from './appInProcess.js'
 import { one } from './dom.js'
 import { SAVE_IN_PLACE } from './forms.js'
-import { answeredFrom, failRequest, navigations } from './happyDomAnswers.js'
+import { answeredFrom, failRequest, holdNavigations, navigations, navigationsHeld } from './happyDomAnswers.js'
 import { watchPage } from './pageWatch.js'
 
 // A page of the app in happy-dom, its scripts running (#275): what the EM's browser does with the HTML the other app
@@ -55,8 +55,8 @@ export interface BrowserPage {
   holdAnswer(path: string): HeldAnswer
   /**
    * Holds each navigation the page starts from now, a form it submits or a link it follows, as one whose answer never
-   * comes: the page stays, its scripts running, as a browser keeps it until the answer arrives, which happy-dom doesn't.
-   * Each is in `requests`, as sent.
+   * comes: the page stays, its scripts running, as a browser keeps it until the answer arrives. Each is in `requests`,
+   * as sent: a submit or click on a link whose default the page's scripts didn't prevent.
    */
   holdNavigations(): void
   /**
@@ -158,13 +158,13 @@ export async function openPage(app: Pick<AppInProcess, 'answer'>, path: string):
    * default the page's scripts didn't prevent, looked at once every listener has had it.
    */
   const heldNavigations = (window: BrowserWindow): void => {
-    const sent = (event: Event, request: () => PageRequest | undefined): void =>
+    const sentUnlessPrevented = (event: Event, request: () => PageRequest | undefined): void =>
       queueMicrotask(() => {
-        const started = !event.defaultPrevented && browser.settings.navigation.disableMainFrameNavigation ? request() : undefined
+        const started = !event.defaultPrevented && navigationsHeld(browser) ? request() : undefined
         if (started) requests.push(started)
       })
     window.addEventListener('submit', (event) =>
-      sent(event, () => {
+      sentUnlessPrevented(event, () => {
         const form = event.target as HTMLFormElement
         const submitter = (event as SubmitEvent).submitter
         const button = submitter instanceof window.HTMLButtonElement || submitter instanceof window.HTMLInputElement ? submitter : undefined
@@ -173,7 +173,7 @@ export async function openPage(app: Pick<AppInProcess, 'answer'>, path: string):
       }),
     )
     window.addEventListener('click', (event) =>
-      sent(event, () => {
+      sentUnlessPrevented(event, () => {
         const link = (event.target as Element).closest('a[href]') as HTMLAnchorElement | null
         return link ? { method: 'GET', url: new URL(link.href), saveInPlace: false } : undefined
       }),
@@ -241,11 +241,7 @@ export async function openPage(app: Pick<AppInProcess, 'answer'>, path: string):
     },
     requests,
     find: (selector, kind) => one(page.mainFrame.window.document, selector, kind),
-    holdNavigations() {
-      // happy-dom puts a new page in place as a navigation starts: held, it starts none, nor changes the address
-      browser.settings.navigation.disableMainFrameNavigation = true
-      browser.settings.navigation.disableFallbackToSetURL = true
-    },
+    holdNavigations: () => holdNavigations(browser),
     holdAnswer(path) {
       let release = () => {}
       let caught = () => {}

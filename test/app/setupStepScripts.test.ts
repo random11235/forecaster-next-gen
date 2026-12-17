@@ -185,7 +185,7 @@ describe('the local build’s full submits, the reading state (#576)', () => {
 
   const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-  test('a query submitted shows it on the step, naming the query, once its read has run 300 ms, before the page goes', async () => {
+  test('a query submitted shows it on the step, naming the query, after 300 ms, before the page goes', async () => {
     const page = await openEditing()
 
     submitQuery(page, 'label:checkout')
@@ -216,6 +216,19 @@ describe('the local build’s full submits, the reading state (#576)', () => {
 
     expect(reading(page)).toEqual({ busy: true, says: 'Reading from GitHub…' })
     expect(page.requests.map(({ method }) => method)).toEqual(['GET'])
+  })
+
+  test('Esc, stopping the page loading, leaves the step no longer reading, to submit again', async () => {
+    const page = await openEditing()
+    submitQuery(page, 'label:checkout')
+    await wait(320)
+
+    page.document.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(reading(page)).toEqual({ busy: false, says: undefined })
+    submitQuery(page, 'label:checkout')
+    await wait(0)
+
+    expect(posted(page)).toEqual(['/inputs/milestone-query/edit', '/inputs/milestone-query/edit'])
   })
 
   test('the page shown again from the back-forward cache isn’t left reading', async () => {
