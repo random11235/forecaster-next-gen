@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { Element, HTMLFormElement, HTMLInputElement } from 'happy-dom'
+import { HTMLFormElement } from 'happy-dom'
 import { openWebApp } from '../../src/app/webApp.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
 import { defaultTeam } from './defaultTeam.js'
@@ -7,6 +7,7 @@ import { byRole, text } from './dom.js'
 import { change } from './fieldEvents.js'
 import { SAVE_IN_PLACE } from './forms.js'
 import { webPages, type WebPage } from './webPage.js'
+import { at, click, field } from './webPageControls.js'
 
 // The web build's page script (`webMain.ts`, #114), run in happy-dom (#237): the screen it shows for the URL, the
 // links, forms and back button it answers with the web build's app, and the Inputs screen's saves it answers through
@@ -30,21 +31,6 @@ const title = (page: WebPage): string => page.window.document.title
 const shows = (page: WebPage, title: string) => () => page.window.document.title === title
 const FORECAST = 'Milestone forecast · Forecaster'
 const INPUTS = 'Inputs · Forecaster'
-
-/** The element `selector` finds, which must be there. */
-const at = (page: WebPage, selector: string): Element => page.find(selector, Element)
-
-/** The field named `name` of the Inputs screen's form posting to `form`. */
-const field = (page: WebPage, form: string, name: string): HTMLInputElement => page.find(`form[action^="${form}"] [name="${name}"]`, HTMLInputElement)
-
-/** Clicks `element` with the left button, and `modifiers` held; whether the page let the browser follow it. */
-function click(
-  page: WebPage,
-  element: Element,
-  modifiers: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number } = {},
-): boolean {
-  return element.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true, cancelable: true, ...modifiers }))
-}
 
 describe('the web build’s page script', () => {
   test('opens on the Milestone forecast screen, in its empty state', async () => {

@@ -7,8 +7,8 @@ import { pagesOnTracker } from './pagesOnTracker.js'
 // The page the other browser tests drive (#275) fails them fast and says why: on what the page's scripts throw and
 // leave uncaught, on an answer held while waiting for the page to settle, and on what the page never shows. And it
 // answers as a browser does where happy-dom's public interface can't say so (happyDomAnswers.ts): a fetch the app
-// can't answer failing, a form's answer it can't reach shown as the browser's own page, and a page opened at the
-// address its answer came from.
+// can't answer failing, a form's answer it can't reach shown as the browser's own page, a page opened at the
+// address its answer came from, and a page kept while its navigation is held.
 
 const NOTHING: CannedFixture = { milestoneChoices: [], reads: {} }
 
@@ -145,5 +145,18 @@ describe('the page a browser test drives', () => {
 
     expect(page.window.location.pathname).toBe('/inputs')
     expect(page.document.title).toBe('Inputs · Forecaster')
+  })
+
+  test('keeps the page, its timers running, while a form it submitted is held, the form among those sent', async () => {
+    const { page } = await pages.open(NOTHING, '/how-it-works')
+    page.holdNavigations()
+
+    submitMilestone(page)
+    const ran = await new Promise((resolve) => page.window.setTimeout(() => resolve(true), 10))
+
+    expect(ran).toBe(true)
+    expect(page.document.title).toBe('How it works · Forecaster')
+    expect(page.window.location.pathname).toBe('/how-it-works')
+    expect(page.requests.map(({ method, url, form }) => `${method} ${url.pathname} ${form?.get('name')}`)).toEqual(['POST /inputs/milestone Launch'])
   })
 })

@@ -1,8 +1,19 @@
-import { Browser, type BrowserWindow, type Document, type Element, type Request, type Response } from 'happy-dom'
+import {
+  Browser,
+  type BrowserWindow,
+  type Document,
+  type Element,
+  type Event,
+  type HTMLAnchorElement,
+  type HTMLFormElement,
+  type Request,
+  type Response,
+  type SubmitEvent,
+} from 'happy-dom'
 import type { AppInProcess, RouteReply, RouteRequest } from './appInProcess.js'
 import { one } from './dom.js'
 import { SAVE_IN_PLACE } from './forms.js'
-import { answeredFrom, failRequest, navigations } from './happyDomAnswers.js'
+import { answeredFrom, failRequest, holdNavigations, navigations, navigationsHeld } from './happyDomAnswers.js'
 import { watchPage } from './pageWatch.js'
 
 // A page of the app in happy-dom, its scripts running (#275): what the EM's browser does with the HTML the other app
@@ -42,6 +53,12 @@ export interface BrowserPage {
   find<T extends Element>(selector: string, kind: abstract new (...args: never[]) => T): T
   /** Holds the answer to the next request the scripts send to `path` (no query), until released. */
   holdAnswer(path: string): HeldAnswer
+  /**
+   * Holds each navigation the page starts from now, a form it submits or a link it follows, as one whose answer never
+   * comes: the page stays, its scripts running, as a browser keeps it until the answer arrives. Each is in `requests`,
+   * as sent: a submit or click on a link whose default the page's scripts didn't prevent.
+   */
+  holdNavigations(): void
   /**
    * Waits until each request sent is answered and handled, and each timer has run. It fails at once while an answer is
    * held and not released, as the page can't settle then; and it fails on each error the page's scripts left uncaught,
@@ -136,6 +153,32 @@ export async function openPage(app: Pick<AppInProcess, 'answer'>, path: string):
     heldWhileSettling(hold)
     await hold.answer
   }
+  /**
+   * With navigations held, puts each `window` starts in `requests`, as sent: a form submitted or a link followed whose
+   * default the page's scripts didn't prevent, looked at once every listener has had it.
+   */
+  const heldNavigations = (window: BrowserWindow): void => {
+    const sentUnlessPrevented = (event: Event, request: () => PageRequest | undefined): void =>
+      queueMicrotask(() => {
+        const started = !event.defaultPrevented && navigationsHeld(browser) ? request() : undefined
+        if (started) requests.push(started)
+      })
+    window.addEventListener('submit', (event) =>
+      sentUnlessPrevented(event, () => {
+        const form = event.target as HTMLFormElement
+        const submitter = (event as SubmitEvent).submitter
+        const button = submitter instanceof window.HTMLButtonElement || submitter instanceof window.HTMLInputElement ? submitter : undefined
+        const fields = [...new window.FormData(form, button)].map(([name, value]): [string, string] => [name, String(value)])
+        return { method: form.method.toUpperCase(), url: new URL(form.action), saveInPlace: false, form: new URLSearchParams(fields) }
+      }),
+    )
+    window.addEventListener('click', (event) =>
+      sentUnlessPrevented(event, () => {
+        const link = (event.target as Element).closest('a[href]') as HTMLAnchorElement | null
+        return link ? { method: 'GET', url: new URL(link.href), saveInPlace: false } : undefined
+      }),
+    )
+  }
   const browser = new Browser({
     settings: {
       enableJavaScriptEvaluation: true,
@@ -144,6 +187,7 @@ export async function openPage(app: Pick<AppInProcess, 'answer'>, path: string):
         beforeContentCallback: (window) => {
           navigating.opened(window)
           watch.hear(window)
+          heldNavigations(window)
         },
       },
       fetch: {
@@ -197,6 +241,7 @@ export async function openPage(app: Pick<AppInProcess, 'answer'>, path: string):
     },
     requests,
     find: (selector, kind) => one(page.mainFrame.window.document, selector, kind),
+    holdNavigations: () => holdNavigations(browser),
     holdAnswer(path) {
       let release = () => {}
       let caught = () => {}

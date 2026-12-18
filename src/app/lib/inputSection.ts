@@ -1,5 +1,6 @@
 import type { InputNote, InputsForm, MilestoneInput } from '../../forecast/index.js'
 import { escapeHtml } from '../html.js'
+import { READS } from './reading.js'
 
 // Behind inputsScreen.ts: a section of the Inputs screen, and the parts its sections share: the label each input goes
 // by, its notes and errors, radio buttons, the mark of a read that was part of what its query matched, and where a
@@ -19,11 +20,19 @@ export type Section = (number: number) => string
 
 /**
  * A numbered section: its name and hint in the label column, `body` beside them. One that `postsOnSubmit` posts only when
- * its button is pressed; the others save each input as it changes (see `inputsScript.ts`).
+ * its button is pressed; the others save each input as it changes (see `inputsScript.ts`). One whose controls read the
+ * tracker names it (`reads`): the section is where the reading state shows (`reading.ts`), its line in the label column.
  */
-export function inputSection(label: string, name: string, hint: string, body: string, { postsOnSubmit = false, id = label.toLowerCase() } = {}): Section {
-  return (number) => `    <section class="input${postsOnSubmit ? ' submits' : ''}" id="${id}" aria-label="${label}">
-      <div class="label">
+export function inputSection(
+  label: string,
+  name: string,
+  hint: string,
+  body: string,
+  { postsOnSubmit = false, id = label.toLowerCase(), reads }: { postsOnSubmit?: boolean; id?: string; reads?: string | undefined } = {},
+): Section {
+  const area = reads === undefined ? '' : ` ${READS.area}="${escapeHtml(reads)}"`
+  return (number) => `    <section class="input${postsOnSubmit ? ' submits' : ''}" id="${id}" aria-label="${label}"${area}>
+      <div class="label"${reads === undefined ? '' : ` ${READS.line}`}>
         <span class="number">${String(number).padStart(2, '0')}</span>
         <h2>${name}</h2>
         <p>${hint}</p>

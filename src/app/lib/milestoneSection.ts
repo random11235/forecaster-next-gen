@@ -14,6 +14,7 @@ import {
   type Section,
 } from './inputSection.js'
 import { chip, chipForms, type Chip } from './readsDifferently.js'
+import { READS } from './reading.js'
 
 // Behind inputsScreen.ts: its Milestone section.
 
@@ -27,6 +28,8 @@ const TICKETS_CHIP: Chip = { id: 'tickets', reading: 'ticketsRemaining', follow:
  * The milestone's name, start date and tickets remaining. With a connection, tickets remaining has a source to choose
  * (`ticketsSource`): following the tracker, it shows the latest read's count, with no field to type in; typed, the
  * field as in the MVP. The source's radios sit by the field but post their own form, saved as soon as one is chosen.
+ * Connected, its save reads the tracker again when the name changes, which the milestone query may follow, or the start
+ * date moves earlier, before the read (`READS.when`).
  */
 export function milestoneSection(screen: InputsView, error: FormError): Section {
   const { ticketsSource, notes } = screen.milestone
@@ -45,8 +48,8 @@ export function milestoneSection(screen: InputsView, error: FormError): Section 
     'Its name, start date, and tickets remaining.',
     `        <form method="post" action="/inputs/milestone#milestone">${errorLine(error('milestone'))}
           <div class="fields">
-            <label class="wide">${INPUT_LABELS.name} <input type="text" name="name" value="${escapeHtml(form.name)}" required></label>${notesFor('name', notes)}
-            <label>${INPUT_LABELS.startDate} <input type="date" name="startDate" value="${escapeHtml(form.startDate)}" required></label>${notesFor('startDate', notes)}
+            <label class="wide">${INPUT_LABELS.name} <input type="text" name="name" value="${escapeHtml(form.name)}" ${READS.when}="changed" required></label>${notesFor('name', notes)}
+            <label>${INPUT_LABELS.startDate} <input type="date" name="startDate" value="${escapeHtml(form.startDate)}" ${READS.when}="earlier" required></label>${notesFor('startDate', notes)}
             ${tickets}${notesFor('ticketsRemaining', notes)}
           </div>
           <div class="actions"><button type="submit" class="primary">Save milestone</button></div>
@@ -61,6 +64,7 @@ export function milestoneSection(screen: InputsView, error: FormError): Section 
         }${chipForms(TICKETS_CHIP, ticketsSource.readsDifferently)}`
             : ''
         }`,
+    { reads: ticketsSource?.tracker },
   )
 }
 

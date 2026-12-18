@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { HTMLElement, HTMLInputElement, type Element } from 'happy-dom'
+import { HTMLElement, HTMLFormElement, HTMLInputElement, type Element } from 'happy-dom'
 import type { CannedFixture } from '../../src/connectors/canned.js'
 import type { Choice } from '../../src/connectors/connector.js'
 import { CHECKOUT, finishedOn, label, open } from '../trackerScenario.js'
@@ -117,6 +117,130 @@ describe('the Milestone step’s find box', () => {
 
     expect(page.requests).toHaveLength(1)
     expect(shownIn(page, 'epic')).toHaveLength(100)
+  })
+
+  describe('while the tracker is searched, the reading state (#575)', () => {
+    /** The find box's form, the reading state's place, and what its status line, just under the box, says. */
+    const findForm = (shown: BrowserPage): HTMLElement => shown.find(`${STEP} form.find`, HTMLElement)
+    const underTheBox = (shown: BrowserPage): string | undefined =>
+      shown.document.querySelector(`${STEP} form.find input[name=find] ~ .reading-state[role=status]`)?.textContent ?? undefined
+
+    test('shows under the box once the search has run 300 ms, and clears with its answer', async () => {
+      const page = await openStep()
+      const search = page.holdAnswer('/inputs/milestone-choices')
+
+      setFind(page, 'card')
+      await search.held
+      expect(findForm(page).getAttribute('aria-busy')).toBe('true')
+      expect(underTheBox(page)).toBe('')
+      await new Promise((resolve) => setTimeout(resolve, 320))
+      expect(underTheBox(page)).toBe('Reading from GitHub…')
+      search.release()
+      await page.settled()
+
+      expect(findForm(page).hasAttribute('aria-busy')).toBe(false)
+      expect(underTheBox(page)).toBeUndefined()
+      expect(shownIn(page, 'epic')).toEqual(['Card payments'])
+    })
+
+    test('a search answered under 300 ms shows nothing', async () => {
+      const page = await openStep()
+      const said: string[] = []
+      new page.window.MutationObserver(() => {
+        const text = underTheBox(page)
+        if (text) said.push(text)
+      }).observe(page.document, { childList: true, subtree: true, characterData: true })
+
+      setFind(page, 'card')
+      await page.settled()
+
+      expect(page.requests).toHaveLength(1)
+      expect(said).toEqual([])
+      expect(findForm(page).hasAttribute('aria-busy')).toBe(false)
+    })
+  })
+})
+
+describe('the local build’s full submits, the reading state (#576)', () => {
+  // happy-dom puts a new page in place as a navigation starts; a browser keeps the page until the answer arrives,
+  // which `holdNavigations` stands in for
+  const openEditing = async (): Promise<BrowserPage> => {
+    const { page } = await pages.open(FIXTURE, '/inputs?edit=query', (app) => app.post('/inputs/connect', GITHUB_SHOP).then(() => {}))
+    page.holdNavigations()
+    return page
+  }
+
+  /** Submits the step's query, as typed, as Enter does. */
+  function submitQuery(shown: BrowserPage, query: string): void {
+    const form = shown.find(`${STEP} form.query`, HTMLFormElement)
+    shown.find(`${STEP} form.query input[name=query]`, HTMLInputElement).value = query
+    form.requestSubmit()
+  }
+
+  /** Whether the step is busy, and what its status line says. */
+  const reading = (shown: BrowserPage): { busy: boolean; says: string | undefined } => {
+    const step = shown.find(STEP, HTMLElement)
+    return { busy: step.getAttribute('aria-busy') === 'true', says: step.querySelector('.reading-state[role=status]')?.textContent ?? undefined }
+  }
+
+  const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+  test('a query submitted shows it on the step, naming the query, after 300 ms, before the page goes', async () => {
+    const page = await openEditing()
+
+    submitQuery(page, 'label:checkout')
+    expect(reading(page)).toEqual({ busy: true, says: '' })
+    await wait(320)
+
+    expect(reading(page)).toEqual({ busy: true, says: 'Reading label:checkout from GitHub…' })
+    expect(posted(page)).toEqual(['/inputs/milestone-query/edit'])
+    expect(page.requests[0]?.form?.get('query')).toBe('label:checkout')
+  })
+
+  test('a second submit of the query while the first is in flight sends nothing', async () => {
+    const page = await openEditing()
+
+    submitQuery(page, 'label:checkout')
+    await wait(0)
+    submitQuery(page, 'label:checkout')
+    await wait(0)
+
+    expect(posted(page)).toEqual(['/inputs/milestone-query/edit'])
+  })
+
+  test('Back, a link of the app’s, followed shows it on the step, saying the tracker read', async () => {
+    const page = await openEditing()
+
+    page.find(`${STEP} a.button:not(.primary)`, HTMLElement).click()
+    await wait(320)
+
+    expect(reading(page)).toEqual({ busy: true, says: 'Reading from GitHub…' })
+    expect(page.requests.map(({ method }) => method)).toEqual(['GET'])
+  })
+
+  test('Esc, stopping the page loading, leaves the step no longer reading, to submit again', async () => {
+    const page = await openEditing()
+    submitQuery(page, 'label:checkout')
+    await wait(320)
+
+    page.document.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(reading(page)).toEqual({ busy: false, says: undefined })
+    submitQuery(page, 'label:checkout')
+    await wait(0)
+
+    expect(posted(page)).toEqual(['/inputs/milestone-query/edit', '/inputs/milestone-query/edit'])
+  })
+
+  test('the page shown again from the back-forward cache isn’t left reading', async () => {
+    const page = await openEditing()
+    submitQuery(page, 'label:checkout')
+    await wait(320)
+
+    const restored = new page.window.Event('pageshow')
+    Object.defineProperty(restored, 'persisted', { value: true })
+    page.window.dispatchEvent(restored)
+
+    expect(reading(page)).toEqual({ busy: false, says: undefined })
   })
 })
 

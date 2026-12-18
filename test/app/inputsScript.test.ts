@@ -287,4 +287,76 @@ describe('the Inputs screen’s script', () => {
     expect(sectionOnPage(page, 'milestone').querySelector('.reading-value')?.textContent).toBe('3')
     expect(sectionOnPage(page, 'milestone').querySelector('details.reads-differently')).toBeNull()
   })
+
+  describe('the reading state (#575), connected to GitHub', () => {
+    /** What the section's reading state says, and whether it is busy. */
+    const readingIn = (section: HTMLElement): { busy: boolean; says: string | undefined } => ({
+      busy: section.getAttribute('aria-busy') === 'true',
+      says: section.querySelector('.reading-state[role=status]')?.textContent ?? undefined,
+    })
+    /** Waits `ms` on the clock the page's timers run on. */
+    const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+    test('a rename, which reads again, shows the state after 300 ms and clears it once the save answers', async () => {
+      const { page } = await openInputs({ connected: true })
+      const saving = page.holdAnswer('/inputs/milestone')
+
+      change(field(page, MILESTONE, 'name'), 'Checkout v3')
+      await saving.held
+      expect(readingIn(sectionOnPage(page, 'milestone'))).toEqual({ busy: true, says: '' })
+      await wait(320)
+      expect(readingIn(sectionOnPage(page, 'milestone'))).toEqual({ busy: true, says: 'Reading from GitHub…' })
+      saving.release()
+      await page.settled()
+
+      expect(readingIn(sectionOnPage(page, 'milestone'))).toEqual({ busy: false, says: undefined })
+      expect(sectionOnPage(page, 'milestone').textContent).toContain('Saved')
+    })
+
+    test.each([
+      ['tickets remaining changed', 'ticketsRemaining', '25'],
+      ['a later start date', 'startDate', '2026-10-12'],
+    ])('a save that reads nothing, %s, marks nothing busy', async (_, name, value) => {
+      const { page } = await openInputs({ connected: true })
+      const saving = page.holdAnswer('/inputs/milestone')
+
+      change(field(page, MILESTONE, name), value)
+      field(page, MILESTONE, name).blur()
+      await saving.held
+
+      expect(readingIn(sectionOnPage(page, 'milestone')).busy).toBe(false)
+      saving.release()
+      await page.settled()
+    })
+
+    test('a save after one not answered, renaming nothing, marks nothing busy', async () => {
+      const { page } = await openInputs({ connected: true })
+      pages.stopApp()
+      change(field(page, MILESTONE, 'ticketsRemaining'), '25')
+      await page.settled()
+      let busy = false
+      new page.window.MutationObserver(() => (busy ||= readingIn(sectionOnPage(page, 'milestone')).busy)).observe(page.document, {
+        attributes: true,
+        subtree: true,
+      })
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '24')
+      await page.settled()
+
+      expect(busy).toBe(false)
+    })
+
+    test('an earlier start date reads again, marking the section busy', async () => {
+      const { page } = await openInputs({ connected: true })
+      const saving = page.holdAnswer('/inputs/milestone')
+
+      change(field(page, MILESTONE, 'startDate'), '2026-09-01')
+      field(page, MILESTONE, 'startDate').blur()
+      await saving.held
+
+      expect(readingIn(sectionOnPage(page, 'milestone')).busy).toBe(true)
+      saving.release()
+      await page.settled()
+    })
+  })
 })
