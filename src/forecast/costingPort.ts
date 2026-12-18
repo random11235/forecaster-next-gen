@@ -91,6 +91,8 @@ export interface MeasuredUsageShown {
   average?: Record<TokenKind, number>
   /** Measured is chosen but has too few tickets: the typed ranges are used instead. */
   fallsBack: boolean
+  /** Measured is chosen and has enough tickets: the forecast uses it, not the typed ranges, which the form then hides, kept as saved. */
+  inUse: boolean
   /** Measured is offered and its average for some kind falls outside that kind's typed range: the form offers to follow the records. */
   readsDifferently: boolean
 }

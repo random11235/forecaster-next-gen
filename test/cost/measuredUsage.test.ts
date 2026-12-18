@@ -159,6 +159,15 @@ describe('usage’s source', () => {
     expect(view.form).toMatchObject({ usageSource: 'measured', needs: [] })
   })
 
+  test('Measured, from 5 measured tickets, is in use, so the form hides the typed ranges; Typed isn’t', async () => {
+    const costing = await withRecords(tickets(5))
+    expect(await form(costing)).toMatchObject({ measured: { inUse: false } })
+
+    await costing.submit(costing.context, MEASURED)
+
+    expect(await form(costing)).toMatchObject({ measured: { inUse: true, fallsBack: false } })
+  })
+
   test('keeps the typed ranges while Measured is used, and back', async () => {
     const costing = await withRecords(tickets(5))
     await costing.submit(costing.context, { kind: 'setUsage', setup: 1, usage: TYPED })
@@ -180,7 +189,7 @@ describe('usage’s source', () => {
       tickets(4, () => tokens(10_000)),
     )
 
-    expect(await form(costing)).toMatchObject({ usageSource: 'measured', measured: { tickets: 4, fallsBack: true } })
+    expect(await form(costing)).toMatchObject({ usageSource: 'measured', measured: { tickets: 4, fallsBack: true, inUse: false } })
     expect((await costing.agentSetupsView(costing.context)).setups[0]?.usageSource).toBe('typed')
     // the typed ranges: $0.001 to $0.003 a ticket
     expect((await costed(costing)).perTicket).toMatchObject({ low: 0.001, high: 0.003 })
