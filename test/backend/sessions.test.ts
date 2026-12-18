@@ -95,12 +95,13 @@ describe('Sign out', () => {
     expect(await harness.signedIn(jar)).toBe(false)
   })
 
-  test('is refused from another site’s page, or with no Origin', async () => {
+  test('is refused from another site’s page, or with no Origin or a null one', async () => {
     const harness = openBackendForTest()
     const { jar } = await harness.signIn(4001)
 
     expect((await harness.post('/api/auth/signout', jar, 'https://evil.test')).status).toBe(403)
     expect((await harness.post('/api/auth/signout', jar, null)).status).toBe(403)
+    expect((await harness.post('/api/auth/signout', jar, 'null')).status).toBe(403)
     expect(await harness.signedIn(jar)).toBe(true)
     expect((await harness.post('/api/auth/signout', jar, ORIGIN)).status).toBe(303)
   })
