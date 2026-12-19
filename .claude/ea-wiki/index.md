@@ -8,4 +8,4 @@ The EA's memory for this project, kept as a historical record. Each page dates i
 
 ## Discussions
 
-- [staged-token-costing](staged-token-costing.md): the five-stage token-usage costing extension in a private plug-in repo; difficulty, next steps, competitors. (In progress.)
+- [staged-token-costing](staged-token-costing.md): the five-stage token-usage costing extension in a private plug-in repo; difficulty, codebase mapping, competitors, synthesis (2026-12-19).

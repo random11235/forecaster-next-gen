@@ -39,8 +39,48 @@ Source: codebase subagent report, 2026-12-19; key claims spot-checked. All claim
 
 Subagent's opinion: the plugin boundary (moderate to hard) is the larger risk; stages 1–3 moderate; 4–5 hard because a hosted PII aggregator reverses v1's no-server-side-team-data stance.
 
-## Competitor findings
+## Competitor findings (2026-12-19)
 
-Pending (2026-12-19).
+Source: web subagent report, 2026-12-19, mostly vendor pages and READMEs, not trialled. Extends `docs/research/competitor-analysis.md` (2026-11-07), which covered delivery forecasters only.
+
+| Competitor | Stages it covers | Ticket attribution | Forecast |
+|---|---|---|---|
+| ccusage (MIT) | 1, 3 | Project only | No |
+| Claude-Code-Usage-Monitor (MIT) | 1, plan presets | No | Quota hours (P90) |
+| Tally, Teamtally, Toard (self-hosted, tiny) | 1, 3, 4 | Project only | No |
+| Anthropic analytics and Claude Code Analytics API | 4 (Anthropic only) | No | No |
+| Vantage | 3, 4, 5 | Spend ÷ tickets | Unclear |
+| Jellyfish AI Impact | 3, 4, 5 | PR, work category | Run-rate (method unclear) |
+| Faros AI | 3, 4, 5 | PR, ticket, initiative | Chart (method unclear) |
+| LinearB, DX | 3, 4, 5 | PR, or spend ÷ PRs | No |
+| Tempo Workforce Intelligence | 3, 4, 5 | Ticket and epic | No |
+| devagent (open source, unshipped) | 1 planned | Issue (planned) | Monte Carlo token budget (planned, issue #941) |
+
+Subagent's verdict:
+- Stages 1 and 3 are crowded with free MIT tools.
+- Stage 2, a probabilistic "which plan?", is thin.
+- Stages 4 and 5 are crowded by enterprise SaaS.
+- Nobody found pairs a Monte Carlo delivery forecast with a probabilistic cost of the remaining work.
+
+Risks it named:
+- Faros or Jellyfish could add Monte Carlo cost forecasting.
+- Anthropic could add plan advice.
+
+## EA synthesis (2026-12-19)
+
+Not a decision: Ralph's call.
+
+- **Difficulty.**
+  - Stage 1 is moderate, mostly finishing spec #489 plus a new spend-over-time series.
+  - Stages 2 and 3 are moderate.
+  - Stages 4 and 5 are hard: a hosted store of PII-grade usage metadata, which v1 deliberately avoids.
+  - The private-repo boundary is a cross-cutting moderate-to-hard cost, because Forecaster has no runtime plugin mechanism or published contract (as of `@1ee44649`).
+- **Differentiation.** It comes from pairing the delivery forecast with the cost of the remaining work, plus probabilistic plan comparison and local-first privacy, not from stage 1 alone.
+- **Open questions for Ralph.**
+  - Which pieces must be private (commercial) and which can stay in the public core?
+  - Whether stage 4 is self-hosted or a hosted service.
+  - Whether a "stage" also means work stage (spec, implement, review), which no competitor attributes.
+
+Related: [index](index.md).
 
 Related: [index](index.md).
