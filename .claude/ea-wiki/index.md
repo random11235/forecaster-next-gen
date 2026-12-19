@@ -5,6 +5,7 @@ The EA keeps what it learns about this project here, as a record. Each page date
 ## Preferences
 
 - [wiki-location](wiki-location.md): where the wiki lives, and why.
+- [clean-worktrees](clean-worktrees.md): remove stale worktrees without asking first.
 - [link-references](link-references.md): give every issue, PR or other numbered item as a link.
 
 ## Discussions
