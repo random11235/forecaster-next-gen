@@ -94,6 +94,7 @@ describe('signed in with GitHub', () => {
   test('a Milestone step whose choices GitHub refuses says to sign in again, offering it', async () => {
     const team = await signedIn({ milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT], pastLimit: false }], reads: {} })
     await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+    await stepView(team) // the step Connect leads to, on the choices it listed
     team.fixture.milestoneChoices = { failure: 'unauthorised' }
 
     expect(await stepView(team)).toMatchObject({ choicesFailure: SIGN_IN_AGAIN, choicesChange: 'signIn' })
@@ -102,6 +103,7 @@ describe('signed in with GitHub', () => {
   test('a Milestone step whose choices GitHub can’t list just now says to try again, offering no sign-in', async () => {
     const team = await signedIn({ milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT], pastLimit: false }], reads: {} })
     await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+    await stepView(team) // the step Connect leads to, on the choices it listed
     team.fixture.milestoneChoices = { failure: 'unavailable' }
 
     const view = await stepView(team)
@@ -129,6 +131,7 @@ describe('signed in with GitHub', () => {
     test('listed again, the find box cleared, says to sign in again, offering it', async () => {
       const team = await signedIn(pastLimit())
       await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })
+      await stepView(team) // the step Connect leads to, on the choices it listed
       team.fixture.milestoneChoices = { failure: 'unauthorised' }
 
       expect(await team.searchedChoiceList('epic', '', 'milestone')).toMatchObject({ failure: SIGN_IN_AGAIN, failureChange: 'signIn' })
