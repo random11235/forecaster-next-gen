@@ -82,3 +82,5 @@ This is not a decision. The call is Ralph's.
   - Does a "stage" also mean a work stage (spec, implement, review)? No competitor attributes cost that way.
 
 Related: [index](index.md).
+
+On 2026-12-19 the EA looked at ccusage as a dependency for recording and charts: see [ccusage](ccusage.md).
