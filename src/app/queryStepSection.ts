@@ -13,6 +13,7 @@ import { escapeHtml } from './html.js'
 import { inputsAt, SETUP_STEP_IDS, STEP_FIELD } from './setupSection.js'
 import { SIGN_IN_BUTTON } from './signInSection.js'
 import { paceHtml, pickPaceHtml } from './lib/stepPace.js'
+import { READING_GLOBAL, READS } from './lib/reading.js'
 
 /** Reads a submitted step's form, by the field names this section gives them; none when it isn't one of its forms as sent. */
 type StepFormReader = (body: URLSearchParams) => StepQueryEdit | undefined
@@ -180,7 +181,7 @@ function editingSection(view: QueryStep, editing: QueryEditing, section: StepSec
     ? `<input type="hidden" name="${CONFIRMED.name}" value="${CONFIRMED.value}"><button type="submit">Clear the query and go back</button> <a href="${escapeHtml(urls.editing)}" class="keep">Keep editing</a>`
     : '<button type="submit" class="linkish">Back to finding</button>'
   return `        <div class="picker editing">${paceHtml(pace)}
-          <form method="post" action="${paths.edit}#${id}" class="query">
+          <form method="post" action="${paths.edit}#${id}" class="query" ${READS.field}="${CHOICE_FIELDS.query}">
             <label class="label" for="${inputId}">${escapeHtml(view.queryName)}, within <b>${escapeHtml(editing.readIn)}</b></label>
             <input type="text" id="${inputId}" name="${CHOICE_FIELDS.query}" value="${escapeHtml(editing.typed)}" autocomplete="off" spellcheck="false">
             <p class="note">Press Enter to read it. ${escapeHtml(view.note)}</p>
@@ -236,7 +237,7 @@ export function choiceListHtml(list: ChoiceList, { paths, id, setupStep }: StepS
     .map(
       (
         choice,
-      ) => `              <form method="post" action="${paths.add}#${id}" data-name="${escapeHtml(choice.name.toLowerCase())}"${candidates ? ' class="candidate"' : ''}>
+      ) => `              <form method="post" action="${paths.add}#${id}" data-name="${escapeHtml(choice.name.toLowerCase())}"${candidates ? ' class="candidate"' : ''} ${READS.query}="${escapeHtml(choice.query)}">
                 <input type="hidden" name="${CHOICE_FIELDS.kind}" value="${escapeHtml(choice.kind)}"><input type="hidden" name="${CHOICE_FIELDS.name}" value="${escapeHtml(choice.name)}"><input type="hidden" name="${CHOICE_FIELDS.query}" value="${escapeHtml(choice.query)}">
                 <button type="submit">${escapeHtml(choice.name)} <span class="kind">${escapeHtml(KIND_NAMES[list.kind].name)}</span>${choice.query === list.thisMilestone ? ' <span class="this">this milestone</span>' : ''}</button>${candidates ? openLinkHtml(choice, setupStep, id) : ''}
               </form>`,
@@ -282,8 +283,9 @@ const SEARCH_DEBOUNCE_MS = 300
  * A step's script, for `section`: it filters the lists as the EM types in the find box, ignoring case and matching
  * part of a word, as `queryStepView` does for a find submitted without it. A kind searched in the tracker isn't
  * filtered: once typing pauses, its list is asked for again, searched for what is typed (or, cleared, its first 100 as
- * listed), and an answer to anything but the latest search is dropped. The lists show as the step opens, before
- * anything is typed.
+ * listed), and an answer to anything but the latest search is dropped; until the latest is answered, the reading state
+ * shows on the find box, its line just under it (`reading.ts`). The lists show as the step opens, before anything is
+ * typed.
  */
 export function queryStepScript({ id, findField, searchedChoicesPath }: StepSection): string {
   return `
@@ -309,15 +311,19 @@ export function queryStepScript({ id, findField, searchedChoicesPath }: StepSect
   }
   let timer
   let latest = 0
+  let searching
   const search = () => {
     clearTimeout(timer)
     const typed = find.value.trim()
     timer = setTimeout(() => {
       const asked = ++latest
-      for (const list of found.querySelectorAll('.kind-list[data-searched]')) {
+      const lists = [...found.querySelectorAll('.kind-list[data-searched]')]
+      if (lists.length > 0) searching = searching || window.${READING_GLOBAL}.readingAt(find.form)
+      const reading = searching
+      const answered = lists.map((list) => {
         const kind = list.dataset.kind
         const url = '${searchedChoicesPath}?${KIND_FIELD}=' + encodeURIComponent(kind) + '&${findField}=' + encodeURIComponent(typed)
-        fetch(url)
+        return fetch(url)
           .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
           .then((html) => {
             if (asked !== latest) return
@@ -329,7 +335,12 @@ export function queryStepScript({ id, findField, searchedChoicesPath }: StepSect
             filter()
           })
           .catch(() => {})
-      }
+      })
+      Promise.all(answered).then(() => {
+        if (asked !== latest || searching !== reading) return
+        searching = undefined
+        if (reading) reading.end()
+      })
     }, ${SEARCH_DEBOUNCE_MS})
   }
   find.addEventListener('input', () => {

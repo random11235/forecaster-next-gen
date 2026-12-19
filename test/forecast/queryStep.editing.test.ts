@@ -20,6 +20,7 @@ import {
   edit,
   back,
   backConfirmed,
+  onComparableWork,
 } from './queryStepScenario.js'
 
 // The Milestone step (#191): editing the milestone query by hand, the queries refused before reading, and going back to finding.
@@ -303,5 +304,56 @@ describe('going back to finding', () => {
     expect(current(team).milestoneQuery(TEAM)).toEqual({ picks: [], query: '' })
     expect(view).toMatchObject({ picks: [], query: '' })
     expect(view.editing ?? view.read).toBeUndefined()
+  })
+})
+
+describe('opening a query step in editing view (#571)', () => {
+  test.each([
+    ['Edit as a query', 'milestone:"Payments v2"', { editing: true }],
+    ['a query the picker can’t show', 'label:checkout -label:bug', {}],
+    ['confirming going back', 'label:checkout -label:bug', { editing: true, confirmingBack: true }],
+  ])('opened for editing by %s, the step lists no choices', async (_, query, opening) => {
+    const team = await connected()
+    await change(team, edit(query))
+    team.calls.choices = 0
+
+    const view = await stepView(team, '', opening)
+
+    expect(team.calls.choices).toBe(0)
+    expect(view).toMatchObject({ lists: [], editing: { typed: query, readIn: 'shop-team/shop' } })
+  })
+
+  test('a refused query, shown again for editing, lists no choices', async () => {
+    const team = await connected()
+
+    const submitted = await change(team, edit('label:checkout payments'))
+
+    expect(refusalOf(submitted).query).toBe('label:checkout payments')
+    expect(team.calls.choices).toBe(0)
+  })
+
+  test('the Comparable work step, opened for editing, lists no choices', async () => {
+    const team = await connected()
+    onComparableWork(team)
+
+    const view = await stepView(team, '', { editing: true }, 'comparableWork')
+
+    expect(team.calls.choices).toBe(0)
+    expect(view.editing).toEqual({ typed: '', readIn: 'shop-team/shop' })
+  })
+
+  test('back to finding lists the choices again', async () => {
+    const team = await connected()
+    await change(team, add(payments))
+    await stepView(team, '', { editing: true })
+
+    await change(team, back)
+    const view = await stepView(team)
+
+    expect(team.calls.choices).toBe(1)
+    expect(view.lists).toMatchObject([
+      { kind: 'milestone', choices: [checkout] },
+      { kind: 'label', choices: [repay, bug] },
+    ])
   })
 })

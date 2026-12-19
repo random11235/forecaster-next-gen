@@ -4,6 +4,7 @@ import { TOOLTIP_STYLE } from './lib/tooltipShell.js'
 import { INPUTS_STYLE } from './lib/inputsStyle.js'
 import { SETUP_STEPS_STYLE } from './lib/setupStepsStyle.js'
 import { HOW_IT_WORKS_STYLE } from './lib/howItWorksStyle.js'
+import { READING_STYLE } from './lib/reading.js'
 import { APP_VERSION, dayMonth } from '../forecast/index.js'
 import { FEEDBACK_REPO } from './feedbackRepo.js'
 
@@ -147,7 +148,7 @@ const STYLE = `
     p.error { margin: 0; color: var(--risk); font-weight: 600; }
     p.warning { margin: 0; font-size: 14px; line-height: 1.5; color: var(--risk); }
 
-${MILESTONE_FORECAST_STYLE}${INPUTS_STYLE}${SETUP_STEPS_STYLE}${HOW_IT_WORKS_STYLE}${TOOLTIP_STYLE}  `
+${MILESTONE_FORECAST_STYLE}${INPUTS_STYLE}${SETUP_STEPS_STYLE}${HOW_IT_WORKS_STYLE}${TOOLTIP_STYLE}${READING_STYLE}  `
 
 /** The styles every screen's head holds, the fonts' and the app's, as the page holds them; the web build's CSP hashes them (#541). */
 export const SHELL_STYLES: readonly string[] = [FONT_FACES, STYLE]

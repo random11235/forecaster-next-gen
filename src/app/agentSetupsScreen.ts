@@ -185,6 +185,18 @@ function setupForm(form: AgentSetupForm): string {
       `<input type="number" name="${kind}-${end}" min="0" step="1" value="${escapeHtml(form.usage[kind][end])}" aria-label="${KINDS[kind]}, ${end}">`
     return `              <tr><td>${KINDS[kind]}</td><td>${field('low')} <span class="to">to</span> ${field('high')} <span class="unit">tokens</span></td></tr>`
   }).join('\n')
+  // hidden while measured usage is in use, as the forecast doesn't read them, kept as saved (#570); a refusal then shows without them
+  const usageRanges = `
+        <form method="post" action="${PATHS.usage}">${error('usage')}${needs('usage')}
+          ${hidden}
+          <table class="usage">
+            <thead><tr><th>Kind</th><th>Per ticket, on average</th></tr></thead>
+            <tbody>
+${usageRows}
+            </tbody>
+          </table>
+          <div class="actions"><button type="submit">Save usage</button></div>
+        </form>`
   const priceFields = KIND_ORDER.map(
     (kind) =>
       `            <label>${KINDS[kind]} <input type="number" name="${kind}" min="0" step="any" value="${escapeHtml(form.prices[kind])}" placeholder="${escapeHtml(placeholderOf(form.pricesShown.kinds[kind]))}" aria-label="${KINDS[kind]} price, US dollars per million tokens"></label>`,
@@ -218,17 +230,7 @@ ${radios('plan', 'Pricing plan', ['metered', 'subscription'] as const, form.plan
     'Usage per ticket',
     'Usage per ticket',
     'The tokens a ticket takes with this setup, low to high. Each range is the milestone’s average per ticket, not any one ticket’s. Thinking counts as output, and cache reads usually dominate, around a million a ticket.',
-    `${usageSourceLines(form)}
-        <form method="post" action="${PATHS.usage}">${error('usage')}${needs('usage')}
-          ${hidden}
-          <table class="usage">
-            <thead><tr><th>Kind</th><th>Per ticket, on average</th></tr></thead>
-            <tbody>
-${usageRows}
-            </tbody>
-          </table>
-          <div class="actions"><button type="submit">Save usage</button></div>
-        </form>
+    `${usageSourceLines(form)}${form.measured?.inUse ? error('usage') : usageRanges}
         <p class="hint">Runs can record what they use on their tickets: see <a href="${RECORDING_USAGE_PATH}">Recording usage</a>.</p>`,
     { id: 'usage' },
   ),

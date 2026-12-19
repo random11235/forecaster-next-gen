@@ -17,6 +17,8 @@ import { CONNECT_PATHS } from './connectSection.js'
 import { receiveMove } from './pagesMove.js'
 import { proxiedConnector } from './proxiedConnector.js'
 import { signInConnecting } from '../forecast/index.js'
+import { BUSY, readingOf, type Reading } from './lib/reading.js'
+import { sleep, type Wait } from '../connectors/remote.js'
 
 // opened by the page left at the old Pages address, take the EM's data it hands over (#542): set up before the first
 // screen shows, which saves the team it opens on
@@ -42,8 +44,14 @@ const storage = openWebStorage(browserStorage())
 // a build without cost opens none
 const costing = openAppCosting(storage, window.fetch.bind(window), systemClock())
 const browserFetch = window.fetch.bind(window)
+/**
+ * How the proxy's rate limit is waited out (#577): by the reading piece (`reading.ts`), the page's reads in flight
+ * counting the wait down as it runs; on a timer, where the screen's script holds no piece. The wait is the proxy's,
+ * shared by every read, so it isn't one read's.
+ */
+const waitCountingDown: Wait = (ms) => readingOf(window)?.waiting(ms) ?? sleep(ms)
 // served with its backend, the setup steps read GitHub through its proxy (#545); the shared file has none
-const connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: proxiedConnector(browserFetch) })
+const connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: proxiedConnector(browserFetch, waitCountingDown) })
 
 /** The app as the backend has answered: connecting, where it answered whether the EM is signed in; not, where it can't. */
 const opened = (signIn: SignIn | undefined): WebApp => openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting }) })
@@ -204,9 +212,23 @@ let showing: Promise<void> = Promise.resolve()
 /** How many screens the page has been asked for: one asked for later shows in place of an answer on its way. */
 let asks = 0
 
-const show = (request: Request, fragment?: string): Promise<void> => {
+/**
+ * Shows the screen the app answers `request` with, at `fragment`; asked by a control that reads the tracker, the
+ * reading state shows at it meanwhile (`reading.ts`, put on the page by the screen's script), ending as the screen, or
+ * the one saying the read failed, shows.
+ */
+const show = (request: Request, fragment?: string, reading?: Reading): Promise<void> => {
   asks += 1
-  return (showing = (async () => render(await app.show(request), fragment))())
+  return (showing = (async () => render(await (reading ? readFor(app.show(request), reading) : app.show(request)), fragment))())
+}
+
+/** The page `answer` gives, once `reading` has ended, answered or failed. */
+async function readFor(answer: Promise<Page>, reading: Reading): Promise<Page> {
+  try {
+    return await answer
+  } finally {
+    await reading.end()
+  }
 }
 
 /** Waits until no screen is on its way, so one asked of the app as it was opened before is in place. */
@@ -219,10 +241,12 @@ async function shown(): Promise<void> {
 
 document.addEventListener('click', (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-  const href = (event.target as Element).closest('a[href]')?.getAttribute('href')
-  if (!answeredHere(href)) return
+  const link = (event.target as Element).closest('a[href]')
+  const href = link?.getAttribute('href')
+  if (!link || !answeredHere(href)) return
   event.preventDefault()
-  void show({ method: 'GET', path: pathOf(href) }, fragmentOf(href))
+  const reading = readingOf(window)?.readAt(link)
+  if (reading !== BUSY) void show({ method: 'GET', path: pathOf(href) }, fragmentOf(href), reading)
 })
 
 // the Inputs screen's script saves its own forms, and has already taken their submits
@@ -231,8 +255,9 @@ document.addEventListener('submit', (event) => {
   const action = form.getAttribute('action')
   if (event.defaultPrevented || !answeredHere(action)) return
   event.preventDefault()
-  const fields = [...new FormData(form, event.submitter)].map(([name, value]): [string, string] => [name, String(value)])
-  void show({ method: 'POST', path: pathOf(action), form: new URLSearchParams(fields) }, fragmentOf(action))
+  const fields = new URLSearchParams([...new FormData(form, event.submitter)].map(([name, value]): [string, string] => [name, String(value)]))
+  const reading = readingOf(window)?.readAt(form, fields)
+  if (reading !== BUSY) void show({ method: 'POST', path: pathOf(action), form: fields }, fragmentOf(action), reading)
 })
 
 window.addEventListener('popstate', () => {

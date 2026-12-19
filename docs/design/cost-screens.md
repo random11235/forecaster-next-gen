@@ -14,7 +14,7 @@ _Partly built (#455, #456): the list, Add a setup (harness, its own effort level
 
 - **01 Harness and model**: the model picked from models.dev's catalogue, or added by name.
 - **02 Pricing plan**: metered, or subscription with seats, fee per seat a month and its as-of date.
-- **03 Usage per ticket**: Typed or Measured, with the four ranges, the measured figures and their count, the reads-differently chip, and a link to the Recording usage page.
+- **03 Usage per ticket**: Typed or Measured, with the measured figures and their count, the reads-differently chip, and a link to the Recording usage page. The four typed ranges, and Save usage, show only while they are used: Typed chosen, Measured falling back below `offeredFrom` measured tickets, or no Measured offered (the browser build). With Measured in use they hide, kept as saved, so choosing Typed again shows them as they were (#570).
 - **04 Prices**: metered only, read-only behind "Override prices", models.dev's beside the typed.
 
 "Cost the forecast with this setup" and Remove sit at the form's foot. Above the list: when prices were last fetched, "Fetch prices again", when records were last read, "Read records again", and notes on records that match no setup or couldn't be read. Inputs keeps only what drives the date.

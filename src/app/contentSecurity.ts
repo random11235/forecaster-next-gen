@@ -18,11 +18,15 @@ const STYLES: readonly string[] = [...SHELL_STYLES, FORECAST_COST_STYLE, AGENT_S
 /** The CSP source allowing an inline script or style that holds exactly `code`. */
 const hashOf = (code: string): string => `'sha256-${createHash('sha256').update(code, 'utf8').digest('base64')}'`
 
-/** The `_headers` file the Worker serves the web build's `page` with: its CSP, and no referrer or content sniffing. */
+/**
+ * The `_headers` file the Worker serves the web build's `page` with: its CSP, no referrer to other sites, and no content
+ * sniffing. The referrer policy is `same-origin`, not `no-referrer`: under `no-referrer` a browser sends `Origin: null`
+ * on the page's own form POSTs (Disconnect, Sign out), which the backend's Origin check refuses (#578).
+ */
 export function workerHeaders(page: string): string {
   const bundle = page.match(/<script>([^]*)<\/script>\n<\/body>/)?.[1]
   if (bundle === undefined) throw new Error('The page has no script at its end to hash.')
-  return ['/*', `  Content-Security-Policy: ${contentSecurityPolicy(bundle)}`, '  Referrer-Policy: no-referrer', '  X-Content-Type-Options: nosniff', ''].join(
+  return ['/*', `  Content-Security-Policy: ${contentSecurityPolicy(bundle)}`, '  Referrer-Policy: same-origin', '  X-Content-Type-Options: nosniff', ''].join(
     '\n',
   )
 }
