@@ -1,11 +1,11 @@
 # EA wiki: Forecaster
 
-The EA's memory for this project, kept as a historical record. Each page dates its claims; claims about code cite a commit in `random11235/forecaster-next-gen`.
+The EA keeps what it learns about this project here, as a record. Each page dates its claims. A claim about code cites its commit in `random11235/forecaster-next-gen`.
 
 ## Preferences
 
-- [wiki-location](wiki-location.md): where this wiki lives and why.
+- [wiki-location](wiki-location.md): where the wiki lives, and why.
 
 ## Discussions
 
-- [staged-token-costing](staged-token-costing.md): the five-stage token-usage costing extension in a private plug-in repo; difficulty, codebase mapping, competitors, synthesis (2026-12-19).
+- [staged-token-costing](staged-token-costing.md): the five-stage token-usage costing extension in a private plug-in repo. It covers how hard it is, the code it touches, competitors and the EA's view (2026-12-19).
