@@ -1,0 +1,14 @@
+# EA wiki: Forecaster
+
+The EA keeps what it learns about this project here, as a record. Each page dates its claims. A claim about code cites its commit in `random11235/forecaster-next-gen`.
+
+## Preferences
+
+- [wiki-location](wiki-location.md): where the wiki lives, and why.
+- [clean-worktrees](clean-worktrees.md): remove stale worktrees without asking first.
+- [link-references](link-references.md): give every issue, PR or other numbered item as a link.
+
+## Discussions
+
+- [staged-token-costing](staged-token-costing.md): the five-stage token-usage costing extension in a private plug-in repo. It covers how hard it is, the code it touches, competitors and the EA's view (2026-12-19).
+- [ccusage](ccusage.md): whether ccusage could replace Forecaster's recording or charts. The finding was no as a dependency and yes as a test oracle, plus possible gaps in ADRs 0009 and 0011 (2026-12-19).
