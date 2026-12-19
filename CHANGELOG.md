@@ -2,6 +2,13 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 5.2.0 (2026-12-18)
+
+- The hosted Forecaster says it is reading the tracker while a setup step's link or form waits on it: the step is marked busy at once, a second press does nothing, and after 300 ms a line with a scanning ticket says "Reading `<query>` from GitHub…" (#574, PR #586)
+- The Inputs screen says it is reading the tracker while a save of the milestone's name, or of an earlier start date, reads it again; a Find box says so just under the box while it searches the tracker; and the Comparable work candidates say so, naming each candidate's query, while a pace link or narrowing reads them. Each shows after 300 ms, in both builds (#575, PR #586)
+- The local app says it is reading the tracker on its full form submits and links, as the hosted one does: after 300 ms, the step acted on says "Reading `<query>` from GitHub…", a second press while the read is in flight sends nothing, and a page shown again with Back isn't left reading (#576, PR #586)
+- The hosted Forecaster says when GitHub asks it to wait: a rate-limited read's step says "GitHub asked us to wait — trying again in 60 s", counting down with a perforation filling in, then says it is reading again once the retry is sent (#577, PR #586)
+
 ## 5.1.0 (2026-12-18)
 
 - A query step opened for editing no longer lists the milestone and epic choices it never shows, so each Enter in a query field asks the tracker for them once, not twice (#571, PR #582)
