@@ -2,6 +2,11 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 5.1.0 (2026-12-18)
+
+- A query step opened for editing no longer lists the milestone and epic choices it never shows, so each Enter in a query field asks the tracker for them once, not twice (#571, PR #582)
+- Agent setups hides the typed usage ranges while Measured usage is in use, keeping them saved (#570, PR #583)
+
 ## 5.0.4 (2026-12-18)
 
 - Disconnect and Sign out work on the hosted page: the page now sends its own `Origin` on them, which the server had refused as `null` (#578, PR #581)
