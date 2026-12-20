@@ -35,8 +35,10 @@ export function buildOutcome(ending: Ending, transcript: readonly string[]): Out
     if (!said) return { result: 'error', why: `the build script failed: ${failure.message}` }
     // Claude Code's own reason first, so cutting `why` to 300 characters keeps it
     const reason = `${said.text}; ${oneLine(failure.message).replace(/:$/, '')}`
-    if (said.resets === undefined) return { result: 'error', why: `the build script failed: ${reason}` }
-    return { result: 'error', why: `Claude Code hit a usage limit, so build again after it resets${said.resets}: ${reason}` }
+    const lead = !said.usageLimit
+      ? 'the build script failed'
+      : `Claude Code hit a usage limit, so build again after it resets${said.resets ? ` ${said.resets}` : ''}`
+    return { result: 'error', why: `${lead}: ${reason}` }
   }
   if (ending.commits === 0) return { result: 'no-commits', why: 'the agent made no commit' }
   if (ending.preservedWorktreePath) return { result: 'dirty', why: "the agent left changes it didn't commit" }
@@ -45,18 +47,18 @@ export function buildOutcome(ending: Ending, transcript: readonly string[]): Out
 
 /**
  * What Claude Code's last result said, as one line with its API error, if it was an error. A resumed run writes a result
- * per run. If it was a usage limit (`You've hit your 5-hour limit · resets 5:30am (UTC)`), `resets` is when that resets,
- * as ` 5:30am (UTC)`, or `''` when it doesn't say.
+ * per run. Whether it was a usage limit (`You've hit your 5-hour limit · resets 5:30am (UTC)`), and when that resets
+ * (`5:30am (UTC)`) if it says.
  */
-function errorResult(transcript: readonly string[]): { text: string; resets?: string } | undefined {
+function errorResult(transcript: readonly string[]): { text: string; usageLimit: boolean; resets?: string | undefined } | undefined {
   const result = results(transcript).at(-1)
   if (!result || (result.is_error !== true && !String(result.subtype).startsWith('error'))) return undefined
-  const said = typeof result.result === 'string' && result.result.trim() ? oneLine(result.result) : String(result.subtype)
-  const apiError = typeof result.api_error === 'string' ? result.api_error : undefined
+  const said = oneLine(typeof result.result === 'string' && result.result.trim() ? result.result : String(result.subtype))
+  const apiError = typeof result.api_error === 'string' ? oneLine(result.api_error) : undefined
   const text = apiError ? `${said} (${apiError})` : said
-  if (!/usage_limit/i.test(apiError ?? '') && !/hit your .*limit/i.test(said)) return { text }
-  const at = /\bresets ([^·]+)/i.exec(said)?.[1]?.trim()
-  return { text, resets: at ? ` ${at}` : '' }
+  const usageLimit = /usage_limit/i.test(apiError ?? '') || /hit your .*limit/i.test(said)
+  const resets = usageLimit ? /\bresets (.+?)\s*(?:·|\.\s|\.?$)/i.exec(said)?.[1] : undefined
+  return { text, usageLimit, resets }
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
