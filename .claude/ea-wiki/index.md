@@ -16,3 +16,4 @@ The EA keeps what it learns about this project here, as a record. Each page date
 ## Drafts
 
 - [489-ticket-drafts](489-ticket-drafts.md): the 16 unpublished tickets for [#489](https://github.com/random11235/forecaster-next-gen/issues/489), in the layout Ralph approved on 2026-12-19, with the ccusage check, the `test/recording/` seam and release signing.
+- [489-design-review](489-design-review.md): the deep-module review of #489's design, with five decisions open before the tickets are published (2026-12-20).
