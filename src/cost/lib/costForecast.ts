@@ -6,17 +6,15 @@ import type {
   CostForecastInput,
   CostRerun,
   CostTrial,
-  FinishedTicket,
   KindShare,
   MeteredBreakdown,
-  MeteredSpent,
   OtherSetupCost,
   SetupNeed,
 } from '../../forecast/costingPort.js'
 import type { ModelPrices, StoredAgentSetup, TokenKind } from '../costStorage.js'
 import { measuredOf, nameOf, needsOf, type Kept } from './agentSetups.js'
 import { bootstrapAverages, measuredInUse, pricedById, unspreadUsage, type TicketTokens } from './measuredUsage.js'
-import type { Unspread } from './sharedUsage.js'
+import { spentSoFar } from './spentSoFar.js'
 import { billedOver, DAYS_A_MONTH, daysBetween, planSaid, wholeSubscription, type Subscription } from './plans.js'
 import { byKind, pricesWhole, TOKEN_KINDS, usageWhole } from './typed.js'
 
@@ -123,7 +121,13 @@ export function costForecast(
     const records = storage.usageRecords(teamId)
     const milestone = finished && { finished, open: open ?? [] }
     const spent =
-      milestone && finished.length > 0 && spentSoFar(milestone, pricedById(records, costed), unspreadUsage(records), rates.prices, perTrial, percentiles)
+      milestone &&
+      finished.length > 0 &&
+      spentSoFar(milestone, pricedById(records, costed), unspreadUsage(records), {
+        priceOf: (tokens) => sum(billedByKind(rates.prices, tokens)),
+        perTicketAt: (percent) => nearestRank(perTrial, percent),
+        percentiles,
+      })
     return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, ...(spent && { spent }), others }, ...warned, log: JSON.stringify(log) }
   }
   const draw: SubscriptionDraw = { billing: 'subscription', seats: rates.seats, fee: rates.fee, ...periods, percentiles: [...percentiles] }
@@ -266,37 +270,6 @@ function subscriptionCosts({ percentiles, ...draw }: SubscriptionDraw, trials: r
     const dollars = billedOver(draw, Math.min(at, horizon))
     return at === Infinity ? { percent, dollars, moreThan: true } : { percent, dollars }
   })
-}
-
-/**
- * A metered setup's spent so far, estimated: the milestone's `finished` tickets measured for the setup, or worked with
- * mixed setups (`measured`, by id), at their own tokens at today's `prices`; the rest at their count × each trial's
- * cost per ticket (`perTrial`, sorted, its cost ÷ its grown remaining work), read at each level as its own nearest-rank
- * percentile; and the shares of shared usage not yet spread (`unspread`) its tickets, finished or `open`, take, at
- * today's prices: a parent's records split evenly over all its leaves, so another milestone prices the other shares.
- */
-function spentSoFar(
-  { finished, open }: { finished: readonly FinishedTicket[]; open: readonly string[] },
-  measured: readonly { id: string; tokens: TicketTokens }[],
-  unspread: readonly Unspread[],
-  prices: Record<TokenKind, number>,
-  perTrial: Float64Array,
-  percentiles: readonly number[],
-): MeteredSpent {
-  const recorded = new Map(measured.map(({ id, tokens }) => [id, tokens]))
-  const measuredTokens = finished.flatMap(({ id }) => recorded.get(id) ?? [])
-  const priced = measuredTokens.reduce((total, tokens) => total + sum(billedByKind(prices, tokens)), 0)
-  const estimated = finished.length - measuredTokens.length
-  const mine = new Set([...finished.map(({ id }) => id), ...open])
-  const sharing = new Set<string>()
-  let shared = 0
-  for (const { tokens, leaves } of unspread) {
-    const own = leaves.filter((id) => mine.has(id))
-    own.forEach((id) => sharing.add(id))
-    shared += (sum(billedByKind(prices, tokens)) * own.length) / leaves.length
-  }
-  const costs = percentiles.map((percent) => ({ percent, dollars: priced + shared + estimated * nearestRank(perTrial, percent) }))
-  return { costs, finished: finished.length, measured: measuredTokens.length, ...(sharing.size > 0 && { shared: { tickets: sharing.size, dollars: shared } }) }
 }
 
 /** What a metered cost shows, besides the setup, the others and spent so far. */
