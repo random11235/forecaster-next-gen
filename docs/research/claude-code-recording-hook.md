@@ -212,7 +212,7 @@ Research date: 2026-12-20, for [#596](https://github.com/random11235/forecaster-
 
 - **[O]** observed on the machine that ran #596: a GitHub Actions runner with Claude Code **2.1.331**, the only version on it. It held four transcript files, 100 assistant lines and 34 distinct responses in all:
   - #596's own session, run by the factory (`entrypoint: "sdk-cli"`);
-  - a copy of that session under another id, and a headless `claude -p --resume <copy> --fork-session` run of it. The run had no sign-in, so its only new turn was a `<synthetic>` API error, but Claude Code copied the history into the fork's file first;
+  - a copy of that session under another id, made by hand with `sed` for the experiment, and a headless `claude -p --resume <copy> --fork-session` run of it. The run had no sign-in, so its only new turn was a `<synthetic>` API error, but Claude Code copied the history into the fork's file first;
   - a headless run that failed for want of a sign-in.
 
   The runner had no sign-in, so nothing that needs the API could be run: no `/btw`, no `/compact` or auto-compact, no advisor call. `/branch` answered "isn't available in this environment" under `-p`, and the Agent SDK's `fork_conversation` control request answered `unsupported`.
@@ -226,7 +226,7 @@ The redacted transcripts are in [`test/recording/fixtures/transcripts/`](../../t
 | `/btw` replays a response under a new `requestId` | Not seen: no `/btw` file here        | Ruled out: a side question writes no transcript                         | Key on `message.id`, which counts a replay once in any version that writes one |
 | Advisor usage in `message.usage.iterations`       | Not seen: no advisor use here        | Confirmed: `advisor_message` iterations, apart from the response's own  | Hold a turn whose `iterations` has a type other than `message`                 |
 | Auto-compact copies with zeroed counts            | Not seen: no compacted session here  | Confirmed: copies with the four top-level counts set to 0               | Drop a line whose four counts are all 0                                        |
-| Forks mark copies with `forkedFrom.sessionId`     | Confirmed for `--fork-session`'s copy | Confirmed: `/branch` and the SDK's fork write `forkedFrom`              | Counted once already; a line names the session that made the request           |
+| Forks mark copies with `forkedFrom.sessionId`     | Confirmed for `--fork-session`'s copy, marked by `requestSessionId`, not `forkedFrom` | Confirmed: `/branch` and the SDK's fork write `forkedFrom`              | Counted once already; a line names the session that made the request           |
 
 ### 1. `/btw` side questions, and the response key
 
