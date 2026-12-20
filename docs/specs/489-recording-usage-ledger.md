@@ -37,7 +37,7 @@ Counts are integers of 0 or more, and a line whose cache counts exceed its input
 
 [ADR 0011](../adr/0011-each-response-is-counted-once-whichever-recorder-saw-it.md)'s guarantee stays: each response counts once.
 
-- **The id names the response, not the recorder.** For Claude Code the response key is `requestId`, as ADR 0011 has it, unless ticket 1's check of `/btw` files shows it must be `message.id` with `requestId`.
+- **The id names the response, not the recorder.** For Claude Code the response key is `requestId`, as ADR 0011 has it, unless [#596](https://github.com/random11235/forecaster-next-gen/issues/596)'s check of `/btw` files shows it must be `message.id` with `requestId`.
 - **The ledger is the memory.** A writer skips a response whose id is already in the ledger, in any month's file, and a response already there isn't rewritten. This replaces the outbox's set of `requestId`s. A ledger lost with its transcripts still on disk is rebuilt with the same ids.
 - **Run lines give way to response lines.** A `run` line for session `S` counts only where no `response` line names `S`: ADR 0011's `S` against `S/…` rule, moved into the ledger.
 
@@ -55,8 +55,8 @@ A reader reads lines strictly, as [ADR 0009](../adr/0009-transcripts-are-read-st
 
 ### Exporting to tickets
 
-- **One summed comment per ticket.** For each ticket with lines not yet exported, the exporter writes one usage record: a comment under the marker `Forecaster usage record v2` (`"version": 2`), naming its ticket, summing tokens per model and keeping harness and effort, which may be `null`. Its run id is `<sha256 of the session id>/<uuid>`, given when the comment is queued. An export sums one session's new lines, and never lines from two month files.
-- **Lines with no ticket are never exported.** They count on this computer only. A team store, which could take them, is left to a later spec and its own ADR.
+- **One summed comment per ticket.** For each ticket with lines not yet exported, the exporter writes one usage comment under the marker `Forecaster usage record v2` (`"version": 2`), naming its ticket, summing tokens per model and keeping harness and effort, which may be `null`. Its run id is `<sha256 of the session id>/<uuid>`, given when the comment is queued. An export sums one session's new lines, and never lines from two month files.
+- **Lines with no ticket are never exported.** They count on this computer only; the CI step's go with its runner, and its log gives only their count. A team store, which could take them, is left to a later spec and its own ADR.
 - **The export log.** For each month, beside its ledger file, the computer logs each comment's run id and the ledger ids it summed. A line counts as exported once its ticket accepts its comment. When this app reads comments back, it skips a run id in the log, as its lines already count.
 
 ### Retention
