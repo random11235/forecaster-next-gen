@@ -1,6 +1,6 @@
 # Draft tickets for [#489](https://github.com/random11235/forecaster-next-gen/issues/489): Recording usage turns on with one click
 
-DRAFT, not published, as of 2026-12-19. Drawn from `docs/specs/489-recording-usage.md` and its page file on `main` (the spec [#489](https://github.com/random11235/forecaster-next-gen/issues/489)'s body will become once the owner publishes it), ADRs [0009](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0009-transcripts-are-read-strictly-and-held-not-guessed.md) to [0014](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0014-the-hook-holds-only-a-recording-token-and-reads-only-usage.md), and the map [#493](https://github.com/random11235/forecaster-next-gen/issues/493) with [#494](https://github.com/random11235/forecaster-next-gen/issues/494) to [#502](https://github.com/random11235/forecaster-next-gen/issues/502). This version merges the 19 drafts (T0 to T18) into 16 tickets of roughly equal effort.
+DRAFT, not published, revised 2026-12-20 after the [design review](489-design-review.md), whose five findings Ralph decided that day. Drawn from `docs/specs/489-recording-usage.md` and its page file on `main` (the spec [#489](https://github.com/random11235/forecaster-next-gen/issues/489)'s body will become once the owner publishes it), ADRs [0009](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0009-transcripts-are-read-strictly-and-held-not-guessed.md) to [0014](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0014-the-hook-holds-only-a-recording-token-and-reads-only-usage.md), and the map [#493](https://github.com/random11235/forecaster-next-gen/issues/493) with [#494](https://github.com/random11235/forecaster-next-gen/issues/494) to [#502](https://github.com/random11235/forecaster-next-gen/issues/502). This version merges the 19 drafts (T0 to T18) into 16 tickets of roughly equal effort.
 
 Blocked-by edges are ticket numbers; each becomes the real issue's native dependency on publishing. Every ticket gets `ready-for-agent` unless noted. Every ticket that changes the app adds its `changes/<ticket>.md`, writes its part of the design docs the spec lists (Design docs), and adds any new entry point to `TEST_SEAMS`.
 
@@ -91,11 +91,13 @@ None (can start immediately).
 
 ### What to build
 
-Prefactor for posting. The GitHub and Jira connectors gain comment posting: given a ticket, a comment body and a recording token (never the connection's own token), post one comment, `POST …/issues/<n>/comments` on GitHub, `POST …/rest/api/2/issue/<key>/comment` through Atlassian's gateway on Jira with the token's account email and the Jira cloud id. The answer comes back classified the way [ADR 0013](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0013-the-hook-posts-the-outbox-when-a-session-ends.md) needs it: accepted; the token refused (401, or 403 that isn't a rate limit); rate limited; the ticket refused (404 and the like, with the tracker's answer); or no answer in time. Nothing posts through `gh`.
+Prefactor for posting. `connectors/` gains a separate, narrow entry point for posting a comment, apart from the connectors' reads: given a ticket, a comment body and a recording token (never the connection's own token), post one comment, `POST …/issues/<n>/comments` on GitHub, `POST …/rest/api/2/issue/<key>/comment` through Atlassian's gateway on Jira with the token's account email and the Jira cloud id. The answer comes back classified the way [ADR 0013](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0013-the-hook-posts-the-outbox-when-a-session-ends.md) needs it: accepted; the token refused (401, or 403 that isn't a rate limit); rate limited; the ticket refused (404 and the like, with the tracker's answer); or no answer in time. It doesn't back off: a rate limit comes straight back as rate limited, never waited out as `remote.ts` waits out reads. It takes an `AbortSignal`, so its caller aborts it at a deadline, and an aborted post is no answer. It is small enough to bundle into the hook script without the connectors' read code. Nothing posts through `gh`.
 
 ### Acceptance criteria
 
-- [ ] At Seam C, each connector posts one comment through an injected transport and classifies 2xx, 401, 403, 403/429 rate limits, 404 and silence as above.
+- [ ] At Seam C, the entry point posts one comment to GitHub and to Jira through an injected transport and classifies 2xx, 401, 403, 403/429 rate limits, 404 and silence as above.
+- [ ] A rate limit returns at once, with no backoff or retry; an aborted signal ends the post as no answer.
+- [ ] Bundling the entry point pulls in none of the connectors' read code.
 - [ ] The post goes only to the connected repo or Jira project, and only with the token it is given.
 - [ ] No error or log includes the token.
 - [ ] `architecture-test-seams-connectors.md` names the new entry point.
@@ -178,11 +180,26 @@ The tracer bullet's first half, and the new module `recording/`. A hook script, 
 - **The outbox**: `records/`, `sessions/` (cursor and `requestId`s), `teams.json` (written by the app), each file written whole with its own `"version": 1`, read strictly.
 - The hook exits 0 whatever happens, and reads and writes nothing beyond what [ADR 0014](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0014-the-hook-holds-only-a-recording-token-and-reads-only-usage.md) lists.
 - The dependency rule: `recording/` imports `cost/usageRecord.ts`; `scripts/` and `app/` import `recording/`. The app writes `teams.json` from its connections.
-- **A new test seam**: `recording/`'s logic is tested in a new `test/recording/` folder through its entry points, with an in-memory outbox, a clock and transcript fixtures. `test/scripts/` keeps only the built hook run once with Node and the CI recorder; `test/app/` keeps install and removal, the page's states and the app's wiring.
+- **A new test seam**: `recording/`'s logic is tested in a new `test/recording/` folder through its entry points, with the outbox in a real temp folder (never an in-memory outbox, so locks, write-then-rename and file versions are tested as they run), a clock and transcript fixtures. Counts, held turns and the ticket rules, the CI's included, are `recording/`'s behaviour and are tested there. `test/scripts/` keeps only the built hook and the built CI recorder, each run once with Node; `test/app/` keeps install and removal, the page's states and the app's wiring.
+- **`recording/`'s interface**, as the [design review](489-design-review.md) sketched it. A sketch to refine under `/tdd`, not a contract:
+
+  ```ts
+  openRecording({ outbox: string /* folder */, clock, token?: (team) => Promise<string | undefined>, transport? }): Recording
+  // Recording:
+  record(from: { transcript } | { projects } | { ci }, { dryRun? })
+  post(limits, only?)
+  waiting()
+  remove(runId)
+  status()
+  migrate()
+  setTeams(teams)
+  ```
+
+  The harness seam stays inside `recording/`: a harness-neutral turn with an opaque response key, not exported until a second adapter exists.
 
 ### Acceptance criteria
 
-- [ ] At `test/recording/`, through `recording/`'s entry points (transcript fixtures in the shapes [#495](https://github.com/random11235/forecaster-next-gen/issues/495) recorded, an in-memory outbox, a clock): held, synthetic, cut-off, non-JSON and copied-across-files lines behave as above.
+- [ ] At `test/recording/`, through `recording/`'s entry points (transcript fixtures in the shapes [#495](https://github.com/random11235/forecaster-next-gen/issues/495) recorded, the outbox in a real temp folder, a clock): held, synthetic, cut-off, non-JSON and copied-across-files lines behave as above.
 - [ ] A session switching branches gives one record per ticket; turns on `main` or `HEAD` are not recorded.
 - [ ] A session in an unconnected repo writes nothing to the outbox.
 - [ ] The hook exits 0 on every failure, including an outbox it can't write.
@@ -213,8 +230,8 @@ A subagent's turns count with the session that ran it, and on the ticket of the 
 
 ### Acceptance criteria
 
-- [ ] At `test/recording/`, a resumed session records only turns past its cursor; a `requestId` seen in another session isn't recorded again.
-- [ ] Two hooks at once never record a response twice; a lock older than 10 s is taken over.
+- [ ] At `test/recording/`, with the outbox in a real temp folder, a resumed session records only turns past its cursor; a `requestId` seen in another session isn't recorded again.
+- [ ] Two hooks at once on the same temp-folder outbox never record a response twice; a lock older than 10 s is taken over.
 - [ ] With fixtures: a worktree subagent on `agent/486-…` records on [#486](https://github.com/random11235/forecaster-next-gen/issues/486) while its session runs on `spec/228`.
 - [ ] A missing, non-JSON, or branchless-worktree meta file holds the subagent's turns, retried on each later read.
 - [ ] A subagent naming no worktree goes by its `gitBranch`.
@@ -236,14 +253,14 @@ A subagent's turns count with the session that ran it, and on the ticket of the 
 
 The tracer bullet's second half: a developer turns recording on with one click. The page becomes [#494](https://github.com/random11235/forecaster-next-gen/issues/494)'s layout: Off opens with what recording is for, why before how, then the three-step checklist (**Record on this computer**, **Post to your tickets**, optional **Write CI runs' usage to their tickets**, the last two as placeholders until 11 and 14) and **Turn on recording**. It opens a dialog previewing the exact lines added to the user's `settings.json` (`~/.claude`, or `CLAUDE_CONFIG_DIR`), with **Turn on recording** and Cancel. Confirming backs the file up as `settings.json.forecaster-backup` and adds one `SessionEnd` entry with `"timeout": 10`, naming the app's Node and the hook script by absolute paths written at install. A `settings.json` that isn't valid JSON is left alone and the page says why. Turning it on twice changes nothing. On shows when the last run was recorded and on which ticket, and **Stop recording**, which removes the entry and nothing else.
 
-The app writes the hook script into its data folder (mode `0700` on macOS and Linux, `%LOCALAPPDATA%` on Windows) at each launch.
+The app writes the hook script, and beside it the keychain's native addon (`@napi-rs/keyring`, which the script can't bundle), into its data folder (mode `0700` on macOS and Linux, `%LOCALAPPDATA%` on Windows) at each launch.
 
 ### Acceptance criteria
 
 - [ ] At `test/app/`, install and removal on `settings.json` files the test writes: valid with other hooks kept, invalid (left alone, page says why), and already installed (unchanged).
 - [ ] The entry names Node and the script by absolute paths, never `~` or `node` from `PATH`, and carries `"timeout": 10`.
 - [ ] Stop recording leaves the file as it was before turning on, the entry's removal aside.
-- [ ] The script is rewritten at launch, in a folder only the user can write.
+- [ ] The script and the addon beside it are rewritten at launch, in a folder only the user can write.
 - [ ] Ending a real Claude Code session on a ticket's branch records it in the outbox (checked by hand, recorded in the PR).
 - [ ] Turning on is a POST from the page alone; a GET only opens the dialog ([`architecture-security.md`](https://github.com/random11235/forecaster-next-gen/blob/main/docs/design/architecture-security.md)).
 - [ ] `cost-screens.md` and `architecture-security.md` describe the page and the install.
@@ -265,15 +282,19 @@ The app writes the hook script into its data folder (mode `0700` on macOS and Li
 
 Turning recording on also records the sessions Claude Code still keeps on disk, under the same rules, and the dialog counts them first (tickets and sessions, back to the oldest). Whenever it starts, the app sweeps every session with turns past its cursor in Claude Code's `projects/` folder (under `CLAUDE_CONFIG_DIR` where set), oldest session first, so sessions the hook missed are recorded. `cleanupPeriodDays` is left alone.
 
-This copy of the app then counts its outbox's waiting records with the tracker's, under the same reading rules, so the developer's own runs count before they're posted. `app/`'s wiring reads the waiting records through `recording/` and hands them to `cost/` as marked comments beside the tracker's, so `cost/` imports nothing new. A record both waiting and on its ticket has one run id and counts once.
+This copy of the app then counts its outbox's waiting records with the tracker's, under the same reading rules, so the developer's own runs count before they're posted. `app/`'s wiring reads the waiting records through `recording/` and hands them to `cost/` through the costing port (`forecast/costingPort.ts`), keyed by ticket ref (a GitHub number or a Jira key), so `cost/` imports nothing new. The connector reads those tickets (`id`, `url`, `finishedAt`) even when they carry no marked comment yet, so a ticket whose only records are waiting still counts. This ticket owns that read: it widens `markedTickets` or adds a read by refs, whichever `/tdd` shows is smaller. A record both waiting and on its ticket has one run id and counts once.
+
+The past-session count is `recording/`'s behaviour, tested at `test/recording/` through its entry points; `test/app/` keeps only the dialog's wiring.
 
 ### Acceptance criteria
 
-- [ ] At `test/app/`, the dialog's count of past sessions and tickets, back to the oldest, from fixtures.
+- [ ] At `test/recording/`, through `recording/`'s entry points, the count of past sessions and tickets, back to the oldest, from fixtures; at `test/app/`, the dialog shows it.
 - [ ] Confirming records them; cancelling records nothing.
 - [ ] The sweep at start records sessions past their cursors, oldest first, and records nothing twice beside the hook.
 - [ ] `CLAUDE_CONFIG_DIR` moves both `settings.json` and `projects/`.
-- [ ] At Seam D, outbox records read with the tracker's: a run id in both counts once.
+- [ ] At Seam D, waiting records handed through the costing port by ticket ref read with the tracker's: a run id in both counts once.
+- [ ] At Seam C, each connector reads tickets by ref with their `id`, `url` and `finishedAt`, a ticket with no marked comment included.
+- [ ] A ticket whose only records are waiting counts in measured usage and spent so far.
 - [ ] A record waiting in the outbox counts in measured usage and spent so far before it's posted.
 - [ ] `cost/` imports nothing from `recording/`; `lint:boundaries` passes.
 - [ ] Demo: screenshots of the Turn on recording dialog with its past-session count.
@@ -296,6 +317,8 @@ This copy of the app then counts its outbox's waiting records with the tracker's
 
 **Post to your tickets** asks for a **recording token**: why posting, why a token of its own, which token to make, and the field with Save beside it. It is kept in the OS keychain through `secrets/` under a service of its own, keyed by team, stored so the hook's read never prompts. GitHub takes a fine-grained `github_pat_` token only, and the page says what else it can do and refuses the connection's own token; Jira takes a scoped API token with its account's email ([ADR 0014](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0014-the-hook-holds-only-a-recording-token-and-reads-only-usage.md)). A keychain read that would prompt, or takes over 1 s, counts as failed; what the hook then does with its records is in 11.
 
+The hook reads the keychain through `@napi-rs/keyring`, the native addon 8 ships beside the script and 12's sha256 check covers. [ADR 0014](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0014-the-hook-holds-only-a-recording-token-and-reads-only-usage.md) speaks of the script alone, so this ticket's PR proposes a matching amendment, for Ralph to accept or reject.
+
 ### Acceptance criteria
 
 - [ ] The token is never in settings, the script, the outbox, an environment variable, a command line, a log or the page.
@@ -303,6 +326,7 @@ This copy of the app then counts its outbox's waiting records with the tracker's
 - [ ] Neither the hook nor the app reads `gh`'s sign-in or runs `gh`.
 - [ ] A keychain read on macOS, Windows and Linux never prompts (checked by hand, recorded in the PR).
 - [ ] `architecture-security.md` describes the token.
+- [ ] The PR proposes an amendment to [ADR 0014](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0014-the-hook-holds-only-a-recording-token-and-reads-only-usage.md) for the addon beside the script and the sha256 check covering both.
 - [ ] Demo: screenshots of Post to your tickets asking for a token.
 - [ ] Demo: screenshots of the hook unable to read the token.
 
@@ -320,14 +344,14 @@ This copy of the app then counts its outbox's waiting records with the tracker's
 
 ### What to build
 
-At session end, after recording, the hook posts every waiting record with the recording token, oldest first: no post started after 5 s, none waited on past 3 s, exit 0 ([ADR 0013](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0013-the-hook-posts-the-outbox-when-a-session-ends.md)). The app posts the outbox when it starts and whenever a record arrives. A record leaves the outbox only when its ticket accepts it. A 401, or a 403 that isn't a rate limit, stops posting until the next session ends; a rate limit is a post that didn't go. What went wrong goes into the outbox's `problems.json`, and **Post to your tickets** shows one line: every record on its ticket, records waiting, the tracker unreachable (with **Post now**), or the token refused (the step opens again).
+At session end, after recording, the hook posts every waiting record with the recording token, oldest first, through 3's comment-posting entry point: no post started after 5 s, none waited on past 3 s, both kept by the clock and an abort at the deadline, exit 0 ([ADR 0013](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0013-the-hook-posts-the-outbox-when-a-session-ends.md)). The app posts the outbox when it starts and whenever a record arrives. A record leaves the outbox only when its ticket accepts it. A 401, or a 403 that isn't a rate limit, stops posting until the next session ends; a rate limit is a post that didn't go. What went wrong goes into the outbox's `problems.json`, and **Post to your tickets** shows one line: every record on its ticket, records waiting, the tracker unreachable (with **Post now**), or the token refused (the step opens again).
 
 A ticket that refuses its record keeps it, and the rest go on; the page names the ticket with the tracker's answer and offers **Post again** and **Remove**, which asks first, the only way a record leaves the outbox unposted. When the hook can't read the token (see 10), it leaves its records waiting for the app, and the page says the hook couldn't read the token.
 
 ### Acceptance criteria
 
 - [ ] At `test/recording/`, with a fake keychain and an injected transport: 2xx removes the record; 401 and non-rate-limit 403 stop posting; a rate limit leaves the record; silence keeps it; reposting a record whose answer never came posts the same run id.
-- [ ] The hook keeps its time limits and exits 0 on every answer.
+- [ ] The hook keeps its time limits, judged by the injected clock and enforced by aborting the post, and exits 0 on every answer.
 - [ ] At `test/recording/`, a 404 keeps its record and the next records still post.
 - [ ] At `test/app/`, Post again retries the record; Remove asks, then removes it from the outbox.
 - [ ] `architecture-security.md` describes the posting.
@@ -350,17 +374,17 @@ A ticket that refuses its record keeps it, and the rest go on; the page names th
 
 ### What to build
 
-**Record on this computer** shows when recording has broken: the entry taken out of `settings.json`, or without its `timeout`, or with a lower one (the install step opens again, previewing the corrected lines); the script changed on disk (before rewriting at launch, the app compares it with the sha256 it last wrote, and the page warns of the change and when it was found, with the path and sha256 in its details); the script or its folder writable by others (tightened, or where it can't be, the page says so and the install step opens again); or its Node gone ([ADR 0014](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0014-the-hook-holds-only-a-recording-token-and-reads-only-usage.md)).
+**Record on this computer** shows when recording has broken: the entry taken out of `settings.json`, or without its `timeout`, or with a lower one (the install step opens again, previewing the corrected lines); the script or the keychain addon beside it changed on disk (before rewriting them at launch, the app compares each with the sha256 it last wrote, and the page warns of the change and when it was found, with the path and sha256 in its details); the script, the addon or their folder writable by others (tightened, or where it can't be, the page says so and the install step opens again); or its Node gone ([ADR 0014](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0014-the-hook-holds-only-a-recording-token-and-reads-only-usage.md)).
 
-The outbox's files also keep up with the app. A file whose version is newer than a reader knows stops it: the hook writes and posts nothing and exits 0, leaving its session to a newer app's sweep, and the page says to update the app. The app migrates older versions when it starts, before it rewrites the script. A session's file is removed once none of its transcripts' paths exists, judged by the paths themselves, never by where the sweep looks. The outbox lives where reinstalling the app doesn't remove it.
+The outbox's files also keep up with the app. A file whose version is newer than a reader knows stops it: the hook writes and posts nothing and exits 0, leaving its session to a newer app's sweep, and the page says to update the app. The app migrates older versions when it starts, before it rewrites the script and the addon. A session's file is removed once none of its transcripts' paths exists, judged by the paths themselves, never by where the sweep looks. The outbox lives where reinstalling the app doesn't remove it.
 
 ### Acceptance criteria
 
-- [ ] At `test/app/`, each broken state from `settings.json` files and script folders the test writes: entry removed, no `timeout`, a lower `timeout`, script changed, folder writable by others, Node gone.
+- [ ] At `test/app/`, each broken state from `settings.json` files and script folders the test writes: entry removed, no `timeout`, a lower `timeout`, script changed, addon changed, folder writable by others, Node gone.
 - [ ] Putting the entry back previews the corrected lines and keeps the rest of the file.
 - [ ] A folder writable by others is tightened where it can be.
-- [ ] At `test/recording/`, a newer-version file makes the hook write and post nothing and exit 0.
-- [ ] At `test/app/`, the page says to update the app; the app migrates an older file at start, before rewriting the script.
+- [ ] At `test/recording/`, a newer-version file in a real temp-folder outbox makes the hook write and post nothing and exit 0.
+- [ ] At `test/app/`, the page says to update the app; the app migrates an older file at start, before rewriting the script and the addon.
 - [ ] A session's file goes once its transcripts are gone, and stays while any exists, wherever the sweep looks.
 - [ ] Demo: screenshots of each broken state.
 - [ ] Demo: screenshots of the page saying to update the app.
@@ -381,9 +405,11 @@ The outbox's files also keep up with the app. A file whose version is newer than
 
 **Record on this computer**, once on, counts what wasn't recorded: sessions not on a ticket's branch, turns held by Claude Code version, lines lost, and tickets worked with mixed setups and not counted for any. The command-line recorder moves under **Other ways to record**, collapsed, on every state. Agent setups' 03 Usage per ticket hint says cache reads often run to several million a ticket. The browser build has no recording page: it says recording needs the app.
 
+The not-recorded counts (held turns by Claude Code version, lines lost, sessions off a ticket's branch) are `recording/`'s behaviour, tested at `test/recording/` through its entry points; `test/app/` keeps only the page's wiring.
+
 ### Acceptance criteria
 
-- [ ] At `test/app/`, each count from outbox and transcript fixtures, held turns grouped by Claude Code version.
+- [ ] At `test/recording/`, through `recording/`'s entry points, each count from a temp-folder outbox and transcript fixtures, held turns grouped by Claude Code version; at `test/app/`, the page shows them.
 - [ ] The mixed-setups count agrees with Agent setups' (4).
 - [ ] Demo: screenshots of the On state with each count.
 - [ ] Demo: screenshots of the browser build.
@@ -403,12 +429,13 @@ The outbox's files also keep up with the app. A file whose version is newer than
 
 ### What to build
 
-A team that runs agents in GitHub Actions pastes one step after its agent's step, `if: always()`. It downloads the recorder from the release that showed it, pinned by version, checks its sha256, and runs it over the runner's transcripts with the job's token (`issues: write`), keeping its own set of `requestId`s for the job instead of an outbox. A turn's ticket is its `worktreeBranch`, its `gitBranch`, else the step's `issue` input, else `GITHUB_HEAD_REF` ([ADR 0010](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0010-a-turn-finds-its-ticket-from-what-is-on-disk.md)). It never fails the build: a failure is a warning. The release publishes the recorder with its sha256, as an immutable release with a build attestation (checked 2026-12-19). **Write CI runs' usage to their tickets** shows the step, with the release, version and sha256 filled in, until CI records; then one status line.
+A team that runs agents in GitHub Actions pastes one step after its agent's step, `if: always()`. It downloads the recorder from the release that showed it, pinned by version, checks its sha256, and runs it over the runner's transcripts with the job's token (`issues: write`), recording into a temporary outbox, through the same code path as the hook. A turn's ticket is its `worktreeBranch`, its `gitBranch`, else the step's `issue` input, else `GITHUB_HEAD_REF` ([ADR 0010](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0010-a-turn-finds-its-ticket-from-what-is-on-disk.md)). The ticket rule is `recording/`'s behaviour, tested at `test/recording/`; `test/scripts/` runs the built recorder once. It never fails the build: a failure is a warning. The release publishes the recorder with its sha256, as an immutable release with a build attestation (checked 2026-12-19). **Write CI runs' usage to their tickets** shows the step, with the release, version and sha256 filled in, until CI records; then one status line.
 
 ### Acceptance criteria
 
-- [ ] At `test/scripts/`, with runner-shaped fixtures (detached `HEAD`): the `issue` input, then `GITHUB_HEAD_REF`, decide the ticket.
-- [ ] A response is counted once within the job; the step posts through `recording/` with the job's token.
+- [ ] At `test/recording/`, through `recording/`'s entry points, with runner-shaped fixtures (detached `HEAD`): the `issue` input, then `GITHUB_HEAD_REF`, decide the ticket.
+- [ ] A response is counted once within the job, through its temporary outbox; the step posts through `recording/` with the job's token.
+- [ ] At `test/scripts/`, the built recorder runs once with Node over runner-shaped fixtures.
 - [ ] Every failure ends in a warning and exit 0.
 - [ ] The release ships the recorder and its sha256, and the page's step names them.
 - [ ] The sha256 is written into the step the page gives, never fetched at run time; the step needs no network or auth beyond the download, and doesn't depend on `gh`.
