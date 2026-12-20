@@ -39,7 +39,7 @@ function demoRecord(runId: string, model: string, effort: string): string {
 /**
  * The finished issues demo mode's tracker holds comments on, for Agent setups' records: usage records of three runs,
  * one at Opus 5.5 medium beside one at Sonnet 5.5 high, so #310 was worked with mixed setups, and one comment opening
- * with the marker that holds no record.
+ * with the marker that holds no record; and an open spec's shared usage.
  */
 const DEMO_COMMENTED: MarkedTicket[] = [
   {
@@ -59,6 +59,14 @@ const DEMO_COMMENTED: MarkedTicket[] = [
     url: 'https://github.com/shop-team/shop/issues/312',
     finishedAt: '2026-11-10T16:00:00Z',
     comments: ['Forecaster usage record v1\n\nThe run crashed before it recorded.'],
+  },
+  // a spec, open, whose orchestrator's run is shared usage not yet spread: its leaves are "Synthetic launch"'s open
+  // tickets and one of another milestone's, none finished
+  {
+    id: 'I_demo_320',
+    url: 'https://github.com/shop-team/shop/issues/320',
+    comments: [demoRecord('demo-run-4', 'claude-opus-5-5', 'medium')],
+    leaves: ['synthetic-launch-10', 'synthetic-launch-11', 'synthetic-launch-12', 'synthetic-launch-13', 'synthetic-beta-10'].map((id) => ({ id })),
   },
 ]
 

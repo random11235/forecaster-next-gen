@@ -159,6 +159,16 @@ describe('a metered setup’s spent so far', () => {
       'This is an estimate as unmeasured finished tickets are estimated from the forecast’s cost per ticket, and measured ones are priced from their usage records.',
     )
   })
+
+  test('with shared usage not yet spread says how much, over how many of its tickets, and how it is priced', async () => {
+    const { page } = await costedForecast({ ...COSTED, spent: { ...spent, shared: { tickets: 3, dollars: 42 } } } as CostShown)
+    const line = one(byRole(page, 'region', { name: 'Agent setup' }), '.spent')
+
+    expect(text(line)).toBe(
+      'Spent so far: an estimated $1,240 or less (85% confident), from 12 finished tickets, 4 of them measured, with $42.00 of shared usage not yet spread, over 3 of its tickets',
+    )
+    expect(described(page, line)).toContain('until one of its tickets finishes, it is priced split evenly over all of them')
+  })
 })
 
 describe('the other setups, beside the costed one', () => {

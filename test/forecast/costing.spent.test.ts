@@ -53,9 +53,17 @@ const COSTED: CostEdit[] = [
   { kind: 'costWith', setup: 1 },
 ]
 
+/** An open spec, its record shared usage not yet spread over its leaves: the milestone's o1 and o2, and another's. */
+const SPEC: MarkedTicket = {
+  id: 's1',
+  url: 'https://github.com/shop-team/shop/issues/9',
+  comments: [`${MARKER}\n\n\`\`\`json\n${JSON.stringify({ ...FIELDS, runId: 'run-spec' }, null, 2)}\n\`\`\`\n`],
+  leaves: [{ id: 'o1' }, { id: 'o2' }, { id: 'x1' }],
+}
+
 /** A team connected to GitHub, its milestone started on `START` with 30 tickets at 3–8 a week, costed with setup 1 unless not `costing`. */
-async function connectedTeam({ costing = true, incomplete = false, setupOpen = false } = {}): Promise<ForecastingForTest> {
-  const fixture = { ...checkoutFixture(), commented: [RECORDED] }
+async function connectedTeam({ costing = true, incomplete = false, setupOpen = false, spec = false } = {}): Promise<ForecastingForTest> {
+  const fixture = { ...checkoutFixture(), commented: spec ? [RECORDED, SPEC] : [RECORDED] }
   fixture.reads[CHECKOUT.query] = { tickets: [...OPEN, ...FINISHED], incomplete }
   const team = await forecastingForTest({ costing, connected: true, fixture, clock: { now: READ_AT }, setupOpen })
   await enter(team, { startDate: START, ticketsRemaining: '30' }, { low: '3', high: '8' })
@@ -167,6 +175,15 @@ describe('the milestone’s finished tickets', () => {
 
     // f1 and f2, f2 with a record of the costed setup
     expect(await spent(team)).toMatchObject({ finished: 2, measured: 1 })
+  })
+
+  test('reach it with its open tickets, which take their shares of shared usage not yet spread', async () => {
+    const team = await connectedTeam({ spec: true })
+
+    await pick(team, READ_AT)
+
+    // the spec's 1M tokens at $1 a million, a third each to o1, o2 and x1
+    expect(await spent(team)).toMatchObject({ shared: { tickets: 2, dollars: 2 / 3 } })
   })
 
   test('reach it not at all from a read that is incomplete', async () => {

@@ -7,11 +7,11 @@ import { KINDS } from './typed.js'
 // with `S`'s hash was read, on whatever ticket; then a run id counts once, on the leaf where a leaf and a parent of it
 // both carry it, else on the newest finished; then each ticket's comments name one setup, or mixed setups, or none.
 
-/** A ticket's comments as read, with the ticket it is a leaf of, where the read gives one. */
-type Read = Pick<StoredRecordedTicket, 'id' | 'finishedAt' | 'records'> & { parentId?: string | undefined }
+/** A ticket's comments as read, with the ticket it is a leaf of, or a parent's leaves, where the read gives them. */
+type Read = Pick<StoredRecordedTicket, 'id' | 'finishedAt' | 'records' | 'leaves'> & { parentId?: string | undefined }
 
-/** Whether ticket `a` finished after `b`. */
-const newer = (a: Read, b: Read): boolean => a.finishedAt > b.finishedAt
+/** Whether ticket `a` finished after `b`, a parent not finished never having. */
+const newer = (a: Read, b: Read): boolean => (a.finishedAt ?? '') > (b.finishedAt ?? '')
 
 /**
  * `tickets`, each holding only the comments that count on it: a comment `S` left out beside a version 2 comment of
@@ -22,8 +22,10 @@ export function countedOnce<T extends Read>(tickets: readonly T[]): T[] {
   const sessions = new Set(tickets.flatMap(({ records }) => records.flatMap(({ version, runId }) => (version === 2 ? [runId.split('/')[0]] : []))))
   const left = (comment: UsageComment) => comment.version === 1 && sessions.has(sha256Hex(comment.runId))
   const byId = new Map(tickets.map((ticket) => [ticket.id, ticket]))
-  // whether `ancestor` is a parent of `leaf`, or a parent's parent: the chain followed through the tickets read
+  // whether `ancestor` is a parent of `leaf`, or a parent's parent: among its leaves, or the chain followed through the
+  // tickets read
   const isAncestor = (ancestor: Read, leaf: Read): boolean => {
+    if (ancestor.leaves?.some(({ id }) => id === leaf.id)) return true
     const seen = new Set<string>()
     for (let parent = leaf.parentId; parent !== undefined && !seen.has(parent); parent = byId.get(parent)?.parentId) {
       if (parent === ancestor.id) return true

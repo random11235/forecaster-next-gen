@@ -5,7 +5,7 @@ import { memoryStore } from '../memoryStore.js'
 import { TEAM, temporarySqliteFiles } from './storageContractFixtures.js'
 
 // The Storage contract's cost store, its usage records (ticket #461): the team's records as last read from the
-// tracker, their fields only, of either version, in both storages, kept through a relaunch or a reload.
+// tracker, their fields only, of either version, a parent's with its leaves, in both storages, kept through a relaunch or a reload.
 
 const sqliteFile = temporarySqliteFiles()
 
@@ -39,6 +39,14 @@ const READ: StoredUsageRecords = {
         },
       ],
       unreadable: 1,
+    },
+    // a parent, open, with its leaves, finished or not
+    {
+      id: 'I_10',
+      url: 'https://github.com/shop-team/shop/issues/10',
+      records: [],
+      unreadable: 0,
+      leaves: [{ id: 'I_3', finishedAt: '2026-11-03T10:00:00Z' }, { id: 'I_4' }],
     },
   ],
   failed: undefined,

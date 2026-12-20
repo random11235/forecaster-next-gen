@@ -7,7 +7,8 @@ import { json } from '../standIn.js'
 
 // A GitHub standing in for the synthetic repo's marked comments, which aren't seeded yet (ticket #461 needs the
 // maintainer to seed them and run `npm run record:github`): it answers issue search and each issue's comments as
-// GitHub does, so the contract suite's marked-comments cases run on the GitHub connector until they are recorded.
+// GitHub does, so the contract suite's marked-comments cases run on the GitHub connector until they are recorded. Its
+// search reads the qualifiers the connector sends: state, comment text, whether an issue has sub-issues, and its parent.
 
 const REPO = GITHUB_CASES.scenarios.synthetic.connection
 const RECORD = `${MARKED.marker}\n\n\`\`\`json\n{}\n\`\`\`\n`
@@ -15,6 +16,8 @@ const RECORD = `${MARKED.marker}\n\n\`\`\`json\n{}\n\`\`\`\n`
 interface StandInIssue {
   number: number
   closedAt: string | null
+  /** The issue it is a sub-issue of. */
+  parent?: number
   /** Each comment's body and author. */
   comments: { body: string; user: string }[]
   /** Deleted since search indexed it: its comments are not found. */
@@ -40,10 +43,36 @@ const ISSUES: StandInIssue[] = [
   { number: 6, closedAt: '2026-11-25T10:00:00Z', comments: [{ body: RECORD, user: 'runner-a' }], gone: true },
   // its record past the first page of comments
   { number: 5, closedAt: '2026-11-15T10:00:00Z', comments: [...chatter(100), { body: RECORD, user: 'runner-a' }] },
+  // a closed parent: a leaf of its own, and a sub-parent with no record, with a leaf closed and one open
+  { number: 7, closedAt: '2026-11-18T10:00:00Z', comments: [{ body: RECORD, user: 'runner-a' }] },
+  { number: 8, closedAt: null, parent: 7, comments: [] },
+  { number: 9, closedAt: '2026-11-12T10:00:00Z', parent: 8, comments: [] },
+  { number: 10, closedAt: null, parent: 8, comments: [] },
+  { number: 11, closedAt: '2026-11-16T10:00:00Z', parent: 7, comments: [] },
+  // a parent still open, with a leaf closed and one open
+  { number: 12, closedAt: null, comments: [...chatter(1), { body: RECORD, user: 'runner-b' }] },
+  { number: 13, closedAt: '2026-11-14T10:00:00Z', parent: 12, comments: [] },
+  { number: 14, closedAt: null, parent: 12, comments: [] },
 ]
 
 const nodeId = (number: number) => `I_marked_${number}`
 const htmlUrl = (number: number) => `https://github.com/${REPO.owner}/${REPO.repo}/issues/${number}`
+const hasSubIssues = (number: number) => ISSUES.some(({ parent }) => parent === number)
+
+/** The issues search finds for `q`, by the qualifiers the connector sends. */
+function found(q: string, repo: string): StandInIssue[] {
+  const phrase = /in:comments "([^"]*)"/.exec(q)?.[1]
+  const parents = [...q.matchAll(new RegExp(`parent-issue:${repo}#(\\d+)`, 'g'))].map((match) => Number(match[1]))
+  return ISSUES.filter(
+    ({ number, closedAt, parent, comments }) =>
+      (!q.includes('is:closed') || closedAt !== null) &&
+      (!q.includes('is:open') || closedAt === null) &&
+      (!q.includes('has:sub-issue') || hasSubIssues(number)) &&
+      (!q.includes('no:sub-issue') || !hasSubIssues(number)) &&
+      (phrase === undefined || comments.some(({ body }) => body.includes(phrase))) &&
+      (parents.length === 0 || (parent !== undefined && parents.includes(parent))),
+  )
+}
 
 /** A page of `items`, as GitHub pages them by `per_page` and `page`. */
 function paged<T>(url: URL, items: T[]): T[] {
@@ -62,15 +91,14 @@ function standIn(repo: string): Transport {
       const q = asked.searchParams.get('q') ?? ''
       if (!q.includes(`repo:${repo} `))
         return json(422, { message: 'Validation Failed', errors: [{ message: 'The listed users and repositories cannot be searched' }] })
-      const phrase = /"([^"]*)"/.exec(q)?.[1] ?? ''
-      const found = ISSUES.filter(({ closedAt, comments }) => closedAt !== null && comments.some(({ body }) => body.includes(phrase)))
-      const items = found.map(({ number, closedAt }) => ({
+      const items = found(q, repo).map(({ number, closedAt, parent }) => ({
         node_id: nodeId(number),
         number,
         title: '',
-        state: 'closed',
+        state: closedAt === null ? 'open' : 'closed',
         closed_at: closedAt,
         html_url: htmlUrl(number),
+        parent_issue_url: parent === undefined ? null : `https://api.github.com/repos/${repo}/issues/${parent}`,
       }))
       return json(200, { total_count: items.length, incomplete_results: false, items: paged(asked, items) })
     }
@@ -100,9 +128,15 @@ export const githubMarked: MarkedSubject = {
       throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })
     }),
   commentsUnavailable: () => connect(failingComments(standIn(`${REPO.owner}/${REPO.repo}`))),
-  newestFirst: [2, 5, 1].map(nodeId),
+  newestFirst: [2, 7, 5, 1].map(nodeId),
   mentionedOnly: nodeId(3),
   gone: nodeId(6),
   open: nodeId(4),
-  comments: { [nodeId(1)]: [RECORD], [nodeId(2)]: [RECORD, `  ${RECORD}`], [nodeId(5)]: [RECORD] },
+  closedParent: {
+    id: nodeId(7),
+    leaves: [{ id: nodeId(10) }, { id: nodeId(11), finishedAt: '2026-11-16T10:00:00Z' }, { id: nodeId(9), finishedAt: '2026-11-12T10:00:00Z' }],
+  },
+  openParent: { id: nodeId(12), leaves: [{ id: nodeId(13), finishedAt: '2026-11-14T10:00:00Z' }, { id: nodeId(14) }] },
+  childless: nodeId(1),
+  comments: { [nodeId(1)]: [RECORD], [nodeId(2)]: [RECORD, `  ${RECORD}`], [nodeId(5)]: [RECORD], [nodeId(7)]: [RECORD], [nodeId(12)]: [RECORD] },
 }

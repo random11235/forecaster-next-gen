@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { CostStorage, StoredRecordedTicket, UsageComment, UsageCommentModel, UsageTicket } from '../../cost/costStorage.js'
+import type { CostStorage, StoredLeaf, StoredRecordedTicket, UsageComment, UsageCommentModel, UsageTicket } from '../../cost/costStorage.js'
 import { EFFORTS, HARNESSES, KINDS, textOrNone } from './costValues.js'
 import { isListOf, isNumber, isObject, isOneOf, isString, optional, parseStored, type ShapeCheck } from './storedJson.js'
 
@@ -31,8 +31,15 @@ const isRecord = (value: unknown): value is UsageComment =>
   isCommon(value) &&
   ((value.version === 1 && isOneOf(EFFORTS)(value.effort)) ||
     (value.version === 2 && isUsageTicket(value.ticket) && (value.effort === null || isOneOf(EFFORTS)(value.effort))))
+const isLeaf = (value: unknown): value is StoredLeaf => isObject(value) && isString(value.id) && optional(isString)(value.finishedAt)
+// a parent, with leaves, may be open, and so not finished; a leaf is always finished
 const isTicket = (value: unknown): value is StoredRecordedTicket =>
-  isObject(value) && isString(value.id) && isString(value.url) && isString(value.finishedAt) && isListOf(isRecord)(value.records) && isCount(value.unreadable)
+  isObject(value) &&
+  isString(value.id) &&
+  isString(value.url) &&
+  (value.leaves === undefined ? isString(value.finishedAt) : isListOf(isLeaf)(value.leaves) && optional(isString)(value.finishedAt)) &&
+  isListOf(isRecord)(value.records) &&
+  isCount(value.unreadable)
 const isTickets: ShapeCheck<StoredRecordedTicket[]> = isListOf(isTicket)
 
 /** The records as the browser keeps them: JSON drops a read time or failure not set. */

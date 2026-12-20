@@ -63,7 +63,7 @@ function merged(reads: readonly { marker: string; tickets: readonly MarkedTicket
 }
 
 /** A marked ticket's records, each comment parsed strictly: its fields kept, or counted as unreadable. */
-function recordedTicket({ id, url, finishedAt, comments }: MarkedTicket): StoredRecordedTicket {
+function recordedTicket({ id, url, finishedAt, comments, leaves }: MarkedTicket): StoredRecordedTicket {
   const records: UsageComment[] = []
   let unreadable = 0
   for (const comment of comments) {
@@ -71,7 +71,7 @@ function recordedTicket({ id, url, finishedAt, comments }: MarkedTicket): Stored
     if (read.ok) records.push(read.record)
     else unreadable += 1
   }
-  return { id, url, finishedAt, records, unreadable }
+  return { id, url, ...(finishedAt !== undefined && { finishedAt }), records, unreadable, ...(leaves && { leaves: leaves.map((leaf) => ({ ...leaf })) }) }
 }
 
 /** A ticket as a screen names it: `#12` for an issue numbered 12, else the last part of where it is shown (`ABC-12`). */

@@ -60,8 +60,11 @@ export function cannedConnector(fixture: CannedFixture): Required<Connector> {
       const tickets = canned
         .map((ticket) => ({ ...ticket, comments: ticket.comments.filter((body) => body.trimStart().startsWith(marker)) }))
         .filter(({ comments }) => comments.length > 0)
-        .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
-      return { ok: true, tickets: tickets.slice(0, cap), incomplete: false }
+      // as the trackers' connectors give them: the finished newest first, up to the cap; then the open parents, past it
+      const finished = tickets.filter((ticket): ticket is MarkedTicket & { finishedAt: string } => ticket.finishedAt !== undefined)
+      finished.sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
+      const open = tickets.filter(({ finishedAt }) => finishedAt === undefined)
+      return { ok: true, tickets: [...finished.slice(0, cap), ...open], incomplete: false }
     },
   }
 }

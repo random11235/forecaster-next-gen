@@ -296,6 +296,11 @@ export interface CostForecastInput {
    * spent so far; none where the milestone isn't connected, or its read is incomplete or doesn't reach the start date.
    */
   finished?: readonly FinishedTicket[]
+  /**
+   * The ids of the milestone's open tickets, as the same read gives them, given with `finished`: spent so far prices
+   * their shares of shared usage not yet spread (ADR 0012), as it does its finished tickets'.
+   */
+  open?: readonly string[]
 }
 
 /**
@@ -356,6 +361,12 @@ export interface MeteredSpent {
   costs: CostAtPercent[]
   finished: number
   measured: number
+  /**
+   * Shared usage not yet spread (ADR 0012), priced in `costs` too: how many of the milestone's tickets, finished or
+   * open, take a share of a parent's records whose leaves haven't finished, and those shares at today's prices; none
+   * where none does.
+   */
+  shared?: { tickets: number; dollars: number }
 }
 
 /** What a subscription's cost comes from: seats × fee per seat a month × the months to the finish at `months.percent`%, prorated. */

@@ -7,11 +7,11 @@
 
 import type { Choice, ChoiceKind } from '../model/choice.js'
 import type { Failure } from '../model/failure.js'
-import type { MarkedTicket } from '../model/markedTicket.js'
+import type { MarkedLeaf, MarkedTicket } from '../model/markedTicket.js'
 import type { Ticket } from '../model/ticket.js'
 
 // The record types a connector answers in live in model/, which saves them; its callers in forecast/ take them from here.
-export type { Choice, ChoiceKind, Failure, MarkedTicket, Ticket }
+export type { Choice, ChoiceKind, Failure, MarkedLeaf, MarkedTicket, Ticket }
 
 /** A failed call: one failure, and nothing else. */
 export type FailedCall = { ok: false } & Failure

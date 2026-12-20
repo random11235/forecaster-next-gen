@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'vitest'
-import type { Connector, MarkedRead } from '../../src/connectors/connector.js'
+import type { Connector, MarkedRead, MarkedTicket } from '../../src/connectors/connector.js'
 import type { ContractSubject, MarkedSubject } from './connectorContract.js'
 import { githubSubject } from './github/githubSubject.js'
 import { jiraSubject } from './jira/jiraSubject.js'
 import { MARKED } from './scenarios.js'
 
 // Seam C: a read of marked comments (tickets #461 and #462), for every connector that reads them: the finished tickets with a
-// comment opening with a marker, newest finished first, up to a cap, each with only those comments, whoever wrote them.
+// comment opening with a marker, newest finished first, up to a cap, each with only those comments, whoever wrote them;
+// and the parents with one still open (#600), each parent with its leaves beneath it, finished or not.
 // A general read: the suite's marker is the usage record's, but nothing here knows what it marks.
 
 const subjects: [string, ContractSubject][] = [
@@ -22,13 +23,27 @@ function markedTickets(connector: Connector, marker: string, cap: number): Promi
   return connector.markedTickets(marker, cap)
 }
 
+/** The read of `marked`'s synthetic tracker, with the marker and the full cap; a failed read fails the case. */
+async function readTickets(marked: MarkedSubject): Promise<MarkedTicket[]> {
+  const result = await markedTickets(marked.synthetic(), MARKED.marker, MARKED.cap)
+  if (!result.ok) throw new Error(`read failed: ${result.failure}`)
+  return result.tickets
+}
+
+/** The read's ticket `id`, its leaves in id order, so a case doesn't depend on the order search found them in. */
+async function ticketWithLeaves(marked: MarkedSubject, id: string): Promise<MarkedTicket | undefined> {
+  const ticket = (await readTickets(marked)).find((each) => each.id === id)
+  return ticket?.leaves ? { ...ticket, leaves: [...ticket.leaves].sort((a, b) => a.id.localeCompare(b.id)) } : ticket
+}
+
 describe.each(reading)('%s connector, a read of marked comments', (_, marked) => {
   test('gives the finished tickets with a comment opening with the marker, newest finished first, each when it finished', async () => {
     const result = await markedTickets(marked.synthetic(), MARKED.marker, MARKED.cap)
 
     if (!result.ok) throw new Error(`read failed: ${result.failure}`)
-    expect(result.tickets.map(({ id }) => id)).toEqual(marked.newestFirst)
-    const finishes = result.tickets.map(({ finishedAt }) => Date.parse(finishedAt))
+    const finished = result.tickets.filter(({ finishedAt }) => finishedAt !== undefined)
+    expect(finished.map(({ id }) => id)).toEqual(marked.newestFirst)
+    const finishes = finished.map(({ finishedAt }) => Date.parse(finishedAt ?? ''))
     expect(finishes).toEqual([...finishes].sort((a, b) => b - a))
     expect(result.incomplete).toBe(false)
   })
@@ -50,11 +65,35 @@ describe.each(reading)('%s connector, a read of marked comments', (_, marked) =>
     expect(result.tickets.map(({ id }) => id)).not.toContain(marked.gone)
   })
 
-  test('stops at the cap, keeping the newest finished', async () => {
+  test('stops at the cap, keeping the newest finished, and still gives the open parents', async () => {
     const result = await markedTickets(marked.synthetic(), MARKED.marker, MARKED.capped)
 
     if (!result.ok) throw new Error(`read failed: ${result.failure}`)
-    expect(result.tickets.map(({ id }) => id)).toEqual(marked.newestFirst.slice(0, MARKED.capped))
+    expect(result.tickets.map(({ id }) => id)).toEqual([...marked.newestFirst.slice(0, MARKED.capped), marked.openParent.id])
+  })
+
+  test("gives a finished parent's leaves through a sub-parent, each with when it finished or none", async () => {
+    const ticket = await ticketWithLeaves(marked, marked.closedParent.id)
+
+    expect(ticket?.leaves).toEqual(marked.closedParent.leaves)
+  })
+
+  test('gives an open parent with the marker with its comments, no finish, and its leaves', async () => {
+    const ticket = await ticketWithLeaves(marked, marked.openParent.id)
+
+    expect(ticket).toEqual({
+      id: marked.openParent.id,
+      url: expect.stringMatching(/^https:\/\//),
+      comments: marked.comments[marked.openParent.id],
+      leaves: marked.openParent.leaves,
+    })
+  })
+
+  test('gives a ticket with no children no leaves', async () => {
+    const ticket = (await readTickets(marked)).find(({ id }) => id === marked.childless)
+
+    expect(ticket).toBeDefined()
+    expect(ticket).not.toHaveProperty('leaves')
   })
 
   test('of a marker no comment opens with gives an empty list, not a failure', async () => {

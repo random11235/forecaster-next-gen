@@ -132,15 +132,28 @@ export type UsageTicket =
     }
 
 /**
- * A finished ticket with usage records, as last read: its id, where the tracker shows it, when it finished, the records
- * its marked comments hold, and how many of them couldn't be read. Only the records' fields, never a comment's text or author.
+ * A finished ticket with usage records, or a parent finished or not, as last read: its id, where the tracker shows it,
+ * when it finished, the records its marked comments hold, and how many of them couldn't be read; a parent's leaves.
+ * Only the records' fields, never a comment's text or author.
  */
 export interface StoredRecordedTicket {
   id: string
   url: string
-  finishedAt: string
+  /** None for a parent not finished. */
+  finishedAt?: string
   records: UsageComment[]
   unreadable: number
+  /**
+   * A parent's leaves beneath it, through any sub-parents, finished or not, as last read; none on a ticket with no
+   * children. A parent's records are shared usage (ADR 0012), spread over its finished leaves when they are used.
+   */
+  leaves?: StoredLeaf[]
+}
+
+/** A leaf beneath a parent: its id, and when it finished, none while it is open. */
+export interface StoredLeaf {
+  id: string
+  finishedAt?: string
 }
 
 /**

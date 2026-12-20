@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { cannedConnector, demoConnector, type CannedFixture } from '../../src/connectors/canned.js'
-import type { Choice, Failure } from '../../src/connectors/connector.js'
+import type { Choice, Failure, MarkedTicket } from '../../src/connectors/connector.js'
 import type { Connection } from '../../src/model/connection.js'
 
 // The canned connector: what Seam B tests read tickets through, with no tracker, token or network.
@@ -115,7 +115,7 @@ describe("canned connector's search of choices", () => {
 
 describe("canned connector's read of marked comments", () => {
   const MARKER = 'Forecaster usage record v1'
-  const COMMENTED: CannedFixture['commented'] = [
+  const COMMENTED: MarkedTicket[] = [
     { id: 'T1', url: 'https://tracker.example/T1', finishedAt: '2026-11-01T10:00:00Z', comments: ['Looks good', `${MARKER}\n{}`] },
     { id: 'T2', url: 'https://tracker.example/T2', finishedAt: '2026-11-20T10:00:00Z', comments: [`  ${MARKER}\n{}`] },
     { id: 'T3', url: 'https://tracker.example/T3', finishedAt: '2026-11-25T10:00:00Z', comments: [`The ${MARKER} is in the docs.`] },
@@ -140,6 +140,18 @@ describe("canned connector's read of marked comments", () => {
     const result = await cannedConnector({ ...FIXTURE, commented: COMMENTED }).markedTickets(MARKER, 2)
 
     expect(result.ok && result.tickets.map(({ id }) => id)).toEqual(['T2', 'T4'])
+  })
+
+  test('gives an open parent with the marker after the finished ones, past the cap, as the trackers do', async () => {
+    const parent: MarkedTicket = {
+      id: 'P1',
+      url: 'https://tracker.example/P1',
+      leaves: [{ id: 'T4', finishedAt: '2026-11-10T10:00:00Z' }],
+      comments: [`${MARKER}\n{}`],
+    }
+    const result = await cannedConnector({ ...FIXTURE, commented: [parent, ...COMMENTED] }).markedTickets(MARKER, 2)
+
+    expect(result.ok && result.tickets.map(({ id }) => id)).toEqual(['T2', 'T4', 'P1'])
   })
 
   test('with no commented tickets in its fixture gives an empty list, not a failure', async () => {

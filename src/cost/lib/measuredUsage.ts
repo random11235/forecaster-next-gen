@@ -3,6 +3,7 @@ import type { MeasuredUsageShown, TokenKind } from '../../forecast/costingPort.j
 import type { StoredAgentSetup, StoredTokenRange, StoredUsageRecords, UsageComment } from '../costStorage.js'
 import type { CostSettings } from './settings.js'
 import { countedOnce, mainModel, sameSetup, ticketSetup, type TicketSetup } from './countedComments.js'
+import { spread, summed, type Unspread } from './sharedUsage.js'
 import { byKind, KINDS } from './typed.js'
 
 // Measured usage (docs/design/cost.md, "Measured usage"): a setup's measured tickets, the finished tickets whose usage
@@ -26,15 +27,18 @@ export const measuredTickets = (records: StoredUsageRecords | undefined, setup: 
     .slice(0, most)
     .map(({ tokens }) => tokens)
 
-/** Every finished ticket read, its comments counted once, the newest finished first, with the setup they name. */
+/**
+ * Every finished leaf read, its comments counted once and its shares of its parents' added (sharedUsage.ts), the
+ * newest finished first, with the setup they name; a parent's own comments on none.
+ */
 function countedTickets(records: StoredUsageRecords | undefined) {
-  const newestFirst = [...(records?.tickets ?? [])].sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : a.finishedAt > b.finishedAt ? -1 : 0))
-  return countedOnce(newestFirst).map(({ id, records: counted }) => ({ id, setup: ticketSetup(counted), tokens: ticketTokens(counted) }))
+  const { leaves } = spread(countedOnce(records?.tickets ?? []))
+  const newestFirst = leaves.sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : a.finishedAt > b.finishedAt ? -1 : 0))
+  return newestFirst.map(({ id, records: counted }) => ({ id, setup: ticketSetup(counted), tokens: summed(counted) }))
 }
 
-/** A ticket's tokens of each kind: its comments summed, every model in a comment into one. */
-const ticketTokens = (comments: readonly UsageComment[]): TicketTokens =>
-  byKind((kind) => comments.reduce((sum, { models }) => sum + models.reduce((each, { tokens: used }) => each + used[kind], 0), 0))
+/** The parents read with no finished leaf, their records unspread (sharedUsage.ts): measured for no setup. */
+export const unspreadUsage = (records: StoredUsageRecords | undefined): Unspread[] => spread(countedOnce(records?.tickets ?? [])).unspread
 
 /** Whether the setup a ticket's comments name is `setup`. */
 const isSetup = (named: ReturnType<typeof ticketSetup>, setup: StoredAgentSetup): boolean => typeof named === 'object' && sameSetup(named, setup)
