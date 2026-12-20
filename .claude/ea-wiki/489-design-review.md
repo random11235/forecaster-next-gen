@@ -36,3 +36,14 @@ On 2026-12-20 Ralph accepted the EA's recommendation: the ticket is an optional 
 On 2026-12-20 Ralph asked for a usage record format that is independent of tickets. ~~Publishing the #489 tickets is parked until he picks one.~~ Superseded below. The EA's research and recommendation are in [usage-record-format](usage-record-format.md).
 
 On 2026-12-20 Ralph chose the format: he accepted all five recommendations, and the ledger keeps 12 months by default (he first said 6, then changed it to a year). See [usage-record-format](usage-record-format.md#decisions-2026-12-20). Publishing the #489 tickets no longer waits on the format. The [draft tickets](489-ticket-drafts.md) were revised to record usage into the ledger.
+
+## Readiness decisions (2026-12-20)
+
+On 2026-12-20 Ralph asked whether #489 was ready to start, and answered the EA's four open points:
+
+1. The glossary changes: "usage record" names the ledger line, and the comment a ticket carries becomes a "usage comment" (or similar). [PR #593](https://github.com/random11235/forecaster-next-gen/pull/593), as of `727208c5`, assumes the opposite, so the spec needs a follow-up.
+2. CI drops usage with no ticket and its step logs only a count. The EA first argued from this repo being public ([ADR 0005](../../docs/adr/0005-public-repo-for-a-free-factory.md)); Ralph pointed out that a typical user runs the step in their own repo, often private. The reason that holds for every user: before [stage 4](staged-token-costing.md) nothing reads usage a CI job keeps, so there is no home for it. Dropped lines can't be recovered later, because the transcripts go with the runner. Revisit at stage 4.
+3. Ticket 14 (CI) is blocked by ticket 11 (posting).
+4. The CI step writes `forecaster.recorder: ci` on its lines and stamps it on the comments it posts, so the page can show "CI last recorded on…".
+
+The EA applied 2 to 4 to [ticket 14's draft](489-ticket-drafts.md#14-record-ci-runs-with-one-pasted-github-actions-step). Decision 1 waits for PR #593 to merge.
