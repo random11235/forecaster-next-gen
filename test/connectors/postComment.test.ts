@@ -121,4 +121,12 @@ describe('postComment never gives out the token', () => {
     const { transport } = answering(422, { message: `Invalid request for ${TOKEN}` })
     expect(await postComment(GITHUB, 'usage', transport, live())).toEqual({ outcome: 'ticketRefused', status: 422, message: 'Invalid request for [token]' })
   })
+
+  test('a transport failing other than the network propagates, naming the request but not the token', async () => {
+    const transport = (url: string) => Promise.reject(new Error(`no recording for POST ${url}`))
+    const error: unknown = await postComment(GITHUB, 'usage', transport, live()).catch((thrown: unknown) => thrown)
+    expect(error).toBeInstanceOf(Error)
+    expect(String(error)).toContain('/repos/acme/shop/issues/214/comments')
+    expect(String(error)).not.toContain(TOKEN)
+  })
 })
