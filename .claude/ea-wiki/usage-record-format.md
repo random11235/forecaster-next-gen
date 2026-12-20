@@ -237,3 +237,7 @@ On retention he said: "Unsure on time, but can start with 6 months. I'm assuming
 The format is chosen, so publishing the #489 tickets no longer waits on it. The EA had a subagent revise the [draft tickets](489-ticket-drafts.md) to use the ledger.
 
 Related: [index](index.md), [staged-token-costing](staged-token-costing.md), [ccusage](ccusage.md).
+
+## Filtering usage by milestone (2026-12-20)
+
+On 2026-12-20 Ralph asked whether usage could later be filtered by milestone, epic or label. The EA's answer was yes, by joining at read time. A ledger line names its ticket (`forecaster.ticket`), and a tracker query such as the milestone query lists the tickets in a milestone, so the join is by ticket. The EA advised against storing the milestone on the line, because a ticket can move between milestones and the line would go stale. Ralph noted that reading usage from ticket comments is far less efficient than reading a local store. The EA agreed: your own machine's usage comes from the ledger, which is fast, but teammates' usage only arrives as ticket comments until [stage 4](staged-token-costing.md) chooses a team store.
