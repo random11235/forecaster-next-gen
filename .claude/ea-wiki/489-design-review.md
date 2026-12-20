@@ -13,4 +13,16 @@ The subagent found that `recording/` was the right module. The spec named about 
 - **Some draft criteria test past the interface:** the counts in tickets 9 and 13, and the CI ticket rule in ticket 14.
 - **The harness seam is still hypothetical,** with one reader. The subagent advised an internal seam only.
 
-Ralph hadn't decided any of these as of 2026-12-20.
+~~Ralph hadn't decided any of these as of 2026-12-20.~~ Superseded below.
+
+## Decisions (2026-12-20)
+
+On 2026-12-20 Ralph accepted the EA's five recommendations:
+
+1. The costing port takes waiting records keyed by ticket ref, and the connector reads those tickets even when they carry no marked comment yet.
+2. Tests use real temp folders for the outbox, and the CI step records into a temporary outbox.
+3. Comment posting is a separate entry point in `connectors/`, with no backoff and an abort at the deadline.
+4. The keychain addon ships beside the hook script, and the sha256 check covers both files. ADR 0014's text needs a matching amendment.
+5. The counts and the CI ticket rule are tested at `test/recording/`.
+
+The EA had a subagent fold them into the [draft tickets](489-ticket-drafts.md).
