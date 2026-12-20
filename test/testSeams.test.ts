@@ -31,14 +31,15 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // trackerScenario.ts and tempDatabase.ts, which forecast/ and app/ tests share, reach only what Seam B reaches.
   '': SEAM_B,
   // Seam C: the interface, each connector's entry point (the canned one, GitHub's, Jira's), connectors/remote.js that the
-  // network connectors share, the GitHub endpoints the backend's proxy forwards (connectors/githubEndpoints.js), and the
-  // connection a connector is built from (model/connection.js).
+  // network connectors share, the GitHub endpoints the backend's proxy forwards (connectors/githubEndpoints.js), posting a
+  // comment with a recording token (connectors/postComment.js), and the connection a connector is built from (model/connection.js).
   connectors: [
     'connectors/connector.js',
     'connectors/canned.js',
     'connectors/github.js',
     'connectors/githubEndpoints.js',
     'connectors/jira.js',
+    'connectors/postComment.js',
     'connectors/remote.js',
     'model/connection.js',
   ],
