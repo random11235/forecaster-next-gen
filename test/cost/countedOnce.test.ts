@@ -95,6 +95,13 @@ describe('a run id posted on several tickets', () => {
     expect(await measured(costing)).toMatchObject({ tickets: 1, average: tokens(1500) })
   })
 
+  test('counts once, on the leaf, where a parent of its parent carries it', async () => {
+    const leaf = ticket(1, [v1('run-1', 1000), v1('run-2', 500)], { parentId: 'I_2' })
+    const costing = await withRecords([leaf, ticket(2, [v1('run-3', 200)], { parentId: 'I_3' }), ticket(3, [v1('run-1', 1000)])])
+
+    expect(await measured(costing)).toMatchObject({ tickets: 2, average: tokens((1500 + 200) / 2) })
+  })
+
   test('counts once, on the newest finished, where neither is the other’s leaf', async () => {
     const costing = await withRecords([ticket(1, [v1('run-1', 1000), v1('run-2', 500)]), ticket(2, [v1('run-1', 1000)])])
 

@@ -2,8 +2,8 @@ import { createRandom } from '../../engine/random.js'
 import type { MeasuredUsageShown, TokenKind } from '../../forecast/costingPort.js'
 import type { StoredAgentSetup, StoredTokenRange, StoredUsageRecords, UsageComment } from '../costStorage.js'
 import type { CostSettings } from './settings.js'
-import { countedOnce, mainModel, ticketSetup } from './countedComments.js'
-import { byKind, TOKEN_KINDS } from './typed.js'
+import { countedOnce, mainModel, sameSetup, ticketSetup, type TicketSetup } from './countedComments.js'
+import { byKind, KINDS } from './typed.js'
 
 // Measured usage (docs/design/cost.md, "Measured usage"): a setup's measured tickets, the finished tickets whose usage
 // comments, counted once (countedComments.ts), name its harness, model and effort alone, the harness version aside;
@@ -14,12 +14,10 @@ import { byKind, TOKEN_KINDS } from './typed.js'
 /** The tokens of each kind a measured ticket took, its runs summed. */
 export type TicketTokens = Record<TokenKind, number>
 
-const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
-
 /** Whether the record is the setup's: the same harness and effort, the harness version aside, and the setup's model its main one. */
-export function recordMatches(record: UsageComment, setup: Pick<StoredAgentSetup, 'harness' | 'model' | 'effort'>): boolean {
+export function recordMatches(record: UsageComment, setup: TicketSetup): boolean {
   const { provider, id } = mainModel(record)
-  return record.harness === setup.harness && record.effort === setup.effort && provider === setup.model.provider && id === setup.model.id
+  return record.effort !== null && sameSetup({ harness: record.harness, model: { provider, id }, effort: record.effort }, setup)
 }
 
 /** The setup's measured tickets, the newest finished first, up to `most`, as `measuredById` gives them. */
@@ -31,20 +29,15 @@ export const measuredTickets = (records: StoredUsageRecords | undefined, setup: 
 /** Every finished ticket read, its comments counted once, the newest finished first, with the setup they name. */
 function countedTickets(records: StoredUsageRecords | undefined) {
   const newestFirst = [...(records?.tickets ?? [])].sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : a.finishedAt > b.finishedAt ? -1 : 0))
-  return countedOnce(newestFirst).map(({ id, records: counted }) => ({ id, setup: ticketSetup(counted), tokens: tokensOf(counted) }))
+  return countedOnce(newestFirst).map(({ id, records: counted }) => ({ id, setup: ticketSetup(counted), tokens: ticketTokens(counted) }))
 }
 
 /** A ticket's tokens of each kind: its comments summed, every model in a comment into one. */
-const tokensOf = (comments: readonly UsageComment[]): TicketTokens =>
+const ticketTokens = (comments: readonly UsageComment[]): TicketTokens =>
   byKind((kind) => comments.reduce((sum, { models }) => sum + models.reduce((each, { tokens: used }) => each + used[kind], 0), 0))
 
 /** Whether the setup a ticket's comments name is `setup`. */
-const isSetup = (named: ReturnType<typeof ticketSetup>, setup: StoredAgentSetup): boolean =>
-  typeof named === 'object' &&
-  named.harness === setup.harness &&
-  named.effort === setup.effort &&
-  named.model.provider === setup.model.provider &&
-  named.model.id === setup.model.id
+const isSetup = (named: ReturnType<typeof ticketSetup>, setup: StoredAgentSetup): boolean => typeof named === 'object' && sameSetup(named, setup)
 
 /**
  * Every ticket measured for the setup, by its id, the newest finished first, with its tokens: a ticket whose comments,

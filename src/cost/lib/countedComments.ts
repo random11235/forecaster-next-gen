@@ -1,7 +1,6 @@
 import type { StoredAgentSetup, StoredRecordedTicket, UsageComment } from '../costStorage.js'
 import { sha256Hex } from './sha256.js'
-import type { TokenKind } from '../../forecast/costingPort.js'
-import { TOKEN_KINDS } from './typed.js'
+import { KINDS } from './typed.js'
 
 // Usage comments read once, before they are matched to agent setups (spec #489, "Run ids and reading records"): a
 // comment `S` (the command-line recorder's, version 1) is left out wherever a version 2 comment whose run id starts
@@ -41,23 +40,27 @@ export function countedOnce<T extends Read>(tickets: readonly T[]): T[] {
     }
   }
   return tickets.map((ticket) => {
-    const counted = new Set<string>()
-    const records = ticket.records.filter(({ runId }) => holder.get(runId) === ticket && !counted.has(runId) && counted.add(runId))
+    // each run id once on the ticket holding it: the first of its comments there
+    const records = ticket.records.filter(
+      (comment) => holder.get(comment.runId) === ticket && ticket.records.find(({ runId }) => runId === comment.runId) === comment,
+    )
     return { ...ticket, records }
   })
 }
 
-const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
-
 /** The model a run used most tokens of, which it is counted under: a run of Opus with a little Haiku is Opus's. */
 export function mainModel({ models }: UsageComment): UsageComment['models'][number] {
-  const tokensOf = ({ tokens }: UsageComment['models'][number]) => KINDS.reduce((sum, kind) => sum + tokens[kind], 0)
+  const used = ({ tokens }: UsageComment['models'][number]) => KINDS.reduce((sum, kind) => sum + tokens[kind], 0)
   // a record holds at least one model, as usageRecord.ts reads it
-  return models.reduce((most, model) => (tokensOf(model) > tokensOf(most) ? model : most))
+  return models.reduce((most, model) => (used(model) > used(most) ? model : most))
 }
 
 /** The setup a ticket's comments were worked with: its harness, its comments' main model and effort, the version aside. */
 export type TicketSetup = Pick<StoredAgentSetup, 'harness' | 'model' | 'effort'>
+
+/** Whether two setups are the same: harness, model and effort, the harness version aside. */
+export const sameSetup = (a: TicketSetup, b: TicketSetup): boolean =>
+  a.harness === b.harness && a.effort === b.effort && a.model.provider === b.model.provider && a.model.id === b.model.id
 
 /**
  * The one setup a ticket's comments name: `mixed` where they span more than one harness, main model or effort, a
