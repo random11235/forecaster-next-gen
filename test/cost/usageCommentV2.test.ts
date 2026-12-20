@@ -114,6 +114,10 @@ describe('a ticket’s records exported', () => {
   ])('can’t be %s', (_, records) => {
     expect(exportUsageComment(records, UUID).ok).toBe(false)
   })
+
+  test('can’t be given a uuid that isn’t a lowercase one', () => {
+    expect(exportUsageComment([line()], UUID.toUpperCase()).ok).toBe(false)
+  })
 })
 
 describe('a version 2 comment read', () => {
@@ -133,6 +137,7 @@ describe('a version 2 comment read', () => {
     ['another issue', 'https://github.com/shop-team/shop/issues/215'],
     ['another repo’s issue', 'https://github.com/shop-team/web/issues/214'],
     ['a Jira issue', 'https://acme.atlassian.net/browse/SHOP-214'],
+    ['a link that isn’t one', 'issue 214'],
   ])('on %s than it names is unreadable', (_, url) => {
     expect(readUsageComment(written, url).ok).toBe(false)
   })

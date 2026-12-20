@@ -107,6 +107,11 @@ describe('a usage record, as a ledger line', () => {
     ['a time that isn’t an instant', (fields) => (fields.time = '19 Dec 2026')],
     ['an unknown recorder', (fields) => (fields['forecaster.recorder'] = 'cron')],
     ['an unknown kind', (fields) => (fields['forecaster.record.kind'] = 'turn')],
+    ['an older version', (fields) => (fields['forecaster.record.version'] = 0)],
+    ['an unknown harness', (fields) => (fields['forecaster.harness.name'] = 'cursor')],
+    ['a write time that isn’t an instant', (fields) => (fields['forecaster.recorded_at'] = '2026-12-19')],
+    ['a blank model', (fields) => (fields['gen_ai.response.model'] = ' ')],
+    ['an unknown speed', (fields) => (fields['forecaster.speed'] = 'slow')],
     ['a GitHub ticket with no number', (fields) => (fields['forecaster.ticket'] = { tracker: 'github', project: 'shop-team/shop', ref: 'x' })],
     ['a ticket with a key no ticket has', (fields) => (fields['forecaster.ticket'] = { ...JIRA, branch: 'shop-123-fix' })],
   ])('with %s is unreadable, and refused by the schema', (_, change) => {

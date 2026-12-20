@@ -1,3 +1,4 @@
+import { isObject as isRecord } from './fields.js'
 import { checked, refused, type UsageCommentRead } from './usageComment.js'
 
 // A usage comment of a headless Claude Code run (spec #451), built from its `result` event for the command-line
@@ -46,5 +47,3 @@ function providerOf(provider: unknown): unknown {
   const modelsDev: Record<string, string> = { bedrock: 'amazon-bedrock', vertex: 'google-vertex-anthropic' }
   return typeof provider === 'string' && Object.hasOwn(modelsDev, provider) ? modelsDev[provider] : provider
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

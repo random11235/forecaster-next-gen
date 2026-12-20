@@ -28,12 +28,15 @@ const FAILED: Record<Extract<MarkedTicketsRead, { ok: false }>['failure'], strin
  */
 export async function readRecords(storage: CostStorage, { teamId, readMarked }: CostContext, now: string): Promise<void> {
   if (!readMarked) return
-  const reads = await Promise.all(MARKERS.map(async (marker) => ({ marker, read: await readMarked(marker) })))
-  const failed = reads.find(({ read }) => !read.ok)?.read
-  if (failed && !failed.ok) {
-    const kept = storage.usageRecords(teamId) ?? { readAt: undefined, tickets: [] }
-    storage.saveUsageRecords(teamId, { ...kept, failed: { at: now, reason: FAILED[failed.failure] } })
-    return
+  const reads: { marker: string; tickets: readonly MarkedTicket[] }[] = []
+  for (const marker of MARKERS) {
+    const read = await readMarked(marker)
+    if (!read.ok) {
+      const kept = storage.usageRecords(teamId) ?? { readAt: undefined, tickets: [] }
+      storage.saveUsageRecords(teamId, { ...kept, failed: { at: now, reason: FAILED[read.failure] } })
+      return
+    }
+    reads.push({ marker, tickets: read.tickets })
   }
   storage.saveUsageRecords(teamId, { readAt: now, tickets: merged(reads).map(recordedTicket), failed: undefined })
 }
@@ -44,10 +47,10 @@ const MARKERS = [USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2] as const
  * Each ticket read under either marker once, in the order first read, holding the comments that open with each
  * marker it was read under: a tracker's search may find a ticket under both, or give comments under another marker.
  */
-function merged(reads: readonly { marker: string; read: MarkedTicketsRead }[]): MarkedTicket[] {
+function merged(reads: readonly { marker: string; tickets: readonly MarkedTicket[] }[]): MarkedTicket[] {
   const tickets = new Map<string, MarkedTicket>()
-  for (const { marker, read } of reads) {
-    for (const ticket of read.ok ? read.tickets : []) {
+  for (const { marker, tickets: read } of reads) {
+    for (const ticket of read) {
       const comments = ticket.comments.filter((comment) => comment.trimStart().startsWith(marker))
       const kept = tickets.get(ticket.id)
       tickets.set(ticket.id, kept ? { ...kept, comments: [...kept.comments, ...comments] } : { ...ticket, comments })

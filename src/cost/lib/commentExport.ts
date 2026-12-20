@@ -2,7 +2,7 @@ import type { TokenKind, UsageCommentModel, UsageCommentV2 } from '../costStorag
 import type { UsageRecord } from './ledgerLine.js'
 import { orderedTicket } from './ledgerLine.js'
 import { sha256Hex } from './sha256.js'
-import { V2_RUN_ID } from './usageComment.js'
+import { sortedModels, V2_RUN_ID } from './usageComment.js'
 
 // Exporting a ticket's usage records (spec #489, "Exporting to tickets"): one session's lines on one ticket summed per
 // model into one version 2 usage comment, its run id the sha256 of the session id, a `/` and a uuid, so the session id
@@ -67,7 +67,7 @@ export function exportUsageComment(records: readonly UsageRecord[], uuid: string
       harness: first['forecaster.harness.name'],
       harnessVersion: latest['forecaster.harness.version'],
       effort: first['gen_ai.request.reasoning.level'],
-      models: [...models.values()].sort((a, b) => (a.provider + '\u0000' + a.id < b.provider + '\u0000' + b.id ? -1 : 1)),
+      models: sortedModels([...models.values()]),
     },
   }
 }

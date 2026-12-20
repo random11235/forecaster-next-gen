@@ -50,7 +50,8 @@ export function readUsageComment(text: string, url: string): UsageCommentRead {
   // only blank lines between the marker and the block, and nothing after it; none opens it when nothing follows the marker
   const open = lines.findIndex((line, index) => index > 0 && line.trim() !== '')
   const close = lines.length - 1
-  if (open < 0 || !/^```json\s*$/.test(lines[open] ?? '') || close <= open || !/^```\s*$/.test(lines[close] ?? '')) {
+  // both indexes are the lines' own once `open` is found and before `close`
+  if (open < 0 || close <= open || !/^```json\s*$/.test(lines[open]!) || !/^```\s*$/.test(lines[close]!)) {
     return refused('it isn’t the marker line, then one fenced JSON block and nothing else')
   }
   const parsed = parsedJson(lines.slice(open + 1, close).join('\n'))
@@ -90,7 +91,8 @@ export function checked(fields: unknown, version: 1 | 2): UsageCommentRead {
     read.push(one)
   }
   const common = { runId, timestamp, harness, harnessVersion, models: sortedModels(read) }
-  if (version === 1) return level === null ? refused('it names no effort') : { ok: true, record: { version, ...common, effort: level } }
+  // only version 2's effort may be null, as `level` was read above
+  if (version === 1) return { ok: true, record: { version, ...common, effort: level as Effort } }
   // the ticket was checked above
   return { ok: true, record: { version, ...common, ticket: orderedTicket(ticket as UsageTicket), effort: level } satisfies UsageCommentV2 }
 }
@@ -113,12 +115,8 @@ function modelOf(model: unknown): UsageCommentModel | string {
 
 /** Whether `ticket` is the one the tracker shows at `url`: a GitHub repo's issue, or a Jira site's. */
 function isTicketAt(ticket: UsageTicket, url: string): boolean {
-  let at: URL
-  try {
-    at = new URL(url)
-  } catch {
-    return false
-  }
+  const at = URL.parse(url)
+  if (!at) return false
   const path = at.pathname.replace(/\/+$/, '').split('/').slice(1)
   if (ticket.tracker === 'github') {
     const [owner, repo, issues, number] = path
