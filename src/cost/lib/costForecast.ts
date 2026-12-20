@@ -116,18 +116,18 @@ export function costForecast(
     const draw: MeteredDraw = { billing: 'metered', seed, percentiles: [...percentiles], ...meteredRates }
     const { shown, perTrial } = meteredCost(draw, trials, draws)
     const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
-    // the milestone's finished tickets only where it is connected, its read whole and reaching the start date; none
-    // without finished tickets
+    // the milestone's tickets only where it is connected, its read whole and reaching the start date
     const records = storage.usageRecords(teamId)
     const milestone = finished && { finished, open: open ?? [] }
-    const spent =
+    const priced =
       milestone &&
-      finished.length > 0 &&
       spentSoFar(milestone, pricedById(records, costed), unspreadUsage(records), {
         priceOf: (tokens) => sum(billedByKind(rates.prices, tokens)),
         perTicketAt: (percent) => nearestRank(perTrial, percent),
         percentiles,
       })
+    // none with no ticket finished yet and no shared usage not yet spread on its tickets
+    const spent = priced && (priced.finished > 0 || priced.shared) ? priced : undefined
     return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, ...(spent && { spent }), others }, ...warned, log: JSON.stringify(log) }
   }
   const draw: SubscriptionDraw = { billing: 'subscription', seats: rates.seats, fee: rates.fee, ...periods, percentiles: [...percentiles] }

@@ -154,4 +154,16 @@ describe('a parent’s usage comments, with no finished leaf', () => {
 
     expect(await spentSoFar(costing, [finished(6)], ['I_1'])).not.toHaveProperty('shared')
   })
+
+  test('are in spent so far though no ticket of the milestone has finished', async () => {
+    const costing = await withRecords([spec(10, [comment('orchestrator', 2_000_000)], [], [1, 2])])
+
+    expect(await spentSoFar(costing, [], ['I_1'])).toMatchObject({ finished: 0, shared: { tickets: 1, dollars: 1 } })
+  })
+
+  test('with no leaves read add nothing to spent so far', async () => {
+    const costing = await withRecords([spec(10, [comment('orchestrator', 2_000_000)], []), leaf(6, [])])
+
+    expect(await spentSoFar(costing, [finished(6)], ['I_1'])).toEqual({ costs: [{ percent: 50, dollars: 0 }], finished: 1, measured: 0 })
+  })
 })

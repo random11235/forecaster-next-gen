@@ -28,6 +28,8 @@ export function spentSoFar(
   let shared = 0
   for (const { tokens, leaves } of unspread) {
     const own = leaves.filter((id) => mine.has(id))
+    // a parent whose leaves couldn't be read has none here, and so no share in any milestone
+    if (own.length === 0) continue
     own.forEach((id) => sharing.add(id))
     shared += (priceOf(tokens) * own.length) / leaves.length
   }

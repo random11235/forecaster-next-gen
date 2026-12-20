@@ -33,7 +33,7 @@ interface CommentsResponse {
   total: number
 }
 
-/** The project's finished tickets with a comment opening with a marker, through `jira`. */
+/** The project's finished tickets, and its open parents, with a comment opening with a marker, through `jira`. */
 export function jiraMarkedTickets(connection: Extract<Connection, { tracker: 'jira' }>, jira: JiraApi): (marker: string, cap: number) => Promise<MarkedRead> {
   const key = connection.projectKey
 
