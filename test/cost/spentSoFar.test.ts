@@ -122,6 +122,15 @@ describe('a metered setup’s spent so far', () => {
     expect(spent).toMatchObject({ measured: 1, costs: [{ dollars: 4 }, { dollars: 4 }, { dollars: 4 }] })
   })
 
+  test('prices a ticket worked with mixed setups from all its records, though it is measured for none', async () => {
+    const mixed = marked(1, [record('run-1', tokens(1_000_000)), record('run-2', tokens(2_000_000), { effort: 'high' })])
+    const costing = await costedWith(inputs(1_000_000), [mixed])
+
+    const { spent } = await shown(costing, [finished(1)])
+
+    expect(spent).toMatchObject({ measured: 1, costs: [{ dollars: 3 }, { dollars: 3 }, { dollars: 3 }] })
+  })
+
   test('is none with no tickets finished yet', async () => {
     const costing = await costedWith(inputs(1_000_000))
 

@@ -15,7 +15,7 @@ import type {
 } from '../../forecast/costingPort.js'
 import type { ModelPrices, StoredAgentSetup, TokenKind } from '../costStorage.js'
 import { measuredOf, nameOf, needsOf, type Kept } from './agentSetups.js'
-import { bootstrapAverages, measuredById, measuredInUse, type TicketTokens } from './measuredUsage.js'
+import { bootstrapAverages, measuredInUse, pricedById, type TicketTokens } from './measuredUsage.js'
 import { billedOver, DAYS_A_MONTH, daysBetween, planSaid, wholeSubscription, type Subscription } from './plans.js'
 import { byKind, pricesWhole, TOKEN_KINDS, usageWhole } from './typed.js'
 
@@ -119,8 +119,7 @@ export function costForecast(
     const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
     // the milestone's finished tickets only where it is connected, its read whole and reaching the start date; none
     // without finished tickets
-    const spent =
-      finished && finished.length > 0 && spentSoFar(finished, measuredById(storage.usageRecords(teamId), costed), rates.prices, perTrial, percentiles)
+    const spent = finished && finished.length > 0 && spentSoFar(finished, pricedById(storage.usageRecords(teamId), costed), rates.prices, perTrial, percentiles)
     return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, ...(spent && { spent }), others }, ...warned, log: JSON.stringify(log) }
   }
   const draw: SubscriptionDraw = { billing: 'subscription', seats: rates.seats, fee: rates.fee, ...periods, percentiles: [...percentiles] }
@@ -266,8 +265,8 @@ function subscriptionCosts({ percentiles, ...draw }: SubscriptionDraw, trials: r
 }
 
 /**
- * A metered setup's spent so far, estimated: the `finished` tickets with the setup's records (`measured`, by id) at
- * their own tokens at today's `prices`; the rest at their count × each trial's cost per ticket (`perTrial`, sorted,
+ * A metered setup's spent so far, estimated: the `finished` tickets measured for the setup, or worked with mixed
+ * setups (`measured`, by id), at their own tokens at today's `prices`; the rest at their count × each trial's cost per ticket (`perTrial`, sorted,
  * its cost ÷ its grown remaining work), read at each level as its own nearest-rank percentile.
  */
 function spentSoFar(

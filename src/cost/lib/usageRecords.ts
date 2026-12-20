@@ -2,7 +2,8 @@ import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, Ticket
 import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, UsageComment } from '../costStorage.js'
 import { readUsageComment, USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2 } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
-import { mainModel, recordMatches } from './measuredUsage.js'
+import { countedOnce, mainModel } from './countedComments.js'
+import { mixedTickets, recordMatches } from './measuredUsage.js'
 
 // Usage comments read from the tracker (spec #451, "Reading records"; spec #489, "Run ids and reading records"):
 // through the context's reader, under both markers cost/ names, so the command-line recorder's comments and those
@@ -38,7 +39,9 @@ export async function readRecords(storage: CostStorage, { teamId, readMarked }: 
     }
     reads.push({ marker, tickets: read.tickets })
   }
-  storage.saveUsageRecords(teamId, { readAt: now, tickets: merged(reads).map(recordedTicket), failed: undefined })
+  // counted once as read, while the tickets' parents are known: a run on a leaf and its parent is kept on the leaf
+  const tickets = countedOnce(merged(reads).map((ticket) => ({ ...recordedTicket(ticket), parentId: ticket.parentId })))
+  storage.saveUsageRecords(teamId, { readAt: now, tickets: tickets.map(({ parentId: _, ...ticket }) => ticket), failed: undefined })
 }
 
 const MARKERS = [USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2] as const
@@ -80,19 +83,19 @@ function ticketLink(url: string): TicketLink {
 
 /**
  * The records last read, as Agent setups says them, against the team's setups as they are now; none in the browser
- * build, which reads none. Each run is counted once, by its run id.
+ * build, which reads none. Each run is counted once, as countedComments.ts counts them, before it is matched.
  */
 export function recordsShown(storage: CostStorage, { teamId, readMarked }: CostContext, setups: readonly StoredAgentSetup[]): RecordsShown | undefined {
   if (!readMarked) return undefined
   const stored = storage.usageRecords(teamId)
-  const runs = new Map<string, UsageComment>()
-  for (const { records } of stored?.tickets ?? []) for (const record of records) if (!runs.has(record.runId)) runs.set(record.runId, record)
-  const unmatched = [...runs.values()].filter((record) => !setups.some((setup) => recordMatches(record, setup)))
+  const runs = countedOnce(stored?.tickets ?? []).flatMap(({ records }) => records)
+  const unmatched = runs.filter((record) => !setups.some((setup) => recordMatches(record, setup)))
   const withUnreadable = (stored?.tickets ?? []).filter(({ unreadable }) => unreadable > 0)
   return {
     ...(stored?.readAt !== undefined && { readAt: stored.readAt }),
     ...(stored?.failed && { failed: stored.failed }),
     unmatched: unmatched.length,
+    mixed: mixedTickets(stored),
     unmatchedSetups: unmatchedSetups(unmatched),
     unreadable: {
       count: withUnreadable.reduce((sum, { unreadable }) => sum + unreadable, 0),

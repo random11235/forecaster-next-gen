@@ -8,16 +8,16 @@ import { allByRole, byRole, hasRole, postsTo, render, text } from './dom.js'
 // records again", and the records matching no setup or that couldn't be read, linking their tickets; none in the web build.
 
 const MARKER = 'Forecaster usage record v1'
-const fields = (runId: string) => ({
+const fields = (runId: string, effort = 'medium') => ({
   version: 1,
   runId,
   timestamp: '2026-11-10T09:00:00Z',
   harness: 'claudeCode',
   harnessVersion: '2.1.0',
-  effort: 'medium',
+  effort,
   models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input: 1, output: 2, cacheWrite: 3, cacheRead: 4 } }],
 })
-const record = (runId: string) => `${MARKER}\n\n\`\`\`json\n${JSON.stringify(fields(runId), null, 2)}\n\`\`\`\n`
+const record = (runId: string, effort?: string) => `${MARKER}\n\n\`\`\`json\n${JSON.stringify(fields(runId, effort), null, 2)}\n\`\`\`\n`
 const ticket = (number: number, comments: string[]): MarkedTicket => ({
   id: `I_${number}`,
   url: `https://github.com/shop-team/shop/issues/${number}`,
@@ -60,6 +60,15 @@ describe('the local server build, connected to a tracker', () => {
     expect(text(screen)).toContain('1 record couldn’t be read: #12.')
     expect(allByRole(screen, 'link', { name: '#12' }).map((link) => link.getAttribute('href'))).toEqual(['https://github.com/shop-team/shop/issues/12'])
   })
+})
+
+test('Agent setups says how many tickets were worked with mixed setups and not counted for any', async () => {
+  const mixed = [ticket(3, [record('run-1'), record('run-2', 'high')]), ticket(4, [record('run-3', 'low'), record('run-4')])]
+  const forecasting = await forecastingForTest({ costing: true, connected: true, fixture: { ...checkoutFixture(), commented: mixed } })
+
+  await route({ method: 'POST', path: '/agent-setups/read-records', form: new URLSearchParams() }, forecasting)
+
+  expect(text(await screenOf(forecasting))).toContain('2 tickets were worked with mixed setups and not counted for any.')
 })
 
 test('the web build, which reads no tracker, says nothing of records', async () => {

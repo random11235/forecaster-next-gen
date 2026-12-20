@@ -216,7 +216,8 @@ export interface TicketLink {
 
 /**
  * The usage records last read from the tracker, as Agent setups says them: when they were read, none before the
- * first; why a read since failed; how many runs' records match no setup; and the records that couldn't be read, with
+ * first; why a read since failed; how many runs' records match no setup; how many tickets were worked with mixed
+ * setups; and the records that couldn't be read, with
  * the tickets they are on.
  */
 export interface RecordsShown {
@@ -226,6 +227,8 @@ export interface RecordsShown {
   unmatched: number
   /** Those runs grouped by harness, model and effort, each offered as a new setup, the most runs first. */
   unmatchedSetups: readonly UnmatchedSetup[]
+  /** Finished tickets whose comments span more than one harness, main model or effort: measured for no setup. */
+  mixed: number
   unreadable: { count: number; tickets: readonly TicketLink[] }
 }
 

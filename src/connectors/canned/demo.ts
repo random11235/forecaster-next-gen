@@ -38,7 +38,8 @@ function demoRecord(runId: string, model: string, effort: string): string {
 
 /**
  * The finished issues demo mode's tracker holds comments on, for Agent setups' records: usage records of three runs,
- * one at Opus 5.5 medium, and one comment opening with the marker that holds no record.
+ * one at Opus 5.5 medium beside one at Sonnet 5.5 high, so #310 was worked with mixed setups, and one comment opening
+ * with the marker that holds no record.
  */
 const DEMO_COMMENTED: MarkedTicket[] = [
   {
