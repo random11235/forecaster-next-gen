@@ -4,7 +4,7 @@ import { checkoutFixture, forecastingForTest, pick, type ForecastingForTest } fr
 import { setup } from './setupScenario.js'
 
 // Seam B's wiring of usage records (ticket #461): forecast/ reads the tracker's marked comments through the team's
-// connection, with the marker the costing names, at most 200 tickets, with the milestone's reads and on "Read records
+// connection, with each marker the costing names, at most 200 tickets, with the milestone's reads and on "Read records
 // again", and hands them to the costing; the browser build reads none.
 
 const READ_AT = '2026-11-12T09:05:00Z'
@@ -34,12 +34,15 @@ async function recordingTeam(options: { costing?: boolean; setupOpen?: boolean }
 const records = async (team: ForecastingForTest) => (await team.agentSetupsView()).records
 
 describe('with a costing, usage records are read', () => {
-  test('with a query edit’s read, with the marker the costing names, at most 200 tickets, and reach the costing', async () => {
+  test('with a query edit’s read, with each marker the costing names, at most 200 tickets, and reach the costing', async () => {
     const team = await recordingTeam()
 
     await pick(team, READ_AT)
 
-    expect(team.calls.marked).toEqual([{ marker: MARKER, cap: 200 }])
+    expect(team.calls.marked).toEqual([
+      { marker: MARKER, cap: 200 },
+      { marker: 'Forecaster usage record v2', cap: 200 },
+    ])
     expect(await records(team)).toMatchObject({ readAt: READ_AT, unmatched: 1, unreadable: { count: 0, tickets: [] } })
   })
 
@@ -50,7 +53,7 @@ describe('with a costing, usage records are read', () => {
 
     await team.submit({ form: 'readAgain' })
 
-    expect(team.calls.marked).toHaveLength(1)
+    expect(team.calls.marked).toHaveLength(2)
   })
 
   test('with setup’s “Use these”', async () => {
@@ -60,7 +63,7 @@ describe('with a costing, usage records are read', () => {
 
     await setup(team, { kind: 'useThese' })
 
-    expect(team.calls.marked).toHaveLength(1)
+    expect(team.calls.marked).toHaveLength(2)
   })
 
   test('with “Read records again” on Agent setups, which opens next', async () => {
@@ -69,7 +72,7 @@ describe('with a costing, usage records are read', () => {
     const outcome = await team.submit({ form: 'cost', edit: { kind: 'readRecords' } })
 
     expect(outcome).toEqual({ kind: 'saved', next: { kind: 'agentSetups', opening: {} } })
-    expect(team.calls.marked).toHaveLength(1)
+    expect(team.calls.marked).toHaveLength(2)
     expect((await records(team))?.unmatched).toBe(1)
   })
 

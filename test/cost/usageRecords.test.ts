@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { USAGE_COMMENT_MARKER_V1, writeUsageComment, type UsageComment } from '../../src/cost/usageRecord.js'
+import { USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2, writeUsageComment, type UsageCommentV1 } from '../../src/cost/usageRecord.js'
 import type { MarkedTicket } from '../../src/cost/index.js'
 import { costingForTest, type CostingForTest } from './costingForTest.js'
 
@@ -9,7 +9,7 @@ import { costingForTest, type CostingForTest } from './costingForTest.js'
 const TOKENS = { input: 1000, output: 2000, cacheWrite: 3000, cacheRead: 4000 }
 
 /** A record of a Claude Code run at medium on Opus 5.5, its run id `runId`, changed as `change` says. */
-const record = (runId: string, change: Partial<UsageComment> = {}): string =>
+const record = (runId: string, change: Partial<UsageCommentV1> = {}): string =>
   writeUsageComment({
     version: 1,
     runId,
@@ -37,12 +37,12 @@ async function readAgain(costing: CostingForTest) {
 const records = async (costing: CostingForTest) => (await costing.agentSetupsView(costing.context)).records
 
 describe('reading records', () => {
-  test('asks the tracker for the comments opening with the usage record’s marker', async () => {
+  test('asks the tracker for the comments opening with either usage comment marker', async () => {
     const costing = costingForTest()
 
     await costing.readRecords(costing.context)
 
-    expect(costing.markers).toEqual([USAGE_COMMENT_MARKER_V1])
+    expect(costing.markers).toEqual([USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2])
   })
 
   test('before any read, says none has been made, offering to read them', async () => {

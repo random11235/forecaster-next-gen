@@ -82,10 +82,18 @@ export interface UsageCommentModel {
   tokens: Record<TokenKind, number>
 }
 
-/** What a run used: its tokens by kind per model, which harness (and its version) at which effort, the run's id and when it ran. */
-export interface UsageComment {
+/**
+ * A usage comment: what a run used, or one session's part of it on one ticket, as its ticket's comment holds it. Its
+ * tokens by kind per model, which harness (and its version) at which effort, its run id and when it ran. The
+ * command-line recorder's are version 1; those exported from a ledger's usage records version 2, naming their ticket,
+ * their effort none where the records named none.
+ */
+export type UsageComment = UsageCommentV1 | UsageCommentV2
+
+/** A usage comment the command-line recorder writes, for a whole run. */
+export interface UsageCommentV1 {
   version: 1
-  /** The run's id, Claude Code's `session_id`: two records with the same one are the same run. */
+  /** The run's id, Claude Code's `session_id`, with no `/`: two comments with the same one are the same run. */
   runId: string
   /** When the run was recorded, a UTC instant. */
   timestamp: string
@@ -95,6 +103,33 @@ export interface UsageComment {
   /** At least one, each model once, in order of provider, then id. */
   models: UsageCommentModel[]
 }
+
+/** A usage comment exported from a ledger: one session's lines on one ticket, summed per model. */
+export interface UsageCommentV2 {
+  version: 2
+  /** The sha256 hex of the session's id, a `/` and a uuid given when the comment was made. */
+  runId: string
+  /** The ticket it was exported for: read from another, it is unreadable. */
+  ticket: UsageTicket
+  /** When its latest response happened, a UTC instant. */
+  timestamp: string
+  harness: Harness
+  harnessVersion: string
+  /** None where its records named none: then it matches no agent setup, though its tokens count toward its ticket. */
+  effort: Effort | null
+  /** At least one, each model once, in order of provider, then id. */
+  models: UsageCommentModel[]
+}
+
+/** A ticket a usage record names: a GitHub repo's issue by its number, or a Jira site's issue by its key. */
+export type UsageTicket =
+  | { tracker: 'github'; /** `<owner>/<repo>` */ project: string; /** The issue's number. */ ref: string }
+  | {
+      tracker: 'jira'
+      /** The site's host, `acme.atlassian.net`. */ site: string
+      /** The project's key. */ project: string
+      /** The issue's key. */ ref: string
+    }
 
 /**
  * A finished ticket with usage records, as last read: its id, where the tracker shows it, when it finished, the records

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { CostEdit, CostTrial, MarkedTicket, TokenKind } from '../../src/cost/index.js'
 import { DEFAULT_COST_SETTINGS } from '../../src/cost/index.js'
-import { writeUsageComment, type UsageComment } from '../../src/cost/usageRecord.js'
+import { writeUsageComment, type UsageCommentV1 } from '../../src/cost/usageRecord.js'
 import { costingForTest, type CostingForTest } from './costingForTest.js'
 
 // Measured usage per ticket (ticket #463): a setup's measured tickets, read from canned marked comments, used in place
@@ -12,7 +12,7 @@ type Tokens = Record<TokenKind, number>
 const OPUS = { provider: 'anthropic', id: 'claude-opus-5-5' }
 
 /** A record of a Claude Code run at medium on Opus 5.5 using `tokens`, its run id `runId`, changed as `change` says. */
-const record = (runId: string, tokens: Tokens, change: Partial<UsageComment> = {}): string =>
+const record = (runId: string, tokens: Tokens, change: Partial<UsageCommentV1> = {}): string =>
   writeUsageComment({
     version: 1,
     runId,

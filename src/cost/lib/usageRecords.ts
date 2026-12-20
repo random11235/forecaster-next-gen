@@ -1,11 +1,12 @@
 import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, TicketLink, UnmatchedSetup } from '../../forecast/costingPort.js'
 import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, UsageComment } from '../costStorage.js'
-import { readUsageComment, USAGE_COMMENT_MARKER_V1 } from '../usageRecord.js'
+import { readUsageComment, USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2 } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
 import { mainModel, recordMatches } from './measuredUsage.js'
 
-// Usage records read from the tracker (spec #451, "Reading records"): through the context's reader, with the marker
-// cost/ names; each marked comment parsed strictly, keeping only the record's fields, never its text or author, so
+// Usage comments read from the tracker (spec #451, "Reading records"; spec #489, "Run ids and reading records"):
+// through the context's reader, under both markers cost/ names, so the command-line recorder's comments and those
+// exported from a ledger both count; each marked comment parsed strictly, keeping only the record's fields, never its text or author, so
 // records from any commenter count. What they come to on Agent setups: when read, those matching no setup, and those
 // that couldn't be read, with their tickets.
 
@@ -27,13 +28,32 @@ const FAILED: Record<Extract<MarkedTicketsRead, { ok: false }>['failure'], strin
  */
 export async function readRecords(storage: CostStorage, { teamId, readMarked }: CostContext, now: string): Promise<void> {
   if (!readMarked) return
-  const read = await readMarked(USAGE_COMMENT_MARKER_V1)
-  if (!read.ok) {
+  const reads = await Promise.all(MARKERS.map(async (marker) => ({ marker, read: await readMarked(marker) })))
+  const failed = reads.find(({ read }) => !read.ok)?.read
+  if (failed && !failed.ok) {
     const kept = storage.usageRecords(teamId) ?? { readAt: undefined, tickets: [] }
-    storage.saveUsageRecords(teamId, { ...kept, failed: { at: now, reason: FAILED[read.failure] } })
+    storage.saveUsageRecords(teamId, { ...kept, failed: { at: now, reason: FAILED[failed.failure] } })
     return
   }
-  storage.saveUsageRecords(teamId, { readAt: now, tickets: read.tickets.map(recordedTicket), failed: undefined })
+  storage.saveUsageRecords(teamId, { readAt: now, tickets: merged(reads).map(recordedTicket), failed: undefined })
+}
+
+const MARKERS = [USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2] as const
+
+/**
+ * Each ticket read under either marker once, in the order first read, holding the comments that open with each
+ * marker it was read under: a tracker's search may find a ticket under both, or give comments under another marker.
+ */
+function merged(reads: readonly { marker: string; read: MarkedTicketsRead }[]): MarkedTicket[] {
+  const tickets = new Map<string, MarkedTicket>()
+  for (const { marker, read } of reads) {
+    for (const ticket of read.ok ? read.tickets : []) {
+      const comments = ticket.comments.filter((comment) => comment.trimStart().startsWith(marker))
+      const kept = tickets.get(ticket.id)
+      tickets.set(ticket.id, kept ? { ...kept, comments: [...kept.comments, ...comments] } : { ...ticket, comments })
+    }
+  }
+  return [...tickets.values()]
 }
 
 /** A marked ticket's records, each comment parsed strictly: its fields kept, or counted as unreadable. */
@@ -41,7 +61,7 @@ function recordedTicket({ id, url, finishedAt, comments }: MarkedTicket): Stored
   const records: UsageComment[] = []
   let unreadable = 0
   for (const comment of comments) {
-    const read = readUsageComment(comment)
+    const read = readUsageComment(comment, url)
     if (read.ok) records.push(read.record)
     else unreadable += 1
   }
@@ -83,6 +103,8 @@ function unmatchedSetups(runs: readonly UsageComment[]): UnmatchedSetup[] {
   const groups = new Map<string, UnmatchedSetup>()
   for (const run of runs) {
     const { harness, effort } = run
+    // a run naming no effort can't be added as a setup: it is counted as matching none, and offered as none
+    if (effort === null) continue
     // a run of several models is grouped under the one it used most tokens of
     const main = mainModel(run)
     const key = JSON.stringify([harness, main.provider, main.id, effort])

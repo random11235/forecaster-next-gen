@@ -38,20 +38,24 @@ export const measuredTickets = (records: StoredUsageRecords | undefined, setup: 
 
 /**
  * Every ticket the setup's records are on, by its id, the newest finished first, with its tokens: its matching records
- * summed, every model in a record into the setup's, a run id counted once, on the newest ticket it was posted on.
+ * summed, with those naming no effort of the setup's harness and model, every model in a record into the setup's, a run
+ * id counted once, on the newest ticket it was posted on. A ticket whose only such records name no effort isn't the setup's.
  */
 export function measuredById(records: StoredUsageRecords | undefined, setup: StoredAgentSetup): { id: string; tokens: TicketTokens }[] {
   const counted = new Set<string>()
   const newestFirst = [...(records?.tickets ?? [])].sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : a.finishedAt > b.finishedAt ? -1 : 0))
   const measured: { id: string; tokens: TicketTokens }[] = []
   for (const ticket of newestFirst) {
+    // a comment naming no effort matches no setup alone, but counts with the ticket's comments that match, of its model
+    const matching = ticket.records.filter((record) => recordMatches(record, setup))
+    if (!matching.some(({ runId }) => !counted.has(runId))) continue
     const runs: UsageComment[] = []
     for (const record of ticket.records) {
-      if (!recordMatches(record, setup) || counted.has(record.runId)) continue
+      if (!(matching.includes(record) || (record.effort === null && recordMatches({ ...record, effort: setup.effort }, setup))) || counted.has(record.runId))
+        continue
       counted.add(record.runId)
       runs.push(record)
     }
-    if (runs.length === 0) continue
     const tokens = byKind((kind) => runs.reduce((sum, { models }) => sum + models.reduce((each, { tokens: used }) => each + used[kind], 0), 0))
     measured.push({ id: ticket.id, tokens })
   }

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { CostStorage, StoredRecordedTicket, UsageComment, UsageCommentModel } from '../../cost/costStorage.js'
+import type { CostStorage, StoredRecordedTicket, UsageComment, UsageCommentModel, UsageTicket } from '../../cost/costStorage.js'
 import { EFFORTS, HARNESSES, KINDS, textOrNone } from './costValues.js'
 import { isListOf, isNumber, isObject, isOneOf, isString, optional, parseStored, type ShapeCheck } from './storedJson.js'
 
@@ -18,15 +18,19 @@ const isModel = (value: unknown): value is UsageCommentModel =>
   isString(value.id) &&
   isObject(value.tokens) &&
   KINDS.every((kind) => isCount((value.tokens as Record<string, unknown>)[kind]))
+const isUsageTicket = (value: unknown): value is UsageTicket =>
+  isObject(value) &&
+  isString(value.project) &&
+  isString(value.ref) &&
+  ((value.tracker === 'github' && Object.keys(value).length === 3) || (value.tracker === 'jira' && isString(value.site) && Object.keys(value).length === 4))
+const isCommon = (value: Record<string, unknown>): boolean =>
+  isString(value.runId) && isString(value.timestamp) && isOneOf(HARNESSES)(value.harness) && isString(value.harnessVersion) && isListOf(isModel)(value.models)
+// a version 2 comment, exported from a ledger, names its ticket, and may name no effort
 const isRecord = (value: unknown): value is UsageComment =>
   isObject(value) &&
-  value.version === 1 &&
-  isString(value.runId) &&
-  isString(value.timestamp) &&
-  isOneOf(HARNESSES)(value.harness) &&
-  isString(value.harnessVersion) &&
-  isOneOf(EFFORTS)(value.effort) &&
-  isListOf(isModel)(value.models)
+  isCommon(value) &&
+  ((value.version === 1 && isOneOf(EFFORTS)(value.effort)) ||
+    (value.version === 2 && isUsageTicket(value.ticket) && (value.effort === null || isOneOf(EFFORTS)(value.effort))))
 const isTicket = (value: unknown): value is StoredRecordedTicket =>
   isObject(value) && isString(value.id) && isString(value.url) && isString(value.finishedAt) && isListOf(isRecord)(value.records) && isCount(value.unreadable)
 const isTickets: ShapeCheck<StoredRecordedTicket[]> = isListOf(isTicket)

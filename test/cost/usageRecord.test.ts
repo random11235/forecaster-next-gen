@@ -1,12 +1,22 @@
 import { describe, expect, test } from 'vitest'
 import { costingForTest } from './costingForTest.js'
-import { readUsageComment, USAGE_COMMENT_MARKER_V1, usageCommentOfResult, writeUsageComment, type RunLabels, type UsageComment } from '../../src/cost/usageRecord.js'
+import {
+  readUsageComment,
+  USAGE_COMMENT_MARKER_V1,
+  usageCommentOfResult,
+  writeUsageComment,
+  type RunLabels,
+  type UsageComment,
+} from '../../src/cost/usageRecord.js'
 
 // The usage record's format (spec #451): written as the marker line and a fenced JSON block, and read back strictly,
 // a field missing or wrong making it unreadable, never defaulted.
 
 const HAIKU = { provider: 'anthropic', id: 'claude-haiku-5-5', tokens: { input: 520, output: 10211, cacheWrite: 33000, cacheRead: 320400 } }
 const OPUS = { provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input: 1210, output: 80110, cacheWrite: 200000, cacheRead: 4800000 } }
+
+/** The ticket a comment is read on. */
+const ON = 'https://github.com/shop-team/shop/issues/214'
 
 const RECORD: UsageComment = {
   version: 1,
@@ -47,15 +57,53 @@ describe('a usage record', () => {
     expect(comment.trimEnd().endsWith('```')).toBe(true)
   })
 
+  test('is written byte for byte as the command-line recorder has always written it', () => {
+    expect(writeUsageComment(RECORD)).toBe(`Forecaster usage record v1
+
+\`\`\`json
+{
+  "version": 1,
+  "runId": "a3e9d1c4-7b2f-4f60-8c15-9e4d0b6a2f87",
+  "timestamp": "2026-12-06T09:00:00Z",
+  "harness": "claudeCode",
+  "harnessVersion": "2.1.331",
+  "effort": "high",
+  "models": [
+    {
+      "provider": "anthropic",
+      "id": "claude-haiku-5-5",
+      "tokens": {
+        "input": 520,
+        "output": 10211,
+        "cacheWrite": 33000,
+        "cacheRead": 320400
+      }
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude-opus-5-5",
+      "tokens": {
+        "input": 1210,
+        "output": 80110,
+        "cacheWrite": 200000,
+        "cacheRead": 4800000
+      }
+    }
+  ]
+}
+\`\`\`
+`)
+  })
+
   test('reads back as written, models in a fixed order, so the same record is written byte for byte the same', () => {
     const reversed = writeUsageComment({ ...RECORD, models: [...RECORD.models].reverse() })
 
-    expect(readUsageComment(writeUsageComment(RECORD))).toEqual({ ok: true, record: RECORD })
+    expect(readUsageComment(writeUsageComment(RECORD), ON)).toEqual({ ok: true, record: RECORD })
     expect(reversed).toBe(writeUsageComment(RECORD))
   })
 
   test('reads from a comment with Windows line ends', () => {
-    expect(readUsageComment(writeUsageComment(RECORD).replace(/\n/g, '\r\n'))).toEqual({ ok: true, record: RECORD })
+    expect(readUsageComment(writeUsageComment(RECORD).replace(/\n/g, '\r\n'), ON)).toEqual({ ok: true, record: RECORD })
   })
 
   test.each([
@@ -68,6 +116,8 @@ describe('a usage record', () => {
     ['JSON that isn’t an object', `${USAGE_COMMENT_MARKER_V1}\n\n\`\`\`json\n[]\n\`\`\``],
     ['another version', changed((fields) => (fields.version = 2))],
     ['no run id', changed((fields) => delete fields.runId)],
+    ['a run id with a /', changed((fields) => (fields.runId = `${'a'.repeat(64)}/a3e9d1c4-7b2f-4f60-8c15-9e4d0b6a2f87`))],
+    ['the marker of version 2', writeUsageComment(RECORD).replace('record v1', 'record v2')],
     ['a timestamp that isn’t an instant', changed((fields) => (fields.timestamp = '6 Dec 2026'))],
     ['an unknown harness', changed((fields) => (fields.harness = 'cursor'))],
     ['no harness version', changed((fields) => (fields.harnessVersion = ''))],
@@ -81,7 +131,7 @@ describe('a usage record', () => {
     ['a count that isn’t whole', changed((fields) => (firstTokens(fields).input = 1.5))],
     ['a cost', changed((fields) => (fields.costUSD = 9.04))],
   ])('with %s is unreadable', (_, comment) => {
-    expect(readUsageComment(comment).ok).toBe(false)
+    expect(readUsageComment(comment, ON).ok).toBe(false)
   })
 })
 
@@ -133,5 +183,5 @@ test('the Recording usage page names Claude Code’s levels, and its example is 
   const view = await costingForTest().recordingUsageView()
 
   expect(view.harness).toEqual({ harness: 'claudeCode', name: 'Claude Code', efforts: ['low', 'medium', 'high', 'xhigh', 'max'], provider: 'anthropic' })
-  expect(readUsageComment(view.example).ok).toBe(true)
+  expect(readUsageComment(view.example, ON).ok).toBe(true)
 })
