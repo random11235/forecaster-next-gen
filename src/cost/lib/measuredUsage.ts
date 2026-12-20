@@ -33,7 +33,7 @@ export const measuredTickets = (records: StoredUsageRecords | undefined, setup: 
  */
 function countedTickets(records: StoredUsageRecords | undefined) {
   const { leaves } = spread(countedOnce(records?.tickets ?? []))
-  const newestFirst = leaves.sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : a.finishedAt > b.finishedAt ? -1 : 0))
+  const newestFirst = leaves.sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
   return newestFirst.map(({ id, records: counted }) => ({ id, setup: ticketSetup(counted), tokens: summed(counted) }))
 }
 

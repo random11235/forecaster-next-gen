@@ -45,12 +45,13 @@ const ZERO = { low: '0', high: '0' }
 /** Ten trials of one ticket each. */
 const TRIALS: CostTrial[] = Array.from({ length: 10 }, (_, trial) => ({ remaining: 1, finishPeriod: trial + 1 }))
 
-/** A costing costed with setup 1, Claude Code · claude-opus-5-5 · medium at $1 a million, typed at none, with `marked` read. */
+/** A costing costed with setup 1, Claude Code · claude-opus-5-5 · medium at $1 a million, typed at none, with `marked` read, if any. */
 async function withRecords(marked: MarkedTicket[]): Promise<CostingForTest> {
   const costing = costingForTest()
   const usage = { input: ZERO, output: ZERO, cacheWrite: ZERO, cacheRead: ZERO }
   const edits: CostEdit[] = [ADD_OPUS, { kind: 'setPrices', setup: 1, prices: DOLLAR }, { kind: 'setUsage', setup: 1, usage }, { kind: 'costWith', setup: 1 }]
   for (const edit of edits) await costing.submit(costing.context, edit)
+  if (marked.length === 0) return costing
   costing.marked = { ok: true, tickets: marked, incomplete: false }
   await costing.readRecords(costing.context)
   return costing
@@ -110,6 +111,16 @@ describe('a parent’s usage comments, with finished leaves', () => {
 })
 
 describe('a parent’s usage comments, with no finished leaf', () => {
+  test('keep a run posted on it and on a finished ticket not its leaf on the finished ticket, either listed first', async () => {
+    const costing = await withRecords([
+      spec(10, [comment('run-1', 1000)], [], [2]),
+      leaf(1, [comment('run-1', 1000), comment('run-3', 1000)]),
+      spec(11, [comment('run-3', 1000)], [], [3]),
+    ])
+
+    expect(await measured(costing)).toMatchObject({ tickets: 1, average: tokens(2000) })
+  })
+
   test('are measured for no setup', async () => {
     const closed = { ...spec(10, [comment('orchestrator', 4000)], [], [1, 2]), finishedAt: finishedOn(5) }
     const costing = await withRecords([closed])
@@ -136,5 +147,11 @@ describe('a parent’s usage comments, with no finished leaf', () => {
     const [first, second] = [await shared(['I_1']), await shared(['I_2', 'I_3'])]
 
     expect([first, second]).toEqual([1, 2])
+  })
+
+  test('add nothing to spent so far before any comments are read', async () => {
+    const costing = await withRecords([])
+
+    expect(await spentSoFar(costing, [finished(6)], ['I_1'])).not.toHaveProperty('shared')
   })
 })
