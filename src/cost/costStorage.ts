@@ -76,14 +76,14 @@ export interface StoredPriceFetch {
 }
 
 /** One model a run used, by its provider and id as models.dev names them, and the tokens of each kind it used. */
-export interface UsageRecordModel {
+export interface UsageCommentModel {
   provider: string
   id: string
   tokens: Record<TokenKind, number>
 }
 
 /** What a run used: its tokens by kind per model, which harness (and its version) at which effort, the run's id and when it ran. */
-export interface UsageRecord {
+export interface UsageComment {
   version: 1
   /** The run's id, Claude Code's `session_id`: two records with the same one are the same run. */
   runId: string
@@ -93,7 +93,7 @@ export interface UsageRecord {
   harnessVersion: string
   effort: Effort
   /** At least one, each model once, in order of provider, then id. */
-  models: UsageRecordModel[]
+  models: UsageCommentModel[]
 }
 
 /**
@@ -104,7 +104,7 @@ export interface StoredRecordedTicket {
   id: string
   url: string
   finishedAt: string
-  records: UsageRecord[]
+  records: UsageComment[]
   unreadable: number
 }
 

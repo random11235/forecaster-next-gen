@@ -1,6 +1,6 @@
 import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, TicketLink, UnmatchedSetup } from '../../forecast/costingPort.js'
-import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, UsageRecord } from '../costStorage.js'
-import { readUsageRecord, USAGE_RECORD_MARKER } from '../usageRecord.js'
+import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, UsageComment } from '../costStorage.js'
+import { readUsageComment, USAGE_COMMENT_MARKER_V1 } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
 import { mainModel, recordMatches } from './measuredUsage.js'
 
@@ -27,7 +27,7 @@ const FAILED: Record<Extract<MarkedTicketsRead, { ok: false }>['failure'], strin
  */
 export async function readRecords(storage: CostStorage, { teamId, readMarked }: CostContext, now: string): Promise<void> {
   if (!readMarked) return
-  const read = await readMarked(USAGE_RECORD_MARKER)
+  const read = await readMarked(USAGE_COMMENT_MARKER_V1)
   if (!read.ok) {
     const kept = storage.usageRecords(teamId) ?? { readAt: undefined, tickets: [] }
     storage.saveUsageRecords(teamId, { ...kept, failed: { at: now, reason: FAILED[read.failure] } })
@@ -38,10 +38,10 @@ export async function readRecords(storage: CostStorage, { teamId, readMarked }: 
 
 /** A marked ticket's records, each comment parsed strictly: its fields kept, or counted as unreadable. */
 function recordedTicket({ id, url, finishedAt, comments }: MarkedTicket): StoredRecordedTicket {
-  const records: UsageRecord[] = []
+  const records: UsageComment[] = []
   let unreadable = 0
   for (const comment of comments) {
-    const read = readUsageRecord(comment)
+    const read = readUsageComment(comment)
     if (read.ok) records.push(read.record)
     else unreadable += 1
   }
@@ -62,7 +62,7 @@ function ticketLink(url: string): TicketLink {
 export function recordsShown(storage: CostStorage, { teamId, readMarked }: CostContext, setups: readonly StoredAgentSetup[]): RecordsShown | undefined {
   if (!readMarked) return undefined
   const stored = storage.usageRecords(teamId)
-  const runs = new Map<string, UsageRecord>()
+  const runs = new Map<string, UsageComment>()
   for (const { records } of stored?.tickets ?? []) for (const record of records) if (!runs.has(record.runId)) runs.set(record.runId, record)
   const unmatched = [...runs.values()].filter((record) => !setups.some((setup) => recordMatches(record, setup)))
   const withUnreadable = (stored?.tickets ?? []).filter(({ unreadable }) => unreadable > 0)
@@ -79,7 +79,7 @@ export function recordsShown(storage: CostStorage, { teamId, readMarked }: CostC
 }
 
 /** Runs matching no setup, grouped by harness, model and effort, each group as a setup to add; the most runs first, then by name. */
-function unmatchedSetups(runs: readonly UsageRecord[]): UnmatchedSetup[] {
+function unmatchedSetups(runs: readonly UsageComment[]): UnmatchedSetup[] {
   const groups = new Map<string, UnmatchedSetup>()
   for (const run of runs) {
     const { harness, effort } = run

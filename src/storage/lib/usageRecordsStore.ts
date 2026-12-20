@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { CostStorage, StoredRecordedTicket, UsageRecord, UsageRecordModel } from '../../cost/costStorage.js'
+import type { CostStorage, StoredRecordedTicket, UsageComment, UsageCommentModel } from '../../cost/costStorage.js'
 import { EFFORTS, HARNESSES, KINDS, textOrNone } from './costValues.js'
 import { isListOf, isNumber, isObject, isOneOf, isString, optional, parseStored, type ShapeCheck } from './storedJson.js'
 
@@ -12,13 +12,13 @@ import { isListOf, isNumber, isObject, isOneOf, isString, optional, parseStored,
 type Records = Pick<CostStorage, 'usageRecords' | 'saveUsageRecords'>
 
 const isCount = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value >= 0
-const isModel = (value: unknown): value is UsageRecordModel =>
+const isModel = (value: unknown): value is UsageCommentModel =>
   isObject(value) &&
   isString(value.provider) &&
   isString(value.id) &&
   isObject(value.tokens) &&
   KINDS.every((kind) => isCount((value.tokens as Record<string, unknown>)[kind]))
-const isRecord = (value: unknown): value is UsageRecord =>
+const isRecord = (value: unknown): value is UsageComment =>
   isObject(value) &&
   value.version === 1 &&
   isString(value.runId) &&

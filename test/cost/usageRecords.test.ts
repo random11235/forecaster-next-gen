@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { USAGE_RECORD_MARKER, writeUsageRecord, type UsageRecord } from '../../src/cost/usageRecord.js'
+import { USAGE_COMMENT_MARKER_V1, writeUsageComment, type UsageComment } from '../../src/cost/usageRecord.js'
 import type { MarkedTicket } from '../../src/cost/index.js'
 import { costingForTest, type CostingForTest } from './costingForTest.js'
 
@@ -9,8 +9,8 @@ import { costingForTest, type CostingForTest } from './costingForTest.js'
 const TOKENS = { input: 1000, output: 2000, cacheWrite: 3000, cacheRead: 4000 }
 
 /** A record of a Claude Code run at medium on Opus 5.5, its run id `runId`, changed as `change` says. */
-const record = (runId: string, change: Partial<UsageRecord> = {}): string =>
-  writeUsageRecord({
+const record = (runId: string, change: Partial<UsageComment> = {}): string =>
+  writeUsageComment({
     version: 1,
     runId,
     timestamp: '2026-11-20T10:00:00Z',
@@ -42,7 +42,7 @@ describe('reading records', () => {
 
     await costing.readRecords(costing.context)
 
-    expect(costing.markers).toEqual([USAGE_RECORD_MARKER])
+    expect(costing.markers).toEqual([USAGE_COMMENT_MARKER_V1])
   })
 
   test('before any read, says none has been made, offering to read them', async () => {
@@ -147,7 +147,7 @@ describe('records that couldn’t be read', () => {
   test('are counted, linking the tickets they are on by issue number or key, and fill nothing in', async () => {
     const costing = costingForTest()
     const noRunId = record('run-1').replace('"runId": "run-1",\n', '')
-    const jira = { ...ticket(12, [`${USAGE_RECORD_MARKER}\n\nnot a record`]), url: 'https://acme.atlassian.net/browse/SHOP-12/' }
+    const jira = { ...ticket(12, [`${USAGE_COMMENT_MARKER_V1}\n\nnot a record`]), url: 'https://acme.atlassian.net/browse/SHOP-12/' }
     costing.marked = {
       ok: true,
       tickets: [ticket(3, [noRunId, record('run-2')]), jira, ticket(4, [record('run-3')])],

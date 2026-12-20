@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { CostEdit, CostTrial, FinishedTicket, MarkedTicket, TokenKind } from '../../src/cost/index.js'
-import { writeUsageRecord, type UsageRecord } from '../../src/cost/usageRecord.js'
+import { writeUsageComment, type UsageComment } from '../../src/cost/usageRecord.js'
 import { costingForTest, type CostingForTest } from './costingForTest.js'
 
 // A metered setup's spent so far (ticket #464): the milestone's finished tickets, those with records of the costed
@@ -12,8 +12,8 @@ type Tokens = Record<TokenKind, number>
 const tokens = (input: number, output = 0): Tokens => ({ input, output, cacheWrite: 0, cacheRead: 0 })
 
 /** A record of a Claude Code run at medium on Opus 5.5 using `used`, changed as `change` says. */
-const record = (runId: string, used: Tokens, change: Partial<UsageRecord> = {}): string =>
-  writeUsageRecord({
+const record = (runId: string, used: Tokens, change: Partial<UsageComment> = {}): string =>
+  writeUsageComment({
     version: 1,
     runId,
     timestamp: '2026-12-01T10:00:00Z',

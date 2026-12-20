@@ -2,17 +2,17 @@
 // can be read back from the tracker. cost/ owns its format, writing it and parsing it strictly; the recorder script
 // (scripts/recordUsage.ts) builds one from a headless Claude Code run's `result` event. A record holds tokens only, never
 // a cost: they are priced when they are read.
-import type { TokenKind, UsageRecord, UsageRecordModel } from './costStorage.js'
+import type { TokenKind, UsageComment, UsageCommentModel } from './costStorage.js'
 import { effortOf, HARNESSES, isHarness } from './lib/harnesses.js'
 
 /** The line a record's comment opens with, which the tracker is searched for. */
-export const USAGE_RECORD_MARKER = 'Forecaster usage record v1'
+export const USAGE_COMMENT_MARKER_V1 = 'Forecaster usage record v1'
 
 // the record's fields, which the cost store keeps as read
-export type { UsageRecord, UsageRecordModel }
+export type { UsageComment, UsageCommentModel }
 
 /** A record read, or built; or why it couldn't be, as a clause: `it has no run id`. */
-export type UsageRecordRead = { ok: true; record: UsageRecord } | { ok: false; reason: string }
+export type UsageCommentRead = { ok: true; record: UsageComment } | { ok: false; reason: string }
 
 /** What the `result` event doesn't say about a run, which whoever records it gives. */
 export interface RunLabels {
@@ -29,7 +29,7 @@ const KINDS: readonly TokenKind[] = ['input', 'output', 'cacheWrite', 'cacheRead
  * The comment a record is posted as: the marker line, then its fields in a fenced JSON block, in a fixed order, so the
  * same record is always written byte for byte the same.
  */
-export function writeUsageRecord(record: UsageRecord): string {
+export function writeUsageComment(record: UsageComment): string {
   const ordered = {
     version: record.version,
     runId: record.runId,
@@ -43,17 +43,17 @@ export function writeUsageRecord(record: UsageRecord): string {
       tokens: Object.fromEntries(KINDS.map((kind) => [kind, tokens[kind]])),
     })),
   }
-  return `${USAGE_RECORD_MARKER}\n\n\`\`\`json\n${JSON.stringify(ordered, null, 2)}\n\`\`\`\n`
+  return `${USAGE_COMMENT_MARKER_V1}\n\n\`\`\`json\n${JSON.stringify(ordered, null, 2)}\n\`\`\`\n`
 }
 
 /**
  * The record a comment holds: the marker as its first line, then one fenced JSON block holding every field and
  * nothing else. A field missing, of the wrong kind or out of range makes the record unreadable: none is ever defaulted.
  */
-export function readUsageRecord(comment: string): UsageRecordRead {
+export function readUsageComment(comment: string): UsageCommentRead {
   const text = comment.replace(/\r\n/g, '\n').trim()
   const lines = text.split('\n')
-  if (lines[0]?.trim() !== USAGE_RECORD_MARKER) return refused(`it doesn't open with “${USAGE_RECORD_MARKER}”`)
+  if (lines[0]?.trim() !== USAGE_COMMENT_MARKER_V1) return refused(`it doesn't open with “${USAGE_COMMENT_MARKER_V1}”`)
   // only blank lines between the marker and the block, and nothing after it; none opens it when nothing follows the marker
   const open = lines.findIndex((line, index) => index > 0 && line.trim() !== '')
   const opening = lines[open]
@@ -77,7 +77,7 @@ export function readUsageRecord(comment: string): UsageRecordRead {
  * cache writes inside `cacheCreationInputTokens`, so those are taken as they are, each counted once. An event that
  * isn't a `result`, or has no `modelUsage`, is refused.
  */
-export function usageRecordOfResult(event: unknown, run: RunLabels): UsageRecordRead {
+export function usageCommentOfResult(event: unknown, run: RunLabels): UsageCommentRead {
   if (!isRecord(event) || event.type !== 'result') {
     return refused(`it isn’t a result event${isRecord(event) && typeof event.type === 'string' ? ` (its type is ${event.type})` : ''}`)
   }
@@ -110,7 +110,7 @@ const FIELDS = ['version', 'runId', 'timestamp', 'harness', 'harnessVersion', 'e
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/
 
 /** `fields` as a record, if each is there, of its kind and in range, and there's nothing else; or the first that isn't. */
-function checked(fields: unknown): UsageRecordRead {
+function checked(fields: unknown): UsageCommentRead {
   if (!isRecord(fields)) return refused('its JSON isn’t an object')
   const extra = Object.keys(fields).find((key) => !(FIELDS as readonly string[]).includes(key))
   if (extra !== undefined) return refused(`it has a field no record has: ${extra}`)
@@ -126,7 +126,7 @@ function checked(fields: unknown): UsageRecordRead {
   const level = typeof effort === 'string' ? effortOf(harness, effort) : undefined
   if (level === undefined) return refused(`its effort isn’t one of ${HARNESSES[harness].name}’s: ${HARNESSES[harness].efforts.join(', ')}`)
   if (!Array.isArray(models) || models.length === 0) return refused('it has no models')
-  const read: UsageRecordModel[] = []
+  const read: UsageCommentModel[] = []
   for (const model of models) {
     const one = modelOf(model)
     if (typeof one === 'string') return refused(one)
@@ -137,7 +137,7 @@ function checked(fields: unknown): UsageRecordRead {
 }
 
 /** `model` as a record's model, or why it isn't one. */
-function modelOf(model: unknown): UsageRecordModel | string {
+function modelOf(model: unknown): UsageCommentModel | string {
   if (!isRecord(model) || Object.keys(model).some((key) => !['provider', 'id', 'tokens'].includes(key))) return 'a model isn’t a provider, id and tokens'
   const { provider, id, tokens } = model
   if (!isText(provider) || !isText(id)) return 'a model has no provider or id'
@@ -159,7 +159,7 @@ function isRealInstant(instant: string): boolean {
   return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 19) === instant.slice(0, 19)
 }
 
-const refused = (why: string): UsageRecordRead => ({ ok: false, reason: why })
+const refused = (why: string): UsageCommentRead => ({ ok: false, reason: why })
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 

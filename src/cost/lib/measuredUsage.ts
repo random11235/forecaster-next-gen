@@ -1,6 +1,6 @@
 import { createRandom } from '../../engine/random.js'
 import type { MeasuredUsageShown, TokenKind } from '../../forecast/costingPort.js'
-import type { StoredAgentSetup, StoredTokenRange, StoredUsageRecords, UsageRecord } from '../costStorage.js'
+import type { StoredAgentSetup, StoredTokenRange, StoredUsageRecords, UsageComment } from '../costStorage.js'
 import type { CostSettings } from './settings.js'
 import { byKind, TOKEN_KINDS } from './typed.js'
 
@@ -15,14 +15,14 @@ export type TicketTokens = Record<TokenKind, number>
 const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
 
 /** The model a run used most tokens of, which it is counted under: a run of Opus with a little Haiku is Opus's. */
-export function mainModel({ models }: UsageRecord): UsageRecord['models'][number] {
-  const tokensOf = ({ tokens }: UsageRecord['models'][number]) => KINDS.reduce((sum, kind) => sum + tokens[kind], 0)
+export function mainModel({ models }: UsageComment): UsageComment['models'][number] {
+  const tokensOf = ({ tokens }: UsageComment['models'][number]) => KINDS.reduce((sum, kind) => sum + tokens[kind], 0)
   // a record holds at least one model, as usageRecord.ts reads it
   return models.reduce((most, model) => (tokensOf(model) > tokensOf(most) ? model : most))
 }
 
 /** Whether the record is the setup's: the same harness and effort, the harness version aside, and the setup's model its main one. */
-export function recordMatches(record: UsageRecord, setup: Pick<StoredAgentSetup, 'harness' | 'model' | 'effort'>): boolean {
+export function recordMatches(record: UsageComment, setup: Pick<StoredAgentSetup, 'harness' | 'model' | 'effort'>): boolean {
   const { provider, id } = mainModel(record)
   return record.harness === setup.harness && record.effort === setup.effort && provider === setup.model.provider && id === setup.model.id
 }
@@ -45,7 +45,7 @@ export function measuredById(records: StoredUsageRecords | undefined, setup: Sto
   const newestFirst = [...(records?.tickets ?? [])].sort((a, b) => (a.finishedAt < b.finishedAt ? 1 : a.finishedAt > b.finishedAt ? -1 : 0))
   const measured: { id: string; tokens: TicketTokens }[] = []
   for (const ticket of newestFirst) {
-    const runs: UsageRecord[] = []
+    const runs: UsageComment[] = []
     for (const record of ticket.records) {
       if (!recordMatches(record, setup) || counted.has(record.runId)) continue
       counted.add(record.runId)
