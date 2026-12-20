@@ -56,13 +56,13 @@ Revised on 2026-12-20 for the ledger: stories 6, 11, 13, 18, 21, 23, 24, 30, 36 
 
 37. As a team running agents in GitHub Actions, I want one step to paste after my agent's step, so that CI runs record their usage too.
 38. As a team, I want that step pinned to a release and checked by its sha256, so that my CI never runs a script that changed under it.
-39. As a team, I want the step to read the ticket from the pull request's branch or an `issue` input, and never fail the build, with the factory's own command-line record of a run left out once the step has posted it, so that CI's usage counts once without risk to the build.
+39. As a team, I want the step to read the ticket from the pull request's branch or an `issue` input, and never fail the build, with the factory's own command-line usage comment for a run left out once the step has posted it, so that CI's usage counts once without risk to the build.
 40. As a developer, I want the CI step shown only until CI records, then a status line, so that the page shows only what's left to do.
 
-## Reading records
+## Reading usage
 
 41. As an EM, I want a ticket worked with mixed setups counted for none, and the page to say how many, so that usage per ticket isn't skewed by tickets built partly one way and partly another.
-42. As an EM, I want the 03 Usage per ticket hint to say cache reads often run to several million a ticket, so that typed ranges start near what records show.
+42. As an EM, I want the 03 Usage per ticket hint to say cache reads often run to several million a ticket, so that typed ranges start near what usage comments show.
 43. As an EM using the browser build, I want the page to say recording needs the app, so that I'm not offered a step that can't work there.
 44. As a developer, I want my usage counted by this copy of the app as soon as it's written to the ledger, before it's posted, so that my own runs show up in measured usage straight away.
 
