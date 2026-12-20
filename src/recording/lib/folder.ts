@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { link, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { link, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 // The recording folder's files (spec #489, "What the folder holds"): the ledger's month files are appended to; every
@@ -56,6 +56,7 @@ export async function writeWhole(path: string, fields: Record<string, unknown>):
  * Runs `work` in one of the folder's turns, given back however it ends; none, if another holds the turn throughout.
  * The lock is made whole under another name and linked into place, which fails if one is there, so it is never seen
  * half written. It names when it was taken, by `now`; one taken more than 10 s ago, left by a killed hook, is removed.
+ * A lock is removed only while it is still the one its remover read (its inode), never another's taken since.
  */
 export async function inTurn<T>(folder: string, now: () => string, work: () => Promise<T>): Promise<{ done: T } | undefined> {
   await mkdir(folder, { recursive: true })
@@ -63,15 +64,17 @@ export async function inTurn<T>(folder: string, now: () => string, work: () => P
   const mine = join(folder, `lock.${randomUUID()}.tmp`)
   await writeFile(mine, `${JSON.stringify({ takenAt: now() })}\n`)
   try {
+    const ours = (await stat(mine)).ino
     for (let tries = 0; tries < WAIT_TRIES; tries += 1) {
       if (await took(mine, lock)) {
         try {
           return { done: await work() }
         } finally {
-          await unlink(lock)
+          await removeIfStill(lock, ours)
         }
       }
-      if (await stale(lock, now())) await unlink(lock).catch(() => undefined)
+      const old = await staleLock(lock, now())
+      if (old !== undefined) await removeIfStill(lock, old)
       else await new Promise((resolve) => setTimeout(resolve, WAIT_MS))
     }
     return undefined
@@ -90,17 +93,40 @@ async function took(mine: string, lock: string): Promise<boolean> {
   }
 }
 
-/** Whether the lock was taken more than 10 s before `now`, or names no time it was taken. */
-async function stale(lock: string, now: string): Promise<boolean> {
+/** The inode of the lock if it was taken more than 10 s before `now`, or names no time it was taken; else none. */
+async function staleLock(lock: string, now: string): Promise<number | undefined> {
+  const ino = await inodeOf(lock)
   const text = await readIfThere(lock)
-  if (text === undefined) return false
+  if (ino === undefined || text === undefined) return undefined
   let takenAt: unknown
   try {
     takenAt = (JSON.parse(text) as { takenAt?: unknown }).takenAt
   } catch {
-    return true
+    return ino
   }
-  return typeof takenAt !== 'string' || !(Date.parse(now) - Date.parse(takenAt) <= LOCK_HOLDS_MS)
+  return typeof takenAt !== 'string' || !(Date.parse(now) - Date.parse(takenAt) <= LOCK_HOLDS_MS) ? ino : undefined
+}
+
+/** Removes the lock if it is still inode `ino`: moved aside first, so another's taken since is put back, not lost. */
+async function removeIfStill(lock: string, ino: number): Promise<void> {
+  const aside = `${lock}.${randomUUID()}.aside`
+  try {
+    await rename(lock, aside)
+  } catch (error) {
+    if (isCode(error, 'ENOENT')) return
+    throw error
+  }
+  if ((await stat(aside)).ino !== ino) await link(aside, lock).catch(() => undefined)
+  await unlink(aside)
+}
+
+async function inodeOf(path: string): Promise<number | undefined> {
+  try {
+    return (await stat(path)).ino
+  } catch (error) {
+    if (isCode(error, 'ENOENT')) return undefined
+    throw error
+  }
 }
 
 const isCode = (error: unknown, code: string): boolean => error instanceof Error && (error as NodeJS.ErrnoException).code === code

@@ -9,7 +9,7 @@
 // It exits 0 whatever happens, and prints nothing: a session's end is never held up or failed by recording.
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { openRecording } from '../src/recording/recording.ts'
+import { openRecording, type SessionEnd } from '../src/recording/recording.ts'
 
 /** Records the session `stdin` names into the folder `argv` names; never rejects, whatever goes wrong. */
 export async function sessionEndHook(argv: readonly string[], stdin: string, now: () => string = () => new Date().toISOString()): Promise<void> {
@@ -24,7 +24,7 @@ export async function sessionEndHook(argv: readonly string[], stdin: string, now
 }
 
 /** The session `SessionEnd`'s stdin names: its id, transcript and working tree; none, if it names no such thing. */
-function sessionOf(stdin: string): { sessionId: string; path: string; cwd: string } | undefined {
+function sessionOf(stdin: string): SessionEnd | undefined {
   const input = JSON.parse(stdin) as Record<string, unknown> | null
   const { session_id: sessionId, transcript_path: path, cwd } = input ?? {}
   if (typeof sessionId !== 'string' || typeof path !== 'string' || typeof cwd !== 'string') return undefined

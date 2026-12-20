@@ -193,18 +193,19 @@ describe('held, not guessed', () => {
     })
   })
 
-  test('a cut-off last line waits, neither held nor lost, and is written once the line is whole', async () => {
-    const whole = assistantLine({ message: { ...messageOf(assistantLine()), id: 'msg_2' } })
-    const path = at.transcript('cut', [assistantLine(), whole.slice(0, 40)], { cutOff: true })
+  test('a cut-off last line waits with the response before it, which it may go on, written whole once the line is', async () => {
+    const whole = assistantLine({ timestamp: '2026-12-20T05:39:40.000Z' }, { output_tokens: 80 })
+    const path = at.transcript('cut', [assistantLine({}, { output_tokens: 5 }), whole.slice(0, 40)], { cutOff: true })
 
     const first = await at.open().record(at.session(path))
     at.append(path, [whole.slice(40)])
     const second = await at.open().record(at.session(path))
 
     expect([first, second]).toEqual([
-      { status: 'recorded', written: 1, held: 0, lost: 0 },
+      { status: 'recorded', written: 0, held: 0, lost: 0 },
       { status: 'recorded', written: 1, held: 0, lost: 0 },
     ])
+    expect((await at.open().lines()).map((line) => line['gen_ai.usage.output_tokens'])).toEqual([80])
   })
 
   test('a non-JSON line before the last is skipped and counted lost once; the lines after it are written', async () => {

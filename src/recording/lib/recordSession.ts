@@ -41,7 +41,7 @@ export async function recordSession(folder: string, session: SessionEnd, recorde
   const read = readPast(linesOf((await readIfThere(session.path)) ?? ''), from, session.sessionId, (turn) => lineFor(turn, ticketOf, recorder, now))
 
   const ids = new Set(ledger.records.map((record) => record['forecaster.record.id']))
-  const fresh = [...read.responses.values()].filter((record) => !ids.has(record['forecaster.record.id']))
+  const fresh = read.records.filter((record) => !ids.has(record['forecaster.record.id']))
   await appendToLedger(folder, fresh)
   const transcripts = [...cursor.transcripts.filter((one) => one.path !== session.path), { path: session.path, lines: read.to }]
   await writeSession(folder, session.sessionId, { transcripts, lost: cursor.lost + read.lost })
@@ -53,31 +53,42 @@ const linesOf = (text: string): string[] => (text === '' ? [] : (text.endsWith('
 
 /**
  * The lines from `from` on, read up to the first held turn or a last line that isn't JSON yet: each response's line
- * from its last line read, the line read up to, how many were skipped as lost, and how many assistant turns are held.
+ * from its last line read, the line read up to, how many were skipped as lost, and how many assistant lines are held.
+ * A read that stops partway leaves to a later read, whole, the response it stopped in; and at a cut-off last line the
+ * response it read last too, which that line may go on: read now, its later line, with more output, would be skipped
+ * by its id.
  */
 function readPast(lines: readonly string[], from: number, sessionId: string, line: (turn: Turn) => UsageRecord | undefined) {
-  const responses = new Map<string, UsageRecord>()
-  let lost = 0
-  let to = from
+  const responses = new Map<string, { record: UsageRecord; first: number }>()
+  const lost: number[] = []
+  let latest: string | undefined
   for (let i = from; i < lines.length; i += 1) {
     const read = readTranscriptLine(lines[i]!, sessionId)
-    if (read.kind === 'notJson' && i === lines.length - 1) break
-    if (read.kind === 'notJson') lost += 1
     const record = read.kind === 'turn' ? line(read.turn) : undefined
-    if (read.kind === 'held' || (read.kind === 'turn' && record === undefined)) {
-      // a response held at any of its lines is held whole: its earlier lines' tokens aren't its own
-      const key = read.kind === 'held' ? read.key : read.turn.key
-      if (key !== undefined) responses.delete(key)
-      return { responses, to, lost, held: lines.slice(i).filter((rest) => ['turn', 'held'].includes(readTranscriptLine(rest, sessionId).kind)).length }
+    const cutOff = read.kind === 'notJson' && i === lines.length - 1
+    if (cutOff || read.kind === 'held' || (read.kind === 'turn' && record === undefined)) {
+      let to = i
+      for (const key of [cutOff ? latest : undefined, read.kind === 'held' ? read.key : read.kind === 'turn' ? read.turn.key : undefined]) {
+        const open = key === undefined ? undefined : responses.get(key)
+        if (key === undefined || open === undefined) continue
+        to = Math.min(to, open.first)
+        responses.delete(key)
+      }
+      const held = cutOff ? 0 : lines.slice(i).filter((rest) => ['turn', 'held'].includes(readTranscriptLine(rest, sessionId).kind)).length
+      return { records: recordsOf(responses), to, lost: lost.filter((at) => at < to).length, held }
     }
+    if (read.kind === 'notJson') lost.push(i)
     if (read.kind === 'turn' && record) {
+      const first = responses.get(read.turn.key)?.first ?? i
       responses.delete(read.turn.key)
-      responses.set(read.turn.key, record)
+      responses.set(read.turn.key, { record, first })
+      latest = read.turn.key
     }
-    to = i + 1
   }
-  return { responses, to, lost, held: 0 }
+  return { records: recordsOf(responses), to: lines.length, lost: lost.length, held: 0 }
 }
+
+const recordsOf = (responses: Map<string, { record: UsageRecord }>): UsageRecord[] => [...responses.values()].map((one) => one.record)
 
 /** The ledger line of `turn`; none where the line it makes isn't one, such as an effort its harness doesn't have. */
 function lineFor(turn: Turn, ticketOf: TicketOf, recorder: UsageRecorder, now: string): UsageRecord | undefined {

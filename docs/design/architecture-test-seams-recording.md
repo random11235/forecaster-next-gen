@@ -11,6 +11,6 @@ Part of the test seams; see [`architecture-test-seams.md`](architecture-test-sea
 - **A real git repo** as the session's working tree, whose `remote.origin.url` a test sets, as the branch rule reads it with `git config --get`.
 - **Transcript fixtures**: [#596's](https://github.com/random11235/forecaster-next-gen/issues/596) in `test/recording/fixtures/transcripts/` (a fork and its copy, a compaction's zeroed copies, an advisor's iteration, a `/btw` replay), copied into the temp folder; and lines a test writes in the shape Claude Code 2.1.331 writes, with a field left out, cut off or not JSON, on the branches a case needs.
 
-The counts, held turns, the ticket rules and every key of every line against the privacy list are `recording/`'s behaviour, tested here. The CI step's ticket rule, posting's answers through an injected transport and a fake keychain, and retention against the clock join them as their tickets build them.
+The counts, held turns, the ticket rules and every key of every line against the privacy list are `recording/`'s behaviour, tested here.
 
 **What stays elsewhere.** `test/scripts/` runs only the built copies, each once with Node: the hook (`dist/sessionEndHook.js`, `sessionEndHook.test.ts`) given `SessionEnd`'s stdin and the folder, checking that it records and exits 0 whatever goes wrong, and the CI recorder once it is built. `test/app/` keeps the install and removal of the hook's entry in `settings.json`, the Recording usage page's states, and the app's wiring of `recording/`.
