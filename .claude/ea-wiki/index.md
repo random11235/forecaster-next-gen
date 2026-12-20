@@ -12,6 +12,7 @@ The EA keeps what it learns about this project here, as a record. Each page date
 
 - [staged-token-costing](staged-token-costing.md): the five-stage token-usage costing extension in a private plug-in repo. It covers how hard it is, the code it touches, competitors and the EA's view (2026-12-19).
 - [ccusage](ccusage.md): whether ccusage could replace Forecaster's recording or charts. The finding was no as a dependency and yes as a test oracle, plus possible gaps in ADRs 0009 and 0011 (2026-12-19).
+- [usage-record-format](usage-record-format.md): a usage record format independent of tickets, a per-machine JSON Lines ledger with OTel-aligned names, checked against OpenTelemetry, Claude Code's telemetry, other agents' files, ccusage and open cost formats (2026-12-20).
 
 ## Drafts
 
