@@ -33,4 +33,6 @@ On 2026-12-20 Ralph said: "the costing data is independent of tickets themselves
 
 On 2026-12-20 Ralph accepted the EA's recommendation: the ticket is an optional label on each usage record, not its key. The [draft tickets](489-ticket-drafts.md) were revised to match.
 
-On 2026-12-20 Ralph asked for a usage record format that is independent of tickets. Publishing the #489 tickets is parked until he picks one. The EA's research and recommendation are in [usage-record-format](usage-record-format.md).
+On 2026-12-20 Ralph asked for a usage record format that is independent of tickets. ~~Publishing the #489 tickets is parked until he picks one.~~ Superseded below. The EA's research and recommendation are in [usage-record-format](usage-record-format.md).
+
+On 2026-12-20 Ralph chose the format: he accepted all five recommendations, and the ledger keeps 12 months by default (he first said 6, then changed it to a year). See [usage-record-format](usage-record-format.md#decisions-2026-12-20). Publishing the #489 tickets no longer waits on the format. The [draft tickets](489-ticket-drafts.md) were revised to record usage into the ledger.

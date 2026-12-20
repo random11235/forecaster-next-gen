@@ -212,6 +212,28 @@ The drafts' Open questions on records with no ticket (how they leave, CI loss, r
 4. **Privacy defaults.** Hash conversation ids on export (recommended). Decide whether a machine id exists before stage 4, and how long the ledger is kept.
 5. **Unconnected repos.** Record their sessions with no ticket and no project, now that it's cheap, or keep user story 15's "writes nothing".
 
-Publishing the #489 tickets is parked until Ralph picks a format: see [489-design-review](489-design-review.md#costing-without-tickets-2026-12-20).
+~~Publishing the #489 tickets is parked until Ralph picks a format: see [489-design-review](489-design-review.md#costing-without-tickets-2026-12-20).~~ Superseded below.
+
+## Decisions (2026-12-20)
+
+On 2026-12-20 Ralph accepted all five recommendations above:
+
+1. **Grain.** One ledger line per response.
+2. **Token meanings.** OpenTelemetry's. Input includes both cache kinds, and output includes reasoning.
+3. **Ticket export.** One summed `v2` comment per ticket.
+4. **Privacy defaults.** Session ids are hashed on export. There is no machine id before stage 4.
+5. **Unconnected repos.** Sessions in repos no team connects to are recorded with no ticket and no project. This narrows #489 user story 15, which said they write nothing.
+
+On retention he said: "Unsure on time, but can start with 6 months. I'm assuming that will be easy to change and/or make user selectable in the future". Later the same day he changed it to a year. So:
+
+- ~~The ledger keeps 6 months by default.~~ Superseded the same day: the ledger keeps 12 months by default. The app deletes whole month files older than that.
+- Retention never deletes a line that names a ticket but isn't exported yet. That line stays until it's exported, or until someone removes it from the page. A month file holding one is kept.
+- The number of months is one setting. A later ticket can let the user choose it. That choice isn't built now.
+- Shortening the setting deletes months for good. Lengthening it can't bring back months already deleted.
+- Ticket comments already posted aren't touched by the ledger's retention.
+- Claude Code keeps transcripts 30 days by default (`cleanupPeriodDays`). So the ledger is the only long-term local history.
+- Reference sets come from comments posted on tickets, so ledger retention doesn't limit them. It does limit usage with no ticket, and developers who record but never post.
+
+The format is chosen, so publishing the #489 tickets no longer waits on it. The EA had a subagent revise the [draft tickets](489-ticket-drafts.md) to use the ledger.
 
 Related: [index](index.md), [staged-token-costing](staged-token-costing.md), [ccusage](ccusage.md).
