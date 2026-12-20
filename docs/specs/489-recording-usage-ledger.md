@@ -22,7 +22,7 @@ The ledger of [Spec: Recording usage turns on with one click](489-recording-usag
 | `gen_ai.provider.name`                                                          | yes      | OpenTelemetry's value, such as `anthropic`.                                                                                                     |
 | `gen_ai.response.model`                                                         | yes      | The model id exactly as the agent wrote it, normalised when read ([#470](https://github.com/random11235/forecaster-next-gen/issues/470)).       |
 | `gen_ai.request.reasoning.level`                                                | yes      | The effort, or `null` where none is named.                                                                                                      |
-| `gen_ai.conversation.id`                                                        | yes      | The agent's session id. A subagent's lines take their session's.                                                                                |
+| `gen_ai.conversation.id`                                                        | yes      | The agent's session id: the session that made the request, so a fork's copy keeps its original's. A subagent's lines take their session's.      |
 | `gen_ai.usage.input_tokens`                                                     | yes      | All input, cache included.                                                                                                                      |
 | `gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_write.input_tokens` | yes      | Each part of input.                                                                                                                             |
 | `gen_ai.usage.output_tokens`                                                    | yes      | All output, reasoning included.                                                                                                                 |
@@ -37,7 +37,7 @@ Counts are integers of 0 or more, and a line whose cache counts exceed its input
 
 [ADR 0011](../adr/0011-each-response-is-counted-once-whichever-recorder-saw-it.md)'s guarantee stays: each response counts once.
 
-- **The id names the response, not the recorder.** For Claude Code the response key is `requestId`, as ADR 0011 has it, unless [#596](https://github.com/random11235/forecaster-next-gen/issues/596)'s check of `/btw` files shows it must be `message.id` with `requestId`.
+- **The id names the response, not the recorder.** For Claude Code the response key is `message.id`, with `requestId` still read ([ADR 0011](../adr/0011-each-response-is-counted-once-whichever-recorder-saw-it.md)). [#596](https://github.com/random11235/forecaster-next-gen/issues/596)'s check found that a `/btw` replay, as ccusage reports it, keeps `message.id` under a new `requestId`, so `requestId`, or the two together, would count it twice; Claude Code 2.1.331 writes no such file ([the research](../research/claude-code-recording-hook.md#the-cases-ccusage-found)).
 - **The ledger is the memory.** A writer skips a response whose id is already in the ledger, in any month's file, and a response already there isn't rewritten. This replaces the outbox's set of `requestId`s. A ledger lost with its transcripts still on disk is rebuilt with the same ids.
 - **Run lines give way to response lines.** A `run` line for session `S` counts only where no `response` line names `S`: ADR 0011's `S` against `S/…` rule, moved into the ledger.
 

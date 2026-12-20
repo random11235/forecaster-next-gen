@@ -2,6 +2,8 @@
 
 Research date: 2026-12-07, for [#495](https://github.com/random11235/forecaster-next-gen/issues/495) on the map [#493](https://github.com/random11235/forecaster-next-gen/issues/493). It serves the spec [#489](https://github.com/random11235/forecaster-next-gen/issues/489), "The hook and the outbox" and "Further Notes".
 
+[The cases ccusage found](#the-cases-ccusage-found) were added on 2026-12-20, for [#596](https://github.com/random11235/forecaster-next-gen/issues/596), on another machine and Claude Code version. Their sources are listed in that section.
+
 Each answer is tagged with where it comes from:
 
 - **[D]** documented in Claude Code's docs (`https://code.claude.com/docs/en/<page>`, written below as `docs/<page>#<anchor>`).
@@ -202,6 +204,60 @@ Each answer is tagged with where it comes from:
   - Whether SessionEnd fires inside the action is **[NF]**. The CI step reads the transcripts afterwards, so it doesn't depend on that.
   - Pull-request checkouts are detached, so expect `gitBranch: "HEAD"` (finding 8).
 
+## The cases ccusage found
+
+Research date: 2026-12-20, for [#596](https://github.com/random11235/forecaster-next-gen/issues/596). On 2026-12-19, a read of [ccusage](https://github.com/ccusage/ccusage)'s Claude adapter (v20.1.3) found four cases the reading rules (ADRs [0009](../adr/0009-transcripts-are-read-strictly-and-held-not-guessed.md) and [0011](../adr/0011-each-response-is-counted-once-whichever-recorder-saw-it.md)) might miss. Each was checked here.
+
+### Where this comes from
+
+- **[O]** observed on the machine that ran #596: a GitHub Actions runner with Claude Code **2.1.331**, the only version on it. It held four transcript files, 100 assistant lines and 34 distinct responses in all:
+  - #596's own session, run by the factory (`entrypoint: "sdk-cli"`);
+  - a copy of that session under another id, and a headless `claude -p --resume <copy> --fork-session` run of it. The run had no sign-in, so its only new turn was a `<synthetic>` API error, but Claude Code copied the history into the fork's file first;
+  - a headless run that failed for want of a sign-in.
+
+  The runner had no sign-in, so nothing that needs the API could be run: no `/btw`, no `/compact` or auto-compact, no advisor call. `/branch` answered "isn't available in this environment" under `-p`, and the Agent SDK's `fork_conversation` control request answered `unsupported`.
+- **[B]** Claude Code 2.1.331's own code: the JavaScript bundled in its binary (`@anthropic-ai/claude-code/bin/claude.exe`), read with `strings`. Its names are minified, so the code is quoted by what it does, not by name. This says what that version writes, not what older versions wrote.
+- **[R]** ccusage's report, as the ticket gives it ([ccusage #913](https://github.com/ccusage/ccusage/issues/913) for `/btw`). Not read here: #596 was built with no access to GitHub.
+
+The redacted transcripts are in [`test/recording/fixtures/transcripts/`](../../test/recording/fixtures/transcripts/README.md), marked real or constructed.
+
+| Case                                              | On a real transcript                 | In 2.1.331's code                                                       | So                                                                             |
+| ------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `/btw` replays a response under a new `requestId` | Not seen: no `/btw` file here        | Ruled out: a side question writes no transcript                         | Key on `message.id`, which counts a replay once in any version that writes one |
+| Advisor usage in `message.usage.iterations`       | Not seen: no advisor use here        | Confirmed: `advisor_message` iterations, apart from the response's own  | Hold a turn whose `iterations` has a type other than `message`                 |
+| Auto-compact copies with zeroed counts            | Not seen: no compacted session here  | Confirmed: copies with the four top-level counts set to 0               | Drop a line whose four counts are all 0                                        |
+| Forks mark copies with `forkedFrom.sessionId`     | Confirmed for `--fork-session`'s copy | Confirmed: `/branch` and the SDK's fork write `forkedFrom`              | Counted once already; a line names the session that made the request           |
+
+### 1. `/btw` side questions, and the response key
+
+- [R] ccusage: `/btw` side-question files replay a parent's responses with the same `message.id` and a new `requestId`, cache reads included.
+- [B] 2.1.331 asks a side question as a one-turn fork of the conversation with `skipTranscript: true` and `querySource: "side_question"`, no tools and no cache write. Nothing about it reaches a transcript. The Agent SDK's `askSideQuestion` sends the same request (`side_question`) to the CLI, so it writes none either.
+- [O] No file here holds a side question.
+- **So:** ruled out for 2.1.331. Which versions wrote the files ccusage saw is **[NF]**, and a sweep reads transcripts up to 30 days old, which may come from an older version.
+- [O] On every real line here, `message.id` and `requestId` pair one to one: 34 `message.id`s, 34 `requestId`s, none shared. A response's content-block lines share both, and a fork's copies keep both. The 2026-12-07 survey counted distinct responses by the pair too (finding 4).
+- **The response key Claude Code needs is `message.id`, with `requestId` still read.** A replay that keeps `message.id` and changes `requestId` differs by `requestId`, and by the pair, so either would count it twice. `message.id` counts it once, and loses nothing the others catch: no real line gives one `message.id` two requests. `requestId` stays a field read, so a line without one is held as today: only `<synthetic>` lines lack it (finding 7's table), and those are dropped first.
+
+### 2. Advisor usage in `message.usage.iterations`
+
+- [R] ccusage: advisor usage sits in `message.usage.iterations` under its own model, and reading the top-level counts misses it.
+- [B] An item of `iterations` has a `type`: `message`, `fallback_message`, `advisor_message` or `compaction`. Claude Code's own count of context takes the top-level counts, or the last iteration that is neither `advisor_message` nor `compaction`. A separate function lists the `advisor_message` iterations. The advisor's model is the `advisorModel` setting, apart from the session's model.
+- [O] All 100 real lines carry `iterations`. Each holds one item, of type `message`, whose four counts equal the top-level ones. No `message` item names a model.
+- **So:** the shape is confirmed in 2.1.331's code, not on a transcript. Whether the top-level counts include the advisor's tokens, and which keys an `advisor_message` item carries, are **[NF]**. A reader of the top-level counts alone would record a turn that used the advisor without the advisor's tokens, under the session's model: the loss ADR 0009 exists to prevent.
+
+### 3. Auto-compact copies a response with zeroed top-level counts
+
+- [R] ccusage: after auto-compact, Claude Code copies a response with zeroed top-level counts.
+- [B] 2.1.331's compaction code copies the messages it keeps with new `uuid`s. Each assistant copy keeps `message.id`, `requestId` and the rest of the entry, and sets `input_tokens`, `output_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens` to 0, leaving the rest of `usage`, `iterations` included, as it was. Claude Code's own count ignores `iterations` where the four top-level counts sum to 0.
+- [O] No session here was compacted. The 2026-12-07 survey found one response whose later line had every count lower than its earlier one (finding 5), which may have been such a copy.
+- **So:** confirmed in 2.1.331's code, not on a transcript. The copy is a later line of the same response, so ADR 0011's "a response's tokens are its last line's" would record it with no tokens, and a writer that saw the original first would skip the copy only by luck of order. A reader falling back to `iterations` when the top-level counts are 0 would count the copy's tokens a second time.
+
+### 4. Forks mark copied entries
+
+- [R] ccusage: Agent SDK forks mark copied entries with `forkedFrom.sessionId`.
+- [O] `claude -p --resume <S> --fork-session` copied the history of `S` into a new file `F`. Each copied assistant line keeps its `uuid`, `message.id`, `requestId`, usage, `timestamp` and `version`, takes `sessionId: F`, and gains `requestSessionId: S`. None has `forkedFrom`. The 18 assistant lines copied matched the source's line for line.
+- [B] `/branch`, and the fork the Agent SDK asks for, write each copy with `forkedFrom: {sessionId: S, messageUuid}` and `requestSessionId`. Claude Code's own answer to "which session made this request" is `requestSessionId`, else `forkedFrom.sessionId`, else `sessionId`.
+- **So:** confirmed. The copies are counted once already, by the response key across files (finding 4). What changes is which session a line names: by `sessionId`, a copy recorded from `F` first, say by `F`'s hook when `S`'s never ran, names `F`, and the same response read from `S` first names `S`. Naming the session that made the request, as Claude Code does, makes the same response the same line whichever file is read first.
+
 ## Sources
 
 - Claude Code docs, read 2026-12-07:
@@ -224,3 +280,7 @@ Each answer is tagged with where it comes from:
   - a field and count survey of `~/.claude/projects` (2.1.227 to 2.1.337);
   - five headless 2.1.337 runs, with `claude-haiku-5-5`, in an empty scratch directory: run, `--resume`, `--continue`, SIGINT and SIGTERM;
   - two runs measuring the SessionEnd time limit.
+- For [the cases ccusage found](#the-cases-ccusage-found), 2026-12-20:
+  - the four transcript files on #596's runner, Claude Code 2.1.331, and its `--fork-session` run;
+  - Claude Code 2.1.331's binary, read with `strings`;
+  - ccusage's Claude adapter, v20.1.3, as #596 reports it, and [ccusage #913](https://github.com/ccusage/ccusage/issues/913).
