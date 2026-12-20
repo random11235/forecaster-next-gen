@@ -27,7 +27,7 @@ Frontier at the start: 1, 2, 3.
 | 11 | Each ticket's lines post as a comment, and a refused one waits | 3, 9, 10 | T11's posting half + T12's refused ticket, Post again and Remove |
 | 12 | The page catches recording that broke, and the ledger keeps up with the app and keeps a year | 8 | T13 + T14 |
 | 13 | The page counts what wasn't recorded or has no ticket, and shows other ways to record | 4, 8 | T15 + T8's extras |
-| 14 | Record CI runs with one pasted GitHub Actions step | 3, 6, 8 | T16 |
+| 14 | Record CI runs with one pasted GitHub Actions step | 3, 6, 8, 11 | T16 |
 | 15 | The Forecaster skill turns recording on from Claude Code | 9, 14 | T17 |
 | 16 | ccusage parity | 7 | T18 |
 
@@ -494,7 +494,7 @@ The not-recorded counts (held turns by Claude Code version, lines lost) and the 
 
 ### What to build
 
-A team that runs agents in GitHub Actions pastes one step after its agent's step, `if: always()`. It downloads the recorder from the release that showed it, pinned by version, checks its sha256, and runs it over the runner's transcripts with the job's token (`issues: write`). It records into a temporary ledger, through the same code path as the hook, and exports each ticket's lines as `v2` comments, with session ids hashed. A turn's ticket is its `worktreeBranch`, its `gitBranch`, else the step's `issue` input, else `GITHUB_HEAD_REF` ([ADR 0010](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0010-a-turn-finds-its-ticket-from-what-is-on-disk.md)). A turn none of them names is recorded with no ticket. Posting is ticket-only, so such a line is never posted, and it goes with the runner's temporary ledger. The step's log says how many lines it left unposted. The ticket rule is `recording/`'s behaviour, tested at `test/recording/`; `test/scripts/` runs the built recorder once. It never fails the build: a failure is a warning. The release publishes the recorder with its sha256, as an immutable release with a build attestation (checked 2026-12-19). **Write CI runs' usage to their tickets** shows the step, with the release, version and sha256 filled in, until CI records; then one status line.
+A team that runs agents in GitHub Actions pastes one step after its agent's step, `if: always()`. It downloads the recorder from the release that showed it, pinned by version, checks its sha256, and runs it over the runner's transcripts with the job's token (`issues: write`). It records into a temporary ledger, through the same code path as the hook, and exports each ticket's lines as `v2` comments, with session ids hashed. A turn's ticket is its `worktreeBranch`, its `gitBranch`, else the step's `issue` input, else `GITHUB_HEAD_REF` ([ADR 0010](https://github.com/random11235/forecaster-next-gen/blob/main/docs/adr/0010-a-turn-finds-its-ticket-from-what-is-on-disk.md)). A turn none of them names is recorded with no ticket. Posting is ticket-only, so such a line is never posted, and it goes with the runner's temporary ledger. The step's log says how many lines it left unposted. This is decided (Ralph, 2026-12-20): before [stage 4](staged-token-costing.md) nothing reads usage kept by a CI job, so the step keeps none. Stage 4's team store revisits it. The step writes `forecaster.recorder: ci` on its lines and stamps it on the comments it posts, so the page knows CI records and shows "CI last recorded on…". The ticket rule is `recording/`'s behaviour, tested at `test/recording/`; `test/scripts/` runs the built recorder once. It never fails the build: a failure is a warning. The release publishes the recorder with its sha256, as an immutable release with a build attestation (checked 2026-12-19). **Write CI runs' usage to their tickets** shows the step, with the release, version and sha256 filled in, until CI records; then one status line.
 
 ### Acceptance criteria
 
@@ -502,6 +502,8 @@ A team that runs agents in GitHub Actions pastes one step after its agent's step
 - [ ] A response is counted once within the job, through its temporary ledger; the step exports and posts through `recording/` with the job's token.
 - [ ] At `test/scripts/`, the built recorder runs once with Node over runner-shaped fixtures.
 - [ ] Every failure ends in a warning and exit 0.
+- [ ] Lines with no ticket are dropped with the runner; the step's log gives their count and nothing else about them.
+- [ ] The step's lines carry `forecaster.recorder: ci`, and the comments it posts are stamped with it; the page reads the stamp to show "CI last recorded on…" in place of the pasted step.
 - [ ] The release ships the recorder and its sha256, and the page's step names them.
 - [ ] The sha256 is written into the step the page gives, never fetched at run time; the step needs no network or auth beyond the download, and doesn't depend on `gh`.
 - [ ] The repo has immutable releases turned on ([GA 2025-10-28](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases)), and the release job publishes the recorder as a draft, then publishes, so its assets lock.
@@ -517,6 +519,7 @@ A team that runs agents in GitHub Actions pastes one step after its agent's step
 - 3
 - 6
 - 8
+- 11
 
 ---
 
@@ -570,10 +573,10 @@ Forecaster's transcript reading gives the same responses and per-session totals 
 
 ## Open questions
 
-- How does the page know CI records, to swap 14's pasted step for its status line?
+- ~~How does the page know CI records, to swap 14's pasted step for its status line?~~ Resolved 2026-12-20: the step marks its lines and comments `forecaster.recorder: ci` (14).
 - Is the spec published as [#489](https://github.com/random11235/forecaster-next-gen/issues/489)'s body before the tickets?
 - ~~A session in a repo no team connects to still writes nothing (user story 13). If costing is independent of tickets, should those sessions be recorded with no ticket too? Kept as it is for now.~~ Resolved 2026-12-20: they are recorded with no ticket and no project ([decision 5](usage-record-format.md#decisions-2026-12-20)).
 - ~~Records with no ticket stay in the outbox for good, as nothing posts them. Is **Remove** (11) the only way out, or do they age out, and when?~~ Resolved 2026-12-20: they are ledger lines, and the ledger keeps 12 months by default, by whole month files (12).
-- In CI, a line with no ticket goes with the runner's temporary ledger (14). Is that loss acceptable until [stage 4](staged-token-costing.md)'s shared store, or should the step keep it as a job artifact?
+- ~~In CI, a line with no ticket goes with the runner's temporary ledger (14). Is that loss acceptable until [stage 4](staged-token-costing.md)'s shared store, or should the step keep it as a job artifact?~~ Resolved 2026-12-20: it is dropped with a count in the log, revisited at stage 4 (14).
 - ~~Does a record with no ticket enter the reading order of 4 (`S` left out beside `S/…`) against posted records, or only against other waiting ones?~~ Resolved 2026-12-20: it is a ledger line and never a comment, so it meets no comment in 4's order. Lines and comments meet only through 11's export log ([decisions 1 and 3](usage-record-format.md#decisions-2026-12-20)).
-- 14 posts through `recording/`, whose posting 11 builds, but 14 isn't blocked by 11. Is that edge missing? Not added here, as it predates this revision.
+- ~~14 posts through `recording/`, whose posting 11 builds, but 14 isn't blocked by 11. Is that edge missing?~~ Resolved 2026-12-20: 14 is blocked by 11.
