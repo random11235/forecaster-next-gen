@@ -164,9 +164,10 @@ module.exports = {
     },
     {
       name: 'cost-only-from-app-wiring',
-      comment: "Only app/'s wiring (app/costing.ts) imports cost/, and storage/ the interface it implements; nothing else in src/.",
+      comment:
+        "Only app/'s wiring (app/costing.ts) imports cost/, storage/ the interface it implements, and recording/ the usage record's format (its own rule); nothing else in src/.",
       severity: 'error',
-      from: { path: `^${R}/`, pathNot: [`^${R}/cost/`, `^${R}/app/costing\\.ts$`, `^${R}/storage/`] },
+      from: { path: `^${R}/`, pathNot: [`^${R}/cost/`, `^${R}/app/costing\\.ts$`, `^${R}/storage/`, `^${R}/recording/`] },
       to: { path: `^${R}/cost/` },
     },
     {
@@ -189,6 +190,22 @@ module.exports = {
       severity: 'error',
       from: { path: '^scripts/' },
       to: { path: `^${R}/cost/`, pathNot: `^${R}/cost/usageRecord\\.ts$` },
+    },
+    // recording/ (spec #489, "One recording module") reads transcripts and keeps the ledger. It writes lines in cost/'s
+    // format, and only the hook and the CI step (scripts/) and the app reach it.
+    {
+      name: 'recording-imports-only-usage-record',
+      comment: "recording/ imports nothing from the rest of src/ but the usage record's format, cost/usageRecord.ts.",
+      severity: 'error',
+      from: { path: `^${R}/recording/` },
+      to: { path: `^${R}/`, pathNot: [`^${R}/recording/`, `^${R}/cost/usageRecord\\.ts$`] },
+    },
+    {
+      name: 'recording-only-from-app',
+      comment: 'Only app/ imports recording/ in src/; scripts/ (the hook) may too.',
+      severity: 'error',
+      from: { path: `^${R}/`, pathNot: [`^${R}/(app|recording)/`] },
+      to: { path: `^${R}/recording/` },
     },
     // backend/ (ADR-0008; spec #399) runs in the Worker, apart from the page: it holds the EM's GitHub tokens, so it
     // reaches the app only for model/'s types and constants, and GitHub only through the endpoints the connector names.

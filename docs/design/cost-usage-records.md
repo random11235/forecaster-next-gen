@@ -4,12 +4,21 @@ Part of the design of `cost/`; see [`cost.md`](cost.md), its index.
 
 ## Usage records
 
-_Built (#597): the ledger line's format, its JSON Schema, and the `v2` usage comment its lines export as. The ledger itself, and recording into it, are #489's later tickets._ A **usage record** is one model response, one line of a computer's ledger, which `usageRecord.ts` writes and reads; it knows no harness's transcripts, so whoever records builds the line (`recording/`, #601):
+_Built (#597): the ledger line's format, its JSON Schema, and the `v2` usage comment its lines export as. The ledger itself, and recording a Claude Code session into it when it ends, are `recording/`'s (#601; below); exporting, posting and the sweep are #489's later tickets._ A **usage record** is one model response, one line of a computer's ledger, which `usageRecord.ts` writes and reads; it knows no harness's transcripts, so whoever records builds the line (`recording/`, #601):
 
 - **The line.** One JSON object in JSON Lines, UTF-8, with no line end of its own, its keys in a fixed order, so the same response is the same bytes. Version 1's keys are [#489's fields](../specs/489-recording-usage-ledger.md#the-fields): OpenTelemetry's gen-ai names where the meaning matches, Forecaster's own under `forecaster.`, flat and dotted. Token counts take OpenTelemetry's meanings: input includes both cache kinds, and output includes reasoning. `cost/` prices uncached input as input less cache read and cache write (`recordTokens`). The model id is kept as the agent wrote it.
 - **The ticket** is an optional label, `forecaster.ticket`: `{"tracker": "github", "project": "<owner>/<repo>", "ref": "214"}`, or Jira's `{"tracker": "jira", "site": "acme.atlassian.net", "project": "SHOP", "ref": "SHOP-123"}`. A line naming none counts as usage on its computer alone, and never exports.
 - **Its schema.** [`usage-record.schema.json`](usage-record.schema.json), JSON Schema 2020-12, version 1, so other tools can read a ledger. It refuses a key it doesn't name. It checks each field alone; the reader also refuses a line whose cache counts exceed its input, whose reasoning exceeds its output, whose 1-hour cache writes exceed its cache writes, whose id names another harness, whose effort its harness hasn't, or whose Jira ticket isn't of its project.
 - **Reading it.** Strictly: a key missing, unknown, of the wrong kind or out of range makes a line unreadable, never defaulted. A line of a newer version than the reader knows is held, not dropped: a ledger's read gives its lines, how many were unreadable, and the held lines as they were.
+
+## Recording a session
+
+_Built (#601): `recording/` records a session the hook is told of into the ledger, by [ADRs 0009 to 0011](../adr/0009-transcripts-are-read-strictly-and-held-not-guessed.md) as #596 proposes to amend them. Subagent files, resumed and parallel sessions are #602's._
+
+- **Read past the cursor.** A session's transcript is read from its cursor (the lines read so far, kept per transcript file in `sessions/<session id>.json`) up to its first held turn, or a last line that isn't JSON yet, a write in progress. A line before the last that isn't JSON is skipped and counted lost, once.
+- **Strictly.** From each assistant entry only the fields ADR 0009 lists. A field missing or of the wrong kind, an `iterations` item of a type but `message`, or a line that wouldn't be a readable usage record (an effort Claude Code has no level of, a `timestamp` that isn't an instant) holds the turn, and the whole response it is part of. `<synthetic>` entries and copies with their four counts 0 are dropped. Effort is `effort`; none is `null`.
+- **Once.** A line's id is `claudeCode:` and the sha256 of `message.id`; its tokens and `time` are its response's last line's, its session the one that made the request (`requestSessionId`, else `forkedFrom.sessionId`, else the session's). A response whose id is in any month file is never written again. Input counts both cache kinds.
+- **Its ticket.** By the branch rule, from the turn's `gitBranch`: on GitHub, the first number at the branch's start or after a `/`, only where the session's `remote.origin.url` (read with `git config --get`) is a team's connected repo; otherwise a connected Jira project's first `KEY-123`, whatever the repo. Else none. The teams are `teams.json`, which the app writes.
 
 ## Usage comments
 

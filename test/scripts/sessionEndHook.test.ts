@@ -1,0 +1,54 @@
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+
+// The recording hook as built (dist/sessionEndHook.js, built by the global setup), run with Node as Claude Code runs it
+// when a session ends: `SessionEnd`'s JSON on stdin, the recording folder its one argument. What it records, and how,
+// is recording/'s, tested at test/recording/; here, that the built copy records, and exits 0 whatever goes wrong.
+
+const built = new URL('../../dist/sessionEndHook.js', import.meta.url).pathname
+const transcript = new URL('../recording/fixtures/transcripts/fork-session/00000000-0000-4000-8000-000000000001.jsonl', import.meta.url).pathname
+
+let dir = ''
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'forecaster-hook-'))
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+/** Runs the built hook on `stdin` with `args`: its exit status and all it printed. */
+function hook(args: readonly string[], stdin: string) {
+  const run = spawnSync(process.execPath, [built, ...args], { input: stdin, encoding: 'utf8' })
+  return { status: run.status, printed: run.stdout + run.stderr }
+}
+
+const sessionEnd = (fields: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    session_id: '00000000-0000-4000-8000-000000000001',
+    transcript_path: transcript,
+    cwd: dir,
+    hook_event_name: 'SessionEnd',
+    reason: 'prompt_input_exit',
+    ...fields,
+  })
+
+test('given SessionEnd’s stdin, it writes the session’s 3 responses into the folder’s ledger, printing nothing', () => {
+  const folder = join(dir, 'recording')
+
+  expect(hook([folder], sessionEnd())).toEqual({ status: 0, printed: '' })
+  expect(readFileSync(join(folder, 'usage/2026-12.jsonl'), 'utf8').trimEnd().split('\n')).toHaveLength(3)
+})
+
+describe('it exits 0, printing nothing', () => {
+  test.each([
+    ['a ledger it can’t write, its folder a file', 'a-file', sessionEnd()],
+    ['stdin that isn’t JSON', 'recording', '{"session_id'],
+    ['stdin naming no transcript', 'recording', sessionEnd({ transcript_path: undefined })],
+    ['no folder', undefined, sessionEnd()],
+  ])('on %s', (_, folder, stdin) => {
+    writeFileSync(join(dir, 'a-file'), '')
+
+    expect(hook(folder === undefined ? [] : [join(dir, folder)], stdin)).toEqual({ status: 0, printed: '' })
+  })
+})

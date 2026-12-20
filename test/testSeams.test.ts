@@ -53,6 +53,8 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // Worker's own entry, for the settings it reads from Cloudflare's (#543).
   backend: ['backend/backend.js', 'backend/worker.js'],
   secrets: ['secrets/secrets.js', 'secrets/memorySecrets.js', 'secrets/keychainSecrets.js'],
+  // recording/ (spec #489): reading transcripts into the ledger, through its entry point, on a real temp folder (#601).
+  recording: ['recording/recording.js'],
   // The app as it launches, local server or web build, with what it is built on, and the version its footer shows; the
   // routes the local server answers with, and the web build's page script, which its page's tests answer and run
   // in-process (#237); each screen's render function, which its component test calls with a view (#236); and the

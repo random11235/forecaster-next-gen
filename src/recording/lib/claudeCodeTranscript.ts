@@ -1,0 +1,84 @@
+// Claude Code's transcripts, read strictly (ADR 0009, as #596 proposes to amend it): the harness's adapter, giving
+// harness-neutral turns with an opaque response key. Only each assistant entry's `message.model`, `message.id`,
+// `requestId`, `timestamp`, the four token counts, `iterations`' types, `gitBranch`, `version`, `effort`, and, where
+// present, `requestSessionId` and `forkedFrom.sessionId` are read: never a message's content, nor anything else.
+
+/** One line of a response, as recorded: what a ledger line is built from, its branch read but never kept. */
+export interface Turn {
+  /** The response's key, `message.id` (ADR 0011): lines with one key are one response. */
+  key: string
+  /** The session that made the request. */
+  sessionId: string
+  time: string
+  harnessVersion: string
+  model: string
+  /** The turn's `effort`, never `perTurnEffort`; null where it names none. */
+  effort: string | null
+  branch: string
+  /** Uncached input, cache reads, cache writes and output, as the transcript counts them. */
+  tokens: { input: number; cacheRead: number; cacheWrite: number; output: number }
+}
+
+/** What one transcript line is to a reader. */
+export type TranscriptLine =
+  /** Not an assistant entry: read past. */
+  | { kind: 'other' }
+  /** `<synthetic>`, or a compaction's copy with its four counts 0: read past, counted nowhere. */
+  | { kind: 'dropped' }
+  /** An assistant entry missing a field read, or with one of the wrong kind: the cursor stops here, and at its response. */
+  | { kind: 'held'; key: string | undefined }
+  /** Not JSON: before the last line, lost for good; the last line, a write in progress. */
+  | { kind: 'notJson' }
+  | { kind: 'turn'; turn: Turn }
+
+const COUNTS = ['input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens', 'output_tokens'] as const
+
+/** One line of a Claude Code transcript of session `sessionId`. */
+export function readTranscriptLine(line: string, sessionId: string): TranscriptLine {
+  let entry: unknown
+  try {
+    entry = JSON.parse(line)
+  } catch {
+    return { kind: 'notJson' }
+  }
+  if (!isObject(entry) || entry.type !== 'assistant') return { kind: 'other' }
+  const message = entry.message
+  if (!isObject(message)) return { kind: 'held', key: undefined }
+  const held: TranscriptLine = { kind: 'held', key: isText(message.id) ? message.id : undefined }
+  if (message.model === '<synthetic>') return { kind: 'dropped' }
+  const usage = message.usage
+  if (!isObject(usage)) return held
+  const counts = COUNTS.map((key) => usage[key])
+  if (!counts.every(isCount)) return held
+  if (counts.every((count) => count === 0)) return { kind: 'dropped' }
+  const [input, cacheRead, cacheWrite, output] = counts
+  if (!readsIterations(usage.iterations)) return held
+  const { requestId, timestamp, gitBranch, version, effort, requestSessionId, forkedFrom } = entry
+  if (![message.model, message.id, requestId, timestamp, version].every(isText) || typeof gitBranch !== 'string') return held
+  if (effort !== undefined && effort !== null && !isText(effort)) return held
+  if (requestSessionId !== undefined && !isText(requestSessionId)) return held
+  if (forkedFrom !== undefined && !(isObject(forkedFrom) && isText(forkedFrom.sessionId))) return held
+  return {
+    kind: 'turn',
+    turn: {
+      key: message.id as string,
+      sessionId: (requestSessionId as string | undefined) ?? (isObject(forkedFrom) ? (forkedFrom.sessionId as string) : sessionId),
+      time: timestamp as string,
+      harnessVersion: version as string,
+      model: message.model as string,
+      effort: typeof effort === 'string' ? effort : null,
+      branch: gitBranch as string,
+      tokens: { input: input as number, cacheRead: cacheRead as number, cacheWrite: cacheWrite as number, output: output as number },
+    },
+  }
+}
+
+/** Whether a usage's `iterations`, where given, are each the response's own (`message`): any other's usage is held. */
+function readsIterations(iterations: unknown): boolean {
+  if (iterations === undefined) return true
+  return Array.isArray(iterations) && iterations.every((item) => isObject(item) && item.type === 'message')
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0

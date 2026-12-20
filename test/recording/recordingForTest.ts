@@ -1,0 +1,129 @@
+import { execFileSync } from 'node:child_process'
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach } from 'vitest'
+import { openRecording, type Recording, type RecordingTeam } from '../../src/recording/recording.js'
+
+// What test/recording/'s tests share: recording/ opened on a real temp folder and a clock, a git repo for the session's
+// `cwd` whose `remote.origin.url` a case sets, and transcripts: #596's fixtures, copied, or lines a case writes in the
+// shape Claude Code 2.1.331 writes (test/recording/fixtures/transcripts/fork-session/, its first line).
+
+/** The fixed instant the clock gives, unless a case moves it. */
+export const NOW = '2026-12-20T09:00:00.000Z'
+
+/** The session id of every fixture's source session, `…0001`. */
+export const SESSION = '00000000-0000-4000-8000-000000000001'
+
+/** A GitHub team on `acme/shop`, and a Jira team on SHOP. */
+export const GITHUB_TEAM: RecordingTeam = { id: 'team-github', tracker: 'github', repo: 'acme/shop' }
+export const JIRA_TEAM: RecordingTeam = { id: 'team-jira', tracker: 'jira', site: 'acme.atlassian.net', cloudId: 'cloud-1', projects: ['SHOP'] }
+
+const FIXTURES = new URL('fixtures/transcripts/', import.meta.url)
+
+/** One assistant entry, as Claude Code writes it, with `fields` laid over it; a field given as undefined is left out. */
+export function assistantLine(fields: Record<string, unknown> = {}, usage: Record<string, unknown> = {}): string {
+  const entry: Record<string, unknown> = {
+    type: 'assistant',
+    uuid: '00000000-0000-4000-a000-000000000001',
+    isSidechain: false,
+    sessionId: SESSION,
+    timestamp: '2026-12-20T05:39:31.373Z',
+    version: '2.1.331',
+    gitBranch: '214-checkout',
+    cwd: '/home/dev/secret-project',
+    entrypoint: 'cli',
+    effort: 'high',
+    requestId: 'req_1',
+    message: {
+      id: 'msg_1',
+      type: 'message',
+      role: 'assistant',
+      model: 'claude-opus-5-5',
+      content: [{ type: 'text', text: 'the secret answer' }],
+      usage: {
+        input_tokens: 2,
+        cache_creation_input_tokens: 100,
+        cache_read_input_tokens: 1000,
+        output_tokens: 50,
+        iterations: [{ input_tokens: 2, output_tokens: 50, type: 'message' }],
+        ...usage,
+      },
+    },
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    if (value === undefined) delete entry[key]
+    else entry[key] = value
+  }
+  return JSON.stringify(entry)
+}
+
+/** A user's entry, whose content no reader looks at. */
+export const userLine = (): string => JSON.stringify({ type: 'user', sessionId: SESSION, message: { role: 'user', content: 'the secret prompt' } })
+
+/** A fresh folder, repo and transcripts for each test of the calling file, removed after it. */
+export function recordingForTest() {
+  let dir = ''
+  let now = NOW
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'forecaster-recording-'))
+    mkdirSync(join(dir, 'repo'))
+    mkdirSync(join(dir, 'projects'))
+    execFileSync('git', ['init', '-q'], { cwd: join(dir, 'repo') })
+    now = NOW
+  })
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  const at = {
+    /** The recording folder. */
+    get folder() {
+      return join(dir, 'recording')
+    },
+    /** The session's working tree. */
+    get repo() {
+      return join(dir, 'repo')
+    },
+    /** Recording, opened on the folder and the clock. */
+    open(): Recording {
+      return openRecording({ folder: at.folder, clock: { now: () => now } })
+    },
+    /** Moves the clock. */
+    setNow(instant: string) {
+      now = instant
+    },
+    /** Sets the repo's `remote.origin.url`. */
+    remote(url: string) {
+      execFileSync('git', ['config', 'remote.origin.url', url], { cwd: at.repo })
+    },
+    /** A transcript of `lines`, each ended by a line end unless `cutOff` leaves the last without one; its path. */
+    transcript(name: string, lines: readonly string[], { cutOff = false } = {}): string {
+      const path = join(dir, 'projects', `${name}.jsonl`)
+      writeFileSync(path, lines.map((line, i) => (cutOff && i === lines.length - 1 ? line : `${line}\n`)).join(''))
+      return path
+    },
+    /** Appends `lines` to a transcript. */
+    append(path: string, lines: readonly string[]) {
+      appendFileSync(path, lines.map((line) => `${line}\n`).join(''))
+    },
+    /** A copy of one of #596's fixtures (`fork-session/…0001`), its path. */
+    fixture(name: string): string {
+      const path = join(dir, 'projects', name.replaceAll('/', '-'))
+      copyFileSync(new URL(name, FIXTURES), path)
+      return path
+    },
+    /** The session-end of `transcript`, as the hook is given it. */
+    session(transcript: string, sessionId = SESSION) {
+      return { transcript: { sessionId, path: transcript, cwd: at.repo } }
+    },
+    /** A file in the folder, as text. */
+    read(path: string): string {
+      return readFileSync(join(at.folder, path), 'utf8')
+    },
+    /** Writes a file in the folder. */
+    write(path: string, text: string) {
+      mkdirSync(join(at.folder, path, '..'), { recursive: true })
+      writeFileSync(join(at.folder, path), text)
+    },
+  }
+  return at
+}

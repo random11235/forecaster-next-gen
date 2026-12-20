@@ -69,6 +69,15 @@ _Avoid_: cost per ticket (that is usage priced)
 **Usage record**: one line in a developer's computer's ledger, giving the tokens of each kind one model response used, with its harness, model, effort (or none), when it happened and the ticket its branch names, or none. A record with no ticket counts as usage on that computer alone and is never posted; a ticket's records reach it summed as **Usage comments**.
 _Avoid_: ledger entry, usage log, telemetry
 
+**Ledger** (of a developer's computer): every **Usage record** that computer recorded, one per model response, kept by the month each response happened in and only ever added to. It is the memory of which responses were recorded: a response already in it is never recorded again, whichever session or recorder sees it next.
+_Avoid_: outbox (what waits to post), forecast ledger (the team's logged forecasts), usage log
+
+**Cursor** (of a session): how far into its transcripts the recording of a session has read. Each recording of the session reads only past it, and moves it on past what was read.
+
+**Held turn**: a response in a transcript that recording can't read, because a field it reads is missing or isn't what it expects. It isn't guessed at or skipped: the session's **Cursor** stops before it, and each later recording tries it again, so a release that reads it records it while the transcript is still on disk. Not a line that isn't JSON, which is skipped and counted as lost.
+
+**Sweep**: the app's recording of the sessions still on disk with responses past their **Cursor**, as when a session's end never ran its hook, under the same rules as the hook.
+
 **Usage comment**: a comment on a ticket giving the tokens of each kind one run, or one part of a session, used per model on that ticket, with its harness, model, effort (or none) and run id: summed from that session's **Usage records**, or a whole run from the command-line recorder; a comment for a whole run stands only where no part of its session has one. A **Finished** ticket's comments, and on the computer that wrote them its **Usage records** not yet posted, summed with any shares of its parents' **Shared usage**, are its measured usage, counted toward the **Agent setup** they match exactly, or toward none where they span more than one model (each comment's being the one it used most tokens of) or effort, a comment naming no effort judged by its model alone; a finished ticket with neither is unmeasured, never zero.
 _Avoid_: usage record (one ledger line), record (alone), usage post
 
