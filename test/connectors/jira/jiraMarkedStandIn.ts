@@ -223,6 +223,14 @@ export const jiraMarked: MarkedSubject = {
       throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })
     }),
   commentsUnavailable: () => jiraMarkedFailing((url) => /\/comment\?/.test(url)),
+  parentStepUnavailable: (step) =>
+    jiraMarkedFailing(
+      {
+        openParents: (_: string, body: string) => body.includes('statusCategory != Done'),
+        leaves: (_: string, body: string) => body.includes('parent in ('),
+        openParentComments: (url: string) => url.includes('/issue/20014/comment?'),
+      }[step],
+    ),
   newestFirst: ['20008', '20002', '20009', '20005', '20007', '20001'],
   mentionedOnly: '20003',
   gone: '20006',

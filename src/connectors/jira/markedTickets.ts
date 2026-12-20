@@ -1,6 +1,6 @@
 import type { Connection } from '../../model/connection.js'
 import type { MarkedLeaf, MarkedRead, MarkedTicket } from '../connector.js'
-import { failureOf, got, UNAVAILABLE, type Got } from '../remote.js'
+import { failureOf, got, type Got } from '../remote.js'
 import { done, ID_BATCH, jqlString, PAGE, TEXT_SEARCH_SPECIALS, type JiraApi, type Status } from './jiraApi.js'
 
 // The Jira connector's read of marked comments (spec #451, "Reading marked comments"; tickets #462 and #600): JQL text
@@ -58,10 +58,9 @@ export function jiraMarkedTickets(connection: Extract<Connection, { tracker: 'ji
     const tickets: MarkedTicket[] = []
     for (let at = 0; at < candidates.length && tickets.length < cap; at += COMMENT_READS) {
       const batch = candidates.slice(at, at + COMMENT_READS)
-      const read = await Promise.all(batch.map((ticket) => markedComments(ticket.id, marker)))
-      for (const [index, ticket] of batch.entries()) {
-        const comments = read[index]
-        if (!comments?.ok) return comments ?? UNAVAILABLE
+      const read = await Promise.all(batch.map(async (ticket) => ({ ticket, comments: await markedComments(ticket.id, marker) })))
+      for (const { ticket, comments } of read) {
+        if (!comments.ok) return comments
         // text search matches the words anywhere in a comment: only one opening with the marker counts
         if (comments.value.length > 0 && tickets.length < cap) tickets.push({ ...ticket, comments: comments.value })
       }

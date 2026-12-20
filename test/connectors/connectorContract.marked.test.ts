@@ -105,6 +105,9 @@ describe.each(reading)('%s connector, a read of marked comments', (_, marked) =>
     ['on a repo or project that does not exist', () => marked.unknown(), 'notFound'],
     ['with no network', () => marked.unreachable(), 'unavailable'],
     ["when a ticket's comments can't be read", () => marked.commentsUnavailable(), 'unavailable'],
+    ['when the search for open parents fails', () => marked.parentStepUnavailable('openParents'), 'unavailable'],
+    ["when the search for a parent's leaves fails", () => marked.parentStepUnavailable('leaves'), 'unavailable'],
+    ["when an open parent's comments can't be read", () => marked.parentStepUnavailable('openParentComments'), 'unavailable'],
   ])('%s fails as %s', async (_, connector, failure) => {
     expect(await markedTickets(connector(), MARKED.marker, MARKED.cap)).toEqual({ ok: false, failure })
   })

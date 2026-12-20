@@ -114,10 +114,13 @@ function standIn(repo: string): Transport {
 
 const connect = (transport: Transport, token = 'token'): Connector => githubConnector(REPO, token, transport, { wait: noWait })
 
-/** `transport`, answering each issue's comments with a server error. */
-function failingComments(transport: Transport): Transport {
-  return async (url, init) => (/\/comments\?/.test(url) ? json(500, { message: 'Server Error' }) : transport(url, init))
+/** `transport`, answering each request whose URL `fails` matches with a server error. */
+function failing(transport: Transport, fails: RegExp): Transport {
+  return async (url, init) => (fails.test(decodeURIComponent(url)) ? json(500, { message: 'Server Error' }) : transport(url, init))
 }
+
+/** What each step of reading parents asks for: the search for parents, for sub-issues, and the open parent's comments. */
+const PARENT_STEPS = { openParents: /has:sub-issue in:comments/, leaves: /parent-issue:/, openParentComments: /\/issues\/12\/comments\?/ }
 
 export const githubMarked: MarkedSubject = {
   synthetic: () => connect(standIn(`${REPO.owner}/${REPO.repo}`)),
@@ -127,7 +130,8 @@ export const githubMarked: MarkedSubject = {
     connect(async () => {
       throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })
     }),
-  commentsUnavailable: () => connect(failingComments(standIn(`${REPO.owner}/${REPO.repo}`))),
+  commentsUnavailable: () => connect(failing(standIn(`${REPO.owner}/${REPO.repo}`), /\/comments\?/)),
+  parentStepUnavailable: (step) => connect(failing(standIn(`${REPO.owner}/${REPO.repo}`), PARENT_STEPS[step])),
   newestFirst: [2, 7, 5, 1].map(nodeId),
   mentionedOnly: nodeId(3),
   gone: nodeId(6),

@@ -1,5 +1,5 @@
 import type { FailedCall, MarkedLeaf, MarkedRead, MarkedTicket } from '../connector.js'
-import { got, UNAVAILABLE, type Got } from '../remote.js'
+import { got, type Got } from '../remote.js'
 import { githubPaths } from './endpoints.js'
 import { epicQuery, everyIssue, numberOf, PAGE, SUB_ISSUE_LEVELS, type Issue, type SearchPage } from './issueSearch.js'
 
@@ -47,10 +47,9 @@ export function githubMarkedTickets(repo: string, get: Get, search: SearchPage):
     const kept: Kept[] = []
     for (let at = 0; at < issues.length && kept.length < cap; at += COMMENT_READS) {
       const batch = issues.slice(at, at + COMMENT_READS)
-      const read = await Promise.all(batch.map((issue) => markedComments(issue.number, marker)))
-      for (const [index, issue] of batch.entries()) {
-        const comments = read[index]
-        if (!comments?.ok) return comments ?? UNAVAILABLE
+      const read = await Promise.all(batch.map(async (issue) => ({ issue, comments: await markedComments(issue.number, marker) })))
+      for (const { issue, comments } of read) {
+        if (!comments.ok) return comments
         // search matches the words anywhere in a comment: only one opening with the marker counts
         if (comments.value.length > 0 && kept.length < cap) kept.push({ issue, comments: comments.value })
       }
