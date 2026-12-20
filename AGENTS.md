@@ -11,7 +11,7 @@
 - **Demos**: a ticket with a visible change ships screenshots in its PR. When writing, building or reviewing one, follow `docs/agents/demos.md`.
 - **Browser**: to check a change in the running app, or reproduce a reported UI bug, follow `docs/agents/browser.md`.
 - **Change file**: a branch that changes the app adds `changes/<ticket>.md`, as `docs/agents/pull-requests.md` says under Version. `npm run check` fails without it.
-- **Worktrees**: make one under `.claude/worktrees/<branch-slug>`, never beside the repo. Remove it (`git worktree remove`) once its branch is merged or abandoned; ask before removing one with uncommitted work.
+- **Worktrees**: use `npm run worktree -- <branch> [base]`, which makes one under `.claude/worktrees/<branch-slug>` from `origin/main` or `base` and runs `npm ci` there, so git's hooks run in it. Never make one beside the repo. Remove it (`git worktree remove`) once its branch is merged or abandoned; ask before removing one with uncommitted work.
 - **Finishing work**: implementation on a branch ends committed, pushed and with its PR open, without waiting to be asked. Merging stays the owner's.
 - **PR bodies**: when writing or updating one, follow `docs/agents/pull-requests.md` with `/pr`.
 - **Path to production**: when a PR merges, follow "After a PR merges" in `docs/agents/pull-requests.md`: update `main` locally. CI's green run on `main` releases the merge and restarts the local app.

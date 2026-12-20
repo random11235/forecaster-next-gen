@@ -27,7 +27,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:changes": "node scripts/checkChanges.ts",
-    "prepare": "husky"
+    "prepare": "husky",
+    "worktree": "node scripts/worktree.ts"
   },
   "devDependencies": {
     "@ai-hero/sandcastle": "0.14.0",
