@@ -28,6 +28,8 @@ export type PostAnswer =
   | { outcome: 'ticketRefused'; status: number | null; message: string }
   | { outcome: 'noAnswer' }
 
+// Copies of what the reads use (github/endpoints.ts, githubConnector.ts's `rateLimited`, jira/jiraApi.ts), as this
+// folder imports none of them at runtime: change both together.
 const GITHUB_API = 'https://api.github.com'
 const JIRA_GATEWAY = 'https://api.atlassian.com/ex/jira'
 
@@ -40,10 +42,10 @@ const CLOUD_ID = /^[0-9a-fA-F-]+$/
 /** The longest tracker's answer kept with a refused ticket. */
 const LONGEST_MESSAGE = 300
 
-/** A request to send, or why the ticket isn't one this post may reach. */
-type Request = { url: string; headers: Record<string, string>; rateLimited: (response: Response, message: string) => boolean } | { outOfScope: string }
+/** The request to send, or why the ticket isn't one this post may reach. */
+type Target = { url: string; headers: Record<string, string>; rateLimited: (response: Response, message: string) => boolean } | { outOfScope: string }
 
-function githubRequest({ repo, ticket, token }: Extract<CommentPost, { tracker: 'github' }>): Request {
+function githubTarget({ repo, ticket, token }: Extract<CommentPost, { tracker: 'github' }>): Target {
   const [owner, name, ...rest] = repo.split('/')
   if (owner === undefined || name === undefined || rest.length > 0 || !GITHUB_NAME.test(owner) || !GITHUB_NAME.test(name))
     return { outOfScope: 'not a GitHub repo' }
@@ -61,7 +63,7 @@ function githubRateLimited({ status, headers }: Response, message: string): bool
   return headers.get('x-ratelimit-remaining') === '0' || headers.has('retry-after') || /secondary rate limit/i.test(message)
 }
 
-function jiraRequest({ cloudId, projectKey, ticket, email, token }: Extract<CommentPost, { tracker: 'jira' }>): Request {
+function jiraTarget({ cloudId, projectKey, ticket, email, token }: Extract<CommentPost, { tracker: 'jira' }>): Target {
   if (!CLOUD_ID.test(cloudId) || !JIRA_PROJECT_KEY.test(projectKey)) return { outOfScope: 'not a Jira project' }
   const [key, number, ...rest] = ticket.split('-')
   if (key !== projectKey || number === undefined || rest.length > 0 || !ISSUE_NUMBER.test(number))
@@ -74,7 +76,7 @@ function jiraRequest({ cloudId, projectKey, ticket, email, token }: Extract<Comm
 }
 
 /** The tracker's message in an answer's body: GitHub's `message`, Jira's `errorMessages` and `errors`; else its text. */
-function messageOf(text: string): string {
+function trackerMessage(text: string): string {
   try {
     const body = JSON.parse(text) as { message?: unknown; errorMessages?: unknown; errors?: unknown } | null
     const messages = [
@@ -100,15 +102,15 @@ function withoutToken(message: string, token: string): string {
  * failure (`fetch`'s `TypeError`) or an aborted `signal` is no answer: anything else the transport throws propagates.
  */
 export async function postComment(post: CommentPost, body: string, transport: Transport, signal: AbortSignal): Promise<PostAnswer> {
-  const request = post.tracker === 'github' ? githubRequest(post) : jiraRequest(post)
-  if ('outOfScope' in request) return { outcome: 'ticketRefused', status: null, message: request.outOfScope }
+  const target = post.tracker === 'github' ? githubTarget(post) : jiraTarget(post)
+  if ('outOfScope' in target) return { outcome: 'ticketRefused', status: null, message: target.outOfScope }
   if (signal.aborted) return { outcome: 'noAnswer' }
   let response: Response
   let text: string
   try {
-    response = await transport(request.url, {
+    response = await transport(target.url, {
       method: 'POST',
-      headers: { ...request.headers, 'content-type': 'application/json' },
+      headers: { ...target.headers, 'content-type': 'application/json' },
       body: JSON.stringify({ body }),
       signal,
     })
@@ -119,8 +121,8 @@ export async function postComment(post: CommentPost, body: string, transport: Tr
   }
   const { status } = response
   if (status >= 200 && status < 300) return { outcome: 'accepted' }
-  const message = withoutToken(messageOf(text), post.token)
-  if (request.rateLimited(response, message)) return { outcome: 'rateLimited' }
+  const message = withoutToken(trackerMessage(text), post.token)
+  if (target.rateLimited(response, message)) return { outcome: 'rateLimited' }
   if (status === 401 || status === 403) return { outcome: 'tokenRefused', status }
   if (status >= 500) return { outcome: 'noAnswer' }
   return { outcome: 'ticketRefused', status, message }
