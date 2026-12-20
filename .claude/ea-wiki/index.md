@@ -12,3 +12,9 @@ The EA keeps what it learns about this project here, as a record. Each page date
 
 - [staged-token-costing](staged-token-costing.md): the five-stage token-usage costing extension in a private plug-in repo. It covers how hard it is, the code it touches, competitors and the EA's view (2026-12-19).
 - [ccusage](ccusage.md): whether ccusage could replace Forecaster's recording or charts. The finding was no as a dependency and yes as a test oracle, plus possible gaps in ADRs 0009 and 0011 (2026-12-19).
+- [usage-record-format](usage-record-format.md): a usage record format independent of tickets, a per-machine JSON Lines ledger with OTel-aligned names, checked against OpenTelemetry, Claude Code's telemetry, other agents' files, ccusage and open cost formats. Ralph accepted its five recommendations and a 12-month retention (2026-12-20).
+
+## Drafts
+
+- [489-ticket-drafts](489-ticket-drafts.md): the 16 unpublished tickets for [#489](https://github.com/random11235/forecaster-next-gen/issues/489), in the layout Ralph approved on 2026-12-19, with the ccusage check, the `test/recording/` seam and release signing. Since 2026-12-20 they record usage into the ledger, with the ticket optional.
+- [489-design-review](489-design-review.md): the deep-module review of #489's design, with Ralph's decisions on its five findings, on costing without tickets and on the usage record format (2026-12-20).
