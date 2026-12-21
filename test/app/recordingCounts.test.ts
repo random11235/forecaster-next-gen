@@ -6,7 +6,6 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { openAppCosting } from '../../src/app/costing.js'
 import { route } from '../../src/app/routes.js'
 import { launchRecording } from '../../src/app/recordingSwitch.js'
-import { openRecording } from '../../src/recording/recording.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
@@ -33,8 +32,16 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-/** Recording turned on, its ledger written by `sessions`, each a transcript's lines; and the page's step, with `mixed` tickets as the costing counts them. */
+/**
+ * Recording turned on over Claude Code's sessions, each a transcript's lines, which turning it on sweeps into the
+ * ledger; and the page's step, with `mixed` tickets as the costing counts them.
+ */
 async function recordStep(sessions: string[][], mixed = 0) {
+  mkdirSync(join(dir, 'claude', 'projects', 'repo'), { recursive: true })
+  for (const [i, lines] of sessions.entries()) {
+    const path = join(dir, 'claude', 'projects', 'repo', `00000000-0000-4000-8000-00000000000${i + 1}.jsonl`)
+    writeFileSync(path, lines.map((line) => `${line}\n`).join(''))
+  }
   const recording = await launchRecording({
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
@@ -53,13 +60,6 @@ async function recordStep(sessions: string[][], mixed = 0) {
     costingPort: { ...costing, recordingUsageView: async (context) => ({ ...(await costing.recordingUsageView(context)), mixed }) },
   })
   await route({ method: 'POST', path: `${PAGE}/turn-on`, form: new URLSearchParams() }, team, undefined, recording)
-  const ledger = openRecording({ folder: join(dir, 'data', 'recording', 'ledger'), clock: { now: () => NOW }, keychain: memoryKeychain() })
-  for (const [i, lines] of sessions.entries()) {
-    const sessionId = `00000000-0000-4000-8000-00000000000${i + 1}`
-    const path = join(dir, `${sessionId}.jsonl`)
-    writeFileSync(path, lines.map((line) => `${line}\n`).join(''))
-    await ledger.record({ transcript: { sessionId, path, cwd: join(dir, 'repo') } })
-  }
   const reply = await route({ method: 'GET', path: PAGE }, team, undefined, recording)
   if (reply.kind !== 'html') throw new Error(`no page: ${reply.kind}`)
   return text(byRole(render(reply.html), 'region', { name: 'Record on this computer' }))
