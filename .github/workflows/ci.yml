@@ -247,10 +247,11 @@ jobs:
       contents: write # to download the draft's recorder, which only a writer sees, and publish the draft
       id-token: write # to sign the CI recorder's build attestation (actions/attest), this job's alone
       attestations: write # to store that attestation
-    # In the release job's group, so a later run's release job, which deletes a leftover draft, can't run while this one
-    # publishes; a draft it makes again before this job starts fails the sha256 check unless it's the same build.
+    # One publish at a time, in a group of its own: in the release job's, a run's waiting publish and a later run's
+    # waiting release would cancel each other. A later run's release job that remakes this draft meanwhile makes it of
+    # the same tag; a different build fails the sha256 check, and a draft deleted mid-publish fails this job, to re-run.
     concurrency:
-      group: release
+      group: publish
       cancel-in-progress: false
     env:
       TAG: ${{ needs.release.outputs.tag }}

@@ -19,7 +19,7 @@ import { FEEDBACK_REPO } from './feedbackRepo.js'
 const DEFAULT_DATA_FILE = fileURLToPath(new URL('../../data/forecaster.db', import.meta.url))
 
 /** The browser the app opens on its URL, unless the smoke test asks for none. */
-const browserOpen = browserOpener(process.env, process.platform, spawn)
+const openBrowser = browserOpener(process.env, process.platform, spawn)
 
 let port: number
 try {
@@ -100,7 +100,7 @@ try {
   recording = await readyRecording()
   const app = await startAppAndOpenBrowser({
     port,
-    openBrowser: browserOpen,
+    openBrowser,
     storage,
     connecting,
     ...(costing && { costing }),
