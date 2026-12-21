@@ -123,3 +123,13 @@ describe('posting, whatever the tracker answers, the hook ends', () => {
     expect(posted).toHaveLength(1)
   })
 })
+
+test('a ledger line newer than it reads: it writes nothing, printing nothing, and exits 0', () => {
+  const folder = join(dir, 'recording')
+  mkdirSync(join(folder, 'usage'), { recursive: true })
+  writeFileSync(join(folder, 'usage/2026-11.jsonl'), '{"forecaster.record.version":2}\n')
+
+  expect(hook([folder], sessionEnd())).toEqual({ status: 0, printed: '' })
+  expect(readFileSync(join(folder, 'usage/2026-11.jsonl'), 'utf8')).toBe('{"forecaster.record.version":2}\n')
+  expect(() => readFileSync(join(folder, 'usage/2026-12.jsonl'))).toThrow()
+})

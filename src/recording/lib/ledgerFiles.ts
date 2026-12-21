@@ -12,7 +12,7 @@ export interface LedgerRead {
   newer: string | undefined
 }
 
-const usageFolder = (folder: string) => join(folder, 'usage')
+export const usageFolder = (folder: string): string => join(folder, 'usage')
 const MONTH_FILE = /^\d{4}-\d{2}\.jsonl$/
 
 /** Every month file's lines; a line no reader can read counts nowhere, and one of a newer version names its file. */
@@ -42,7 +42,7 @@ export async function appendToLedger(folder: string, records: readonly UsageReco
   }
 }
 
-async function monthFiles(folder: string): Promise<string[]> {
+export async function monthFiles(folder: string): Promise<string[]> {
   try {
     return (await readdir(usageFolder(folder))).filter((name) => MONTH_FILE.test(name)).sort()
   } catch (error) {

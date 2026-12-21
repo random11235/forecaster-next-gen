@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 export const FILE_VERSION = 1
 
 /** A file written whole, read: its fields; none, where it isn't there; or why it stops a reader. */
-export type FileRead<T> = { status: 'read'; value: T } | { status: 'none' } | { status: 'newer' | 'unreadable'; file: string }
+export type FileRead<T> = { status: 'read'; value: T; version: number } | { status: 'none' } | { status: 'newer' | 'unreadable'; file: string }
 
 /** How long a turn's lock holds, and how long a caller waits for one before giving up. */
 const LOCK_HOLDS_MS = 10_000
@@ -27,8 +27,15 @@ export async function readIfThere(path: string): Promise<string | undefined> {
   }
 }
 
-/** A file written whole, its version checked, then its fields by `parse`, which gives none for fields it can't read. */
-export async function readWhole<T>(path: string, parse: (fields: Record<string, unknown>) => T | undefined): Promise<FileRead<T>> {
+/**
+ * A file written whole, its version checked, then its fields by `parse`, which gives none for fields it can't read.
+ * Every version from 1 to `current` is read: a reader knows every version up to its own.
+ */
+export async function readWhole<T>(
+  path: string,
+  parse: (fields: Record<string, unknown>, version: number) => T | undefined,
+  current: number = FILE_VERSION,
+): Promise<FileRead<T>> {
   const text = await readIfThere(path)
   if (text === undefined) return { status: 'none' }
   let fields: unknown
@@ -39,16 +46,17 @@ export async function readWhole<T>(path: string, parse: (fields: Record<string, 
   }
   if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) return { status: 'unreadable', file: path }
   const version = (fields as Record<string, unknown>).version
-  if (typeof version === 'number' && Number.isSafeInteger(version) && version > FILE_VERSION) return { status: 'newer', file: path }
-  const value = version === FILE_VERSION ? parse(fields as Record<string, unknown>) : undefined
-  return value === undefined ? { status: 'unreadable', file: path } : { status: 'read', value }
+  if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) return { status: 'unreadable', file: path }
+  if (version > current) return { status: 'newer', file: path }
+  const value = parse(fields as Record<string, unknown>, version)
+  return value === undefined ? { status: 'unreadable', file: path } : { status: 'read', value, version }
 }
 
-/** Writes `fields` whole, with this version, to a temporary name and then over `path`, so no reader sees half of it. */
-export async function writeWhole(path: string, fields: Record<string, unknown>): Promise<void> {
+/** Writes `fields` whole, with `version`, to a temporary name and then over `path`, so no reader sees half of it. */
+export async function writeWhole(path: string, fields: Record<string, unknown>, version: number = FILE_VERSION): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const temporary = `${path}.${randomUUID()}.tmp`
-  await writeFile(temporary, `${JSON.stringify({ version: FILE_VERSION, ...fields }, null, 2)}\n`)
+  await writeFile(temporary, `${JSON.stringify({ version, ...fields }, null, 2)}\n`)
   await rename(temporary, path)
 }
 

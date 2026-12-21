@@ -7,6 +7,7 @@ import { isSessionId, readSession, writeSession, type SessionCursor } from './se
 import { readTeams } from './teams.js'
 import { originOf, ticketRule } from './tickets.js'
 import { subagentsOf, type Subagent } from './claudeCodeSubagents.js'
+import { keptMonths, pastCutoff } from './retention.js'
 
 // Recording a session (ADRs 0009 to 0011, as #596 proposes to amend them): its transcript's lines past the session's
 // cursor, read until the first held turn or a cut-off last line, each response written once to the ledger, by its id,
@@ -54,6 +55,8 @@ export async function readSessionPast(folder: string, session: SessionEnd, recor
   if (stored.status === 'newer' || stored.status === 'unreadable') return { status: 'stopped', why: stored.status, file: stored.file }
   const ledger = await readLedger(folder)
   if (ledger.newer !== undefined) return { status: 'stopped', why: 'newer', file: ledger.newer }
+  const kept = await keptMonths(folder)
+  if (kept.status === 'stopped') return kept
 
   const known = teams.status === 'read' ? teams.value : []
   const ticketOf = ticketRule(known, known.some((team) => team.tracker === 'github') && session.cwd !== '' ? await originOf(session.cwd) : undefined)
@@ -73,7 +76,8 @@ export async function readSessionPast(folder: string, session: SessionEnd, recor
         ? { records: [], to: from, lost: 0, held: heldPast(lines, from, session.sessionId) }
         : readPast(lines, from, session.sessionId, (turn) => lineFor(turn, ticketFor(turn), recorder, now))
     for (const record of read.records) {
-      if (ids.has(record['forecaster.record.id'])) continue
+      // a response from a month the ledger no longer keeps isn't recorded again: its cursor moves past it all the same
+      if (ids.has(record['forecaster.record.id']) || pastCutoff(record.time.slice(0, 7), now, kept.months)) continue
       ids.add(record['forecaster.record.id'])
       fresh.push(record)
     }

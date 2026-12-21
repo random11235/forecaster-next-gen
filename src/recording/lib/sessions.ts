@@ -15,7 +15,7 @@ export interface SessionCursor {
 /** A session id names its file, so it may hold only what a file name can. */
 export const isSessionId = (id: string): boolean => /^[A-Za-z0-9_-]{1,128}$/.test(id)
 
-const sessionFile = (folder: string, sessionId: string) => join(folder, 'sessions', `${sessionId}.json`)
+export const sessionFile = (folder: string, sessionId: string) => join(folder, 'sessions', `${sessionId}.json`)
 
 export function readSession(folder: string, sessionId: string): Promise<FileRead<SessionCursor>> {
   return readWhole(sessionFile(folder, sessionId), (fields) => {

@@ -263,7 +263,7 @@ describe('without the token', () => {
 
     expect(at.posts).toEqual([])
     expect(await waiting()).toMatchObject({ waiting: 1, hookUnread: { at: NOW, why: 'locked' } })
-    expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 1, tokenUnread: [{ team: GITHUB_TEAM.id, poster: 'hook', at: NOW, why: 'locked' }] })
+    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 2, tokenUnread: [{ team: GITHUB_TEAM.id, poster: 'hook', at: NOW, why: 'locked' }] })
   })
 
   test('the queue, the export log and problems.json never hold the token', async () => {

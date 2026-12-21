@@ -14,9 +14,26 @@ import { readExportLogs } from './lib/exportQueue.js'
 import { postQueue, removeQueued, waitingComments, type Posted } from './lib/posting.js'
 import { saveToken, teamPostings, type TeamPosting, type TokenGiven, type TokenSaved } from './lib/postingTokens.js'
 import { recordSession, type Recorded, type SessionEnd } from './lib/recordSession.js'
-import { writeTeams, type RecordingTeam } from './lib/teams.js'
+import { readTeams, writeTeams, type RecordingTeam } from './lib/teams.js'
+import { keptMonths, LEDGER_MONTHS, prune, writeRetention, type Pruned } from './lib/retention.js'
+import { migrate, newerIn, type Migrated } from './lib/versions.js'
 
-export type { Keychain, PastSessions, Posted, Transport, Recorded, RecordingTeam, SessionEnd, Swept, TeamPosting, TokenGiven, TokenSaved, UsageRecord }
+export type {
+  Keychain,
+  Migrated,
+  Pruned,
+  PastSessions,
+  Posted,
+  Transport,
+  Recorded,
+  RecordingTeam,
+  SessionEnd,
+  Swept,
+  TeamPosting,
+  TokenGiven,
+  TokenSaved,
+  UsageRecord,
+}
 
 /** The UTC instant now, as `2026-12-20T09:00:00.000Z`. */
 export interface RecordingClock {
@@ -67,6 +84,20 @@ export interface Recording {
   lines(): Promise<UsageRecord[]>
   /** Writes the teams whose tickets sessions are recorded on, as the app's connections name them, over those before. */
   setTeams(teams: readonly RecordingTeam[]): Promise<void>
+  /** The first file in the folder holding a line or a version newer than this app reads, which stops every reader; none where nothing does. */
+  newer(): Promise<string | undefined>
+  /** Rewrites each file of an older version at this one, as the app does when it starts; nothing, where a newer file stops it. */
+  migrate(): Promise<Migrated>
+  /**
+   * Deletes each month of the ledger, with its export log, once every day in it is older than the months kept, but one
+   * holding a line on a connected team's ticket not yet exported; and the file of each session whose transcripts are
+   * all gone. The queue is left as it is. As the app does when it starts.
+   */
+  prune(): Promise<Pruned | { status: 'busy' }>
+  /** How many months the ledger keeps: the setting, or its default. */
+  keptMonths(): Promise<number>
+  /** Sets how many months the ledger keeps. No page sets it yet. */
+  setKeptMonths(months: number): Promise<void>
   /** Saves a team's recording token in the keychain, or refuses it, saying why: one that isn't the kind its tracker takes, or is its connection's own. */
   saveToken(given: TokenGiven): Promise<TokenSaved>
   /** Each team written, with whether its recording token is saved, the hook's last failed read of it, and its comments waiting. */
@@ -81,7 +112,12 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
     async record({ transcript }) {
       // the hook's time limits run from its start, recording included
       const startedAt = now()
-      const done = await inTurn(folder, now, () => recordSession(folder, transcript, 'hook', now()))
+      const done = await inTurn(folder, now, async () => {
+        // a line or a file newer than this reader knows stops it whole, before it writes anything
+        const newer = await newerIn(folder)
+        if (newer !== undefined) return { recorded: { status: 'stopped', why: 'newer', file: newer } satisfies Recorded }
+        return recordSession(folder, transcript, 'hook', now())
+      })
       if (!done) return { status: 'busy' }
       // a file newer than this reader knows stops it: it writes and posts nothing, leaving the session to a newer app
       if (done.done.recorded.status === 'recorded') await postQueue(posting, 'hook', { startedAt })
@@ -100,7 +136,25 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
       return (await readLedger(folder)).records
     },
     async setTeams(teams) {
-      const done = await inTurn(folder, now, () => writeTeams(folder, teams))
+      // teams.json newer than this app knows is a newer app's: it is left as it is
+      const done = await inTurn(folder, now, async () => ((await readTeams(folder)).status === 'newer' ? undefined : writeTeams(folder, teams)))
+      if (!done) throw new Error('Another reader held the recording folder')
+    },
+    newer: () => newerIn(folder),
+    async migrate() {
+      const done = await inTurn(folder, now, () => migrate(folder))
+      if (!done) throw new Error('Another reader held the recording folder')
+      return done.done
+    },
+    async prune() {
+      return (await inTurn(folder, now, () => prune(folder, now())))?.done ?? { status: 'busy' }
+    },
+    async keptMonths() {
+      const kept = await keptMonths(folder)
+      return kept.status === 'read' ? kept.months : LEDGER_MONTHS
+    },
+    async setKeptMonths(months) {
+      const done = await inTurn(folder, now, () => writeRetention(folder, months))
       if (!done) throw new Error('Another reader held the recording folder')
     },
     saveToken: (given) => saveToken({ folder, now, tokens }, given),
