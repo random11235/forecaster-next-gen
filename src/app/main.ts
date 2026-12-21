@@ -9,12 +9,13 @@ import { githubConnector } from '../connectors/github.js'
 import { jiraConnector } from '../connectors/jira.js'
 import { openKeychainSecrets, osKeychain } from '../secrets/keychainSecrets.js'
 import { memoryKeychain, openMemorySecrets } from '../secrets/memorySecrets.js'
-import type { Connecting } from '../forecast/index.js'
+import { APP_VERSION, type Connecting } from '../forecast/index.js'
 import { openSqliteStorage, type SqliteStorage } from '../storage/sqliteStorage.js'
 import { systemClock } from './appContext.js'
 import { openAppCosting } from './costing.js'
 import { portFromEnv, startAppAndOpenBrowser } from './launch.js'
 import { launchRecording, type RecordingSwitch } from './recordingSwitch.js'
+import { FEEDBACK_REPO } from './feedbackRepo.js'
 
 /** The one local SQLite file, in `data/` at the repo root (beside `dist/`). */
 const DEFAULT_DATA_FILE = fileURLToPath(new URL('../../data/forecaster.db', import.meta.url))
@@ -122,6 +123,7 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
       keychain: demo ? memoryKeychain() : osKeychain,
       connectionToken: (teamId) => connecting.secrets.token(teamId),
       clock: systemClock(),
+      ciRecorder: { file: fileURLToPath(new URL('../ciRecorder.js', import.meta.url)), repo: FEEDBACK_REPO, version: APP_VERSION },
       // demo mode posts usage comments to no tracker: each is accepted, as the canned connector's reads answer
       ...(demo && { transport: async () => new Response('{}', { status: 201 }) }),
     })

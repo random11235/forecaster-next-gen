@@ -36,11 +36,28 @@ function demoRecord(runId: string, model: string, effort: string): string {
   return `Forecaster usage record v1\n\n\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\`\n`
 }
 
+/** A usage comment the CI step posts (#609), version 2 and stamped `ci`, of one job's session on `shop-team/shop#<ref>`. */
+function demoCiRecord(ref: string): string {
+  const fields = {
+    version: 2,
+    runId: `${'c1'.repeat(32)}/7a3e9d2c-4b1f-4e6a-8c5d-2f9b0a1e3d47`,
+    ticket: { tracker: 'github', project: 'shop-team/shop', ref },
+    timestamp: '2026-12-15T09:30:00Z',
+    harness: 'claudeCode',
+    harnessVersion: '2.1.331',
+    effort: 'high',
+    recorder: 'ci',
+    models: [{ provider: 'anthropic', id: 'claude-sonnet-5-5', tokens: { input: 21000, output: 9000, cacheWrite: 48000, cacheRead: 2400000 } }],
+  }
+  return `Forecaster usage record v2\n\n\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\`\n`
+}
+
 /**
  * The finished issues demo mode's tracker holds comments on, for Agent setups' records: usage records of three runs,
  * one at Opus 5.5 medium beside one at Sonnet 5.5 high, so #310 was worked with mixed setups, and one comment opening
- * with the marker that holds no record; an open spec's shared usage; and two with no comments, whose usage is only
- * in a ledger, read by ref (#604).
+ * with the marker that holds no record; an open spec's shared usage; one whose usage the CI step posted, so the
+ * Recording usage page says when CI last recorded once records are read (#609); and one with no comments, whose usage
+ * is only in a ledger, read by ref (#604).
  */
 const DEMO_COMMENTED: MarkedTicket[] = [
   {
@@ -69,7 +86,7 @@ const DEMO_COMMENTED: MarkedTicket[] = [
     comments: [demoRecord('demo-run-4', 'claude-opus-5-5', 'medium')],
     leaves: ['synthetic-launch-10', 'synthetic-launch-11', 'synthetic-launch-12', 'synthetic-launch-13', 'synthetic-beta-10'].map((id) => ({ id })),
   },
-  { id: 'I_demo_313', url: 'https://github.com/shop-team/shop/issues/313', finishedAt: '2026-12-15T10:00:00Z', comments: [] },
+  { id: 'I_demo_313', url: 'https://github.com/shop-team/shop/issues/313', finishedAt: '2026-12-15T10:00:00Z', comments: [demoCiRecord('313')] },
   { id: 'I_demo_314', url: 'https://github.com/shop-team/shop/issues/314', finishedAt: '2026-12-17T10:00:00Z', comments: [] },
 ]
 

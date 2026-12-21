@@ -152,6 +152,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write # to create the release; the commit and tag are pushed with the deploy key below
+      id-token: write # to sign the CI recorder's build attestation (actions/attest), this job's alone
+      attestations: write # to store that attestation
     # main's ruleset refuses direct pushes, and on a personal account's repo GitHub Actions can't bypass a ruleset, so the
     # release pushes with the `release` deploy key, which can. Its secret lives in this environment, open to main only.
     environment: release
@@ -178,9 +180,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
-        # only "release not found" means unpublished; any other failure (auth, network) fails the step
+        # only "release not found" means unpublished; any other failure (auth, network) fails the step. A draft, left by a
+        # run that failed before publishing it, is deleted (its tag kept) and made again: a published release's assets lock.
         run: |
-          if view=$(gh release view "$TAG" 2>&1); then echo published=true
+          if view=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>&1); then
+            if [[ "$view" == true ]]; then gh release delete "$TAG" --yes >&2; echo published=false; else echo published=true; fi
           elif [[ "$view" == *"release not found"* ]]; then echo published=false
           else echo "$view" >&2; exit 1
           fi >> "$GITHUB_OUTPUT"
@@ -194,6 +198,9 @@ jobs:
           npm run build:web
       # The app runs from its archive as from a checkout: unpack it, `npm ci`, then `node dist/app/main.js`.
       # package.json is the version it reads; the fonts come from its packages, so the dev ones are needed too.
+      # The CI recorder (#609) is the archive's dist/ciRecorder.js, the file whose sha256 the app writes into the CI step
+      # it gives, uploaded with that sha256. The release is made a draft, attested, then published: the repo's immutable
+      # releases lock a published release's assets and tag.
       - name: Release
         if: steps.published.outputs.published == 'false'
         env:
@@ -202,8 +209,21 @@ jobs:
         run: |
           tar -czf "forecaster-$TAG.tar.gz" --exclude=dist/web --exclude=dist/worker --exclude=dist/backendWorker dist package.json package-lock.json LICENSE
           cp dist/web/forecaster.html "forecaster-$TAG.html"
-          gh release create "$TAG" --verify-tag --title "Forecaster $TAG" --generate-notes \
-            "forecaster-$TAG.tar.gz" "forecaster-$TAG.html"
+          cp dist/ciRecorder.js forecaster-ci-recorder.mjs
+          sha256sum forecaster-ci-recorder.mjs > forecaster-ci-recorder.mjs.sha256
+          gh release create "$TAG" --draft --verify-tag --title "Forecaster $TAG" --generate-notes \
+            "forecaster-$TAG.tar.gz" "forecaster-$TAG.html" forecaster-ci-recorder.mjs forecaster-ci-recorder.mjs.sha256
+      - name: Attest the CI recorder
+        if: steps.published.outputs.published == 'false'
+        uses: actions/attest@v4
+        with:
+          subject-path: forecaster-ci-recorder.mjs
+      - name: Publish the release
+        if: steps.published.outputs.published == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: gh release edit "$TAG" --draft=false
       # the Worker's assets (the page and its _headers), its script (the backend, #543) and the D1 migrations it needs,
       # its config and the lockfile that pins wrangler, as the tag holds them, deployed by the deploy job
       - if: steps.published.outputs.published == 'false'

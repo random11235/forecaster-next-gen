@@ -1,7 +1,7 @@
 // recording/'s entry point (spec #489, "One recording module"): recording a Claude Code session's responses into this
 // computer's ledger, reading the ledger back, the teams whose tickets a session's branches name, and exporting each
 // ticket's lines as usage comments and posting them with the team's recording token (ADR 0013). Whoever records
-// (the hook in scripts/; the app's sweep, its count of past sessions and its page in app/) passes only what differs: the folder and the clock. Nothing
+// (the hook and the CI step in scripts/; the app's sweep, its count of past sessions and its page in app/) passes only what differs: the folder and the clock. Nothing
 // else reads a transcript, a ledger or a file of the folder itself. Each call runs whole in one of the folder's turns,
 // or, for past sessions, each session in one of its own.
 import type { UsageRecord } from '../cost/usageRecord.js'
@@ -18,8 +18,11 @@ import { recordSession, type Recorded, type SessionEnd } from './lib/recordSessi
 import { readTeams, writeTeams, type RecordingTeam } from './lib/teams.js'
 import { keptMonths, LEDGER_MONTHS, prune, writeRetention, type Pruned } from './lib/retention.js'
 import { migrate, newerIn, type Migrated } from './lib/versions.js'
+import { recordCiJob, type CiJob, type CiRecorded } from './lib/ci.js'
 
 export type {
+  CiJob,
+  CiRecorded,
   Counted,
   Counts,
   HeldTurns,
@@ -112,6 +115,16 @@ export interface Recording {
   saveToken(given: TokenGiven): Promise<TokenSaved>
   /** Each team written, with whether its recording token is saved, the hook's last failed read of it, and its comments waiting. */
   posting(): Promise<TeamPosting[]>
+}
+
+/**
+ * Records a GitHub Actions job's Claude Code sessions as the CI step (#609), into `folder`, a fresh temporary folder the
+ * job throws away: each response once, as `forecaster.recorder: ci`, on the ticket its branches name, else the step's
+ * `issue` input's, else `GITHUB_HEAD_REF`'s; then each ticket's lines exported as one usage comment stamped `ci`, and
+ * posted with the job's token through `transport`, `fetch` unless given. Lines naming no ticket are only counted.
+ */
+export function recordCi({ folder, clock, transport = globalThis.fetch }: Omit<RecordingOptions, 'keychain'>, job: CiJob): Promise<CiRecorded> {
+  return recordCiJob({ folder, now: () => clock.now(), transport }, job)
 }
 
 /** What posting came to where a newer file stopped it: nothing posted, and the queue left to a newer app. */

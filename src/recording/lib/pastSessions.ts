@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { UsageRecord } from '../../cost/usageRecord.js'
+import type { UsageRecord, UsageRecorder } from '../../cost/usageRecord.js'
 import { subagentsOf } from './claudeCodeSubagents.js'
 import { inTurn, readIfThere } from './folder.js'
 import { linesOf, readSessionPast, recordSession, type Recorded, type SessionEnd } from './recordSession.js'
@@ -46,12 +46,19 @@ export async function countPastSessions({ folder, now }: Clocked, projects: stri
   return { status: 'counted', sessions, tickets: tickets.size, noTicket, ...(oldest !== undefined && { oldest }) }
 }
 
-/** Records every session in `projects` past its cursor, oldest first, as the sweep. A session whose turn never comes is left to the next sweep. */
-export async function sweepPastSessions({ folder, now }: Clocked, projects: string): Promise<Swept> {
+/**
+ * Records every session in `projects` past its cursor, oldest first, as the sweep, or as `recorder` with `fallbacks`
+ * (the CI step, ADR 0010). A session whose turn never comes is left to the next sweep.
+ */
+export async function sweepPastSessions(
+  { folder, now }: Clocked,
+  projects: string,
+  { recorder = 'sweep', fallbacks = [] }: { recorder?: UsageRecorder; fallbacks?: readonly string[] } = {},
+): Promise<Swept> {
   let sessions = 0
   let written = 0
   for (const session of await waiting(folder, projects)) {
-    const done = await inTurn(folder, now, async () => (await recordSession(folder, session, 'sweep', now())).recorded)
+    const done = await inTurn(folder, now, async () => (await recordSession(folder, session, recorder, now(), fallbacks)).recorded)
     if (!done) continue
     if (done.done.status === 'stopped') return done.done
     if (done.done.written > 0) sessions += 1

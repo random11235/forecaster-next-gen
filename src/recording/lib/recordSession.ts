@@ -28,15 +28,16 @@ export type Recorded = { status: 'recorded'; written: number; held: number; lost
 
 /**
  * Records `session`'s responses past its cursor, as `recorder`, at `now`: what it came to, and the lines it wrote. Runs
- * inside one of the folder's turns.
+ * inside one of the folder's turns. `fallbacks`, the CI step's alone, name the ticket of a turn whose branches name none.
  */
 export async function recordSession(
   folder: string,
   session: SessionEnd,
   recorder: UsageRecorder,
   now: string,
+  fallbacks: readonly string[] = [],
 ): Promise<{ recorded: Recorded; fresh: readonly UsageRecord[] }> {
-  const read = await readSessionPast(folder, session, recorder, now)
+  const read = await readSessionPast(folder, session, recorder, now, fallbacks)
   if (read.status === 'stopped') return { recorded: read, fresh: [] }
   await appendToLedger(folder, read.fresh)
   await writeSession(folder, session.sessionId, read.cursor)
@@ -46,8 +47,18 @@ export async function recordSession(
 /** What recording `session` would write: its lines not yet in the ledger, and its cursor moved past what was read; or what stops it. */
 export type SessionPast = { status: 'read'; fresh: UsageRecord[]; cursor: SessionCursor; held: number; lost: number } | Extract<Recorded, { status: 'stopped' }>
 
-/** Reads `session`'s responses past its cursor, as `recorder` would record them at `now`, writing nothing. */
-export async function readSessionPast(folder: string, session: SessionEnd, recorder: UsageRecorder, now: string): Promise<SessionPast> {
+/**
+ * Reads `session`'s responses past its cursor, as `recorder` would record them at `now`, writing nothing. A turn's
+ * ticket is the first its worktree's branch, its own branch, then each of `fallbacks` names (ADR 0010): the CI step's
+ * `issue` input, then `GITHUB_HEAD_REF`, each read by the branch rule.
+ */
+export async function readSessionPast(
+  folder: string,
+  session: SessionEnd,
+  recorder: UsageRecorder,
+  now: string,
+  fallbacks: readonly string[] = [],
+): Promise<SessionPast> {
   if (!isSessionId(session.sessionId)) throw new Error('The session id can’t name a file')
   const teams = await readTeams(folder)
   if (teams.status === 'newer' || teams.status === 'unreadable') return { status: 'stopped', why: teams.status, file: teams.file }
@@ -64,7 +75,10 @@ export async function readSessionPast(folder: string, session: SessionEnd, recor
   const ids = new Set(ledger.records.map((record) => record['forecaster.record.id']))
   const fresh: UsageRecord[] = []
   const files = await readFilesPast(session.path, cursor, session.sessionId, (branch) => (turn) => {
-    const ticket = (branch === undefined ? undefined : ticketOf(branch)) ?? ticketOf(turn.branch)
+    const ticket = [branch, turn.branch, ...fallbacks].reduce<UsageTicket | undefined>(
+      (found, one) => found ?? (one === undefined ? undefined : ticketOf(one)),
+      undefined,
+    )
     return lineFor(turn, ticket, recorder, now)
   })
   const transcripts = cursor.transcripts.filter((one) => !files.some((file) => file.path === one.path))

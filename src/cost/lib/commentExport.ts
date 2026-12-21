@@ -28,7 +28,7 @@ const MODELS_DEV: Record<string, string> = { 'aws.bedrock': 'amazon-bedrock', 'g
 /**
  * The version 2 usage comment of `records`, one session's lines on one ticket, all of one harness at one effort (or
  * none): tokens summed per model, its harness version and timestamp its latest line's, its run id the sha256 of
- * the session id, a `/` and `uuid`. Lines naming no ticket, or of another ticket, session, harness or effort, are refused.
+ * the session id, a `/` and `uuid`; stamped `ci` where the CI step recorded every line. Lines naming no ticket, or of another ticket, session, harness or effort, are refused.
  */
 export function exportUsageComment(records: readonly UsageRecord[], uuid: string): UsageCommentExport {
   const [first] = records
@@ -68,6 +68,8 @@ export function exportUsageComment(records: readonly UsageRecord[], uuid: string
       harnessVersion: latest['forecaster.harness.version'],
       effort: first['gen_ai.request.reasoning.level'],
       models: sortedModels([...models.values()]),
+      // the CI step's comments say so, for the page's "CI last recorded on…"
+      ...(records.every((record) => record['forecaster.recorder'] === 'ci') && { recorder: 'ci' as const }),
     },
   }
 }

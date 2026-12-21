@@ -30,7 +30,10 @@ const isRecord = (value: unknown): value is UsageComment =>
   isObject(value) &&
   isCommon(value) &&
   ((value.version === 1 && isOneOf(EFFORTS)(value.effort)) ||
-    (value.version === 2 && isUsageTicket(value.ticket) && (value.effort === null || isOneOf(EFFORTS)(value.effort))))
+    (value.version === 2 &&
+      isUsageTicket(value.ticket) &&
+      (value.effort === null || isOneOf(EFFORTS)(value.effort)) &&
+      (value.recorder === undefined || value.recorder === 'ci')))
 const isLeaf = (value: unknown): value is StoredLeaf => isObject(value) && isString(value.id) && optional(isString)(value.finishedAt)
 // a parent, with leaves, may be open, and so not finished; a leaf is always finished
 const isTicket = (value: unknown): value is StoredRecordedTicket =>
