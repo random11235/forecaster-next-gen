@@ -79,16 +79,17 @@ function teamPosting(posting: TeamPosting, named: boolean, refused: string | und
         </div>`
 }
 
-/** ADR 0013's one line on a team's usage comments; nothing before any is queued or a token saved. */
-function postingLine({ team, token, waiting, lastTry, hookUnread }: TeamPosting): string {
+/** ADR 0013's one line on a team's usage comments; nothing before any is queued or a token saved, or where only refused ones wait. */
+function postingLine({ team, token, waiting, refused, lastTry, hookUnread }: TeamPosting): string {
   const tracker = team.tracker === 'github' ? 'GitHub' : 'Jira'
   if (waiting === 0) {
-    if (token !== 'saved' && lastTry === undefined) return ''
+    // a refused comment says itself, below: its ticket's lines aren't posted
+    if (refused.length > 0 || (token !== 'saved' && lastTry === undefined)) return ''
     const last = lastTry?.outcome === 'posted' ? ` Last posted ${escapeHtml(shownAt(lastTry.at))}.` : ''
     return `<p class="recording-on" data-posting="posted">Every ticket’s lines are posted.${last}</p>`
   }
   const count = comments(waiting)
-  const postNow = `<form method="post" action="${POSTING_FORMS.postNow}" class="recording-inline"><button type="submit">Post now</button></form>`
+  const postNow = `<form method="post" action="${POSTING_FORMS.postNow}"><button type="submit">Post now</button></form>`
   if (lastTry?.outcome === 'tokenRefused') {
     return `<p role="alert" data-posting="token-refused">${count} on this computer only: ${tracker} refused the recording token on ${escapeHtml(shownAt(lastTry.at))}. Save a new token below to post them.</p>`
   }

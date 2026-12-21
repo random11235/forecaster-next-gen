@@ -168,6 +168,7 @@ describe('a ticket refusing its usage comment', () => {
     const alert = byRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })
     expect(text(alert)).toContain('1 usage comment can’t be posted: acme/shop#214 answered 404: Not Found')
     expect(hasRole(alert, 'link', { name: 'Remove' })).toBe(true)
+    expect(text(postStep(await page.get()))).not.toContain('Every ticket’s lines are posted')
     page.tracker.status = 201
 
     await page.post('post-again', { runId: page.runIdOf(0) })
