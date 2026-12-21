@@ -1,7 +1,8 @@
-// Claude Code's transcripts, read strictly (ADR 0009, as #596 proposes to amend it): the harness's adapter, giving
+// Claude Code's transcripts, read strictly (ADR 0009, as amended by #596 and #615): the harness's adapter, giving
 // harness-neutral turns with an opaque response key. Only each assistant entry's `message.model`, `message.id`,
-// `requestId`, `timestamp`, the four token counts, `iterations`' types, `gitBranch`, `version`, `effort`, and, where
-// present, `requestSessionId` and `forkedFrom.sessionId` are read: never a message's content, nor anything else.
+// `requestId`, `timestamp`, the four token counts, `iterations`' types, and, where a step other than `message` is
+// among them, each step's model and four counts, `gitBranch`, `version`, `effort`, and, where present,
+// `requestSessionId` and `forkedFrom.sessionId` are read: never a message's content, nor anything else.
 
 /** One line of a response, as recorded: what a ledger line is built from, its branch read but never kept. */
 export interface Turn {
@@ -11,12 +12,28 @@ export interface Turn {
   sessionId: string
   time: string
   harnessVersion: string
-  model: string
   /** The turn's `effort`, never `perTurnEffort`; null where it names none. */
   effort: string | null
   branch: string
-  /** Uncached input, cache reads, cache writes and output, as the transcript counts them. */
-  tokens: { input: number; cacheRead: number; cacheWrite: number; output: number }
+  /**
+   * The response's tokens by model, its own model (`message.model`) first: one for a plain response, and one more for
+   * each other model its steps ran on (an advisor's, a fallback's), by the rule in `byModel`.
+   */
+  models: ModelTokens[]
+}
+
+/** Uncached input, cache reads, cache writes and output, as the transcript counts them. */
+export interface Tokens {
+  input: number
+  cacheRead: number
+  cacheWrite: number
+  output: number
+}
+
+/** One model's share of a response. */
+export interface ModelTokens {
+  model: string
+  tokens: Tokens
 }
 
 /** What one transcript line is to a reader. */
@@ -56,7 +73,8 @@ export function readTranscriptLine(line: string, sessionId: string): TranscriptL
   if (!counts.every(isCount)) return held
   if (counts.every((count) => count === 0)) return { kind: 'dropped' }
   const [input, cacheRead, cacheWrite, output] = counts
-  if (!readsIterations(usage.iterations)) return held
+  const steps = stepsOf(usage.iterations)
+  if (steps === 'held') return held
   const { requestId, timestamp, gitBranch, version, effort, requestSessionId, forkedFrom } = entry
   if (![message.model, message.id, requestId, timestamp, version].every(isText) || typeof gitBranch !== 'string') return held
   if (effort !== undefined && effort !== null && !isText(effort)) return held
@@ -69,18 +87,67 @@ export function readTranscriptLine(line: string, sessionId: string): TranscriptL
       sessionId: (requestSessionId as string | undefined) ?? (isObject(forkedFrom) ? (forkedFrom.sessionId as string) : sessionId),
       time: timestamp as string,
       harnessVersion: version as string,
-      model: message.model as string,
       effort: typeof effort === 'string' ? effort : null,
       branch: gitBranch as string,
-      tokens: { input: input as number, cacheRead: cacheRead as number, cacheWrite: cacheWrite as number, output: output as number },
+      models: byModel(message.model as string, { input, cacheRead, cacheWrite, output } as Tokens, steps),
     },
   }
 }
 
-/** Whether a usage's `iterations`, where given, are each the response's own (`message`): any other's usage is held. */
-function readsIterations(iterations: unknown): boolean {
-  if (iterations === undefined) return true
-  return Array.isArray(iterations) && iterations.every((item) => isObject(item) && item.type === 'message')
+/** The step types whose counts are read: the response's own, an advisor call's, a fallback's and a compaction's. */
+const STEP_TYPES = new Set(['message', 'advisor_message', 'fallback_message', 'compaction'])
+
+/** A step of a response, on the model it names, or the response's own where it names none. */
+interface Step {
+  model: string | undefined
+  tokens: Tokens
+}
+
+/**
+ * A usage's `iterations`, read: none where it lists no step but the response's own (`message`), whose counts the
+ * top-level ones already are; else every step, each of a type read with its four counts and, where it names one, its
+ * model. A type no rule reads, or a step missing a count, is held.
+ */
+function stepsOf(iterations: unknown): Step[] | 'held' {
+  if (iterations === undefined) return []
+  if (!Array.isArray(iterations) || !iterations.every((item) => isObject(item) && STEP_TYPES.has(item.type as string))) return 'held'
+  if (iterations.every((item: Record<string, unknown>) => item.type === 'message')) return []
+  const steps: Step[] = []
+  for (const item of iterations as Record<string, unknown>[]) {
+    const counts = COUNTS.map((key) => item[key])
+    if (!counts.every(isCount) || (item.model !== undefined && !isText(item.model))) return 'held'
+    const [input, cacheRead, cacheWrite, output] = counts as number[]
+    steps.push({ model: item.model as string | undefined, tokens: { input: input!, cacheRead: cacheRead!, cacheWrite: cacheWrite!, output: output! } })
+  }
+  return steps
+}
+
+const KINDS = ['input', 'cacheRead', 'cacheWrite', 'output'] as const
+
+/**
+ * A response's tokens by model (ADR 0009, as #615 amends it), from its `total` (the top-level counts) and its steps,
+ * each count on its own: each model other than the response's `own` at its own steps added up, and `own` at the higher
+ * of its own steps added up and the total less the other models' steps. Right whether the total includes the steps or
+ * leaves them out, and a step on another model, such as an advisor's, counts once, under its model.
+ */
+function byModel(own: string, total: Tokens, steps: readonly Step[]): ModelTokens[] {
+  if (steps.length === 0) return [{ model: own, tokens: total }]
+  const zero = (): Tokens => ({ input: 0, cacheRead: 0, cacheWrite: 0, output: 0 })
+  const summed = new Map<string, Tokens>([[own, zero()]])
+  for (const step of steps) {
+    const model = step.model ?? own
+    const sum = summed.get(model) ?? zero()
+    for (const kind of KINDS) sum[kind] += step.tokens[kind]
+    summed.set(model, sum)
+  }
+  const others = [...summed].filter(([model]) => model !== own)
+  const ownSteps = summed.get(own)!
+  const ownTokens = zero()
+  for (const kind of KINDS) {
+    const rest = total[kind] - others.reduce((sum, [, tokens]) => sum + tokens[kind], 0)
+    ownTokens[kind] = Math.max(ownSteps[kind], rest)
+  }
+  return [{ model: own, tokens: ownTokens }, ...others.map(([model, tokens]) => ({ model, tokens }))]
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

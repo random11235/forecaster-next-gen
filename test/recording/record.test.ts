@@ -194,15 +194,6 @@ describe('held, not guessed', () => {
     },
   )
 
-  test('an advisor’s iteration holds its turn: the two responses before it are written', async () => {
-    expect(await at.open().record(at.session(at.fixture('advisor/00000000-0000-4000-8000-000000000001.jsonl')))).toEqual({
-      status: 'recorded',
-      written: 2,
-      held: 1,
-      lost: 0,
-    })
-  })
-
   test('a cut-off last line waits with the response before it, which it may go on, written whole once the line is', async () => {
     const whole = assistantLine({ timestamp: '2026-12-20T05:39:40.000Z' }, { output_tokens: 80 })
     const path = at.transcript('cut', [assistantLine({}, { output_tokens: 5 }), whole.slice(0, 40)], { cutOff: true })

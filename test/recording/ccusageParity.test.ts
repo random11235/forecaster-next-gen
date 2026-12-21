@@ -180,11 +180,14 @@ describe('where Forecaster deliberately differs from ccusage', () => {
     await differs(['transcripts/branch-fork'], SOURCE, { responses: [], sessions: {} })
   })
 
-  test('ADR 0009: an advisor’s iteration holds its turn, where ccusage counts it under its model', async () => {
-    // the advisor's tokens count once a release reads its iteration; until then its whole response waits
-    const ours: Counted = { responses: SOURCE.responses.slice(0, 2), sessions: { [S1]: { input: 4, cacheWrite: 52156, cacheRead: 70640, output: 656 } } }
-    await differs(['transcripts/advisor'], ours, { ...SOURCE, sessions: { [S1]: { input: 9, cacheWrite: 103337, cacheRead: 134522, output: 2129 } } })
-    expect(await held()).toEqual([{ version: '2.1.331', turns: 1 }])
+  test('ADR 0009: an advisor’s step is a line of its own under its model, with the same totals as ccusage', async () => {
+    // ccusage counts the advisor's tokens under its model too, as part of the response; the ledger gives them a line
+    // of their own, its id the response's key and the model, so the session's totals agree and nothing is held
+    const theirs: Counted = { ...SOURCE, sessions: { [S1]: { input: 9, cacheWrite: 103337, cacheRead: 134522, output: 2129 } } }
+    const advisorLine = `claudeCode:${createHash('sha256').update('msg_fixture03\nclaude-fable-5-2').digest('hex')}`
+    const counted = await sweptCounts('transcripts/advisor')
+    expect(counted).toEqual({ ...asLedgerIds(theirs), responses: [...asLedgerIds(theirs).responses, advisorLine] })
+    expect(await held()).toEqual([])
   })
 
   test('ADR 0009: a line with no `requestId` is held, where ccusage counts it', async () => {

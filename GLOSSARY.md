@@ -66,10 +66,10 @@ _Avoid_: default setup, active setup
 **Usage per ticket** (of an agent setup): the tokens of each kind (input, output, cache write, cache read) a milestone's tickets take on average to build with it, given as a range for each kind. It is an average, not any one ticket's usage: a heavy ticket and a light one even out, but the average itself is uncertain. It belongs to the setup, not the ticket, since harness, model and effort each change it.
 _Avoid_: cost per ticket (that is usage priced)
 
-**Usage record**: one line in a developer's computer's ledger, giving the tokens of each kind one model response used, with its harness, model, effort (or none), when it happened and the ticket its branch names, or none. A record with no ticket counts as usage on that computer alone and is never posted; a ticket's records reach it summed as **Usage comments**.
+**Usage record**: one line in a developer's computer's ledger, giving the tokens of each kind one model response used (or, where a step of it ran on another model, such as an advisor's, one model's share of it), with its harness, model, effort (or none), when it happened and the ticket its branch names, or none. A record with no ticket counts as usage on that computer alone and is never posted; a ticket's records reach it summed as **Usage comments**.
 _Avoid_: ledger entry, usage log, telemetry
 
-**Ledger** (of a developer's computer): every **Usage record** that computer recorded, one per model response, kept by the month each response happened in and only ever added to. It is the memory of which responses were recorded: a response already in it is never recorded again, whichever session or recorder sees it next.
+**Ledger** (of a developer's computer): every **Usage record** that computer recorded, one per model response and model, kept by the month each response happened in and only ever added to. It is the memory of which responses were recorded: a response already in it is never recorded again, whichever session or recorder sees it next.
 _Avoid_: outbox (what waits to post), forecast ledger (the team's logged forecasts), usage log
 
 **Cursor** (of a session): how far into its transcripts the recording of a session has read. Each recording of the session reads only past it, and moves it on past what was read.

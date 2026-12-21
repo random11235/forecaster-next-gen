@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readUsageRecord, type UsageRecord, type UsageRecorder, type UsageTicket } from '../../cost/usageRecord.js'
-import { readTranscriptLine, type Turn } from './claudeCodeTranscript.js'
+import { readTranscriptLine, type Tokens, type Turn } from './claudeCodeTranscript.js'
 import { readIfThere } from './folder.js'
 import { appendToLedger, readLedger } from './ledgerFiles.js'
 import { isSessionId, ownTranscript, readSession, writeSession, type SessionCursor } from './sessions.js'
@@ -9,7 +9,7 @@ import { originOf, ticketRule } from './tickets.js'
 import { subagentsOf, type Subagent } from './claudeCodeSubagents.js'
 import { keptMonths, pastCutoff } from './retention.js'
 
-// Recording a session (ADRs 0009 to 0011, as #596 proposes to amend them): its transcript's lines past the session's
+// Recording a session (ADRs 0009 to 0011, as #596 and #615 amend them): its transcript's lines past the session's
 // cursor, read until the first held turn or a cut-off last line, each response written once to the ledger, by its id,
 // with its last line's tokens, labelled with the ticket its branch names; then the cursor moved past what was read.
 
@@ -93,7 +93,7 @@ async function readFilesPast(
   path: string,
   cursor: SessionCursor,
   sessionId: string,
-  lineOf: (worktreeBranch: string | undefined) => (turn: Turn) => UsageRecord | undefined,
+  lineOf: (worktreeBranch: string | undefined) => (turn: Turn) => UsageRecord[] | undefined,
 ): Promise<{ path: string; read: FileRead }[]> {
   const files: Subagent[] = [{ path, worktree: { branch: undefined } }, ...(await subagentsOf(path))]
   const read: { path: string; read: FileRead }[] = []
@@ -135,15 +135,15 @@ export const linesOf = (text: string): string[] => (text === '' ? [] : (text.end
  * response it read last too, which that line may go on: read now, its later line, with more output, would be skipped
  * by its id.
  */
-function readPast(lines: readonly string[], from: number, sessionId: string, line: (turn: Turn) => UsageRecord | undefined): FileRead {
-  const responses = new Map<string, { record: UsageRecord; first: number }>()
+function readPast(lines: readonly string[], from: number, sessionId: string, line: (turn: Turn) => UsageRecord[] | undefined): FileRead {
+  const responses = new Map<string, { records: UsageRecord[]; first: number }>()
   const lost: number[] = []
   let latest: string | undefined
   for (let i = from; i < lines.length; i += 1) {
     const read = readTranscriptLine(lines[i]!, sessionId)
-    const record = read.kind === 'turn' ? line(read.turn) : undefined
+    const records = read.kind === 'turn' ? line(read.turn) : undefined
     const cutOff = read.kind === 'notJson' && i === lines.length - 1
-    if (cutOff || read.kind === 'held' || (read.kind === 'turn' && record === undefined)) {
+    if (cutOff || read.kind === 'held' || (read.kind === 'turn' && records === undefined)) {
       let to = i
       for (const key of [cutOff ? latest : undefined, read.kind === 'held' ? read.key : read.kind === 'turn' ? read.turn.key : undefined]) {
         const open = key === undefined ? undefined : responses.get(key)
@@ -154,10 +154,10 @@ function readPast(lines: readonly string[], from: number, sessionId: string, lin
       return { records: recordsOf(responses), to, lost: lost.filter((at) => at < to).length, held: cutOff ? undefined : heldPast(lines, i, sessionId) }
     }
     if (read.kind === 'notJson') lost.push(i)
-    if (read.kind === 'turn' && record) {
+    if (read.kind === 'turn' && records) {
       const first = responses.get(read.turn.key)?.first ?? i
       responses.delete(read.turn.key)
-      responses.set(read.turn.key, { record, first })
+      responses.set(read.turn.key, { records, first })
       latest = read.turn.key
     }
   }
@@ -196,14 +196,34 @@ export async function heldPastCursor(sessionId: string, cursor: SessionCursor, n
   return files.flatMap(({ read }) => (read.held ? [read.held] : []))
 }
 
-const recordsOf = (responses: Map<string, { record: UsageRecord }>): UsageRecord[] => [...responses.values()].map((one) => one.record)
+const recordsOf = (responses: Map<string, { records: UsageRecord[] }>): UsageRecord[] => [...responses.values()].flatMap((one) => one.records)
 
-/** The ledger line of `turn`; none where the line it makes isn't one, such as an effort its harness doesn't have. */
-function lineFor(turn: Turn, ticket: UsageTicket | undefined, recorder: UsageRecorder, now: string): UsageRecord | undefined {
-  const { input, cacheRead, cacheWrite, output } = turn.tokens
+/**
+ * The ledger lines of `turn`, one per model it ran on, its own model's first; none where a line it makes isn't one,
+ * such as an effort its harness doesn't have.
+ */
+function lineFor(turn: Turn, ticket: UsageTicket | undefined, recorder: UsageRecorder, now: string): UsageRecord[] | undefined {
+  const records: UsageRecord[] = []
+  for (const [i, { model, tokens }] of turn.models.entries()) {
+    const record = modelLine(turn, i === 0 ? turn.key : stepKey(turn.key, model), model, tokens, ticket, recorder, now)
+    if (record === undefined) return undefined
+    records.push(record)
+  }
+  return records
+}
+
+/**
+ * The response key of a response's line for a model other than its own, such as an advisor's: the response's key and
+ * the model, so the response's lines are the same ids whichever recorder reads it (ADR 0011).
+ */
+const stepKey = (key: string, model: string): string => `${key}\n${model}`
+
+/** The ledger line of one model's share of `turn`, under `key`; none where it isn't a readable usage record. */
+function modelLine(turn: Turn, key: string, model: string, tokens: Tokens, ticket: UsageTicket | undefined, recorder: UsageRecorder, now: string) {
+  const { input, cacheRead, cacheWrite, output } = tokens
   const record = {
     'forecaster.record.version': 1,
-    'forecaster.record.id': `claudeCode:${createHash('sha256').update(turn.key).digest('hex')}`,
+    'forecaster.record.id': `claudeCode:${createHash('sha256').update(key).digest('hex')}`,
     'forecaster.record.kind': 'response',
     'forecaster.recorder': recorder,
     time: turn.time,
@@ -211,7 +231,7 @@ function lineFor(turn: Turn, ticket: UsageTicket | undefined, recorder: UsageRec
     'forecaster.harness.name': 'claudeCode',
     'forecaster.harness.version': turn.harnessVersion,
     'gen_ai.provider.name': 'anthropic',
-    'gen_ai.response.model': turn.model,
+    'gen_ai.response.model': model,
     'gen_ai.request.reasoning.level': turn.effort,
     'gen_ai.conversation.id': turn.sessionId,
     'gen_ai.usage.input_tokens': input + cacheRead + cacheWrite,
