@@ -74,6 +74,7 @@ describe('a subagent held, not guessed', () => {
   test.each([
     ['missing', undefined],
     ['not JSON', '{"worktreeBra'],
+    ['not a JSON object', '["agent/486-cost"]'],
     ['naming a worktree path but no worktreeBranch', { worktreePath: '/w/agent-a1' }],
     ['spawned with a worktree but no worktreeBranch', { spawnedWithWorktree: true }],
     ['naming a worktree whose worktreeBranch isn’t text', { worktreePath: '/w/agent-a1', worktreeBranch: 486 }],

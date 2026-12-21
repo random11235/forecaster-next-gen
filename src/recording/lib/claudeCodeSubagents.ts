@@ -17,7 +17,7 @@ export async function subagentsOf(transcript: string): Promise<Subagent[]> {
   try {
     names = await readdir(folder)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'ENOTDIR') return []
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
     throw error
   }
   const files = names.filter((name) => /^agent-[^/\\]+\.jsonl$/.test(name)).sort()

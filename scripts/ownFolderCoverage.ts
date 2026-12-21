@@ -14,7 +14,7 @@ export type Coverage = Record<Measure, number>
  * #262 measured them; `connectors` as #451 measured it, with its reads of marked comments; `forecast` as #228 measured
  * it, with `test/forecast/` testing forecast/ through its handle alone; `app` as #237 measured it, with its page scripts
  * run in happy-dom, `webMain.ts` among them; `backend` as #543 measured it, the Worker's wiring run only by the smoke
- * test, on the built script; `recording` as #601 measured it, on a real temp folder, the wait for a turn that never
+ * test, on the built script; `recording` as #602 measured it, on a real temp folder, the wait for a turn that never
  * comes and a lock retaken by another while a turn runs left out.
  */
 export const OWN_FOLDER_THRESHOLDS: Record<string, Coverage> = {
@@ -26,7 +26,7 @@ export const OWN_FOLDER_THRESHOLDS: Record<string, Coverage> = {
   cost: { statements: 100, branches: 100, functions: 100, lines: 100 },
   app: { statements: 96.28, branches: 90.86, functions: 98.17, lines: 95.91 },
   backend: { statements: 94.01, branches: 89.18, functions: 86.76, lines: 95.38 },
-  recording: { statements: 92.9, branches: 92.08, functions: 97.1, lines: 96.6 },
+  recording: { statements: 93.43, branches: 92.53, functions: 97.33, lines: 96.63 },
 }
 
 /**
