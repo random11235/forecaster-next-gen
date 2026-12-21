@@ -61,12 +61,12 @@ describe('a request with under 5 minutes left on the access token', () => {
     const harness = openBackendForTest()
     const { jar } = await harness.signIn(4001)
     harness.later(NEARLY_EXPIRED)
-    const claim = harness.store.holdNext('SET refresh_claim = ?2') // the first request stops just before it claims
+    const claiming = harness.store.holdNext('SET refresh_claim = ?2') // the first request stops just before it claims
     const late = harness.signedIn(jar)
-    await claim.reached
+    await claiming.reached
 
     expect(await harness.signedIn(jar)).toBe(true)
-    claim.release()
+    claiming.release()
 
     expect(await late).toBe(true)
     expect(harness.github.refreshes).toBe(1)
