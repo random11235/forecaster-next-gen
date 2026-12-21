@@ -55,6 +55,7 @@ export function openRecordingTokens(keychain: Keychain, options: { service?: str
           return { status: 'failed', why: `The keychain didn’t answer within ${limitMs / 1000} s, as when it asks to be unlocked or for permission.` }
         if (read === null) return { status: 'none' }
         const token = tokenOf(read)
+        if (token === 'newer') return { status: 'failed', why: 'The keychain’s item was saved by a newer version of Forecaster: update the app.' }
         return token ? { status: 'read', token } : { status: 'failed', why: 'The keychain’s item isn’t a recording token this version of Forecaster reads.' }
       } catch (error) {
         // a read that failed gave no token, so the keychain's answer can't quote one: it is kept, for the page to say
@@ -66,8 +67,8 @@ export function openRecordingTokens(keychain: Keychain, options: { service?: str
   }
 }
 
-/** The token an item holds, read strictly; none for anything else, never quoting it. */
-function tokenOf(text: string): RecordingToken | undefined {
+/** The token an item holds, read strictly; newer, where a newer version saved it; none for anything else, never quoting it. */
+function tokenOf(text: string): RecordingToken | 'newer' | undefined {
   let fields: unknown
   try {
     fields = JSON.parse(text)
@@ -76,6 +77,7 @@ function tokenOf(text: string): RecordingToken | undefined {
   }
   if (typeof fields !== 'object' || fields === null) return undefined
   const { version, token, email, ...rest } = fields as Record<string, unknown>
+  if (typeof version === 'number' && Number.isSafeInteger(version) && version > ITEM_VERSION) return 'newer'
   if (version !== ITEM_VERSION || typeof token !== 'string' || token === '' || Object.keys(rest).length > 0) return undefined
   if (email !== undefined && typeof email !== 'string') return undefined
   return { token, ...(email !== undefined && { email }) }

@@ -132,8 +132,9 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     },
     lines: () => recording.lines(),
     async posting() {
-      // the teams as connected now, so a team connected since launch is asked for its token
-      await writeTeams()
+      // the teams as connected now, so a team connected since launch is asked for its token; where another reader holds
+      // the folder throughout, the teams written before are shown, and the page still opens
+      await writeTeams().catch(() => undefined)
       return recording.posting()
     },
     async saveToken(form) {

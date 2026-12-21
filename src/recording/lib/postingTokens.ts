@@ -71,7 +71,7 @@ export async function teamPostings({ folder, tokens }: Omit<Clocked, 'now'>): Pr
   return Promise.all(
     teams.value.map(async (team): Promise<TeamPosting> => {
       const read = await tokens.read(team.id)
-      const last = unread.find((one) => one.team === team.id)
+      const last = unread.find((one) => one.team === team.id && one.poster === 'hook')
       return {
         team,
         token: read.status === 'read' ? 'saved' : read.status === 'none' ? 'none' : { failed: read.why },
@@ -94,7 +94,8 @@ export async function readTokensFor({ folder, now, tokens }: Clocked, lines: rea
   const tries = await Promise.all(
     named.map(async ({ id }) => {
       const read = await tokens.read(id)
-      return read.status === 'failed' ? { team: id, unread: { team: id, poster: 'hook' as const, at: now(), why: read.why } } : { team: id }
+      const poster = 'hook' as const
+      return read.status === 'failed' ? { team: id, poster, unread: { team: id, poster, at: now(), why: read.why } } : { team: id, poster }
     }),
   )
   await inTurn(folder, now, () => noteTokenReads(folder, tries))

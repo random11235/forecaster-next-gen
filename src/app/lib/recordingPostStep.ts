@@ -48,7 +48,7 @@ function teamPosting({ team, token, hookUnread }: TeamPosting, named: boolean, r
         ? ''
         : `<p role="alert">This computer’s keychain couldn’t be read: ${escapeHtml(token.failed)}</p>`
   const unread = hookUnread
-    ? `<p role="alert">The hook couldn’t read the recording token from the keychain on ${escapeHtml(shownAt(hookUnread.at))}. The keychain answered: ${escapeHtml(hookUnread.why)} Until it can, the session’s usage waits on this computer. Check the keychain is unlocked and lets Forecaster’s Node read it, then save the token again.</p>`
+    ? `<p role="alert">The hook couldn’t read the recording token from the keychain on ${escapeHtml(shownAt(hookUnread.at))}. The keychain answered: ${escapeHtml(hookUnread.why)} Until it can, the session’s usage waits on this computer. A locked keychain needs unlocking, a missing addon the app started again, and a token it can’t read saving again.</p>`
     : ''
   const said = refused ? `<p role="alert">That token wasn’t saved. ${escapeHtml(refused)}</p>` : ''
   const email =

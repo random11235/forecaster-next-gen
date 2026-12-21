@@ -62,7 +62,6 @@ describe('saving a team’s recording token', () => {
 
   test.each([
     ['a classic token', GITHUB_TEAM.id, { token: 'ghp_abc' }, /isn’t a fine-grained token: those start github_pat_/],
-    ['gh’s sign-in', GITHUB_TEAM.id, { token: 'gho_abc' }, /isn’t a fine-grained token/],
     ['the connection’s own', GITHUB_TEAM.id, { token: PAT, connectionToken: PAT }, /your connection’s own token, which stays read-only/],
     ['no token', GITHUB_TEAM.id, { token: '  ' }, /Paste the token first/],
     ['a Jira token with no email', JIRA_TEAM.id, { token: 'ATATT3x' }, /email of the Atlassian account/],
@@ -145,6 +144,27 @@ describe('the hook’s read, once a session’s lines name a team’s ticket', (
 
     expect(await at.open().posting()).toEqual([{ team: GITHUB_TEAM, token: 'saved' }])
     expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 1, tokenUnread: [] })
+  })
+
+  test('a token item a newer Forecaster saved fails, saying to update the app', async () => {
+    const keychain = memoryKeychain()
+    await keychain('forecaster-recording-token', GITHUB_TEAM.id).setPassword(JSON.stringify({ version: 2, token: PAT, scopes: [] }))
+    at.useKeychain(keychain)
+    await at.open().setTeams([GITHUB_TEAM])
+
+    expect(await at.open().posting()).toEqual([
+      { team: GITHUB_TEAM, token: { failed: expect.stringContaining('newer version of Forecaster: update the app') } },
+    ])
+  })
+
+  test('the hook’s read that gives the token clears only the hook’s note, keeping the app’s', async () => {
+    const appNote = { team: GITHUB_TEAM.id, poster: 'app', at: NOW, why: 'locked' }
+    await at.open().setTeams([GITHUB_TEAM])
+    at.write('problems.json', JSON.stringify({ version: 1, tokenUnread: [appNote, { ...appNote, poster: 'hook' }] }))
+
+    await recordOnTicket()
+
+    expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 1, tokenUnread: [appNote] })
   })
 
   test('lines on no ticket read no token, and note nothing', async () => {

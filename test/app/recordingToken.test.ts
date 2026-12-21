@@ -66,17 +66,14 @@ test('Post to your tickets says why posting, why a token of its own, which token
   expect(hasRole(step, 'button', { name: 'Save' })).toBe(true)
 })
 
-test.each([
-  ['a classic token', 'ghp_abc', /isn’t a fine-grained token: those start github_pat_/],
-  ['the connection’s own token', CONNECTION_TOKEN, /your connection’s own token/],
-])('%s is refused with a 400 saying why, the token not shown back', async (_, token, why) => {
+test('the connection’s own token, as the app’s keychain holds it, is refused with a 400 saying why, not shown back', async () => {
   const { save, get } = await launched()
 
-  const reply = await save({ team: TEAM.id, token })
+  const reply = await save({ team: TEAM.id, token: CONNECTION_TOKEN })
 
   expect(reply).toMatchObject({ kind: 'html', status: 400 })
-  expect(text(byRole(postStep(reply), 'alert'))).toMatch(why)
-  expect(JSON.stringify(reply)).not.toContain(token)
+  expect(text(byRole(postStep(reply), 'alert'))).toMatch(/your connection’s own token/)
+  expect(JSON.stringify(reply)).not.toContain(CONNECTION_TOKEN)
   expect(text(postStep(await get()))).not.toContain('is saved')
 })
 
