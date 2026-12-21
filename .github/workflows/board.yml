@@ -4,7 +4,8 @@ name: Board
 # GITHUB_TOKEN can't write a user-owned project, so this runs with the PROJECT_PAT secret: a classic personal access
 # token with the `project` and `public_repo` scopes (`repo` instead if the board ever holds a private repo's issues).
 # pull_request_target, not pull_request, so the secret reaches it for every PR; it checks out the base branch's own
-# script and never runs a PR's code.
+# script and never runs a PR's code. Its action is pinned by full commit SHA, not a tag, so a moved tag can't run with
+# the secret.
 
 on:
   issues:
@@ -27,7 +28,7 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts/syncBoard.sh
           sparse-checkout-cone-mode: false
