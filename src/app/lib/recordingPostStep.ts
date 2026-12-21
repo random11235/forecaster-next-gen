@@ -74,7 +74,9 @@ const code = (text: string): string => `<code>${escapeHtml(text)}</code>`
 export const RECORDING_POST_STYLE = `
     section.recording-step div.recording-team { display: flex; flex-direction: column; gap: 12px; }
     section.recording-step h3 { margin: 0; font-size: 16px; }
+    div.recording-team p[role='alert'] { color: var(--risk); }
     form.recording-token { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
     form.recording-token label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+    form.recording-token button { align-self: flex-end; }
     form.recording-token input { min-height: 40px; min-width: 320px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: 6px; font-family: var(--mono); font-size: 14px; }
 `
