@@ -97,8 +97,8 @@ describe('lines with no ticket', () => {
 })
 
 test('held turns of as many versions are said by version, in order', async () => {
-  const path = at.transcript('held', [response(1, { requestId: undefined, version: '2.3.0' }), response(2, { version: '2.2.0' })])
-  await at.open().record(at.session(path))
+  await at.open().record(at.session(at.transcript('one', [response(1, { requestId: undefined, version: '2.3.0' })])))
+  await at.open().record(at.session(at.transcript('two', [response(2, { requestId: undefined, version: '2.2.0' })]), OTHER))
 
   expect(await at.open().counts()).toMatchObject({
     held: [
@@ -119,10 +119,32 @@ test('a line whose checkout is gone is counted with no ticket, its repo untold',
 })
 
 test('a held turn naming no version comes after those naming one, held as often', async () => {
-  const path = at.transcript('held', [response(1, { version: undefined }), response(2, { version: '2.2.0' })])
-  await at.open().record(at.session(path))
+  await at.open().record(at.session(at.transcript('one', [response(1, { version: undefined })])))
+  await at.open().record(at.session(at.transcript('two', [response(2, { requestId: undefined, version: '2.2.0' })]), OTHER))
 
   expect(await at.open().counts()).toMatchObject({ held: [{ version: '2.2.0', turns: 1 }, { turns: 1 }] })
+})
+
+test('turns this app reads, waiting behind a held one, count under the held turn’s version, each response once', async () => {
+  const path = at.transcript('behind', [
+    response(1, { requestId: undefined, version: '2.3.0' }),
+    response(2, { version: '2.2.0' }),
+    response(2, { version: '2.2.0', timestamp: '2026-12-20T05:39:40.000Z' }),
+  ])
+  await at.open().record(at.session(path))
+
+  expect(await at.open().counts()).toMatchObject({ held: [{ version: '2.3.0', turns: 2 }] })
+})
+
+test('a page shown again reads a session’s transcripts again once they change', async () => {
+  const path = at.transcript('held', [response(1, { requestId: undefined, version: '2.3.0' })])
+  await at.open().record(at.session(path))
+  const recording = at.open()
+  expect(await recording.counts()).toMatchObject({ held: [{ version: '2.3.0', turns: 1 }] })
+
+  at.append(path, [response(2, { version: '2.3.0' })])
+
+  expect(await recording.counts()).toMatchObject({ held: [{ version: '2.3.0', turns: 2 }] })
 })
 
 test('a session file that can’t be read, or names no transcript of the session’s own, counts nothing of its own', async () => {

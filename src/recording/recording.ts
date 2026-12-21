@@ -8,7 +8,7 @@ import type { UsageRecord } from '../cost/usageRecord.js'
 import { openRecordingTokens, type Keychain } from '../secrets/recordingToken.js'
 import { inTurn } from './lib/folder.js'
 import { readLedger } from './lib/ledgerFiles.js'
-import { countRecording, type Counts, type HeldTurns } from './lib/counts.js'
+import { countRecording, countsKept, type Counted, type Counts, type HeldTurns } from './lib/counts.js'
 import { countPastSessions, sweepPastSessions, type PastSessions, type Swept } from './lib/pastSessions.js'
 import type { Transport } from '../connectors/postComment.js'
 import { readExportLogs } from './lib/exportQueue.js'
@@ -20,6 +20,7 @@ import { keptMonths, LEDGER_MONTHS, prune, writeRetention, type Pruned } from '.
 import { migrate, newerIn, type Migrated } from './lib/versions.js'
 
 export type {
+  Counted,
   Counts,
   HeldTurns,
   Keychain,
@@ -84,8 +85,8 @@ export interface Recording {
   /** Records every session in Claude Code's `projects` folder past its cursor, as the sweep, oldest session first. */
   sweep(from: { projects: string }): Promise<Swept>
   /**
-   * What wasn't recorded: the turns held past each session's cursor, by the Claude Code version that wrote them, the
-   * most first, and the lines skipped as lost, in the sessions whose transcripts are still on disk. Apart from those,
+   * What wasn't recorded: the responses held past each session's cursor, by the Claude Code version of the turn each
+   * read stopped at, the most first, and the lines skipped as lost, in the sessions whose transcripts are still on disk. Apart from those,
    * the ledger's lines naming no ticket, and among them those from a checkout no GitHub team connects. Writes nothing.
    */
   counts(): Promise<Counts>
@@ -119,6 +120,7 @@ const NOTHING_POSTED: Posted = { posted: 0, waiting: 0 }
 export function openRecording({ folder, clock, keychain, transport = globalThis.fetch }: RecordingOptions): Recording {
   const now = () => clock.now()
   const tokens = openRecordingTokens(keychain)
+  const counted = countsKept()
   const posting = { folder, now, tokens, transport }
   /** Runs `work` in one of the folder's turns; throws where another reader holds it throughout the wait. */
   const turn = async <T>(work: () => Promise<T>): Promise<T> => {
@@ -157,7 +159,7 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
       const newer = await newerIn(folder)
       return newer === undefined ? sweepPastSessions({ folder, now }, projects) : { status: 'stopped', why: 'newer', file: newer }
     },
-    counts: () => countRecording(folder, now()),
+    counts: () => countRecording(folder, now(), counted),
     async lines() {
       return (await readLedger(folder)).records
     },

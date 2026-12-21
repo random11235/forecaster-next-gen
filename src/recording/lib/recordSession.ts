@@ -3,10 +3,10 @@ import { readUsageRecord, type UsageRecord, type UsageRecorder, type UsageTicket
 import { readTranscriptLine, type Turn } from './claudeCodeTranscript.js'
 import { readIfThere } from './folder.js'
 import { appendToLedger, readLedger } from './ledgerFiles.js'
-import { isSessionId, readSession, writeSession, type SessionCursor } from './sessions.js'
+import { isSessionId, ownTranscript, readSession, writeSession, type SessionCursor } from './sessions.js'
 import { readTeams } from './teams.js'
 import { originOf, ticketRule } from './tickets.js'
-import { isSubagentTranscript, subagentsOf, type Subagent } from './claudeCodeSubagents.js'
+import { subagentsOf, type Subagent } from './claudeCodeSubagents.js'
 import { keptMonths, pastCutoff } from './retention.js'
 
 // Recording a session (ADRs 0009 to 0011, as #596 proposes to amend them): its transcript's lines past the session's
@@ -61,20 +61,16 @@ export async function readSessionPast(folder: string, session: SessionEnd, recor
   const known = teams.status === 'read' ? teams.value : []
   const ticketOf = ticketRule(known, known.some((team) => team.tracker === 'github') && session.cwd !== '' ? await originOf(session.cwd) : undefined)
   const cursor = stored.status === 'read' ? stored.value : { transcripts: [], lost: 0 }
-  const files: Subagent[] = [{ path: session.path, worktree: { branch: undefined } }, ...(await subagentsOf(session.path))]
   const ids = new Set(ledger.records.map((record) => record['forecaster.record.id']))
   const fresh: UsageRecord[] = []
+  const files = await readFilesPast(session.path, cursor, session.sessionId, (branch) => (turn) => {
+    const ticket = (branch === undefined ? undefined : ticketOf(branch)) ?? ticketOf(turn.branch)
+    return lineFor(turn, ticket, recorder, now)
+  })
   const transcripts = cursor.transcripts.filter((one) => !files.some((file) => file.path === one.path))
   let held = 0
   let lost = 0
-  for (const { path, worktree } of files) {
-    const from = cursor.transcripts.find((one) => one.path === path)?.lines ?? 0
-    const lines = linesOf((await readIfThere(path)) ?? '')
-    const ticketFor = (turn: Turn) => (worktree === 'held' || worktree.branch === undefined ? undefined : ticketOf(worktree.branch)) ?? ticketOf(turn.branch)
-    const read =
-      worktree === 'held'
-        ? { records: [], to: from, lost: 0, held: heldPast(lines, from, session.sessionId) }
-        : readPast(lines, from, session.sessionId, (turn) => lineFor(turn, ticketFor(turn), recorder, now))
+  for (const { path, read } of files) {
     for (const record of read.records) {
       // a response from a month the ledger no longer keeps isn't recorded again: its cursor moves past it all the same
       if (ids.has(record['forecaster.record.id']) || pastCutoff(record.time.slice(0, 7), now, kept.months)) continue
@@ -82,10 +78,51 @@ export async function readSessionPast(folder: string, session: SessionEnd, recor
       fresh.push(record)
     }
     transcripts.push({ path, lines: read.to })
-    held += read.held.length
+    held += read.held?.turns ?? 0
     lost += read.lost
   }
   return { status: 'read', fresh, cursor: { transcripts, lost: cursor.lost + lost }, held, lost }
+}
+
+/**
+ * The session's transcript at `path` and its subagents', each read past its cursor, as `lineOf` makes a turn's line
+ * given the branch of the worktree the subagent ran in: none for the session's own, or a subagent naming no worktree.
+ * A subagent whose meta file can't say its worktree's branch holds every turn past its cursor.
+ */
+async function readFilesPast(
+  path: string,
+  cursor: SessionCursor,
+  sessionId: string,
+  lineOf: (worktreeBranch: string | undefined) => (turn: Turn) => UsageRecord | undefined,
+): Promise<{ path: string; read: FileRead }[]> {
+  const files: Subagent[] = [{ path, worktree: { branch: undefined } }, ...(await subagentsOf(path))]
+  const read: { path: string; read: FileRead }[] = []
+  for (const { path: file, worktree } of files) {
+    const from = cursor.transcripts.find((one) => one.path === file)?.lines ?? 0
+    const lines = linesOf((await readIfThere(file)) ?? '')
+    read.push({
+      path: file,
+      read:
+        worktree === 'held'
+          ? { records: [], to: from, lost: 0, held: heldPast(lines, from, sessionId) }
+          : readPast(lines, from, sessionId, lineOf(worktree.branch)),
+    })
+  }
+  return read
+}
+
+/** What reading one transcript file past its cursor came to: the lines it gives, the line it read up to, the lines lost, and the turns held. */
+interface FileRead {
+  records: UsageRecord[]
+  to: number
+  lost: number
+  held: HeldTurns | undefined
+}
+
+/** Responses held for a later read, and the Claude Code version that wrote the turn their read stopped at, where it names one. */
+export interface HeldTurns {
+  version?: string
+  turns: number
 }
 
 /** A transcript's lines; the empty segment after the last line end is no line. */
@@ -98,7 +135,7 @@ export const linesOf = (text: string): string[] => (text === '' ? [] : (text.end
  * response it read last too, which that line may go on: read now, its later line, with more output, would be skipped
  * by its id.
  */
-function readPast(lines: readonly string[], from: number, sessionId: string, line: (turn: Turn) => UsageRecord | undefined) {
+function readPast(lines: readonly string[], from: number, sessionId: string, line: (turn: Turn) => UsageRecord | undefined): FileRead {
   const responses = new Map<string, { record: UsageRecord; first: number }>()
   const lost: number[] = []
   let latest: string | undefined
@@ -114,7 +151,7 @@ function readPast(lines: readonly string[], from: number, sessionId: string, lin
         to = Math.min(to, open.first)
         responses.delete(key)
       }
-      return { records: recordsOf(responses), to, lost: lost.filter((at) => at < to).length, held: cutOff ? [] : heldPast(lines, i, sessionId) }
+      return { records: recordsOf(responses), to, lost: lost.filter((at) => at < to).length, held: cutOff ? undefined : heldPast(lines, i, sessionId) }
     }
     if (read.kind === 'notJson') lost.push(i)
     if (read.kind === 'turn' && record) {
@@ -124,37 +161,39 @@ function readPast(lines: readonly string[], from: number, sessionId: string, lin
       latest = read.turn.key
     }
   }
-  return { records: recordsOf(responses), to: lines.length, lost: lost.length, held: [] }
-}
-
-/** The lines from `from` on that are a response's, all held for a later read: each by the Claude Code version that wrote it, where it names one. */
-function heldPast(lines: readonly string[], from: number, sessionId: string): (string | undefined)[] {
-  return lines.slice(from).flatMap((rest) => {
-    const read = readTranscriptLine(rest, sessionId)
-    return read.kind === 'turn' ? [read.turn.harnessVersion] : read.kind === 'held' ? [read.version] : []
-  })
+  return { records: recordsOf(responses), to: lines.length, lost: lost.length, held: undefined }
 }
 
 /**
- * The turns held past a session's cursor, as its next read would hold them: each by the Claude Code version that wrote
- * it, where it names one. Read from the transcripts the cursor names that are still on disk, the session's own and its
- * subagents', writing nothing; a subagent's transcript the cursor doesn't name yet waits for a read, held by none.
+ * The responses from `from` on, all held for a later read, each once however many lines it spans, by the Claude Code
+ * version of the first, the turn the read stopped at; none where no response is held.
  */
-export async function heldPastCursor(sessionId: string, cursor: SessionCursor, now: string): Promise<(string | undefined)[]> {
-  const own = cursor.transcripts.find(({ path }) => !isSubagentTranscript(path))
-  if (own === undefined) return []
-  const files: Subagent[] = [{ path: own.path, worktree: { branch: undefined } }, ...(await subagentsOf(own.path))]
-  const held: (string | undefined)[] = []
-  for (const { path, worktree } of files) {
-    const from = cursor.transcripts.find((one) => one.path === path)?.lines
-    if (from === undefined) continue
-    const lines = linesOf((await readIfThere(path)) ?? '')
-    // the ticket a turn names doesn't hold it, so none is read
-    held.push(
-      ...(worktree === 'held' ? heldPast(lines, from, sessionId) : readPast(lines, from, sessionId, (turn) => lineFor(turn, undefined, 'hook', now)).held),
-    )
+function heldPast(lines: readonly string[], from: number, sessionId: string): HeldTurns | undefined {
+  const keys = new Set<string>()
+  let turns = 0
+  let first: { version: string | undefined } | undefined
+  for (const rest of lines.slice(from)) {
+    const read = readTranscriptLine(rest, sessionId)
+    if (read.kind !== 'turn' && read.kind !== 'held') continue
+    const key = read.kind === 'turn' ? read.turn.key : read.key
+    first ??= { version: read.kind === 'turn' ? read.turn.harnessVersion : read.version }
+    if (key !== undefined && keys.has(key)) continue
+    if (key !== undefined) keys.add(key)
+    turns += 1
   }
-  return held
+  return first && { ...(first.version !== undefined && { version: first.version }), turns }
+}
+
+/**
+ * The turns held past a session's cursor, as its next read would hold them, in each of its transcript files still on
+ * disk, the session's own and its subagents', writing nothing.
+ */
+export async function heldPastCursor(sessionId: string, cursor: SessionCursor, now: string): Promise<HeldTurns[]> {
+  const own = ownTranscript(cursor)
+  if (own === undefined) return []
+  // the ticket a turn names doesn't hold it, so none is read
+  const files = await readFilesPast(own, cursor, sessionId, () => (turn) => lineFor(turn, undefined, 'hook', now))
+  return files.flatMap(({ read }) => (read.held ? [read.held] : []))
 }
 
 const recordsOf = (responses: Map<string, { record: UsageRecord }>): UsageRecord[] => [...responses.values()].map((one) => one.record)

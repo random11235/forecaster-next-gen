@@ -75,7 +75,7 @@ const response = (n: number, fields: Record<string, unknown> = {}): string => {
 test('with nothing missed, the page says nothing went unrecorded', async () => {
   const step = await recordStep([[response(1)]])
 
-  expect(step).toContain('Not recorded: nothing. Every response in the transcripts Claude Code keeps is in the ledger.')
+  expect(step).toContain('Not recorded: nothing, in the sessions read so far.')
 })
 
 test('held turns are said by the Claude Code version that wrote them, with the lines lost and the tickets worked with mixed setups', async () => {
@@ -87,7 +87,7 @@ test('held turns are said by the Claude Code version that wrote them, with the l
     2,
   )
 
-  expect(step).toContain('3 turns held, in a form this app doesn’t read yet: 2 written by Claude Code 2.2.0, 1 by a version it doesn’t name.')
+  expect(step).toContain('3 turns held, waiting behind turns this app can’t read yet, written by Claude Code 2.2.0 (2), by a version it doesn’t name (1).')
   expect(step).toContain('1 line lost: a transcript line that wasn’t JSON, skipped for good.')
   expect(step).toContain('2 tickets worked with mixed setups and not counted for any.')
 })

@@ -1,33 +1,48 @@
-import { stat } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { readIfThere } from './folder.js'
 import { readLedger } from './ledgerFiles.js'
 import { startOf } from './pastSessions.js'
-import { heldPastCursor, type Recorded } from './recordSession.js'
-import { readSession, sessionIds, type SessionCursor } from './sessions.js'
-import { readTeams } from './teams.js'
+import { heldPastCursor, type HeldTurns, type Recorded } from './recordSession.js'
+import { ownTranscript, readSession, sessionIds, type SessionCursor } from './sessions.js'
+import { readTeams, type RecordingTeam } from './teams.js'
 import { connectsRepo, originOf } from './tickets.js'
-import { isSubagentTranscript } from './claudeCodeSubagents.js'
 import { newerIn } from './versions.js'
 
-// What the page counts (spec #489, story 36; #608). What wasn't recorded: the turns held past each session's cursor, by
-// the Claude Code version that wrote them, and the lines skipped as lost, both read from the sessions whose files the
-// folder keeps, which go once their transcripts do. Apart from those, the ledger's lines naming no ticket, recorded and
-// kept on this computer, never posted; among them, those from a checkout whose `origin` no GitHub team connects, as the
-// checkout's `origin` is now. A line whose session's transcript is gone, or whose checkout is, can't say its repo, and
-// is counted with no ticket alone.
+// What the page counts (spec #489, story 36; #608). What wasn't recorded: the responses held past each session's
+// cursor, by the Claude Code version of the turn each read stopped at, and the lines skipped as lost, both read from
+// the sessions whose files the folder keeps, which go once their transcripts do. Apart from those, the ledger's lines
+// naming no ticket, recorded and kept on this computer, never posted; among them, those from a checkout whose `origin`
+// no GitHub team connects, as the checkout's `origin` is now. A line whose session's transcript is gone, or whose
+// checkout is, can't say its repo, and is counted with no ticket alone.
 
-/** Turns held, written by one Claude Code version, or by one naming none. */
-export interface HeldTurns {
-  version?: string
-  turns: number
+export type { HeldTurns }
+
+/** What wasn't recorded, and the lines recorded with no ticket. */
+export interface Counted {
+  status: 'counted'
+  /** By version, the most turns first; a version named before none. */
+  held: HeldTurns[]
+  lost: number
+  noTicket: { lines: number; unconnected: number }
 }
 
-/** What wasn't recorded, and the lines recorded with no ticket; or the file that stops every reader. */
-export type Counts =
-  { status: 'counted'; held: HeldTurns[]; lost: number; noTicket: { lines: number; unconnected: number } } | Extract<Recorded, { status: 'stopped' }>
+/** What recording counts; or the file that stops every reader. */
+export type Counts = Counted | Extract<Recorded, { status: 'stopped' }>
+
+/**
+ * What counting keeps between calls on one folder, so a page shown again reads only what changed: each session's held
+ * turns, by its cursor and its transcript files' sizes and times, and the checkout each transcript names.
+ */
+export interface CountsKept {
+  held: Map<string, { signature: string; held: HeldTurns[] }>
+  cwd: Map<string, string>
+}
+
+export const countsKept = (): CountsKept => ({ held: new Map(), cwd: new Map() })
 
 /** Counts what wasn't recorded and the ledger's lines naming no ticket, at `now`, writing nothing. */
-export async function countRecording(folder: string, now: string): Promise<Counts> {
+export async function countRecording(folder: string, now: string, kept: CountsKept): Promise<Counts> {
   const newer = await newerIn(folder)
   if (newer !== undefined) return { status: 'stopped', why: 'newer', file: newer }
   const teams = await readTeams(folder)
@@ -41,24 +56,53 @@ export async function countRecording(folder: string, now: string): Promise<Count
   let lost = 0
   for (const [sessionId, cursor] of cursors) {
     lost += cursor.lost
-    for (const version of await heldPastCursor(sessionId, cursor, now)) byVersion.set(version, (byVersion.get(version) ?? 0) + 1)
+    for (const { version, turns } of await heldIn(kept, sessionId, cursor, now)) byVersion.set(version, (byVersion.get(version) ?? 0) + turns)
   }
-  const held = [...byVersion]
-    .map(([version, turns]) => ({ ...(version !== undefined && { version }), turns }))
-    .sort((a, b) => b.turns - a.turns || (a.version ?? '￿').localeCompare(b.version ?? '￿'))
+  const held = [...byVersion].map(([version, turns]) => ({ ...(version !== undefined && { version }), turns })).sort(byTurnsThenVersion)
 
   const noTicket = (await readLedger(folder)).records.filter((line) => line['forecaster.ticket'] === undefined)
-  const connected = repoOf(teams.status === 'read' ? teams.value : [], cursors)
+  const connected = connectedBySession(teams.status === 'read' ? teams.value : [], cursors, kept)
   let unconnected = 0
   for (const line of noTicket) if ((await connected(line['gen_ai.conversation.id'])) === false) unconnected += 1
   return { status: 'counted', held, lost, noTicket: { lines: noTicket.length, unconnected } }
 }
 
+/** The most turns first, then by version, a version naming none last. */
+function byTurnsThenVersion(a: HeldTurns, b: HeldTurns): number {
+  if (a.turns !== b.turns) return b.turns - a.turns
+  if (a.version === undefined || b.version === undefined) return a.version === undefined ? (b.version === undefined ? 0 : 1) : -1
+  return a.version.localeCompare(b.version)
+}
+
+/** The session's held turns, read again only where its cursor or one of its transcript files changed since they were last read. */
+async function heldIn(kept: CountsKept, sessionId: string, cursor: SessionCursor, now: string): Promise<HeldTurns[]> {
+  const own = ownTranscript(cursor)
+  const signature = JSON.stringify([cursor, own === undefined ? [] : await filesSignature(own)])
+  const before = kept.held.get(sessionId)
+  if (before?.signature === signature) return before.held
+  const held = await heldPastCursor(sessionId, cursor, now)
+  kept.held.set(sessionId, { signature, held })
+  return held
+}
+
+/** Each file a session's read reads, its transcript and its subagents' transcripts and meta files, by size and time. */
+async function filesSignature(transcript: string): Promise<string[]> {
+  const subagents = join(dirname(transcript), basename(transcript, '.jsonl'), 'subagents')
+  const names = await readdir(subagents).catch(() => [])
+  const files = [transcript, ...names.sort().map((name) => join(subagents, name))]
+  return Promise.all(
+    files.map(async (file) => {
+      const at = await stat(file).catch(() => undefined)
+      return `${file}:${at ? `${at.size}:${at.mtimeMs}` : 'none'}`
+    }),
+  )
+}
+
 /**
  * Whether a session's checkout is a GitHub team's connected repo, by the first `cwd` its own transcript names; none
- * where that can't be told. Each session and checkout read once.
+ * where that can't be told. Each session and checkout read once a call; the `cwd` a transcript names, once.
  */
-function repoOf(teams: Parameters<typeof connectsRepo>[0], cursors: ReadonlyMap<string, SessionCursor>) {
+function connectedBySession(teams: readonly RecordingTeam[], cursors: ReadonlyMap<string, SessionCursor>, kept: CountsKept) {
   const sessions = new Map<string, Promise<boolean | undefined>>()
   const checkouts = new Map<string, Promise<boolean | undefined>>()
   const ofCheckout = async (cwd: string): Promise<boolean | undefined> => {
@@ -66,13 +110,23 @@ function repoOf(teams: Parameters<typeof connectsRepo>[0], cursors: ReadonlyMap<
     return connectsRepo(teams, await originOf(cwd))
   }
   const ofSession = async (sessionId: string): Promise<boolean | undefined> => {
-    const own = cursors.get(sessionId)?.transcripts.find(({ path }) => !isSubagentTranscript(path))
-    const text = own === undefined ? undefined : await readIfThere(own.path)
-    const cwd = text === undefined ? '' : startOf(text).cwd
-    if (cwd === '') return undefined
-    return once(checkouts, cwd, ofCheckout)
+    const cursor = cursors.get(sessionId)
+    const own = cursor && ownTranscript(cursor)
+    const cwd = own === undefined ? '' : await cwdOf(kept, own)
+    return cwd === '' ? undefined : once(checkouts, cwd, ofCheckout)
   }
   return (sessionId: string): Promise<boolean | undefined> => once(sessions, sessionId, ofSession)
+}
+
+/** The first `cwd` the transcript names, read once while it is on disk; blank where it names none or is gone. */
+async function cwdOf(kept: CountsKept, transcript: string): Promise<string> {
+  const known = kept.cwd.get(transcript)
+  if (known !== undefined) return known
+  const text = await readIfThere(transcript)
+  if (text === undefined) return ''
+  const { cwd } = startOf(text)
+  kept.cwd.set(transcript, cwd)
+  return cwd
 }
 
 /** `read(key)`, kept in `seen` so it runs once a key. */
