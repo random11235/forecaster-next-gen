@@ -69,10 +69,9 @@ export function readTranscriptLine(line: string, sessionId: string): TranscriptL
   if (message.model === '<synthetic>') return { kind: 'dropped' }
   const usage = message.usage
   if (!isObject(usage)) return held
-  const counts = COUNTS.map((key) => usage[key])
-  if (!counts.every(isCount)) return held
-  if (counts.every((count) => count === 0)) return { kind: 'dropped' }
-  const [input, cacheRead, cacheWrite, output] = counts
+  const total = tokensOf(usage)
+  if (total === undefined) return held
+  if (KINDS.every((kind) => total[kind] === 0)) return { kind: 'dropped' }
   const steps = stepsOf(usage.iterations)
   if (steps === 'held') return held
   const { requestId, timestamp, gitBranch, version, effort, requestSessionId, forkedFrom } = entry
@@ -89,7 +88,7 @@ export function readTranscriptLine(line: string, sessionId: string): TranscriptL
       harnessVersion: version as string,
       effort: typeof effort === 'string' ? effort : null,
       branch: gitBranch as string,
-      models: byModel(message.model as string, { input, cacheRead, cacheWrite, output } as Tokens, steps),
+      models: byModel(message.model as string, total, steps),
     },
   }
 }
@@ -114,15 +113,20 @@ function stepsOf(iterations: unknown): Step[] | 'held' {
   if (iterations.every((item: Record<string, unknown>) => item.type === 'message')) return []
   const steps: Step[] = []
   for (const item of iterations as Record<string, unknown>[]) {
-    const counts = COUNTS.map((key) => item[key])
-    if (!counts.every(isCount) || (item.model !== undefined && !isText(item.model))) return 'held'
-    const [input, cacheRead, cacheWrite, output] = counts as number[]
-    steps.push({ model: item.model as string | undefined, tokens: { input: input!, cacheRead: cacheRead!, cacheWrite: cacheWrite!, output: output! } })
+    const tokens = tokensOf(item)
+    if (tokens === undefined || (item.model !== undefined && !isText(item.model))) return 'held'
+    steps.push({ model: item.model as string | undefined, tokens })
   }
   return steps
 }
 
 const KINDS = ['input', 'cacheRead', 'cacheWrite', 'output'] as const
+
+/** A usage's or a step's four counts; none where one isn't a count. */
+function tokensOf(usage: Record<string, unknown>): Tokens | undefined {
+  const [input, cacheRead, cacheWrite, output] = COUNTS.map((key) => usage[key])
+  return isCount(input) && isCount(cacheRead) && isCount(cacheWrite) && isCount(output) ? { input, cacheRead, cacheWrite, output } : undefined
+}
 
 /**
  * A response's tokens by model (ADR 0009, as #615 amends it), from its `total` (the top-level counts) and its steps,
@@ -133,21 +137,20 @@ const KINDS = ['input', 'cacheRead', 'cacheWrite', 'output'] as const
 function byModel(own: string, total: Tokens, steps: readonly Step[]): ModelTokens[] {
   if (steps.length === 0) return [{ model: own, tokens: total }]
   const zero = (): Tokens => ({ input: 0, cacheRead: 0, cacheWrite: 0, output: 0 })
-  const summed = new Map<string, Tokens>([[own, zero()]])
+  const ownSteps = zero()
+  const others = new Map<string, Tokens>()
   for (const step of steps) {
     const model = step.model ?? own
-    const sum = summed.get(model) ?? zero()
+    const sum = model === own ? ownSteps : (others.get(model) ?? zero())
     for (const kind of KINDS) sum[kind] += step.tokens[kind]
-    summed.set(model, sum)
+    if (model !== own) others.set(model, sum)
   }
-  const others = [...summed].filter(([model]) => model !== own)
-  const ownSteps = summed.get(own)!
   const ownTokens = zero()
   for (const kind of KINDS) {
-    const rest = total[kind] - others.reduce((sum, [, tokens]) => sum + tokens[kind], 0)
+    const rest = total[kind] - [...others.values()].reduce((sum, tokens) => sum + tokens[kind], 0)
     ownTokens[kind] = Math.max(ownSteps[kind], rest)
   }
-  return [{ model: own, tokens: ownTokens }, ...others.map(([model, tokens]) => ({ model, tokens }))]
+  return [{ model: own, tokens: ownTokens }, ...[...others].map(([model, tokens]) => ({ model, tokens }))]
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

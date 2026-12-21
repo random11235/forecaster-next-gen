@@ -45,22 +45,21 @@ describe('a response with steps is recorded, not held', () => {
     // advisor/'s top-level counts are its `message` step's alone
     expect(await record('advisor')).toEqual({ status: 'recorded', written: 4, held: 0, lost: 0 })
 
-    const lines = await steppedLines()
-    expect(lines).toEqual({
+    expect(await steppedLines()).toEqual({
       'claude-opus-5-5': { counts: OWN, id: idOf(STEPPED) },
       'claude-fable-5-2': { counts: ADVISOR, id: idOf(`${STEPPED}\nclaude-fable-5-2`) },
     })
-    expect(add(lines['claude-opus-5-5']!.counts, lines['claude-fable-5-2']!.counts)).toEqual(add(OWN, ADVISOR))
   })
 
   test('a total that includes the advisor’s step: the total, the advisor’s tokens once, under its own model alone', async () => {
     // advisor-included/'s top-level counts are both steps added up: 5, 63882, 51181, 1473
     expect(await record('advisor-included')).toEqual({ status: 'recorded', written: 4, held: 0, lost: 0 })
 
-    const lines = await steppedLines()
-    expect(lines['claude-opus-5-5']!.counts).toEqual(OWN)
-    expect(lines['claude-fable-5-2']!.counts).toEqual(ADVISOR)
-    expect(add(lines['claude-opus-5-5']!.counts, lines['claude-fable-5-2']!.counts)).toEqual([5, 63882, 51181, 1473])
+    expect(add(OWN, ADVISOR)).toEqual([5, 63882, 51181, 1473])
+    expect(await steppedLines()).toEqual({
+      'claude-opus-5-5': { counts: OWN, id: idOf(STEPPED) },
+      'claude-fable-5-2': { counts: ADVISOR, id: idOf(`${STEPPED}\nclaude-fable-5-2`) },
+    })
   })
 
   test('a fallback to another model is recorded under that model, with its own counts', async () => {
@@ -87,8 +86,8 @@ describe('a response with steps is recorded, not held', () => {
 
     await at.open().record(at.session(path))
 
-    const [line] = await at.open().lines()
-    expect([line!['gen_ai.usage.input_tokens'] - 1100, line!['gen_ai.usage.output_tokens']]).toEqual([11, 70])
+    const lines = await at.open().lines()
+    expect(lines.map((line) => [line['gen_ai.usage.input_tokens'] - 1100, line['gen_ai.usage.output_tokens']])).toEqual([[11, 70]])
   })
 
   test('the responses after one with an advisor’s step are no longer held', async () => {
@@ -122,7 +121,7 @@ describe('a response with steps is recorded, not held', () => {
 
     expect([next, again, sweptToo]).toMatchObject([{ written: 2, held: 0 }, { written: 0 }, { written: 0 }])
     expect(await at.open().lines()).toHaveLength(4)
-    expect((await steppedLines())['claude-fable-5-2']!.counts).toEqual(ADVISOR)
+    expect(await steppedLines()).toMatchObject({ 'claude-fable-5-2': { counts: ADVISOR } })
   })
 })
 
