@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import {
   openRecording,
   type Counted,
+  type Recording,
   type Keychain,
   type PastSessions,
   type Posted,
@@ -171,9 +172,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     if (read.installed) {
       if (loose.length > 0) return { ...common, kind: 'broken', adds, why: 'loose', loose }
       const last = lastRun(await recording.lines())
-      // a count that fails leaves the counts out, never the page
-      const counts = await recording.counts().catch(() => undefined)
-      return { ...common, kind: 'on', ...(last && { last }), ...(counts?.status === 'counted' && { counts }) }
+      return { ...common, kind: 'on', ...(last && { last }), ...(await countsShown(recording)) }
     }
     const broken = await brokenEntry(read, record.installed)
     if (broken) return { ...common, kind: 'broken', adds, ...broken }
@@ -254,6 +253,16 @@ const exists = (path: string): Promise<boolean> =>
     () => true,
     () => false,
   )
+
+/** What recording counts, as the On state shows it: none where a file stops it, or the count fails, which leaves the counts out, never the page. */
+async function countsShown(recording: Recording): Promise<{ counts?: Counted }> {
+  try {
+    const counts = await recording.counts()
+    return counts.status === 'counted' ? { counts } : {}
+  } catch {
+    return {}
+  }
+}
 
 /** A sweep or a posting at launch that failed: nothing to say it came to, and the next launch tries again. */
 const failed = (): undefined => undefined
