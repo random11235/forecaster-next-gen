@@ -1,5 +1,5 @@
 import type { StoredRecordedTicket, StoredUsageRecords, UsageCommentV2 } from '../costStorage.js'
-import { exportUsageComment } from './commentExport.js'
+import { exportUsageComment, type UsageCommentExport } from './commentExport.js'
 import { orderedTicket, readUsageRecords } from './ledgerLine.js'
 import { sha256Hex } from './sha256.js'
 import { isTicketAt } from './usageComment.js'
@@ -41,10 +41,11 @@ export function ledgerUsage(lines: readonly string[]): LedgerUsage {
     groups.set(key, [...(groups.get(key) ?? []), record])
   }
   // each group's run id is the session's hash and a uuid made from the group, so the same lines always make the same run
-  const comments = [...groups].flatMap(([key, group]) => {
-    const exported = exportUsageComment(group, uuidOf(key))
-    return exported.ok ? [exported.comment] : []
-  })
+  // a group is one ticket's, session's, harness's and effort's lines, which always export
+  const comments = [...groups]
+    .map(([key, group]) => exportUsageComment(group, uuidOf(key)))
+    .filter((exported): exported is Extract<UsageCommentExport, { ok: true }> => exported.ok)
+    .map(({ comment }) => comment)
   return { comments, noTicket }
 }
 

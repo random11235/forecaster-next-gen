@@ -112,6 +112,24 @@ describe('the count of past sessions', () => {
     expect(await at.open().pastSessions({ projects: projects() })).toMatchObject({ status: 'counted', sessions: 3, tickets: 2 })
   })
 
+  test('a transcript’s checkout is the first its lines name, past lines that aren’t JSON or an object; an empty one counts nothing', async () => {
+    at.remote('git@github.com:acme/shop.git')
+    await at.open().setTeams([GITHUB_TEAM])
+    mkdirSync(join(projects(), '-home-dev-shop'), { recursive: true })
+    const line = assistantLine({ sessionId: S1, cwd: undefined, gitBranch: '214-checkout' })
+    const lines = ['not json', 'null', line, JSON.stringify({ type: 'user', cwd: at.repo })]
+    writeFileSync(join(projects(), '-home-dev-shop', `${S1}.jsonl`), lines.map((one) => `${one}\n`).join(''))
+    writeFileSync(join(projects(), '-home-dev-shop', `${S2}.jsonl`), '')
+
+    expect(await at.open().pastSessions({ projects: projects() })).toEqual({
+      status: 'counted',
+      sessions: 1,
+      tickets: 1,
+      noTicket: 0,
+      oldest: '2026-12-20T05:39:31.373Z',
+    })
+  })
+
   test('a session whose transcript names no checkout names no GitHub ticket', async () => {
     at.remote('git@github.com:acme/shop.git')
     await at.open().setTeams([GITHUB_TEAM])

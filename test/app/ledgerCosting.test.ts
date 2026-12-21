@@ -28,14 +28,14 @@ const LINE: UsageRecord = {
   'gen_ai.usage.output_tokens': 50,
 }
 
-function costing() {
+function costing(lines: UsageRecord[] = [LINE, LINE, { ...LINE, 'forecaster.record.id': `claudeCode:${'1'.repeat(64)}` }]) {
   const storage = openSqliteStorage(':memory:')
   storage.saveTeam({ id: 'team', name: 'My team', source: 'manual', sourceRef: '', installedAt: '2026-12-20T09:00:00Z' })
   const opened = openAppCosting(
     storage,
     () => Promise.reject(new Error('Nothing is fetched.')),
     { now: () => '2026-12-20T09:00:00Z', timeZone: 'UTC' },
-    async () => [LINE, LINE, { ...LINE, 'forecaster.record.id': `claudeCode:${'1'.repeat(64)}` }],
+    async () => lines,
   )
   if (!opened) throw new Error('no costing')
   return opened
@@ -48,6 +48,12 @@ test('the local build’s Agent setups counts the ledger’s lines, saying those
 
   expect(view.records?.noTicket).toBe(2)
   expect(text(render(renderAgentSetupsScreen(view)))).toContain('2 responses in this computer’s ledger name no ticket: counted in no ticket’s usage.')
+})
+
+test('one response naming no ticket is said in the singular', async () => {
+  const view = await costing([LINE]).agentSetupsView(LOCAL)
+
+  expect(text(render(renderAgentSetupsScreen(view)))).toContain('1 response in this computer’s ledger names no ticket: counted in no ticket’s usage.')
 })
 
 test('every call that counts usage is handed the ledger: a submit, a read of records and the forecast’s cost', async () => {

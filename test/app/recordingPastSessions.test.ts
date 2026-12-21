@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -118,6 +118,15 @@ describe('the Turn on recording dialog', () => {
     expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('is newer than this app reads. Update the app.')
   })
 
+  test('a session’s cursor that can’t be read: the count says so', async () => {
+    threeSessions()
+    const { get } = await launched()
+    mkdirSync(join(dir, 'data', 'recording', 'ledger', 'sessions'), { recursive: true })
+    writeFileSync(join(dir, 'data', 'recording', 'ledger', 'sessions', `${S2}.json`), 'not JSON')
+
+    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain(`${S2}.json can’t be read.`)
+  })
+
   test('one past session, on one ticket, is said in the singular', async () => {
     session(S1, '214-checkout', '2026-12-10T09:00:00.000Z')
     const { get } = await launched()
@@ -150,6 +159,20 @@ describe('the sweep at launch', () => {
 
     expect(await recording.swept).toEqual({ status: 'swept', sessions: 1, written: 1 })
     expect((await recording.lines()).map((line) => line['gen_ai.conversation.id'])).toEqual([S1, S2])
+  })
+
+  test('a sweep that fails leaves the sessions to the next launch, and the app starts', async () => {
+    const first = await launched()
+    await first.post(`${PAGE}/turn-on`)
+    session(S1, '214-checkout', '2026-12-10T09:00:00.000Z')
+    chmodSync(join(claude(), 'projects'), 0o000)
+
+    try {
+      const { recording } = await launched()
+      expect(await recording.swept).toBeUndefined()
+    } finally {
+      chmodSync(join(claude(), 'projects'), 0o755)
+    }
   })
 
   test('with recording off, sweeps nothing', async () => {
