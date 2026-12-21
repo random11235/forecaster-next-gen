@@ -159,6 +159,7 @@ export const RECORDING_USAGE_STYLE = `
     a.recording-button, dialog.recording-dialog button.primary { background: var(--ink); color: var(--page); }
     dialog.recording-dialog { position: fixed; inset: 0; margin: auto; display: flex; flex-direction: column; gap: 12px; max-width: 640px; padding: 24px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--page); color: var(--ink); box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35); }
     dialog.recording-dialog figure { margin: 0; }
+    dialog.recording-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     dialog.recording-dialog form { display: flex; align-items: center; gap: 16px; }
     section.recording pre, details.recording pre, dialog.recording-dialog pre { margin: 0; padding: 12px 16px; background: var(--sidebar); border: 1px solid var(--hairline); border-radius: 6px; overflow-x: auto; font-family: var(--mono); font-size: 12px; }
     table.recording-args { border-collapse: collapse; }
