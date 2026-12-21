@@ -251,3 +251,86 @@ describe('without the token', () => {
     expect([at.read(queue), at.read('usage/2026-12.exports.jsonl'), at.read('problems.json')].join()).not.toContain(PAT)
   })
 })
+
+describe('the outbox’s files', () => {
+  test('an export log line newer than this reader stops the export: nothing is queued or posted', async () => {
+    await connected()
+    at.write('usage/2026-12.exports.jsonl', '{"version":2,"runId":"x","ids":[],"more":1}\n')
+
+    await end('one', [line('1')])
+
+    expect(at.posts).toEqual([])
+    expect(await at.open().exported()).toEqual([])
+  })
+
+  test('an export log line cut off, or not one this reader reads, names nothing: its lines still export', async () => {
+    await connected()
+    at.write('usage/2026-12.exports.jsonl', '[1]\n{"version":1,"runId":"x"}\n{"version":1,"runId":"x","ids":[2]}\n{"version":1,"run')
+
+    await end('one', [line('1')])
+
+    expect(at.posts).toHaveLength(1)
+    expect(at.read('usage/2026-12.exports.jsonl')).toMatch(/\{"version":1,"run\n\{"version":1,"runId":"[0-9a-f]{64}\//)
+  })
+
+  test.each([
+    ['newer than this reader', '{"version":2}'],
+    ['unreadable', '{"version":1,"runId":"x"}'],
+  ])('a queue file %s stops posting', async (_, text) => {
+    await connected()
+    at.write('queue/00000000-0000-4000-8000-000000000000.json', text)
+
+    await end('one', [line('1')])
+
+    expect(at.posts).toEqual([])
+  })
+
+  test('Remove of a usage comment not waiting, or a run id that isn’t one, removes nothing', async () => {
+    expect(await at.open().remove('not-a-run-id')).toBe(false)
+    expect(await at.open().remove(`${'a'.repeat(64)}/00000000-0000-4000-8000-000000000000`)).toBe(false)
+  })
+
+  test.each([
+    ['newer than this reader', '{"version":2}'],
+    ['unreadable, a try missing its fields', '{"version":1,"tokenUnread":[],"tries":[{"team":"t"}]}'],
+    ['unreadable, a try not an object', '{"version":1,"tokenUnread":[],"tries":[1]}'],
+    ['unreadable, a refusal missing its fields', '{"version":1,"tokenUnread":[],"refused":[{"runId":"r"}]}'],
+    ['unreadable, a refusal not an object', '{"version":1,"tokenUnread":[],"refused":[null]}'],
+    ['unreadable, a note not an object', '{"version":1,"tokenUnread":[1]}'],
+    ['unreadable, a key it doesn’t know', '{"version":1,"tokenUnread":[],"other":[]}'],
+  ])('a problems.json %s is left as it is, and the post still goes', async (_, text) => {
+    await connected()
+    at.write('problems.json', text)
+
+    await end('one', [line('1')])
+
+    expect(at.posts).toHaveLength(1)
+    expect(at.read('problems.json')).toBe(text)
+  })
+
+  test('a Jira team’s usage comment posts through Atlassian’s gateway to its issue', async () => {
+    const jira = { id: 'team-jira', tracker: 'jira' as const, site: 'acme.atlassian.net', cloudId: 'a1b2c3d4-0000-4000-8000-000000000001', projects: ['SHOP'] }
+    await at.open().setTeams([jira])
+    await at.open().saveToken({ team: jira.id, token: 'ATATT3x', email: 'dev@acme.com' })
+
+    await end('one', [line('1', { branch: 'SHOP-123-checkout' })])
+
+    expect(at.posts.map(({ url }) => url)).toEqual([`https://api.atlassian.com/ex/jira/${jira.cloudId}/rest/api/2/issue/SHOP-123/comment`])
+    expect(await waiting()).toMatchObject({ waiting: 0, lastTry: { outcome: 'posted' } })
+  })
+})
+
+describe('a team no longer connected', () => {
+  test('its usage comments wait, posting nothing, until it is connected again', async () => {
+    await connected()
+    at.answer(answering(503))
+    await end('one', [line('1')])
+    await at.open().setTeams([])
+    at.answer(answering(201))
+
+    expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })
+
+    await at.open().setTeams([GITHUB_TEAM])
+    expect(await at.open().post()).toEqual({ posted: 1, waiting: 0 })
+  })
+})

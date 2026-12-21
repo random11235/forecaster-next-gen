@@ -128,9 +128,9 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   // sessions the hook missed (crashed, untrusted, or ended while recording was off) are swept up at each launch; one
   // that fails leaves them to the next
   const on = await readSettings(file, paths)
-  const swept = on.kind === 'read' && on.installed ? recording.sweep({ projects }).then(said, () => undefined) : Promise.resolve(undefined)
+  const swept = on.kind === 'read' && on.installed ? recording.sweep({ projects }).then(said, failed) : Promise.resolve(undefined)
   // the queue the hook left, and the sweep's lines, post as the app starts
-  const posted = swept.then(() => recording.post()).catch(() => undefined)
+  const posted = swept.then(() => recording.post()).catch(failed)
 
   return {
     state,
@@ -174,6 +174,9 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     },
   }
 }
+
+/** A sweep or a posting at launch that failed: nothing to say it came to, and the next launch tries again. */
+const failed = (): undefined => undefined
 
 /** A sweep at launch, said in the app's log where it recorded anything or a file stopped it. */
 function said(swept: Swept): Swept {

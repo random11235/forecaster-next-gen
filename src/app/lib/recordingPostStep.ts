@@ -90,7 +90,7 @@ function postingLine({ team, token, waiting, lastTry, hookUnread }: TeamPosting)
   const count = comments(waiting)
   const postNow = `<form method="post" action="${POSTING_FORMS.postNow}" class="recording-inline"><button type="submit">Post now</button></form>`
   if (lastTry?.outcome === 'tokenRefused') {
-    return `<p role="alert" data-posting="token-refused">${count} on this computer only: ${tracker} refused the recording token on ${escapeHtml(shownAt(lastTry.at))}${lastTry.status ? ` (${lastTry.status})` : ''}. Save a new token below to post them.</p>`
+    return `<p role="alert" data-posting="token-refused">${count} on this computer only: ${tracker} refused the recording token on ${escapeHtml(shownAt(lastTry.at))}. Save a new token below to post them.</p>`
   }
   if (lastTry?.outcome === 'unreachable' || lastTry?.outcome === 'rateLimited') {
     const why = lastTry.outcome === 'unreachable' ? 'couldn’t be reached' : 'was limiting requests'

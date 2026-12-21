@@ -73,7 +73,7 @@ export interface Recording {
   posting(): Promise<TeamPosting[]>
 }
 
-export function openRecording({ folder, clock, keychain, transport = (url, init) => fetch(url, init) }: RecordingOptions): Recording {
+export function openRecording({ folder, clock, keychain, transport = globalThis.fetch }: RecordingOptions): Recording {
   const now = () => clock.now()
   const tokens = openRecordingTokens(keychain)
   const posting = { folder, now, tokens, transport }

@@ -9,7 +9,7 @@ import { openRecording } from '../../src/recording/recording.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { assistantLine } from '../recording/recordingForTest.js'
-import { byRole, hasRole, render, text } from './dom.js'
+import { allByRole, byRole, hasRole, render, text } from './dom.js'
 
 // The Recording usage page's posting line, and a refused usage comment's Post again and Remove (spec #489, ADR 0013,
 // #606), through the routes, on a switch launched on a real temp folder, with a keychain in memory and a fake tracker:
@@ -30,7 +30,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 /** The page's requests, on a switch whose tracker answers each post with `answer`'s status, and what it was sent. */
-async function launched({ tokenSaved = true } = {}) {
+async function launched({ tokenSaved = true, team = TEAM } = {}) {
   const keychain = memoryKeychain()
   const sent: { url: string; body: string }[] = []
   const tracker = { status: 201, message: '{}' }
@@ -41,7 +41,7 @@ async function launched({ tokenSaved = true } = {}) {
     platform: 'linux',
     node: '/opt/node/bin/node',
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
-    teams: () => [TEAM],
+    teams: () => [team],
     keychain,
     connectionToken: async () => undefined,
     clock: { now: () => NOW },
@@ -54,7 +54,7 @@ async function launched({ tokenSaved = true } = {}) {
   const forecasting = await forecastingForTest({ costing: true })
   const post = (path: string, form: Record<string, string> = {}) =>
     route({ method: 'POST', path: `${PAGE}/${path}`, form: new URLSearchParams(form) }, forecasting, undefined, recording)
-  if (tokenSaved) await post('token', { team: TEAM.id, token: PAT })
+  if (tokenSaved) await post('token', { team: team.id, token: team.tracker === 'github' ? PAT : 'ATATT3x', email: 'dev@acme.com' })
   return {
     recording,
     sent,
@@ -95,11 +95,8 @@ describe('the posting line', () => {
       '1 usage comment is on this computer only: GitHub couldn’t be reached on 2026-12-20 09:00 UTC. They post when a session ends or this app starts.',
       true,
     ],
-    [
-      401,
-      '1 usage comment is on this computer only: GitHub refused the recording token on 2026-12-20 09:00 UTC (401). Save a new token below to post them.',
-      false,
-    ],
+    [401, '1 usage comment is on this computer only: GitHub refused the recording token on 2026-12-20 09:00 UTC. Save a new token below to post them.', false],
+    [429, '1 usage comment is on this computer only: GitHub was limiting requests on 2026-12-20 09:00 UTC.', true],
   ])('after Post now answered %s, says “%s”', async (status, said, postNow) => {
     const page = await launched()
     await recordOn214()
@@ -123,6 +120,37 @@ describe('the posting line', () => {
     expect(text(postStep(await page.get()))).toContain('1 usage comment is waiting to post. Save a recording token below to post them.')
     expect(page.sent).toEqual([])
   })
+
+  test('with a token saved and nothing yet to post, every ticket’s lines are posted', async () => {
+    const page = await launched()
+
+    expect(text(postStep(await page.get()))).toContain('Every ticket’s lines are posted.')
+  })
+
+  test('where the hook couldn’t read the token, the usage comments waiting offer Post now, for this app to post them', async () => {
+    const page = await launched()
+    await recordOn214()
+    const note = { team: TEAM.id, poster: 'hook', at: NOW, why: 'locked' }
+    writeFileSync(join(dir, 'data', 'recording', 'ledger', 'problems.json'), JSON.stringify({ version: 1, tokenUnread: [note] }))
+    const step = postStep(await page.get())
+    expect(text(step)).toContain('1 usage comment is waiting to post.')
+
+    expect(hasRole(step, 'button', { name: 'Post now' })).toBe(true)
+    await page.post('post-now')
+    expect(text(postStep(await page.get()))).toContain('Every ticket’s lines are posted. Last posted 2026-12-20 09:00 UTC.')
+  })
+})
+
+test('a Jira team’s usage comments name Jira when it can’t be reached', async () => {
+  const jira: RecordingTeam = { id: 'team-jira', tracker: 'jira', site: 'acme.atlassian.net', cloudId: 'a1b2c3d4', projects: ['SHOP'] }
+  const page = await launched({ team: jira })
+  await recordOn214('SHOP-12-checkout')
+  page.tracker.status = 503
+
+  await page.post('post-now')
+
+  expect(page.sent.map(({ url }) => url)).toEqual(['https://api.atlassian.com/ex/jira/a1b2c3d4/rest/api/2/issue/SHOP-12/comment'])
+  expect(text(postStep(await page.get()))).toContain('1 usage comment is on this computer only: Jira couldn’t be reached on 2026-12-20 09:00 UTC.')
 })
 
 describe('a ticket refusing its usage comment', () => {
@@ -149,6 +177,30 @@ describe('a ticket refusing its usage comment', () => {
     expect(text(postStep(await page.get()))).toContain('Every ticket’s lines are posted.')
   })
 
+  test('a refusal with no message from the tracker gives its status alone', async () => {
+    const page = await launched()
+    await recordOn214()
+    page.tracker.status = 410
+    page.tracker.message = ''
+
+    await page.post('post-now')
+
+    const alert = byRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })
+    expect(text(alert)).toContain('acme/shop#214 answered 410 Post again')
+  })
+
+  test('two refused are listed together, each with its own Post again and Remove', async () => {
+    const page = await refused()
+    await recordOn214('215-cart', 'msg_2')
+
+    await page.post('post-now')
+
+    const alert = byRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })
+    expect(text(alert)).toContain('2 usage comments can’t be posted:')
+    expect(text(alert)).toContain('acme/shop#215 answered 404: Not Found')
+    expect(allByRole(alert, 'button', { name: 'Post again' })).toHaveLength(2)
+  })
+
   test('Remove asks first, changing nothing; then removes it from the queue, and its lines still count', async () => {
     const page = await refused()
     const runId = page.runIdOf(0)
@@ -159,6 +211,9 @@ describe('a ticket refusing its usage comment', () => {
     expect(text(dialog)).toContain('Its lines stay in this computer’s ledger, and still count on this computer.')
     expect(hasRole(dialog, 'button', { name: 'Remove' })).toBe(true)
     expect(hasRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })).toBe(true)
+
+    const unknown = await page.get('?remove=unknown')
+    expect(unknown.kind === 'html' && hasRole(render(unknown.html), 'dialog')).toBe(false)
 
     expect(await page.post('remove', { runId })).toEqual({ kind: 'redirect', location: PAGE })
 
