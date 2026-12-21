@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach } from 'vitest'
 import { openRecording, type Recording, type RecordingTeam } from '../../src/recording/recording.js'
 
@@ -110,6 +110,28 @@ export function recordingForTest() {
       const path = join(dir, 'projects', name.replaceAll('/', '-'))
       copyFileSync(new URL(name, FIXTURES), path)
       return path
+    },
+    /** A copy of one of the fixtures' project folders (`worktree-subagent`), subagents' files and all; the path of `session`'s transcript in it. */
+    fixtureFolder(name: string, session: string): string {
+      const project = join(dir, 'projects', name)
+      cpSync(new URL(`${name}/`, FIXTURES), project, { recursive: true })
+      return join(project, `${session}.jsonl`)
+    },
+    /**
+     * A subagent's transcript of `lines` beside the session's transcript `session`, as Claude Code writes it, in
+     * `<session>/subagents/agent-<id>.jsonl`; and its meta file: `meta` as JSON, a text as it is, or none where undefined.
+     */
+    subagent(session: string, id: string, lines: readonly string[], meta: Record<string, unknown> | string | undefined): string {
+      const folder = join(dirname(session), basename(session, '.jsonl'), 'subagents')
+      mkdirSync(folder, { recursive: true })
+      const path = join(folder, `agent-${id}.jsonl`)
+      writeFileSync(path, lines.map((line) => `${line}\n`).join(''))
+      if (meta !== undefined) writeFileSync(join(folder, `agent-${id}.meta.json`), typeof meta === 'string' ? meta : JSON.stringify(meta))
+      return path
+    },
+    /** Writes a subagent's meta file, over the one there. */
+    meta(subagent: string, meta: Record<string, unknown>) {
+      writeFileSync(subagent.replace(/\.jsonl$/, '.meta.json'), JSON.stringify(meta))
     },
     /** The session-end of `transcript`, as the hook is given it. */
     session(transcript: string, sessionId = SESSION) {

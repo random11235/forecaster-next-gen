@@ -128,6 +128,16 @@ describe('each response once', () => {
     expect((await ledger()).map((line) => line.session)).toEqual([SESSION, SESSION, SESSION])
   })
 
+  test('a response whose id another session wrote into another month’s file isn’t written again', async () => {
+    await at.open().record(at.session(at.transcript('november', [assistantLine({ timestamp: '2026-11-30T23:59:59.000Z' })]), 'other-session'))
+
+    const later = await at.open().record(at.session(at.transcript('december', [assistantLine({ timestamp: '2026-12-01T00:00:01.000Z' })])))
+
+    expect(later).toMatchObject({ written: 0 })
+    expect(at.read('usage/2026-11.jsonl').trimEnd().split('\n')).toHaveLength(1)
+    expect(() => at.read('usage/2026-12.jsonl')).toThrow('ENOENT')
+  })
+
   test('a compaction’s zeroed copies are dropped: 3 lines with the first lines’ counts', async () => {
     await at.open().record(at.session(at.fixture('auto-compact/00000000-0000-4000-8000-000000000001.jsonl')))
 

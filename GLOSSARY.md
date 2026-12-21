@@ -74,7 +74,7 @@ _Avoid_: outbox (what waits to post), forecast ledger (the team's logged forecas
 
 **Cursor** (of a session): how far into its transcripts the recording of a session has read. Each recording of the session reads only past it, and moves it on past what was read.
 
-**Held turn**: a response in a transcript that recording can't read, because a field it reads is missing or isn't what it expects. It isn't guessed at or skipped: the session's **Cursor** stops before it, and each later recording tries it again, so a release that reads it records it while the transcript is still on disk. Not a line that isn't JSON, which is skipped and counted as lost.
+**Held turn**: a response in a transcript that recording can't read, because a field it reads is missing or isn't what it expects. It isn't guessed at or skipped: the session's **Cursor** stops before it, and each later recording tries it again, so a release that reads it records it while the transcript is still on disk. A subagent's turns are held too where its meta file can't tell which worktree branch it ran on. Not a line that isn't JSON, which is skipped and counted as lost.
 
 **Sweep**: the app's recording of the sessions still on disk with responses past their **Cursor**, as when a session's end never ran its hook, under the same rules as the hook.
 

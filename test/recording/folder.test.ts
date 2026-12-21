@@ -107,6 +107,17 @@ describe('turns at the folder', () => {
     expect(await at.open().lines()).toHaveLength(1)
   })
 
+  test('five sessions’ reads at once, each with a copy of the same 3 responses, write each response once', async () => {
+    const other = (JSON.parse(assistantLine()) as { message: object }).message
+    const lines = ['msg_1', 'msg_2', 'msg_3'].map((id) => assistantLine({ message: { ...other, id } }))
+    const sessions = Array.from({ length: 5 }, (_, i) => at.session(at.transcript(`copy-${i}`, lines), `session-${i}`))
+
+    const all = await Promise.all(sessions.map((session) => at.open().record(session)))
+
+    expect(all.map((recorded) => (recorded.status === 'recorded' ? recorded.written : -1)).sort()).toEqual([0, 0, 0, 0, 3])
+    expect(await at.open().lines()).toHaveLength(3)
+  })
+
   test('a session id that can’t name a file is refused', async () => {
     await expect(at.open().record(at.session(at.transcript('one', [assistantLine()]), '../escape'))).rejects.toThrow('session id')
   })

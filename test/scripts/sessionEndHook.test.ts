@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,6 +37,22 @@ test('given SessionEnd’s stdin, it writes the session’s 3 responses into the
   const folder = join(dir, 'recording')
 
   expect(hook([folder], sessionEnd())).toEqual({ status: 0, printed: '' })
+  expect(readFileSync(join(folder, 'usage/2026-12.jsonl'), 'utf8').trimEnd().split('\n')).toHaveLength(3)
+})
+
+test('two hooks ending at once on one folder, a session and its fork’s copy, write its 3 responses once', async () => {
+  const folder = join(dir, 'recording')
+  const copy = transcript.replace(/0001\.jsonl$/, '0002.jsonl')
+  const run = (stdin: string) =>
+    new Promise<number | null>((resolve) => {
+      const child = spawn(process.execPath, [built, folder])
+      child.on('close', resolve)
+      child.stdin.end(stdin)
+    })
+
+  const statuses = await Promise.all([run(sessionEnd()), run(sessionEnd({ session_id: '00000000-0000-4000-8000-000000000002', transcript_path: copy }))])
+
+  expect(statuses).toEqual([0, 0])
   expect(readFileSync(join(folder, 'usage/2026-12.jsonl'), 'utf8').trimEnd().split('\n')).toHaveLength(3)
 })
 

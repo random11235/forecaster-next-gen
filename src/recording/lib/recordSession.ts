@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
-import { readUsageRecord, type UsageRecord, type UsageRecorder } from '../../cost/usageRecord.js'
+import { readUsageRecord, type UsageRecord, type UsageRecorder, type UsageTicket } from '../../cost/usageRecord.js'
 import { readTranscriptLine, type Turn } from './claudeCodeTranscript.js'
 import { readIfThere } from './folder.js'
 import { appendToLedger, readLedger } from './ledgerFiles.js'
 import { isSessionId, readSession, writeSession } from './sessions.js'
 import { readTeams } from './teams.js'
-import { originOf, ticketRule, type TicketOf } from './tickets.js'
+import { originOf, ticketRule } from './tickets.js'
+import { subagentsOf, type Subagent } from './claudeCodeSubagents.js'
 
 // Recording a session (ADRs 0009 to 0011, as #596 proposes to amend them): its transcript's lines past the session's
 // cursor, read until the first held turn or a cut-off last line, each response written once to the ledger, by its id,
@@ -37,15 +38,32 @@ export async function recordSession(folder: string, session: SessionEnd, recorde
   const known = teams.status === 'read' ? teams.value : []
   const ticketOf = ticketRule(known, known.some((team) => team.tracker === 'github') ? await originOf(session.cwd) : undefined)
   const cursor = stored.status === 'read' ? stored.value : { transcripts: [], lost: 0 }
-  const from = cursor.transcripts.find((one) => one.path === session.path)?.lines ?? 0
-  const read = readPast(linesOf((await readIfThere(session.path)) ?? ''), from, session.sessionId, (turn) => lineFor(turn, ticketOf, recorder, now))
-
+  const files: Subagent[] = [{ path: session.path, worktree: { branch: undefined } }, ...(await subagentsOf(session.path))]
   const ids = new Set(ledger.records.map((record) => record['forecaster.record.id']))
-  const fresh = read.records.filter((record) => !ids.has(record['forecaster.record.id']))
+  const fresh: UsageRecord[] = []
+  const transcripts = cursor.transcripts.filter((one) => !files.some((file) => file.path === one.path))
+  let held = 0
+  let lost = 0
+  for (const { path, worktree } of files) {
+    const from = cursor.transcripts.find((one) => one.path === path)?.lines ?? 0
+    const lines = linesOf((await readIfThere(path)) ?? '')
+    const ticketFor = (turn: Turn) => (worktree === 'held' || worktree.branch === undefined ? undefined : ticketOf(worktree.branch)) ?? ticketOf(turn.branch)
+    const read =
+      worktree === 'held'
+        ? { records: [], to: from, lost: 0, held: heldPast(lines, from, session.sessionId) }
+        : readPast(lines, from, session.sessionId, (turn) => lineFor(turn, ticketFor(turn), recorder, now))
+    for (const record of read.records) {
+      if (ids.has(record['forecaster.record.id'])) continue
+      ids.add(record['forecaster.record.id'])
+      fresh.push(record)
+    }
+    transcripts.push({ path, lines: read.to })
+    held += read.held
+    lost += read.lost
+  }
   await appendToLedger(folder, fresh)
-  const transcripts = [...cursor.transcripts.filter((one) => one.path !== session.path), { path: session.path, lines: read.to }]
-  await writeSession(folder, session.sessionId, { transcripts, lost: cursor.lost + read.lost })
-  return { status: 'recorded', written: fresh.length, held: read.held, lost: read.lost }
+  await writeSession(folder, session.sessionId, { transcripts, lost: cursor.lost + lost })
+  return { status: 'recorded', written: fresh.length, held, lost }
 }
 
 /** A transcript's lines; the empty segment after the last line end is no line. */
@@ -74,8 +92,7 @@ function readPast(lines: readonly string[], from: number, sessionId: string, lin
         to = Math.min(to, open.first)
         responses.delete(key)
       }
-      const held = cutOff ? 0 : lines.slice(i).filter((rest) => ['turn', 'held'].includes(readTranscriptLine(rest, sessionId).kind)).length
-      return { records: recordsOf(responses), to, lost: lost.filter((at) => at < to).length, held }
+      return { records: recordsOf(responses), to, lost: lost.filter((at) => at < to).length, held: cutOff ? 0 : heldPast(lines, i, sessionId) }
     }
     if (read.kind === 'notJson') lost.push(i)
     if (read.kind === 'turn' && record) {
@@ -88,11 +105,14 @@ function readPast(lines: readonly string[], from: number, sessionId: string, lin
   return { records: recordsOf(responses), to: lines.length, lost: lost.length, held: 0 }
 }
 
+/** How many of the lines from `from` on are a response's, all held for a later read. */
+const heldPast = (lines: readonly string[], from: number, sessionId: string): number =>
+  lines.slice(from).filter((rest) => ['turn', 'held'].includes(readTranscriptLine(rest, sessionId).kind)).length
+
 const recordsOf = (responses: Map<string, { record: UsageRecord }>): UsageRecord[] => [...responses.values()].map((one) => one.record)
 
 /** The ledger line of `turn`; none where the line it makes isn't one, such as an effort its harness doesn't have. */
-function lineFor(turn: Turn, ticketOf: TicketOf, recorder: UsageRecorder, now: string): UsageRecord | undefined {
-  const ticket = ticketOf(turn.branch)
+function lineFor(turn: Turn, ticket: UsageTicket | undefined, recorder: UsageRecorder, now: string): UsageRecord | undefined {
   const { input, cacheRead, cacheWrite, output } = turn.tokens
   const record = {
     'forecaster.record.version': 1,
