@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
 import type { CostEdit, CostTrial, MarkedTicket } from '../../src/cost/index.js'
 import { writeUsageComment, writeUsageRecord, type UsageRecord, type UsageTicket } from '../../src/cost/usageRecord.js'
@@ -167,6 +168,31 @@ describe('ledger lines through the costing port', () => {
 
     expect(await measured(costing)).toMatchObject({ tickets: 2, average: { input: 1000 } })
     expect((await costing.agentSetupsView(costing.context)).records?.failed?.reason).toBe('the tracker can’t be reached just now, or is limiting requests')
+  })
+
+  test('a usage comment named in the export log doesn’t count beside its lines; once the month’s files are gone, it counts from the tracker', async () => {
+    const runId = `${createHash('sha256').update(SESSION).digest('hex')}/00000000-0000-4000-8000-0000000000aa`
+    const posted = writeUsageComment({
+      version: 2,
+      runId,
+      ticket: ON(1),
+      timestamp: '2026-11-20T10:00:00.000Z',
+      harness: 'claudeCode',
+      harnessVersion: '2.1.331',
+      effort: 'medium',
+      models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input: 3000, output: 0, cacheWrite: 0, cacheRead: 0 } }],
+    })
+    const costing = await withLedger([line(1, 3000, ON(1))], { marked: [ticket(1, [posted])] })
+    costing.exported = [runId]
+
+    expect(await measured(costing)).toMatchObject({ tickets: 1, average: { input: 3000 } })
+
+    costing.ledger = []
+    costing.exported = []
+    expect(await measured(costing)).toMatchObject({ tickets: 1, average: { input: 3000 } })
+
+    costing.ledger = [line(1, 3000, ON(1))]
+    expect(await measured(costing)).toMatchObject({ tickets: 1, average: { input: 6000 } })
   })
 
   test('the browser build, handing no ledger, counts none', async () => {

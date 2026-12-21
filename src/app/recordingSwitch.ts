@@ -4,11 +4,13 @@ import {
   openRecording,
   type Keychain,
   type PastSessions,
+  type Posted,
   type RecordingClock,
   type RecordingTeam,
   type Swept,
   type TeamPosting,
   type TokenSaved,
+  type Transport,
   type UsageRecord,
 } from '../recording/recording.js'
 import { addEntry, hookGroup, namesScript, readSettings, removeEntry, settingsFile, type HookPaths } from './lib/claudeSettings.js'
@@ -17,9 +19,11 @@ import { writeHookFiles, type HookSources } from './lib/hookFiles.js'
 // Turning recording on and off from the Recording usage page (spec #489, #603). At each launch the app rewrites the
 // hook's script and the keychain's addon into its data folder, and writes the teams whose tickets a session's branch
 // can name; the switch then adds or removes the hook's one `SessionEnd` entry in the user's Claude Code settings, and
-// says whether it is on and the last run recorded. Recording itself, the ledger and its folder are recording/'s.
+// says whether it is on and the last run recorded. The app exports and posts the queue when it starts, once the
+// sweep's lines are in, and on the page's Post now and Post again (#606). Recording itself, the ledger and its folder
+// are recording/'s.
 
-export type { HookSources, PastSessions, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
+export type { HookSources, PastSessions, Posted, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
 
 /** Where the app is, and what it records with, at launch. */
 export interface RecordingLaunch {
@@ -42,6 +46,8 @@ export interface RecordingLaunch {
   /** A team's connection's own token, which is never kept as its recording token; none where it has none or it can't be read. */
   connectionToken: (teamId: string) => Promise<string | undefined>
   clock: RecordingClock
+  /** What usage comments post through: `fetch` unless given. */
+  transport?: Transport
 }
 
 /** The last run recorded: when it was written, and the ticket it is on, if any. */
@@ -71,12 +77,22 @@ export interface RecordingSwitch {
   stop(): Promise<RecordingState>
   /** Every line of this computer's ledger, for this copy of the app to count at once. */
   lines(): Promise<UsageRecord[]>
+  /** The run ids of the usage comments the ledger's lines were exported as, which the costing counts nowhere beside them. */
+  exported(): Promise<string[]>
+  /** Exports and posts every usage comment waiting but those a ticket refused: Post now. */
+  postNow(): Promise<Posted>
+  /** Posts one usage comment again, though its ticket refused it: Post again. */
+  postAgain(runId: string): Promise<Posted>
+  /** Takes one usage comment out of the queue unposted, its lines kept in the ledger: Remove, once asked. Whether it was waiting. */
+  remove(runId: string): Promise<boolean>
   /** Each connected team's posting: whether its recording token is saved, and the hook's last failed read of it. */
   posting(): Promise<TeamPosting[]>
   /** Saves a team's recording token from the page's form, or refuses it, saying why. */
   saveToken(form: { team: string; token: string; email?: string }): Promise<TokenSaved>
   /** The sweep started at launch where recording is on, once it ends, for the app to say what it recorded; none where recording is off, or it failed. */
   swept: Promise<Swept | undefined>
+  /** The posting started at launch, once the sweep ends; none where it failed. */
+  posted: Promise<Posted | undefined>
 }
 
 /**
@@ -91,7 +107,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   if (platform !== 'win32') await chmod(base, 0o700)
   const folder = join(base, 'ledger')
   const { script } = await writeHookFiles(launch.sources, join(base, 'hook'), platform)
-  const recording = openRecording({ folder, clock, keychain: launch.keychain })
+  const recording = openRecording({ folder, clock, keychain: launch.keychain, ...(launch.transport && { transport: launch.transport }) })
   const writeTeams = () => recording.setTeams(launch.teams())
   await writeTeams()
   const paths: HookPaths = { node, script, folder }
@@ -113,6 +129,8 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   // that fails leaves them to the next
   const on = await readSettings(file, paths)
   const swept = on.kind === 'read' && on.installed ? recording.sweep({ projects }).then(said, () => undefined) : Promise.resolve(undefined)
+  // the queue the hook left, and the sweep's lines, post as the app starts
+  const posted = swept.then(() => recording.post()).catch(() => undefined)
 
   return {
     state,
@@ -127,10 +145,16 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
         await writeTeams()
         await addEntry(file, read, paths)
         await recording.sweep({ projects })
+        // the past sessions' lines arrive: they post as the app's
+        await recording.post()
       }
       return state()
     },
     lines: () => recording.lines(),
+    exported: () => recording.exported(),
+    postNow: () => recording.post(),
+    postAgain: (runId) => recording.postAgain(runId),
+    remove: (runId) => recording.remove(runId),
     async posting() {
       // the teams as connected now, so a team connected since launch is asked for its token; where another reader holds
       // the folder throughout, the teams written before are shown, and the page still opens
@@ -142,6 +166,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
       return recording.saveToken({ ...form, ...(connectionToken !== undefined && { connectionToken }) })
     },
     swept,
+    posted,
     async stop() {
       const read = await readSettings(file, paths)
       if (read.kind === 'read' && namesScript(read, script)) await removeEntry(file, read, paths)

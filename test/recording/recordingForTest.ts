@@ -3,7 +3,7 @@ import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileS
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach } from 'vitest'
-import { openRecording, type Keychain, type Recording, type RecordingTeam } from '../../src/recording/recording.js'
+import { openRecording, type Keychain, type Recording, type RecordingTeam, type Transport } from '../../src/recording/recording.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 
 // What test/recording/'s tests share: recording/ opened on a real temp folder and a clock, a git repo for the session's
@@ -62,13 +62,24 @@ export function assistantLine(fields: Record<string, unknown> = {}, usage: Recor
 /** A user's entry, whose content no reader looks at. */
 export const userLine = (): string => JSON.stringify({ type: 'user', sessionId: SESSION, message: { role: 'user', content: 'the secret prompt' } })
 
+/** A post the fake tracker was sent: where, the comment's text, and the signal that aborts it. */
+export interface Post {
+  url: string
+  body: string
+  signal: AbortSignal | undefined
+}
+
 /** A fresh folder, repo and transcripts for each test of the calling file, removed after it. */
 export function recordingForTest() {
   let dir = ''
   let now = NOW
   let keychain: Keychain = memoryKeychain()
+  let posts: Post[] = []
+  let answer: Transport = async () => new Response('{"id":1}', { status: 201 })
   beforeEach(() => {
     keychain = memoryKeychain()
+    posts = []
+    answer = async () => new Response('{"id":1}', { status: 201 })
     dir = mkdtempSync(join(tmpdir(), 'forecaster-recording-'))
     mkdirSync(join(dir, 'repo'))
     mkdirSync(join(dir, 'projects'))
@@ -86,9 +97,25 @@ export function recordingForTest() {
     get repo() {
       return join(dir, 'repo')
     },
-    /** Recording, opened on the folder, the clock and the keychain: one in memory, unless a case swaps it. */
+    /** Recording, opened on the folder, the clock, the keychain (one in memory, unless a case swaps it) and the fake tracker. */
     open(): Recording {
-      return openRecording({ folder: at.folder, clock: { now: () => now }, keychain })
+      const transport: Transport = (url, init) => {
+        posts.push({ url, body: (JSON.parse(String(init?.body)) as { body: string }).body, signal: init?.signal ?? undefined })
+        return answer(url, init)
+      }
+      return openRecording({ folder: at.folder, clock: { now: () => now }, keychain, transport })
+    },
+    /** Every post the fake tracker was sent, in order. */
+    get posts(): readonly Post[] {
+      return posts
+    },
+    /** Sets how the fake tracker answers each post: 201 unless a case sets it. */
+    answer(with_: Transport) {
+      answer = with_
+    },
+    /** The clock's instant. */
+    get now() {
+      return now
     },
     /** Swaps the keychain recording is opened with. */
     useKeychain(other: Keychain) {

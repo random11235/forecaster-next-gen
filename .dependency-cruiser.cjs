@@ -193,15 +193,19 @@ module.exports = {
       to: { path: `^${R}/cost/`, pathNot: `^${R}/cost/usageRecord\\.ts$` },
     },
     // recording/ (spec #489, "One recording module") reads transcripts and keeps the ledger. It writes lines in cost/'s
-    // format, keeps the recording token through secrets/'s item for it alone, and only the hook and the CI step
+    // format, keeps the recording token through secrets/'s item for it alone, posts usage comments through the
+    // connectors' comment posting alone, and only the hook and the CI step
     // (scripts/) and the app reach it.
     {
       name: 'recording-imports-only-usage-record',
       comment:
-        "recording/ imports nothing from the rest of src/ but the usage record's format, cost/usageRecord.ts, and the recording token's keychain item, secrets/recordingToken.ts.",
+        "recording/ imports nothing from the rest of src/ but the usage record's format, cost/usageRecord.ts, the recording token's keychain item, secrets/recordingToken.ts, and the connectors' comment posting, connectors/postComment.ts.",
       severity: 'error',
       from: { path: `^${R}/recording/` },
-      to: { path: `^${R}/`, pathNot: [`^${R}/recording/`, `^${R}/cost/usageRecord\\.ts$`, `^${R}/secrets/recordingToken\\.ts$`] },
+      to: {
+        path: `^${R}/`,
+        pathNot: [`^${R}/recording/`, `^${R}/cost/usageRecord\\.ts$`, `^${R}/secrets/recordingToken\\.ts$`, `^${R}/connectors/postComment\\.ts$`],
+      },
     },
     {
       name: 'recording-only-from-app',

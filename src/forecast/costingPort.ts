@@ -74,6 +74,11 @@ export interface CostContext {
    * none where nothing is recorded here, as in the browser build.
    */
   ledger?: () => Promise<readonly string[]>
+  /**
+   * The run ids in this computer's export log (#606): the usage comments its ledger's lines were exported as, which
+   * cost/ counts nowhere beside the lines, as they already count; none where nothing is recorded here.
+   */
+  exported?: () => Promise<readonly string[]>
 }
 
 /** How a setup is paid for: per token, at its model's prices; or by subscription, seats × a fee per seat a month. */

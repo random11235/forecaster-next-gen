@@ -7,8 +7,8 @@ import { assistantLine, GITHUB_TEAM, JIRA_TEAM, NOW, recordingForTest } from './
 
 // The recording token (spec #489, ADR 0014, #605): saved for a team teams.json names, in the keychain recording is
 // opened with, under a service of its own, keyed by team; refused where it isn't the kind the team's tracker takes, or
-// is the connection's own. Once a session's lines name a team's tickets, its token is read, and a read that fails, or
-// takes over 1 s, is noted for the page.
+// is the connection's own. Once a team has usage comments waiting, its token is read, and a read that fails, or
+// takes over 1 s, is noted for the page, and its comments wait.
 const at = recordingForTest()
 
 const PAT = 'github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz'
@@ -44,7 +44,7 @@ describe('saving a team’s recording token', () => {
 
     expect(await at.open().saveToken({ team: GITHUB_TEAM.id, token: ` ${PAT} ` })).toEqual({ status: 'saved' })
     expect(JSON.parse((await keychain('forecaster-recording-token', GITHUB_TEAM.id).getPassword()) ?? '')).toEqual({ version: 1, token: PAT })
-    expect(await at.open().posting()).toEqual([{ team: GITHUB_TEAM, token: 'saved' }])
+    expect(await at.open().posting()).toEqual([{ team: GITHUB_TEAM, token: 'saved', waiting: 0, refused: [] }])
   })
 
   test('a Jira token is saved with its account’s email', async () => {
@@ -87,7 +87,7 @@ describe('saving a team’s recording token', () => {
   })
 })
 
-describe('the hook’s read, once a session’s lines name a team’s ticket', () => {
+describe('the hook’s read, once a team has usage comments waiting', () => {
   test('a keychain that refuses is noted for the page, with when and what it answered', async () => {
     await at.open().setTeams([GITHUB_TEAM])
     at.useKeychain(failing('Platform secure storage failure: the collection is locked'))
@@ -99,6 +99,8 @@ describe('the hook’s read, once a session’s lines name a team’s ticket', (
         team: GITHUB_TEAM,
         token: { failed: 'Platform secure storage failure: the collection is locked' },
         hookUnread: { at: NOW, why: 'Platform secure storage failure: the collection is locked' },
+        waiting: 1,
+        refused: [],
       },
     ])
   })
@@ -130,7 +132,8 @@ describe('the hook’s read, once a session’s lines name a team’s ticket', (
 
     await at.open().record(at.session(at.transcript('two', [JSON.stringify(next)])))
 
-    expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 1, tokenUnread: [] })
+    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 1, tokenUnread: [] })
+    expect(at.posts).toHaveLength(2)
   })
 
   test('saving a token clears the hook’s last failed read of the old one', async () => {
@@ -142,7 +145,7 @@ describe('the hook’s read, once a session’s lines name a team’s ticket', (
 
     await at.open().saveToken({ team: GITHUB_TEAM.id, token: PAT })
 
-    expect(await at.open().posting()).toEqual([{ team: GITHUB_TEAM, token: 'saved' }])
+    expect(await at.open().posting()).toEqual([{ team: GITHUB_TEAM, token: 'saved', waiting: 1, refused: [] }])
     expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 1, tokenUnread: [] })
   })
 
@@ -153,7 +156,7 @@ describe('the hook’s read, once a session’s lines name a team’s ticket', (
     await at.open().setTeams([GITHUB_TEAM])
 
     expect(await at.open().posting()).toEqual([
-      { team: GITHUB_TEAM, token: { failed: expect.stringContaining('newer version of Forecaster: update the app') } },
+      { team: GITHUB_TEAM, token: { failed: expect.stringContaining('newer version of Forecaster: update the app') }, waiting: 0, refused: [] },
     ])
   })
 

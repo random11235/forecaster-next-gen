@@ -69,7 +69,15 @@ if (demo) console.log('Demo mode: tickets come from the canned connector and its
 /** Recording, once launch has readied it: its ledger is counted by the costing from then on. */
 let recording: RecordingSwitch | undefined
 const costing =
-  process.env.FORECASTER_COST === 'off' ? undefined : openAppCosting(storage, fetch, systemClock(), async () => (recording ? recording.lines() : []))
+  process.env.FORECASTER_COST === 'off'
+    ? undefined
+    : openAppCosting(
+        storage,
+        fetch,
+        systemClock(),
+        async () => (recording ? recording.lines() : []),
+        async () => (recording ? recording.exported() : []),
+      )
 
 /**
  * The keychain's native addon for this platform and architecture, which `@napi-rs/keyring` loads from the one of its
@@ -114,6 +122,8 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
       keychain: demo ? memoryKeychain() : osKeychain,
       connectionToken: (teamId) => connecting.secrets.token(teamId),
       clock: systemClock(),
+      // demo mode posts usage comments to no tracker: each is accepted, as the canned connector's reads answer
+      ...(demo && { transport: async () => new Response('{}', { status: 201 }) }),
     })
   } catch (error) {
     console.error(`Forecaster could not ready recording: ${String(error)}`)

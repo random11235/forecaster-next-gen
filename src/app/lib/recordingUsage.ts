@@ -1,6 +1,6 @@
 import type { RecordingUsageView } from '../../forecast/index.js'
 import type { PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
-import { postStep, RECORDING_POST_STYLE, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
+import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
 
 // The Recording usage page (specs #451 and #489, #494's layout): what recording is for, then a checklist of three
@@ -18,7 +18,12 @@ export const RECORDING_USAGE_PATH = `${AGENT_SETUPS_PATH}/recording-usage`
 export const TURN_ON_DIALOG = { name: 'dialog', value: 'turn-on' } as const
 
 /** Where the page's own forms post: turning recording on, stopping it, and saving a recording token. */
-export const RECORDING_FORMS = { turnOn: `${RECORDING_USAGE_PATH}/turn-on`, stop: `${RECORDING_USAGE_PATH}/stop`, token: TOKEN_FORM_PATH } as const
+export const RECORDING_FORMS = {
+  turnOn: `${RECORDING_USAGE_PATH}/turn-on`,
+  stop: `${RECORDING_USAGE_PATH}/stop`,
+  token: TOKEN_FORM_PATH,
+  ...POSTING_FORMS,
+} as const
 
 const HEADER: PageHeader = {
   context: 'Agent setups',
@@ -38,10 +43,12 @@ export interface RecordingUsageScreen {
   posting?: readonly TeamPosting[]
   /** A recording token the page's form gave that wasn't saved, and why. */
   tokenRefused?: TokenRefused
+  /** The run id of a refused usage comment whose Remove asks first. */
+  removing?: string
 }
 
 /** The page. */
-export function renderRecordingUsageScreen({ view, recording, past, dialogOpen, posting, tokenRefused }: RecordingUsageScreen): string {
+export function renderRecordingUsageScreen({ view, recording, past, dialogOpen, posting, tokenRefused, removing }: RecordingUsageScreen): string {
   const steps = [
     step('record', 'Record on this computer', recordStep(recording)),
     step('post', 'Post to your tickets', postStep(posting, tokenRefused)),
@@ -51,7 +58,8 @@ export function renderRecordingUsageScreen({ view, recording, past, dialogOpen, 
       '<p>Coming next: one step to paste after your agent’s step in GitHub Actions, so CI runs record their usage too.</p>',
     ),
   ]
-  const dialog = dialogOpen && recording && recording.kind !== 'on' ? turnOnDialog(recording, past) : ''
+  const dialog =
+    dialogOpen && recording && recording.kind !== 'on' ? turnOnDialog(recording, past) : removing !== undefined ? removeDialog(posting, removing) : ''
   const main = `    <section class="recording" aria-labelledby="recording-how">
       <h2 id="recording-how">How it works</h2>
       <p>When a Claude Code session ends, a hook writes each response’s tokens into a ledger on this computer, labelled with the ticket its branch names, or none. It reads only token counts, never what you typed or what Claude wrote, and keeps neither your branch nor your paths.</p>

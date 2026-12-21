@@ -1,12 +1,12 @@
-import type { UsageRecord, UsageTicket } from '../../cost/usageRecord.js'
 import type { RecordingTokens } from '../../secrets/recordingToken.js'
+import type { Queued } from './exportQueue.js'
 import { inTurn } from './folder.js'
-import { noteTokenReads, readProblems, type TokenUnread } from './problems.js'
+import { noteTokenReads, readProblems, type PostTry, type TicketRefusal, type TokenUnread } from './problems.js'
 import { readTeams, type RecordingTeam } from './teams.js'
 
 // The recording token, as recording/ keeps and reads it (spec #489, ADR 0014): saved from the page, for a team
 // teams.json names, only where it is the kind of token the team's tracker takes and not the connection's own; read by
-// the hook when a session's lines name the team's tickets, each failure noted in problems.json for the page.
+// the hook when its team has usage comments waiting, each failure noted in problems.json for the page.
 
 /** A recording token as the page's form gives it: the team, the token, and, for Jira, its account's email. */
 export interface TokenGiven {
@@ -20,11 +20,19 @@ export interface TokenGiven {
 /** What saving came to: saved; refused, and why; or the keychain failed. */
 export type TokenSaved = { status: 'saved' } | { status: 'refused' | 'failed'; why: string }
 
-/** A team's posting, as the page shows it: whether its token is saved, and the hook's last failed read of it. */
+/**
+ * A team's posting, as the page shows it: whether its token is saved, and the hook's last failed read of it; how many
+ * of its usage comments wait to post, each a ticket refused with the tracker's answer, and the last try at posting by
+ * either poster.
+ */
 export interface TeamPosting {
   team: RecordingTeam
   token: 'saved' | 'none' | { failed: string }
   hookUnread?: Pick<TokenUnread, 'at' | 'why'>
+  /** Comments waiting that no ticket refused. */
+  waiting: number
+  refused: Omit<TicketRefusal, 'team'>[]
+  lastTry?: Omit<PostTry, 'team'>
 }
 
 type Clocked = { folder: string; now: () => string; tokens: RecordingTokens }
@@ -62,47 +70,27 @@ function refusal(team: RecordingTeam, token: string, email: string, connectionTo
   return undefined
 }
 
-/** Each team teams.json names, with its recording token's state and the hook's last failed read of it. */
-export async function teamPostings({ folder, tokens }: Omit<Clocked, 'now'>): Promise<TeamPosting[]> {
+/** Each team teams.json names, with its recording token's state and the hook's last failed read of it, and its comments `queue` holds. */
+export async function teamPostings({ folder, tokens }: Omit<Clocked, 'now'>, queue: readonly Queued[]): Promise<TeamPosting[]> {
   const teams = await readTeams(folder)
   if (teams.status !== 'read') return []
   const problems = await readProblems(folder)
-  const unread = problems.status === 'read' ? problems.value.tokenUnread : []
+  const { tokenUnread, tries, refused } = problems.status === 'read' ? problems.value : { tokenUnread: [], tries: [], refused: [] }
   return Promise.all(
     teams.value.map(async (team): Promise<TeamPosting> => {
       const read = await tokens.read(team.id)
-      const last = unread.find((one) => one.team === team.id && one.poster === 'hook')
+      const last = tokenUnread.find((one) => one.team === team.id && one.poster === 'hook')
+      const ours = queue.filter((one) => one.team === team.id)
+      const refusals = refused.filter((one) => one.team === team.id && ours.some(({ runId }) => runId === one.runId))
+      const lastTry = tries.filter((one) => one.team === team.id).sort((a, b) => b.at.localeCompare(a.at))[0]
       return {
         team,
         token: read.status === 'read' ? 'saved' : read.status === 'none' ? 'none' : { failed: read.why },
         ...(last && { hookUnread: { at: last.at, why: last.why } }),
+        waiting: ours.length - refusals.length,
+        refused: refusals.map(({ team: _, ...refusal }) => refusal),
+        ...(lastTry && { lastTry: (({ team: _, ...rest }) => rest)(lastTry) }),
       }
     }),
   )
-}
-
-/**
- * Reads the recording token of each team whose tickets `lines` name, as the hook does once a session's lines are in the
- * ledger, noting in problems.json each it couldn't read, and clearing each it could. The reads run outside the
- * folder's turns, each within the keychain's limit; the notes, in one.
- */
-export async function readTokensFor({ folder, now, tokens }: Clocked, lines: readonly UsageRecord[]): Promise<void> {
-  const teams = await readTeams(folder)
-  if (teams.status !== 'read') return
-  const named = teams.value.filter((team) => lines.some((line) => names(team, line['forecaster.ticket'])))
-  if (named.length === 0) return
-  const tries = await Promise.all(
-    named.map(async ({ id }) => {
-      const read = await tokens.read(id)
-      const poster = 'hook' as const
-      return read.status === 'failed' ? { team: id, poster, unread: { team: id, poster, at: now(), why: read.why } } : { team: id, poster }
-    }),
-  )
-  await inTurn(folder, now, () => noteTokenReads(folder, tries))
-}
-
-/** Whether `ticket` is one of `team`'s: its connected repo's, or one of its Jira projects'. */
-function names(team: RecordingTeam, ticket: UsageTicket | undefined): boolean {
-  if (ticket?.tracker === 'github') return team.tracker === 'github' && ticket.project === team.repo
-  return ticket?.tracker === 'jira' && team.tracker === 'jira' && ticket.site === team.site && team.projects.includes(ticket.project)
 }

@@ -45,6 +45,8 @@ export interface CostingForTest extends Costing {
   markers: string[]
   /** This computer's ledger, its lines as written, which the local build's context hands over as it is when read; handed none unless set. */
   ledger?: string[]
+  /** The run ids in this computer's export log, handed beside the ledger: none unless set. */
+  exported?: string[]
   /** The tickets the context's read by ref finds among, each by the ref its url ends with: none unless set. */
   byRef: TicketByRef[]
   /** The refs each read by ref asked for, in order. */
@@ -92,6 +94,7 @@ export function costingForTest(options: { now?: string; settings?: CostSettings 
         ...test.browserContext,
         readMarked: async (marker: string) => (test.markers.push(marker), structuredClone(test.marked)),
         ...(test.ledger && { ledger: async () => [...(test.ledger ?? [])] }),
+        ...(test.exported && { exported: async () => [...(test.exported ?? [])] }),
         readTickets: async (refs: readonly string[]) => {
           test.refsAsked.push([...refs])
           if (test.byRefFails) return { ok: false as const, failure: test.byRefFails }

@@ -6,6 +6,7 @@
 
 export type { UsageComment, UsageCommentModel, UsageCommentV1, UsageCommentV2, UsageTicket } from './costStorage.js'
 export {
+  isUsageTicket,
   readUsageRecord,
   readUsageRecords,
   USAGE_RECORD_VERSION,

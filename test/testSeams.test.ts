@@ -110,6 +110,16 @@ const ALLOWED_BEYOND_SEAM: Exception[] = [
     imported: 'recording/recording.js',
     why: 'a run is recorded as the hook records it, and the ledger read back, to check the page shows the last run and stopping keeps the ledger',
   },
+  {
+    file: 'test/app/recordingPosting.test.ts',
+    imported: 'recording/recording.js',
+    why: 'a run is recorded as the hook records it, posting nothing, so the page’s Post now, Post again and Remove post it',
+  },
+  {
+    file: 'test/scripts/sessionEndHook.test.ts',
+    imported: 'secrets/memorySecrets.js',
+    why: 'the hook is handed a keychain in memory in the OS keychain’s place, as recording/’s seam is, to post whatever the tracker answers',
+  },
   ...['test/storage/migrations.beforeTheMvp.test.ts', 'test/storage/migrations.v6to9.test.ts', 'test/storage/migrations.v21.test.ts'].map((file) => ({
     file,
     imported: 'forecast/index.js',

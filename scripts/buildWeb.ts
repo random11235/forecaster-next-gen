@@ -38,7 +38,7 @@ function inline(feedbackRepo: string | undefined, cost: boolean): Plugin {
     ...(!cost && {
       [fileURLToPath(new URL('../src/app/costing.js', import.meta.url))]: 'export const openAppCosting = () => undefined',
       [fileURLToPath(new URL('../src/app/agentSetupsScreen.js', import.meta.url))]:
-        "export const renderAgentSetupsScreen = () => '', AGENT_SETUP_FORMS = new Map(), agentSetupsOpening = () => ({}), agentSetupsPath = () => '', agentSetupsShown = () => ({}), costWarningLines = () => '', RECORDING_USAGE_PATH = '', RECORDING_FORMS = {}, TURN_ON_DIALOG = {}, renderRecordingUsageScreen = () => ''",
+        "export const renderAgentSetupsScreen = () => '', AGENT_SETUP_FORMS = new Map(), agentSetupsOpening = () => ({}), agentSetupsPath = () => '', agentSetupsShown = () => ({}), costWarningLines = () => '', RECORDING_USAGE_PATH = '', RECORDING_FORMS = {}, TURN_ON_DIALOG = {}, REMOVE_DIALOG = '', renderRecordingUsageScreen = () => ''",
     }),
   }
   return {

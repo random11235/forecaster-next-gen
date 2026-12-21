@@ -67,7 +67,9 @@ export function openCosting({ storage, prices, clock, settings = DEFAULT_COST_SE
   const now = () => clock.now()
   const kept = { storage, book, now, settings }
   // this computer's ledger, read again on each call that counts usage, so a line counts as soon as it is written
-  const keptFor = async ({ ledger }: CostContext): Promise<Kept> => (ledger ? { ...kept, ledger: ledgerUsage(await ledger()) } : kept)
+  // and its export log, whose usage comments its lines already count
+  const keptFor = async ({ ledger, exported }: CostContext): Promise<Kept> =>
+    ledger ? { ...kept, ledger: ledgerUsage(await ledger(), exported ? await exported() : []) } : kept
   return {
     async agentSetupsView(context, opening) {
       await book.fetchForPicker(context.teamId)

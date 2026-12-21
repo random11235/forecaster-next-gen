@@ -1,0 +1,253 @@
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, test } from 'vitest'
+import { assistantLine, GITHUB_TEAM, NOW, recordingForTest } from './recordingForTest.ts'
+
+// Posting the export queue (spec #489, ADR 0013, #606): once a session's lines are in the ledger, each ticket's new
+// lines of one session and one month are queued as one usage comment, and the queue posts with the team's recording
+// token through the fake tracker, oldest first, within the hook's time limits, a comment leaving the queue only when
+// its ticket accepts it. Lines naming no ticket are never sent, and never wait.
+const at = recordingForTest()
+
+const PAT = 'github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz'
+const ISSUES = 'https://api.github.com/repos/acme/shop/issues'
+
+/** A response's line: its own message id, on `branch`, at `time`. */
+function line(id: string, { branch = '214-checkout', time = '2026-12-20T05:39:31.373Z', output = 50 } = {}): string {
+  const entry = JSON.parse(assistantLine({ gitBranch: branch, timestamp: time, requestId: `req_${id}` }, { output_tokens: output })) as {
+    message: { id: string }
+  }
+  entry.message.id = `msg_${id}`
+  return JSON.stringify(entry)
+}
+
+/** A GitHub team connected to acme/shop, its recording token saved, and the session's checkout of acme/shop. */
+async function connected() {
+  at.remote('https://github.com/acme/shop.git')
+  await at.open().setTeams([GITHUB_TEAM])
+  await at.open().saveToken({ team: GITHUB_TEAM.id, token: PAT })
+}
+
+/** Ends a session of `lines`, as the hook does: recorded, exported and posted. */
+const end = (name: string, lines: readonly string[], session?: string) => at.open().record(at.session(at.transcript(name, lines), session))
+
+/** The usage comment a post carried: its marker line, then its fields in a fenced JSON block. */
+function commentOf(post: { body: string } | undefined) {
+  const [marker, , fence, ...rest] = (post?.body ?? '').split('\n')
+  if (marker !== 'Forecaster usage record v2' || fence !== '```json') throw new Error(`not a v2 usage comment: ${post?.body}`)
+  return JSON.parse(rest.slice(0, rest.indexOf('```')).join('\n')) as {
+    version: number
+    runId: string
+    ticket: unknown
+    timestamp: string
+    models: { tokens: { output: number } }[]
+  }
+}
+
+const waiting = async () => (await at.open().posting())[0]
+
+const answering =
+  (...statuses: (number | { status: number; body?: string; headers?: Record<string, string> })[]) =>
+  async () => {
+    const next = statuses.shift() ?? 201
+    const { status, body = '{}', headers = {} } = typeof next === 'number' ? { status: next } : next
+    return new Response(body, { status, headers })
+  }
+
+describe('exporting', () => {
+  test('a session’s lines on one ticket post as one usage comment, its tokens summed, its run id the session’s hash and a uuid', async () => {
+    await connected()
+
+    await end('one', [line('1', { output: 50 }), line('2', { output: 70 })])
+
+    expect(at.posts.map(({ url }) => url)).toEqual([`${ISSUES}/214/comments`])
+    const comment = commentOf(at.posts[0])
+    expect(comment).toMatchObject({ version: 2, ticket: { tracker: 'github', project: 'acme/shop', ref: '214' } })
+    expect(comment.models[0]?.tokens.output).toBe(120)
+    expect(comment.runId).toMatch(/^[0-9a-f]{64}\/[0-9a-f-]{36}$/)
+    expect(await waiting()).toMatchObject({ waiting: 0, refused: [], lastTry: { poster: 'hook', outcome: 'posted', at: NOW } })
+  })
+
+  test('a session that crosses a month end exports one usage comment per month, each logged beside its month’s ledger', async () => {
+    await connected()
+
+    await end('one', [line('1', { time: '2026-11-30T23:59:00.000Z' }), line('2', { time: '2026-12-01T00:01:00.000Z' })])
+
+    expect(at.posts.map((post) => commentOf(post).timestamp)).toEqual(['2026-11-30T23:59:00.000Z', '2026-12-01T00:01:00.000Z'])
+    const logged = (month: string) => JSON.parse(at.read(`usage/${month}.exports.jsonl`)) as { runId: string; ids: string[] }
+    expect(logged('2026-11')).toEqual({ version: 1, runId: commentOf(at.posts[0]).runId, ids: [expect.stringMatching(/^claudeCode:/)] })
+    expect(logged('2026-12').runId).toBe(commentOf(at.posts[1]).runId)
+    expect(await at.open().exported()).toEqual(at.posts.map((post) => commentOf(post).runId))
+  })
+
+  test('lines already exported are never queued again: the next session posts only its own', async () => {
+    await connected()
+    await end('one', [line('1')])
+
+    await end('two', [line('2', { branch: '215-cart' })], '00000000-0000-4000-8000-000000000002')
+
+    expect(at.posts.map(({ url }) => url)).toEqual([`${ISSUES}/214/comments`, `${ISSUES}/215/comments`])
+  })
+
+  test('a line with no ticket is never sent to the tracker, and isn’t counted as waiting', async () => {
+    await connected()
+
+    await end('one', [line('1', { branch: 'main' }), line('2', { branch: 'HEAD' })])
+
+    expect(at.posts).toEqual([])
+    expect(await waiting()).toMatchObject({ waiting: 0, refused: [] })
+    expect(readdirSync(at.folder)).not.toContain('queue')
+  })
+})
+
+describe('the tracker’s answer', () => {
+  test.each([
+    ['a 401', 401],
+    ['a 403 that isn’t a rate limit', 403],
+  ])('%s stops posting: the rest wait, and the token refused is noted', async (_, status) => {
+    await connected()
+    at.answer(answering(status))
+
+    await end('one', [line('1'), line('2', { branch: '215-cart' })])
+
+    expect(at.posts).toHaveLength(1)
+    expect(await waiting()).toMatchObject({ waiting: 2, lastTry: { poster: 'hook', outcome: 'tokenRefused', status } })
+  })
+
+  test('a rate limit is a post that didn’t go: its usage comment waits', async () => {
+    await connected()
+    at.answer(answering({ status: 403, headers: { 'x-ratelimit-remaining': '0' } }))
+
+    await end('one', [line('1')])
+
+    expect(await waiting()).toMatchObject({ waiting: 1, lastTry: { outcome: 'rateLimited' } })
+  })
+
+  test('a 404 keeps its usage comment, listed with the tracker’s answer, and the next usage comments still post', async () => {
+    await connected()
+    at.answer(async (url) => new Response(url.includes('/214/') ? '{"message":"Not Found"}' : '{}', { status: url.includes('/214/') ? 404 : 201 }))
+
+    await end('one', [line('1'), line('2', { branch: '215-cart' })])
+
+    expect(at.posts).toHaveLength(2)
+    const refused = at.posts.find(({ url }) => url.includes('/214/'))
+    expect(await waiting()).toMatchObject({
+      waiting: 0,
+      refused: [{ ticket: 'acme/shop#214', status: 404, message: 'Not Found', runId: commentOf(refused).runId }],
+      lastTry: { outcome: 'posted' },
+    })
+  })
+
+  test('a refused usage comment waits for Post again, which posts it, and the next session doesn’t', async () => {
+    await connected()
+    at.answer(answering(404))
+    await end('one', [line('1')])
+    const { runId } = commentOf(at.posts[0])
+
+    await end('two', [line('2', { branch: 'main' })], '00000000-0000-4000-8000-000000000002')
+    expect(at.posts).toHaveLength(1)
+    expect(await at.open().postAgain(runId)).toEqual({ posted: 1, waiting: 0 })
+
+    expect(commentOf(at.posts[1]).runId).toBe(runId)
+    expect(await waiting()).toMatchObject({ waiting: 0, refused: [] })
+  })
+
+  test('Remove takes a refused usage comment out of the queue unposted, its lines kept in the ledger and never queued again', async () => {
+    await connected()
+    at.answer(answering(404))
+    await end('one', [line('1')])
+    const { runId } = commentOf(at.posts[0])
+
+    expect(await at.open().remove(runId)).toBe(true)
+    await at.open().post()
+
+    expect(at.posts).toHaveLength(1)
+    expect(await waiting()).toMatchObject({ waiting: 0, refused: [] })
+    expect(await at.open().lines()).toHaveLength(1)
+  })
+})
+
+describe('the time limits, by the clock recording is opened with', () => {
+  test('a post with no answer is aborted once 3 s pass, its usage comment kept, and posting again sends the same run id', async () => {
+    await connected()
+    at.answer(async (_, init) => {
+      at.setNow('2026-12-20T09:00:03.000Z')
+      return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+    })
+
+    await end('one', [line('1')])
+
+    expect(at.posts[0]?.signal?.aborted).toBe(true)
+    expect(await waiting()).toMatchObject({ waiting: 1, lastTry: { outcome: 'unreachable' } })
+    at.answer(answering(201))
+    at.setNow('2026-12-20T09:10:00.000Z')
+    await at.open().post()
+    expect(commentOf(at.posts[1]).runId).toBe(commentOf(at.posts[0]).runId)
+    expect(await waiting()).toMatchObject({ waiting: 0, lastTry: { poster: 'app', outcome: 'posted' } })
+  })
+
+  test('a transport that ignores the abort is given up on all the same', async () => {
+    await connected()
+    at.answer(answering(503))
+    await end('one', [line('1')])
+    at.answer(async () => {
+      at.setNow('2026-12-20T09:00:04.000Z')
+      return new Promise<Response>(() => {})
+    })
+
+    expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })
+  })
+
+  test('no post starts once 5 s have passed: the usage comments not reached wait', async () => {
+    await connected()
+    let seconds = 0
+    at.answer(async () => {
+      seconds += 2.5
+      at.setNow(new Date(Date.parse(NOW) + seconds * 1000).toISOString())
+      return new Response('{}', { status: 201 })
+    })
+
+    await end('one', [line('1'), line('2', { branch: '215-cart' }), line('3', { branch: '216-pay' })])
+
+    expect(at.posts).toHaveLength(2)
+    expect(await waiting()).toMatchObject({ waiting: 1 })
+  })
+
+  test('a transport that throws is no answer, and recording still returns', async () => {
+    await connected()
+    at.answer(async () => {
+      throw new Error('boom')
+    })
+
+    expect(await end('one', [line('1')])).toMatchObject({ status: 'recorded', written: 1 })
+    expect(await waiting()).toMatchObject({ waiting: 1, lastTry: { outcome: 'unreachable' } })
+  })
+})
+
+describe('without the token', () => {
+  test('a keychain read that fails leaves the queue waiting, and problems.json says so', async () => {
+    at.remote('https://github.com/acme/shop.git')
+    await at.open().setTeams([GITHUB_TEAM])
+    at.useKeychain(() => ({
+      setPassword: async () => {},
+      getPassword: () => Promise.reject(new Error('locked')),
+      deletePassword: async () => false,
+    }))
+
+    await end('one', [line('1')])
+
+    expect(at.posts).toEqual([])
+    expect(await waiting()).toMatchObject({ waiting: 1, hookUnread: { at: NOW, why: 'locked' } })
+    expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 1, tokenUnread: [{ team: GITHUB_TEAM.id, poster: 'hook', at: NOW, why: 'locked' }] })
+  })
+
+  test('the queue, the export log and problems.json never hold the token', async () => {
+    await connected()
+    at.answer(answering({ status: 404, body: `{"message":"bad ${PAT}"}` }))
+
+    await end('one', [line('1')])
+
+    const queue = join('queue', readdirSync(join(at.folder, 'queue'))[0]!)
+    expect([at.read(queue), at.read('usage/2026-12.exports.jsonl'), at.read('problems.json')].join()).not.toContain(PAT)
+  })
+})

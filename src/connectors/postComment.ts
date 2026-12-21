@@ -2,3 +2,4 @@
 // own. Apart from the connectors' reads, so the recording hook bundles it without them: postComment/ imports nothing
 // at runtime but itself.
 export { postComment, type CommentPost, type PostAnswer } from './postComment/postComment.js'
+export type { Transport } from './connector.js'

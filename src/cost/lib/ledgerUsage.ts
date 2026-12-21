@@ -8,17 +8,20 @@ import { isTicketAt } from './usageComment.js'
 // port by app/'s wiring, grouped by ticket as the usage comments they would export as (one per ticket, session,
 // harness and effort), and laid beside the tracker's comments on the ticket each names, so they are read under the
 // same rules: counted once, spread as shared usage, matched to setups. A line with no ticket is in no ticket's usage,
-// and is counted apart. A line the reader can't read, or of a newer version, counts nowhere here.
+// and is counted apart. A line the reader can't read, or of a newer version, counts nowhere here. A tracker's comment
+// whose run id is in this computer's export log (#606) was exported from these lines, so it counts nowhere beside them.
 
 /** The ledger's lines, as cost/ counts them: those naming a ticket as comments, and how many name none. */
 export interface LedgerUsage {
   comments: UsageCommentV2[]
   /** Lines naming no ticket. */
   noTicket: number
+  /** The run ids of the usage comments these lines were exported as, from the export log. */
+  exported: ReadonlySet<string>
 }
 
-/** The ledger's lines `lines`, each as written, grouped by ticket. */
-export function ledgerUsage(lines: readonly string[]): LedgerUsage {
+/** The ledger's lines `lines`, each as written, grouped by ticket; `exported`, the run ids its export log names. */
+export function ledgerUsage(lines: readonly string[], exported: readonly string[] = []): LedgerUsage {
   const { records } = readUsageRecords(lines.join('\n'))
   const groups = new Map<string, typeof records>()
   let noTicket = 0
@@ -46,15 +49,19 @@ export function ledgerUsage(lines: readonly string[]): LedgerUsage {
     .map(([key, group]) => exportUsageComment(group, uuidOf(key)))
     .filter((exported): exported is Extract<UsageCommentExport, { ok: true }> => exported.ok)
     .map(({ comment }) => comment)
-  return { comments, noTicket }
+  return { comments, noTicket, exported: new Set(exported) }
 }
 
-/** The records as read from the tracker, each ticket with the ledger's comments on it beside its own. */
+/**
+ * The records as read from the tracker, each ticket with the ledger's comments on it beside its own, less those the
+ * ledger's lines were exported as, which the lines already count.
+ */
 export function withLedger(stored: StoredUsageRecords | undefined, ledger: LedgerUsage | undefined): StoredUsageRecords | undefined {
-  if (!stored || !ledger || ledger.comments.length === 0) return stored
+  if (!stored || !ledger || (ledger.comments.length === 0 && ledger.exported.size === 0)) return stored
   const tickets = stored.tickets.map((ticket): StoredRecordedTicket => {
     const ours = ledger.comments.filter((comment) => isTicketAt(comment.ticket, ticket.url))
-    return ours.length === 0 ? ticket : { ...ticket, records: [...ticket.records, ...ours] }
+    const theirs = ticket.records.filter(({ runId }) => !ledger.exported.has(runId))
+    return ours.length === 0 && theirs.length === ticket.records.length ? ticket : { ...ticket, records: [...theirs, ...ours] }
   })
   return { ...stored, tickets }
 }

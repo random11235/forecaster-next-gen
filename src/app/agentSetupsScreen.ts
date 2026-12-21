@@ -13,6 +13,7 @@ import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
 // cost, which swaps it, holds none
 export { costWarningLines } from './lib/agentSetupsPrices.js'
 export { RECORDING_FORMS, RECORDING_USAGE_PATH, renderRecordingUsageScreen, TURN_ON_DIALOG } from './lib/recordingUsage.js'
+export { REMOVE_DIALOG } from './lib/recordingPostStep.js'
 export type { TokenRefused } from './lib/recordingPostStep.js'
 
 // The Agent setups screen (spec #451): the team's setups listed on the left, the picked one's form on the right in

@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
+import { sessionEndHook } from '../../scripts/sessionEndHook.ts'
 
 // The recording hook as built (dist/sessionEndHook.js, built by the global setup), run with Node as Claude Code runs it
 // when a session ends: `SessionEnd`'s JSON on stdin, the recording folder its one argument. What it records, and how,
@@ -79,5 +81,45 @@ describe('it exits 0, printing nothing', () => {
     writeFileSync(join(dir, 'a-file'), '')
 
     expect(hook(folder === undefined ? [] : [join(dir, folder)], stdin)).toEqual({ status: 0, printed: '' })
+  })
+})
+
+describe('posting, whatever the tracker answers, the hook ends', () => {
+  const PAT = 'github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz'
+  const answers: [string, () => Promise<Response>][] = [
+    ['accepted', async () => new Response('{}', { status: 201 })],
+    ['a 401', async () => new Response('{}', { status: 401 })],
+    ['a 403', async () => new Response('{}', { status: 403 })],
+    ['a rate limit', async () => new Response('{}', { status: 429 })],
+    ['a 404', async () => new Response('{"message":"Not Found"}', { status: 404 })],
+    ['a 500', async () => new Response('{}', { status: 500 })],
+    ['a network failure', () => Promise.reject(new TypeError('fetch failed'))],
+    ['a transport that throws', () => Promise.reject(new Error('boom'))],
+  ]
+
+  test.each(answers)('on %s, it resolves having posted the session’s one usage comment once', async (_, answer) => {
+    const folder = join(dir, 'recording')
+    mkdirSync(folder)
+    writeFileSync(join(folder, 'teams.json'), JSON.stringify({ version: 1, teams: [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }] }))
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    execFileSync('git', ['config', 'remote.origin.url', 'https://github.com/acme/shop.git'], { cwd: dir })
+    const keychain = memoryKeychain()
+    await keychain('forecaster-recording-token', 'team-1').setPassword(JSON.stringify({ version: 1, token: PAT }))
+    const posted: string[] = []
+
+    await expect(
+      sessionEndHook(
+        [folder],
+        sessionEnd(),
+        () => '2026-12-20T09:00:00.000Z',
+        keychain,
+        (url) => {
+          posted.push(url)
+          return answer()
+        },
+      ),
+    ).resolves.toBeUndefined()
+
+    expect(posted).toHaveLength(1)
   })
 })

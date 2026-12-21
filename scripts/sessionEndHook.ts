@@ -1,9 +1,10 @@
 // The recording hook (spec #489, ADRs 0013 and 0014): Claude Code runs it when a session ends, giving `SessionEnd`'s
 // JSON on stdin, and it records the session's responses past its cursor into this computer's ledger, through
-// recording/'s entry point alone, passing the folder, the clock and the keychain. It then reads the recording token of
-// each team whose tickets the session's new lines name, from the OS keychain through the keychain's native addon the
-// app copies beside it (keyring.<platform>.node), as posting will (#606), noting for the page each it couldn't read
-// within 1 s. It posts nothing yet. `npm run build` bundles it
+// recording/'s entry point alone, passing the folder, the clock and the keychain. It then queues each ticket's new
+// lines as one usage comment and posts every comment waiting (#606), with each team's recording token, read from the
+// OS keychain through the keychain's native addon the app copies beside it (keyring.<platform>.node) within 1 s: no
+// post started after 5 s, none waited on past 3 s (ADR 0013). What it can't post waits for the next session's end or
+// the app, and what went wrong is noted for the page. `npm run build` bundles it
 // into the built app, as dist/sessionEndHook.js, which runs with Node alone; the app installs it with the folder's
 // absolute path as its one argument, after copying it into its data folder as sessionEndHook.mjs (app/recordingSwitch.ts):
 //
@@ -14,20 +15,21 @@ import { readdirSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openRecording, type Keychain, type SessionEnd } from '../src/recording/recording.ts'
+import { openRecording, type Keychain, type SessionEnd, type Transport } from '../src/recording/recording.ts'
 
-/** Records the session `stdin` names into the folder `argv` names; never rejects, whatever goes wrong. */
+/** Records the session `stdin` names into the folder `argv` names, then posts the queue; never rejects, whatever goes wrong. */
 export async function sessionEndHook(
   argv: readonly string[],
   stdin: string,
   now: () => string = () => new Date().toISOString(),
   keychain: Keychain = addonKeychain(dirname(fileURLToPath(import.meta.url))),
+  transport?: Transport,
 ): Promise<void> {
   try {
     const [folder] = argv
     const session = sessionOf(stdin)
     if (folder === undefined || session === undefined) return
-    await openRecording({ folder, clock: { now }, keychain }).record({ transcript: session })
+    await openRecording({ folder, clock: { now }, keychain, ...(transport && { transport }) }).record({ transcript: session })
   } catch {
     // a ledger it can't write, a transcript it can't read: the session's turns wait for the app's sweep
   }

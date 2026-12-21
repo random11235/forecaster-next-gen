@@ -1,12 +1,24 @@
 import type { TeamPosting } from '../recordingSwitch.js'
 import { escapeHtml } from '../html.js'
 
-// The Recording usage page's Post to your tickets step (spec #489, #605): why posting, why a token of its own, which
-// token to make, and the field with Save beside it, for each connected team; then whether its token is saved, and
-// whether the hook could read it. The token typed is never shown back, saved or refused.
+// The Recording usage page's Post to your tickets step (spec #489, #605, #606): why posting, why a token of its own,
+// which token to make, and the field with Save beside it, for each connected team; then whether its token is saved,
+// whether the hook could read it, and one line of ADR 0013's on its usage comments: all posted, waiting, the tracker
+// unreachable (with Post now), or the token refused; and each a ticket refused, with Post again and Remove, which asks
+// first. The token typed is never shown back, saved or refused.
 
 /** Where the step's form posts a recording token. */
 export const TOKEN_FORM_PATH = '/agent-setups/recording-usage/token'
+
+/** Where the step's other forms post: Post now, Post again, and Remove once asked. */
+export const POSTING_FORMS = {
+  postNow: '/agent-setups/recording-usage/post-now',
+  postAgain: '/agent-setups/recording-usage/post-again',
+  remove: '/agent-setups/recording-usage/remove',
+} as const
+
+/** The page's query that opens Remove's dialog, asking first, for the run id it names. */
+export const REMOVE_DIALOG = 'remove'
 
 /** Where each tracker makes the token: links, which load nothing until followed. */
 const MAKE_TOKEN = {
@@ -35,7 +47,8 @@ ${teams.join('\n')}`
 }
 
 /** One team's token: which to make, whether one is saved and the hook read it, and the field with Save beside it. */
-function teamPosting({ team, token, hookUnread }: TeamPosting, named: boolean, refused: string | undefined): string {
+function teamPosting(posting: TeamPosting, named: boolean, refused: string | undefined): string {
+  const { team, token, hookUnread } = posting
   const where = team.tracker === 'github' ? team.repo : team.site
   const make =
     team.tracker === 'github'
@@ -55,6 +68,7 @@ function teamPosting({ team, token, hookUnread }: TeamPosting, named: boolean, r
     team.tracker === 'jira' ? `\n          <label>Account email <input type="email" name="email" autocomplete="off" spellcheck="false"></label>` : ''
   return `        <div class="recording-team">
         ${named ? `<h3>${escapeHtml(where)}</h3>` : ''}
+        ${postingLine(posting)}${refusals(posting)}
         ${make}
         ${saved}${unread}${said}
         <form method="post" action="${TOKEN_FORM_PATH}" class="recording-token">
@@ -64,6 +78,67 @@ function teamPosting({ team, token, hookUnread }: TeamPosting, named: boolean, r
         </form>
         </div>`
 }
+
+/** ADR 0013's one line on a team's usage comments; nothing before any is queued or a token saved. */
+function postingLine({ team, token, waiting, lastTry, hookUnread }: TeamPosting): string {
+  const tracker = team.tracker === 'github' ? 'GitHub' : 'Jira'
+  if (waiting === 0) {
+    if (token !== 'saved' && lastTry === undefined) return ''
+    const last = lastTry?.outcome === 'posted' ? ` Last posted ${escapeHtml(shownAt(lastTry.at))}.` : ''
+    return `<p class="recording-on" data-posting="posted">Every ticket’s lines are posted.${last}</p>`
+  }
+  const count = comments(waiting)
+  const postNow = `<form method="post" action="${POSTING_FORMS.postNow}" class="recording-inline"><button type="submit">Post now</button></form>`
+  if (lastTry?.outcome === 'tokenRefused') {
+    return `<p role="alert" data-posting="token-refused">${count} on this computer only: ${tracker} refused the recording token on ${escapeHtml(shownAt(lastTry.at))}${lastTry.status ? ` (${lastTry.status})` : ''}. Save a new token below to post them.</p>`
+  }
+  if (lastTry?.outcome === 'unreachable' || lastTry?.outcome === 'rateLimited') {
+    const why = lastTry.outcome === 'unreachable' ? 'couldn’t be reached' : 'was limiting requests'
+    return `<p role="alert" data-posting="unreachable">${count} on this computer only: ${tracker} ${why} on ${escapeHtml(shownAt(lastTry.at))}. They post when a session ends or this app starts.</p>
+        ${postNow}`
+  }
+  if (token !== 'saved') return `<p data-posting="waiting">${count} waiting to post. Save a recording token below to post them.</p>`
+  return `<p data-posting="waiting">${count} waiting to post.</p>${hookUnread ? `\n        ${postNow}` : ''}`
+}
+
+/** Each usage comment a ticket refused, with the tracker's answer, Post again, and Remove, which asks first. */
+function refusals({ refused }: TeamPosting): string {
+  if (refused.length === 0) return ''
+  const items = refused.map(
+    ({
+      runId,
+      ticket,
+      status,
+      message,
+    }) => `          <li>${escapeHtml(ticket)} ${status === null ? 'can’t be posted to' : `answered ${status}`}${message ? `: ${escapeHtml(message)}` : ''}
+            <form method="post" action="${POSTING_FORMS.postAgain}" class="recording-inline"><input type="hidden" name="runId" value="${escapeHtml(runId)}"><button type="submit">Post again</button></form>
+            <a class="recording-inline" href="${RECORDING_PAGE}?${REMOVE_DIALOG}=${encodeURIComponent(runId)}">Remove</a></li>`,
+  )
+  return `
+        <div role="alert" class="recording-refused" aria-label="Usage comments refused">
+          <p>${refused.length === 1 ? '1 usage comment can’t' : `${refused.length} usage comments can’t`} be posted:</p>
+          <ul>
+${items.join('\n')}
+          </ul>
+        </div>`
+}
+
+/** Remove's dialog, asking first, for the refused comment `runId` names; none where no team holds it. */
+export function removeDialog(posting: readonly TeamPosting[] | undefined, runId: string): string {
+  const refusal = posting?.flatMap(({ refused }) => refused).find((one) => one.runId === runId)
+  if (!refusal) return ''
+  return `    <dialog open aria-labelledby="remove-heading" class="recording-dialog">
+        <h2 id="remove-heading">Remove the usage comment for ${escapeHtml(refusal.ticket)}?</h2>
+        <p>It won’t be posted to ${escapeHtml(refusal.ticket)}, so its tokens won’t count on the ticket for your team. Its lines stay in this computer’s ledger, and still count on this computer.</p>
+        <form method="post" action="${POSTING_FORMS.remove}"><input type="hidden" name="runId" value="${escapeHtml(runId)}"><button type="submit" class="primary">Remove</button> <a href="${RECORDING_PAGE}">Cancel</a></form>
+    </dialog>
+`
+}
+
+/** The page the step is on. */
+const RECORDING_PAGE = '/agent-setups/recording-usage'
+
+const comments = (count: number): string => (count === 1 ? '1 usage comment is' : `${count} usage comments are`)
 
 /** An instant as the page shows it: `2026-12-20 09:00 UTC`. */
 const shownAt = (at: string): string => `${at.slice(0, 10)} ${at.slice(11, 16)} UTC`
@@ -78,5 +153,8 @@ export const RECORDING_POST_STYLE = `
     form.recording-token { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
     form.recording-token label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
     form.recording-token button { align-self: flex-end; }
+    .recording-inline { display: inline; margin-left: 8px; }
+    div.recording-refused { color: var(--risk); }
+    div.recording-refused ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
     form.recording-token input { min-height: 40px; min-width: 320px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: 6px; font-family: var(--mono); font-size: 14px; }
 `
