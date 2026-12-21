@@ -3,7 +3,7 @@ import { basename, join } from 'node:path'
 import type { UsageRecord } from '../../cost/usageRecord.js'
 import { subagentsOf } from './claudeCodeSubagents.js'
 import { inTurn, readIfThere } from './folder.js'
-import { readSessionPast, recordSession, type Recorded, type SessionEnd } from './recordSession.js'
+import { linesOf, readSessionPast, recordSession, type Recorded, type SessionEnd } from './recordSession.js'
 import { isSessionId, readSession } from './sessions.js'
 
 // Past sessions (spec #489, "Past sessions" and "The app"; #604): the sessions Claude Code still keeps in its
@@ -60,8 +60,7 @@ export async function sweepPastSessions({ folder, now }: Clocked, projects: stri
   return { status: 'swept', sessions, written }
 }
 
-const earliest = (lines: readonly UsageRecord[]): string =>
-  lines.reduce((first, line) => (Date.parse(line.time) < Date.parse(first) ? line.time : first), lines[0]!.time)
+const earliest = (lines: readonly UsageRecord[]): string => new Date(Math.min(...lines.map((line) => Date.parse(line.time)))).toISOString()
 
 /**
  * The sessions in `projects` with lines past their cursors in any of their transcripts, oldest first: by the first time
@@ -89,14 +88,13 @@ async function hasLinesPast(folder: string, sessionId: string, path: string, tex
   const stored = await readSession(folder, sessionId)
   if (stored.status !== 'read') return true
   const read = (file: string) => stored.value.transcripts.find((one) => one.path === file)?.lines ?? 0
-  if (lineCount(text) > read(path)) return true
+  if (linesOf(text).length > read(path)) return true
   for (const subagent of await subagentsOf(path)) {
-    if (lineCount((await readIfThere(subagent.path)) ?? '') > read(subagent.path)) return true
+    if (linesOf((await readIfThere(subagent.path)) ?? '').length > read(subagent.path)) return true
   }
   return false
 }
 
-const lineCount = (text: string): number => (text === '' ? 0 : (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n').length)
 
 /** The `cwd` and `timestamp` the transcript's first lines name, each read alone, and never anything else of a line; blank where none does. */
 function startOf(text: string): { cwd: string; first: string } {

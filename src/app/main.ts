@@ -120,11 +120,6 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
 
 try {
   recording = await readyRecording()
-  void recording?.swept.then((swept) => {
-    if (swept?.status === 'swept' && swept.sessions > 0) console.log(`Recorded ${swept.written} responses of ${swept.sessions} sessions the hook missed.`)
-    if (swept?.status === 'stopped')
-      console.error(`Forecaster stopped sweeping past sessions: ${swept.file} is ${swept.why === 'newer' ? 'newer than this app reads' : 'unreadable'}.`)
-  })
   const app = await startAppAndOpenBrowser({
     port,
     openBrowser: browserOpener,

@@ -175,6 +175,19 @@ describe('the sweep at launch', () => {
     }
   })
 
+  test('a ledger file newer than this app reads stops the sweep at launch, recording nothing', async () => {
+    const first = await launched()
+    await first.post(`${PAGE}/turn-on`)
+    session(S1, '214-checkout', '2026-12-10T09:00:00.000Z')
+    const newer = join(dir, 'data', 'recording', 'ledger', 'usage', '2026-12.jsonl')
+    mkdirSync(join(newer, '..'), { recursive: true })
+    writeFileSync(newer, `${JSON.stringify({ 'forecaster.record.version': 2 })}\n`)
+
+    const { recording } = await launched()
+
+    expect(await recording.swept).toEqual({ status: 'stopped', why: 'newer', file: newer })
+  })
+
   test('with recording off, sweeps nothing', async () => {
     threeSessions()
     const { recording } = await launched()

@@ -112,6 +112,32 @@ describe('the count of past sessions', () => {
     expect(await at.open().pastSessions({ projects: projects() })).toMatchObject({ status: 'counted', sessions: 3, tickets: 2 })
   })
 
+  test('a session the hook recorded, subagents and all, counts again only once its transcript grows', async () => {
+    await threeSessions()
+    const s1 = join(projects(), '-home-dev-shop', `${S1}.jsonl`)
+    at.subagent(s1, 'a1', [userLine()], {})
+    await at.open().record({ transcript: { sessionId: S1, path: s1, cwd: at.repo } })
+
+    expect(await at.open().pastSessions({ projects: projects() })).toMatchObject({ sessions: 2 })
+
+    at.append(s1, [
+      assistantLine({
+        sessionId: S1,
+        cwd: at.repo,
+        requestId: 'req_more',
+        message: {
+          id: 'msg_more',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-opus-5-5',
+          usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 },
+        },
+      }),
+    ])
+
+    expect(await at.open().pastSessions({ projects: projects() })).toMatchObject({ sessions: 3 })
+  })
+
   test('a transcript’s checkout is the first its lines name, past lines that aren’t JSON or an object; an empty one counts nothing', async () => {
     at.remote('git@github.com:acme/shop.git')
     await at.open().setTeams([GITHUB_TEAM])

@@ -77,7 +77,7 @@ export async function readSessionPast(folder: string, session: SessionEnd, recor
 }
 
 /** A transcript's lines; the empty segment after the last line end is no line. */
-const linesOf = (text: string): string[] => (text === '' ? [] : (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n'))
+export const linesOf = (text: string): string[] => (text === '' ? [] : (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n'))
 
 /**
  * The lines from `from` on, read up to the first held turn or a last line that isn't JSON yet: each response's line

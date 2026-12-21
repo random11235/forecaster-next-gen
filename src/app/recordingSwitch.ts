@@ -94,7 +94,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   // sessions the hook missed (crashed, untrusted, or ended while recording was off) are swept up at each launch; one
   // that fails leaves them to the next
   const on = await readSettings(file, paths)
-  const swept = on.kind === 'read' && on.installed ? recording.sweep({ projects }).catch(() => undefined) : Promise.resolve(undefined)
+  const swept = on.kind === 'read' && on.installed ? recording.sweep({ projects }).then(said, () => undefined) : Promise.resolve(undefined)
 
   return {
     state,
@@ -120,6 +120,14 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
       return state()
     },
   }
+}
+
+/** A sweep at launch, said in the app's log where it recorded anything or a file stopped it. */
+function said(swept: Swept): Swept {
+  if (swept.status === 'stopped')
+    console.error(`Forecaster stopped sweeping past sessions: ${swept.file} is ${swept.why === 'newer' ? 'newer than this app reads' : 'unreadable'}.`)
+  else if (swept.sessions > 0) console.log(`Forecaster recorded ${swept.written} responses of ${swept.sessions} sessions the hook missed.`)
+  return swept
 }
 
 /** The line written last, by when it was written. */
