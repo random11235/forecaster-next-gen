@@ -145,15 +145,17 @@ jobs:
   release:
     needs: [check, browser]
     outputs:
-      # true when this run published the last tag's GitHub release, so the deploy job deploys its web build
+      # true when this run made the last tag's GitHub release, as a draft the publish job publishes, so the deploy job
+      # deploys its web build
       published: ${{ steps.published.outputs.published == 'false' }}
+      tag: ${{ steps.release.outputs.tag }}
+      # the CI recorder's sha256 as this job built it, which the publish job checks the draft's copy against
+      recorder-sha256: ${{ steps.recorder.outputs.sha256 }}
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write # to create the release; the commit and tag are pushed with the deploy key below
-      id-token: write # to sign the CI recorder's build attestation (actions/attest), this job's alone
-      attestations: write # to store that attestation
     # main's ruleset refuses direct pushes, and on a personal account's repo GitHub Actions can't bypass a ruleset, so the
     # release pushes with the `release` deploy key, which can. Its secret lives in this environment, open to main only.
     environment: release
@@ -163,8 +165,9 @@ jobs:
     concurrency:
       group: release
       cancel-in-progress: false
+    # Its actions are pinned by full commit SHA, as the CI recorder it builds runs with other repos' tokens (#609).
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main # main's tip, which a later merge or an earlier release may have moved on since this run's commit
           fetch-depth: 0 # the tags, to find the last release, and main's merges, for each change file's PR
@@ -199,9 +202,10 @@ jobs:
       # The app runs from its archive as from a checkout: unpack it, `npm ci`, then `node dist/app/main.js`.
       # package.json is the version it reads; the fonts come from its packages, so the dev ones are needed too.
       # The CI recorder (#609) is the archive's dist/ciRecorder.js, the file whose sha256 the app writes into the CI step
-      # it gives, uploaded with that sha256. The release is made a draft, attested, then published: the repo's immutable
-      # releases lock a published release's assets and tag.
+      # it gives, uploaded with that sha256. The release is made a draft here; the publish job attests the recorder, then
+      # publishes it, and the repo's immutable releases lock a published release's assets and tag.
       - name: Release
+        id: recorder
         if: steps.published.outputs.published == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -211,23 +215,13 @@ jobs:
           cp dist/web/forecaster.html "forecaster-$TAG.html"
           cp dist/ciRecorder.js forecaster-ci-recorder.mjs
           sha256sum forecaster-ci-recorder.mjs > forecaster-ci-recorder.mjs.sha256
+          echo "sha256=$(cut -d ' ' -f 1 forecaster-ci-recorder.mjs.sha256)" >> "$GITHUB_OUTPUT"
           gh release create "$TAG" --draft --verify-tag --title "Forecaster $TAG" --generate-notes \
             "forecaster-$TAG.tar.gz" "forecaster-$TAG.html" forecaster-ci-recorder.mjs forecaster-ci-recorder.mjs.sha256
-      - name: Attest the CI recorder
-        if: steps.published.outputs.published == 'false'
-        uses: actions/attest@v4
-        with:
-          subject-path: forecaster-ci-recorder.mjs
-      - name: Publish the release
-        if: steps.published.outputs.published == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release.outputs.tag }}
-        run: gh release edit "$TAG" --draft=false
       # the Worker's assets (the page and its _headers), its script (the backend, #543) and the D1 migrations it needs,
       # its config and the lockfile that pins wrangler, as the tag holds them, deployed by the deploy job
       - if: steps.published.outputs.published == 'false'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: worker
           path: |
@@ -239,14 +233,44 @@ jobs:
             package-lock.json
           if-no-files-found: error
 
-  # The Worker shows the web build's page of the release the release job just published, at
+  # Attests the CI recorder in the release job's draft, then publishes the draft (#609). A job of its own, so the OIDC
+  # token that signs the attestation is out of reach of the release job's `npm ci` and build: it checks out nothing and
+  # runs none of the repo's or its dependencies' code, only gh and actions/attest, pinned by full commit SHA. The
+  # attestation still names ci.yml as its signer workflow, which `gh attestation verify --signer-workflow` checks. If it
+  # fails, the draft stays unpublished: re-run this job, or the run, whose release job makes the draft again.
+  publish:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to download the draft's recorder, which only a writer sees, and publish the draft
+      id-token: write # to sign the CI recorder's build attestation (actions/attest), this job's alone
+      attestations: write # to store that attestation
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - name: Download the CI recorder, checked against the sha256 the release job built
+        env:
+          SHA256: ${{ needs.release.outputs.recorder-sha256 }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern forecaster-ci-recorder.mjs
+          echo "$SHA256  forecaster-ci-recorder.mjs" | sha256sum --check --strict
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: forecaster-ci-recorder.mjs
+      - name: Publish the release
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+  # The Worker shows the web build's page of the release the publish job just published, at
   # https://forecaster.<subdomain>.workers.dev (#541; spec #399's "Deploying"). GitHub Pages keeps serving its last
   # deploy until pages-move.yml, run by hand once this job has deployed, puts the page that moves EMs here in its place
   # (#542). A run that publishes no release deploys nothing; a failed deploy is re-run on
   # its own, the release job's artifact kept. The token lives in the `cloudflare` environment, open to main only, which
   # scripts/cloudflareSetup.sh sets up; it can edit Workers and D1 in an account that holds nothing else.
   deploy:
-    needs: release
+    needs: [release, publish] # only a published release's web build
     if: needs.release.outputs.published == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
