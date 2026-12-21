@@ -1,5 +1,6 @@
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -104,6 +105,63 @@ describe('before CI records', () => {
     const shown = step(await page([], { file: join(dir, 'app', 'gone.js') }))
 
     expect(hasRole(shown, 'figure', { name: 'The CI step' })).toBe(false)
+  })
+})
+
+describe('the step, run as a runner runs it', () => {
+  /**
+   * The step's script, run with bash on a PATH whose `curl` downloads `downloaded` (or fails, where it's undefined) and
+   * whose `node` notes the file it ran and exits with `nodeExit`: its exit code, its log and the file node ran, if any.
+   */
+  async function run(downloaded: string | undefined, nodeExit = 0) {
+    const yaml = byRole(step(await page([])), 'figure', { name: 'The CI step' }).textContent ?? ''
+    const script = yaml
+      .slice(yaml.indexOf('run: |\n') + 'run: |\n'.length)
+      .split('\n')
+      .map((line) => line.slice(4))
+      .join('\n')
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    if (downloaded !== undefined) writeFileSync(join(dir, 'download'), downloaded)
+    const fake = (name: string, body: string) => {
+      writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`)
+      chmodSync(join(bin, name), 0o755)
+    }
+    fake('curl', downloaded === undefined ? 'exit 22' : `while [[ $# -gt 0 ]]; do [[ $1 == -o ]] && cp "${join(dir, 'download')}" "$2"; shift; done`)
+    fake('node', `echo "$1" > "${join(dir, 'ran')}"; exit ${nodeExit}`)
+    const runnerTemp = join(dir, 'runner')
+    mkdirSync(runnerTemp)
+    const ran = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+      env: { PATH: `${bin}:${process.env.PATH ?? ''}`, RUNNER_TEMP: runnerTemp },
+      encoding: 'utf8',
+    })
+    const node = existsSync(join(dir, 'ran')) ? readFileSync(join(dir, 'ran'), 'utf8').trim() : undefined
+    return { status: ran.status, log: ran.stdout, node, recorder: join(runnerTemp, 'forecaster-ci-recorder.mjs') }
+  }
+
+  test('a recorder that matches its sha256 is run, with no warning', async () => {
+    const { status, log, node, recorder } = await run(RECORDER)
+
+    expect({ status, log, node }).toEqual({ status: 0, log: '', node: recorder })
+  })
+
+  test.each([
+    ['one that can’t be downloaded', undefined, 'The recorder couldn’t be downloaded, so nothing was recorded.'],
+    ['one that doesn’t match its sha256', '// another recorder\n', 'The recorder didn’t match its sha256, so it wasn’t run.'],
+  ])('%s is never run: a warning, and the step passes', async (_, downloaded, said) => {
+    const { status, log, node } = await run(downloaded)
+
+    expect({ status, log, node }).toEqual({ status: 0, log: `::warning title=Forecaster CI recorder::${said}\n`, node: undefined })
+  })
+
+  test('a recorder that stops before it finishes is a warning, and the step passes', async () => {
+    const { status, log, node, recorder } = await run(RECORDER, 1)
+
+    expect({ status, log, node }).toEqual({
+      status: 0,
+      log: '::warning title=Forecaster CI recorder::The recorder stopped before it finished.\n',
+      node: recorder,
+    })
   })
 })
 
