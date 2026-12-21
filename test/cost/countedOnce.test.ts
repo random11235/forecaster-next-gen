@@ -164,3 +164,39 @@ function v2Changed(number: number, models: UsageCommentV2['models']): string {
     models,
   } satisfies UsageCommentV2)
 }
+
+describe('when the CI step last recorded (#609)', () => {
+  /** A comment of `SESSION` on issue `number` at `timestamp`, stamped `ci` where the CI step posted it. */
+  const posted = (number: number, uuid: string, timestamp: string, ci: boolean): string =>
+    writeUsageComment({
+      version: 2,
+      runId: `${HASH}/${uuid}`,
+      ticket: { tracker: 'github', project: 'shop-team/shop', ref: String(number) },
+      timestamp,
+      harness: 'claudeCode',
+      harnessVersion: '2.1.331',
+      effort: 'medium',
+      models: [{ ...OPUS, tokens: tokens(100) }],
+      ...(ci && { recorder: 'ci' as const }),
+    } satisfies UsageCommentV2)
+
+  test('is the latest timestamp of the comments stamped ci, on whichever ticket', async () => {
+    const costing = await withRecords([
+      ticket(1, [posted(1, '00000000-0000-4000-8000-000000000001', '2026-11-20T10:00:00Z', true)]),
+      ticket(2, [
+        posted(2, '00000000-0000-4000-8000-000000000002', '2026-11-22T08:30:00Z', true),
+        posted(2, '00000000-0000-4000-8000-000000000003', '2026-11-25T10:00:00Z', false),
+      ]),
+    ])
+
+    expect(await costing.recordingUsageView(costing.context)).toMatchObject({ ciLast: '2026-11-22T08:30:00Z' })
+  })
+
+  test('is none where no comment is stamped ci, or the context reads no tracker', async () => {
+    const costing = await withRecords([ticket(1, [posted(1, '00000000-0000-4000-8000-000000000001', '2026-11-20T10:00:00Z', false)])])
+    const { readMarked: _, ...browser } = costing.context
+
+    expect(await costing.recordingUsageView(costing.context)).not.toHaveProperty('ciLast')
+    expect(await costing.recordingUsageView(browser)).not.toHaveProperty('ciLast')
+  })
+})
