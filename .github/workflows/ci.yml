@@ -237,7 +237,8 @@ jobs:
   # token that signs the attestation is out of reach of the release job's `npm ci` and build: it checks out nothing and
   # runs none of the repo's or its dependencies' code, only gh and actions/attest, pinned by full commit SHA. The
   # attestation still names ci.yml as its signer workflow, which `gh attestation verify --signer-workflow` checks. If it
-  # fails, the draft stays unpublished: re-run this job, or the run, whose release job makes the draft again.
+  # fails, the draft stays unpublished: re-run this job, or the run, whose release job makes the draft again. Either
+  # re-runs the deploy job too, which deploys only while this run's tag is the highest, so it never rolls the Worker back.
   publish:
     needs: release
     if: needs.release.outputs.published == 'true'
@@ -274,8 +275,8 @@ jobs:
   # The Worker shows the web build's page of the release the publish job just published, at
   # https://forecaster.<subdomain>.workers.dev (#541; spec #399's "Deploying"). GitHub Pages keeps serving its last
   # deploy until pages-move.yml, run by hand once this job has deployed, puts the page that moves EMs here in its place
-  # (#542). A run that publishes no release deploys nothing; a failed deploy is re-run on
-  # its own, the release job's artifact kept. The token lives in the `cloudflare` environment, open to main only, which
+  # (#542). A run that publishes no release deploys nothing, nor does one whose tag a later release tag has passed; a
+  # failed deploy is re-run on its own, the release job's artifact kept. The token lives in the `cloudflare` environment, open to main only, which
   # scripts/cloudflareSetup.sh sets up; it can edit Workers and D1 in an account that holds nothing else.
   deploy:
     needs: [release, publish] # only a published release's web build
@@ -289,10 +290,27 @@ jobs:
       group: deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v8
+      # Only the highest `v` tag's release deploys. A re-run of an older run's publish job re-runs this job too, with
+      # that run's artifact: once a later tag is out, deploying it would roll the Worker back, and its older script would
+      # meet the later D1 schema. Deploys run one at a time and each tag is pushed before its run deploys, so a later
+      # deploy done means a later tag seen here. The steps below run only when this run's tag is still the highest.
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -o pipefail
+          highest=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref | ltrimstr("refs/tags/")' |
+            grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [[ "$highest" == "$TAG" ]]; then echo latest=true >> "$GITHUB_OUTPUT"
+          else echo "Not deploying $TAG: a later release tag, $highest, is out, and the Worker never goes back to an older one." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.latest.outputs.latest == 'true'
+        uses: actions/download-artifact@v8
         with:
           name: worker
-      - uses: actions/setup-node@v7
+      - if: steps.latest.outputs.latest == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -300,15 +318,18 @@ jobs:
       # token and without install scripts, so nothing fetched outside the lockfile runs in this job (an assets-only deploy
       # needs none: workerd's and esbuild's binaries are packages of their own, and the script comes bundled, so
       # `no_bundle` runs no esbuild); `--no` refuses to fetch a wrangler the lockfile doesn't hold
-      - run: npm ci --ignore-scripts
+      - if: steps.latest.outputs.latest == 'true'
+        run: npm ci --ignore-scripts
       # the token store's schema first, so the script deployed never meets an older one (#543); applying is idempotent
-      - env:
+      - if: steps.latest.outputs.latest == 'true'
+        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --no -- wrangler d1 migrations apply forecaster --remote
       # the GitHub App's client ID and slug are public, so variables of the `cloudflare` environment, passed to the Worker
       # as its own (its client secret and token keys are Worker secrets, put by hand: scripts/githubAppSetup.sh)
-      - env:
+      - if: steps.latest.outputs.latest == 'true'
+        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLIENT_ID: ${{ vars.FORECASTER_APP_CLIENT_ID }}
