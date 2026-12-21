@@ -96,6 +96,53 @@ describe('lines with no ticket', () => {
   })
 })
 
+test('held turns of as many versions are said by version, in order', async () => {
+  const path = at.transcript('held', [response(1, { requestId: undefined, version: '2.3.0' }), response(2, { version: '2.2.0' })])
+  await at.open().record(at.session(path))
+
+  expect(await at.open().counts()).toMatchObject({
+    held: [
+      { version: '2.2.0', turns: 1 },
+      { version: '2.3.0', turns: 1 },
+    ],
+  })
+})
+
+test('a line whose checkout is gone is counted with no ticket, its repo untold', async () => {
+  const gone = join(at.folder, '..', 'gone')
+  mkdirSync(gone)
+  const path = at.transcript('gone', [response(1, { cwd: gone })])
+  await at.open().record({ transcript: { sessionId: SESSION, path, cwd: gone } })
+  rmSync(gone, { recursive: true })
+
+  expect(await at.open().counts()).toMatchObject({ noTicket: { lines: 1, unconnected: 0 } })
+})
+
+test('a held turn naming no version comes after those naming one, held as often', async () => {
+  const path = at.transcript('held', [response(1, { version: undefined }), response(2, { version: '2.2.0' })])
+  await at.open().record(at.session(path))
+
+  expect(await at.open().counts()).toMatchObject({ held: [{ version: '2.2.0', turns: 1 }, { turns: 1 }] })
+})
+
+test('a session file that can’t be read, or names no transcript of the session’s own, counts nothing of its own', async () => {
+  const path = at.transcript('own', [response(1, { cwd: at.repo })])
+  await at.open().record(at.session(path))
+  at.write(
+    `sessions/${SESSION}.json`,
+    JSON.stringify({ version: 1, transcripts: [{ path: `${path.slice(0, -6)}/subagents/agent-a.jsonl`, lines: 0 }], lost: 0 }),
+  )
+  at.write(`sessions/${OTHER}.json`, 'not json')
+
+  expect(await at.open().counts()).toEqual({ status: 'counted', held: [], lost: 0, noTicket: { lines: 1, unconnected: 0 } })
+})
+
+test('an unreadable teams.json stops the count', async () => {
+  at.write('teams.json', 'not json')
+
+  expect(await at.open().counts()).toEqual({ status: 'stopped', why: 'unreadable', file: expect.stringContaining('teams.json') })
+})
+
 test('a file newer than this app reads stops the count', async () => {
   at.write('teams.json', '{"version":99}')
 
