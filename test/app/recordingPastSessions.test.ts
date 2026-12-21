@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { route } from '../../src/app/routes.js'
-import { launchRecording } from '../../src/app/recordingSwitch.js'
-import { openRecording } from '../../src/recording/recording.js'
+import { launchRecording, type RecordingTeam } from '../../src/app/recordingSwitch.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { assistantLine } from '../recording/recordingForTest.js'
 import { byRole, render, text } from './dom.js'
@@ -19,7 +18,9 @@ const PAGE = '/agent-setups/recording-usage'
 const NOW = '2026-12-20T09:00:00.000Z'
 
 let dir = ''
+let teams: RecordingTeam[] = []
 beforeEach(() => {
+  teams = [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }]
   dir = mkdtempSync(join(tmpdir(), 'forecaster-past-'))
   mkdirSync(join(dir, 'app'))
   writeFileSync(join(dir, 'app', 'sessionEndHook.js'), '// the hook')
@@ -62,7 +63,7 @@ async function launched(moved = true) {
     platform: 'linux',
     node: '/opt/node/bin/node',
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.node') },
-    teams: () => [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }],
+    teams: () => teams,
     clock: { now: () => NOW },
   })
   const team = await forecastingForTest({ costing: true })
@@ -76,8 +77,6 @@ async function launched(moved = true) {
     post: (path: string) => route({ method: 'POST', path, form: new URLSearchParams() }, team, undefined, recording),
   }
 }
-
-const ledger = () => openRecording({ folder: join(dir, 'data', 'recording', 'ledger'), clock: { now: () => NOW } }).lines()
 
 function threeSessions(moved = true) {
   session(S1, '214-checkout', '2026-12-10T09:00:00.000Z', moved)
@@ -95,6 +94,15 @@ describe('the Turn on recording dialog', () => {
     expect(text(dialog)).toContain('It also records the sessions Claude Code still keeps: 3 sessions on 2 tickets, 1 of them on no ticket, back to 2026-12-02.')
   })
 
+  test('counts tickets on the teams connected now, not only at launch', async () => {
+    threeSessions()
+    teams = []
+    const { get } = await launched()
+    teams = [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }]
+
+    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('3 sessions on 2 tickets')
+  })
+
   test('with no past sessions, it says there are none to record', async () => {
     const { get } = await launched()
 
@@ -103,15 +111,15 @@ describe('the Turn on recording dialog', () => {
 
   test('confirming records them; cancelling records nothing', async () => {
     threeSessions()
-    const { get, post } = await launched()
+    const { get, post, recording } = await launched()
     const cancel = byRole(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'), 'link', { name: 'Cancel' })
     await get(cancel.getAttribute('href') ?? '')
 
-    expect(await ledger()).toEqual([])
+    expect(await recording.lines()).toEqual([])
 
     await post(`${PAGE}/turn-on`)
 
-    expect((await ledger()).map((line) => line['forecaster.ticket']?.ref)).toEqual([undefined, '215', '214'])
+    expect((await recording.lines()).map((line) => line['forecaster.ticket']?.ref)).toEqual([undefined, '215', '214'])
   })
 })
 
@@ -125,7 +133,7 @@ describe('the sweep at launch', () => {
     const { recording } = await launched()
 
     expect(await recording.swept).toEqual({ status: 'swept', sessions: 1, written: 1 })
-    expect((await ledger()).map((line) => line['gen_ai.conversation.id'])).toEqual([S1, S2])
+    expect((await recording.lines()).map((line) => line['gen_ai.conversation.id'])).toEqual([S1, S2])
   })
 
   test('with recording off, sweeps nothing', async () => {
@@ -139,11 +147,11 @@ describe('the sweep at launch', () => {
 
 test('without CLAUDE_CONFIG_DIR, settings.json and projects/ are both in ~/.claude', async () => {
   threeSessions(false)
-  const { get, post } = await launched(false)
+  const { get, post, recording } = await launched(false)
 
   expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('3 sessions on 2 tickets')
   await post(`${PAGE}/turn-on`)
 
   expect(existsSync(join(claude(false), 'settings.json'))).toBe(true)
-  expect(await ledger()).toHaveLength(3)
+  expect(await recording.lines()).toHaveLength(3)
 })

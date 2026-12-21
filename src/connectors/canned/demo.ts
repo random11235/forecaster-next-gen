@@ -39,7 +39,8 @@ function demoRecord(runId: string, model: string, effort: string): string {
 /**
  * The finished issues demo mode's tracker holds comments on, for Agent setups' records: usage records of three runs,
  * one at Opus 5.5 medium beside one at Sonnet 5.5 high, so #310 was worked with mixed setups, and one comment opening
- * with the marker that holds no record; and an open spec's shared usage.
+ * with the marker that holds no record; an open spec's shared usage; and two with no comments, whose usage is only
+ * in a ledger, read by ref (#604).
  */
 const DEMO_COMMENTED: MarkedTicket[] = [
   {
@@ -68,6 +69,8 @@ const DEMO_COMMENTED: MarkedTicket[] = [
     comments: [demoRecord('demo-run-4', 'claude-opus-5-5', 'medium')],
     leaves: ['synthetic-launch-10', 'synthetic-launch-11', 'synthetic-launch-12', 'synthetic-launch-13', 'synthetic-beta-10'].map((id) => ({ id })),
   },
+  { id: 'I_demo_313', url: 'https://github.com/shop-team/shop/issues/313', finishedAt: '2026-12-15T10:00:00Z', comments: [] },
+  { id: 'I_demo_314', url: 'https://github.com/shop-team/shop/issues/314', finishedAt: '2026-12-17T10:00:00Z', comments: [] },
 ]
 
 /** The fixture. JSON types each choice's kind as any string, so `test/connectors/cannedConnector.test.ts` checks each is a kind. */
@@ -89,6 +92,7 @@ export function demoConnector(connection: Connection, token: string): Connector 
     searchChoices: async () => ({ ok: false, ...failure }),
     read: async () => ({ ok: false, ...failure }),
     markedTickets: async () => ({ ok: false, ...failure }),
+    ticketsByRef: async () => ({ ok: false, ...failure }),
   }
 }
 

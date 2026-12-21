@@ -9,7 +9,7 @@ import { writeHookFiles, type HookSources } from './lib/hookFiles.js'
 // can name; the switch then adds or removes the hook's one `SessionEnd` entry in the user's Claude Code settings, and
 // says whether it is on and the last run recorded. Recording itself, the ledger and its folder are recording/'s.
 
-export type { HookSources, PastSessions, Swept, UsageRecord }
+export type { HookSources, PastSessions, RecordingTeam, Swept, UsageRecord }
 
 /** Where the app is, and what it records with, at launch. */
 export interface RecordingLaunch {
@@ -98,7 +98,11 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
 
   return {
     state,
-    pastSessions: () => recording.pastSessions({ projects }),
+    async pastSessions() {
+      // the teams as connected now, so the count names the tickets turning on would record them on
+      await writeTeams()
+      return recording.pastSessions({ projects })
+    },
     async turnOn() {
       const read = await readSettings(file, paths)
       if (read.kind === 'read' && !read.installed) {
