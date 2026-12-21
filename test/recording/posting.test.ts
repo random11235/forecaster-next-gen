@@ -310,6 +310,17 @@ describe('the outbox’s files', () => {
     expect(at.posts).toEqual([])
   })
 
+  test('teams.json unreadable stops the app’s export, posting nothing', async () => {
+    await connected()
+    at.answer(async () => new Response('{}', { status: 429 }))
+    await end('one', [line('1')])
+    at.answer(async () => new Response('{"id":1}', { status: 201 }))
+    at.write('teams.json', '{"version":1}')
+
+    expect(await at.open().post()).toEqual({ posted: 0, waiting: 0 })
+    expect(at.posts).toHaveLength(1)
+  })
+
   test('Remove of a usage comment not waiting, or a run id that isn’t one, removes nothing', async () => {
     expect(await at.open().remove('not-a-run-id')).toBe(false)
     expect(await at.open().remove(`${'a'.repeat(64)}/00000000-0000-4000-8000-000000000000`)).toBe(false)

@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { assistantLine, GITHUB_TEAM, recordingForTest, SESSION } from './recordingForTest.ts'
@@ -108,6 +108,17 @@ describe('a version no reader knows', () => {
     })
     expect(await at.open().newer()).toBeUndefined()
   })
+})
+
+test('an unreadable file isn’t newer, but still stops the sweep and the count of past sessions', async () => {
+  const project = join(at.repo, '..', 'projects', 'shop')
+  mkdirSync(project)
+  writeFileSync(join(project, `${SESSION}.jsonl`), `${assistantLine()}\n`)
+  at.write('teams.json', '{"version":1}')
+  const stopped = { status: 'stopped', why: 'unreadable', file: join(at.folder, 'teams.json') }
+
+  expect(await at.open().sweep({ projects: join(at.repo, '..', 'projects') })).toEqual(stopped)
+  expect(await at.open().pastSessions({ projects: join(at.repo, '..', 'projects') })).toEqual(stopped)
 })
 
 test('a queued comment that can’t be read isn’t newer', async () => {
