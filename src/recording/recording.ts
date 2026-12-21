@@ -47,9 +47,9 @@ export interface Recording {
    * Queues one usage comment for each ticket, session and month among the ledger's lines not yet exported, then posts
    * every comment waiting, oldest first, but those a ticket refused: none started after 5 s, none waited on past 3 s.
    * A comment leaves the queue only when its ticket accepts it; a team whose token can't be read, or is refused, posts
-   * nothing more; whatever went wrong is noted for the page. As the app, unless `poster` says the hook.
+   * nothing more until the next session ends or a new token is saved; whatever went wrong is noted for the page. As the app.
    */
-  post(options?: { poster?: 'hook' | 'app' }): Promise<Posted>
+  post(): Promise<Posted>
   /** Posts one comment again, as the app, though its ticket refused it: Post again. */
   postAgain(runId: string): Promise<Posted>
   /** Takes one comment out of the queue unposted: the page's Remove. Its lines stay in the ledger. Whether it was waiting. */
@@ -79,14 +79,16 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
   const posting = { folder, now, tokens, transport }
   return {
     async record({ transcript }) {
+      // the hook's time limits run from its start, recording included
+      const startedAt = now()
       const done = await inTurn(folder, now, () => recordSession(folder, transcript, 'hook', now()))
       if (!done) return { status: 'busy' }
       // a file newer than this reader knows stops it: it writes and posts nothing, leaving the session to a newer app
-      if (done.done.recorded.status === 'recorded') await postQueue(posting, 'hook')
+      if (done.done.recorded.status === 'recorded') await postQueue(posting, 'hook', { startedAt })
       return done.done.recorded
     },
-    post: ({ poster = 'app' } = {}) => postQueue(posting, poster),
-    postAgain: (runId) => postQueue(posting, 'app', runId),
+    post: () => postQueue(posting, 'app'),
+    postAgain: (runId) => postQueue(posting, 'app', { only: runId }),
     remove: (runId) => removeQueued(folder, now, runId),
     async exported() {
       const read = await readExportLogs(folder)

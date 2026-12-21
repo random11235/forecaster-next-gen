@@ -73,11 +73,12 @@ describe('exporting', () => {
 
     await end('one', [line('1', { time: '2026-11-30T23:59:00.000Z' }), line('2', { time: '2026-12-01T00:01:00.000Z' })])
 
-    expect(at.posts.map((post) => commentOf(post).timestamp)).toEqual(['2026-11-30T23:59:00.000Z', '2026-12-01T00:01:00.000Z'])
+    const posted = at.posts.map(commentOf).sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+    expect(posted.map(({ timestamp }) => timestamp)).toEqual(['2026-11-30T23:59:00.000Z', '2026-12-01T00:01:00.000Z'])
     const logged = (month: string) => JSON.parse(at.read(`usage/${month}.exports.jsonl`)) as { runId: string; ids: string[] }
-    expect(logged('2026-11')).toEqual({ version: 1, runId: commentOf(at.posts[0]).runId, ids: [expect.stringMatching(/^claudeCode:/)] })
-    expect(logged('2026-12').runId).toBe(commentOf(at.posts[1]).runId)
-    expect(await at.open().exported()).toEqual(at.posts.map((post) => commentOf(post).runId))
+    expect(logged('2026-11')).toEqual({ version: 1, runId: posted[0]?.runId, ids: [expect.stringMatching(/^claudeCode:/)] })
+    expect(logged('2026-12').runId).toBe(posted[1]?.runId)
+    expect((await at.open().exported()).sort()).toEqual(posted.map(({ runId }) => runId).sort())
   })
 
   test('lines already exported are never queued again: the next session posts only its own', async () => {
@@ -112,6 +113,30 @@ describe('the tracker’s answer', () => {
 
     expect(at.posts).toHaveLength(1)
     expect(await waiting()).toMatchObject({ waiting: 2, lastTry: { poster: 'hook', outcome: 'tokenRefused', status } })
+  })
+
+  test('a refused token stops the app’s posting until the next session ends, or a new token is saved', async () => {
+    await connected()
+    at.answer(answering(401))
+    await end('one', [line('1')])
+
+    expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })
+    expect(at.posts).toHaveLength(1)
+
+    at.answer(answering(201))
+    await at.open().saveToken({ team: GITHUB_TEAM.id, token: `${PAT}2` })
+    expect(await at.open().post()).toEqual({ posted: 1, waiting: 0 })
+  })
+
+  test('the next session’s end tries a refused token again', async () => {
+    await connected()
+    at.answer(answering(401, 201))
+    await end('one', [line('1')])
+
+    await end('two', [line('2', { branch: 'main' })], '00000000-0000-4000-8000-000000000002')
+
+    expect(at.posts).toHaveLength(2)
+    expect(await waiting()).toMatchObject({ waiting: 0, lastTry: { poster: 'hook', outcome: 'posted' } })
   })
 
   test('a rate limit is a post that didn’t go: its usage comment waits', async () => {

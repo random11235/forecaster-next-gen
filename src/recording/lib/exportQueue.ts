@@ -22,6 +22,8 @@ export interface Queued {
   comment: string
   /** When it was queued, a UTC instant. */
   queuedAt: string
+  /** Its file in `queue/`. */
+  file: string
 }
 
 /** One line of a month's export log: a comment's run id and the ledger ids it summed. */
@@ -72,7 +74,7 @@ export async function exportLines(folder: string, now: string): Promise<{ status
   for (const line of ledger.records) {
     const id = line['forecaster.record.id']
     const ticket = line['forecaster.ticket']
-    const team = ticket && known.find((one) => teamNames(one, ticket))
+    const team = ticket && known.find((one) => ownsTicket(one, ticket))
     if (done.has(id) || !team) continue
     done.add(id)
     const month = line.time.slice(0, 7)
@@ -100,24 +102,22 @@ export async function exportLines(folder: string, now: string): Promise<{ status
   return { status: 'exported', queued }
 }
 
-/** The comments waiting, oldest first: by when they were queued, then by when their latest line happened. */
+/** The comments waiting, oldest first: by when they were queued, those queued together by their run ids. */
 export async function readQueue(folder: string): Promise<{ status: 'read'; queued: Queued[] } | Stopped> {
-  const queued: { one: Queued; timestamp: string }[] = []
+  const queued: Queued[] = []
   for (const name of await namesIn(queueFolder(folder), QUEUED)) {
     const read = await readWhole(join(queueFolder(folder), name), queuedOf)
     if (read.status === 'newer' || read.status === 'unreadable') return { status: 'stopped', why: read.status, file: read.file }
-    if (read.status === 'read') queued.push({ one: read.value, timestamp: timestampOf(read.value.comment) })
+    if (read.status === 'read') queued.push({ ...read.value, file: name })
   }
-  queued.sort((a, b) => a.one.queuedAt.localeCompare(b.one.queuedAt) || a.timestamp.localeCompare(b.timestamp) || a.one.runId.localeCompare(b.one.runId))
-  return { status: 'read', queued: queued.map(({ one }) => one) }
+  queued.sort((a, b) => a.queuedAt.localeCompare(b.queuedAt) || a.runId.localeCompare(b.runId))
+  return { status: 'read', queued }
 }
 
-/** Takes the comment `runId` out of the queue: posted, or removed from the page. Whether it was there. */
-export async function unqueue(folder: string, runId: string): Promise<boolean> {
-  const uuid = runId.split('/')[1] ?? ''
-  if (!/^[0-9a-f-]{36}$/.test(uuid)) return false
+/** Takes `queued` out of the queue: posted, or removed from the page. Whether it was there. */
+export async function unqueue(folder: string, { file }: Pick<Queued, 'file'>): Promise<boolean> {
   try {
-    await unlink(join(queueFolder(folder), `${uuid}.json`))
+    await unlink(join(queueFolder(folder), file))
     return true
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
@@ -126,7 +126,7 @@ export async function unqueue(folder: string, runId: string): Promise<boolean> {
 }
 
 /** Whether `ticket` is one of `team`'s: its connected repo's, or one of its Jira projects'. */
-export function teamNames(team: RecordingTeam, ticket: UsageTicket): boolean {
+export function ownsTicket(team: RecordingTeam, ticket: UsageTicket): boolean {
   if (ticket.tracker === 'github') return team.tracker === 'github' && ticket.project === team.repo
   return team.tracker === 'jira' && ticket.site === team.site && team.projects.includes(ticket.project)
 }
@@ -154,16 +154,13 @@ function exportedOf(line: string): Exported | 'newer' | undefined {
   return { runId, ids }
 }
 
-function queuedOf(fields: Record<string, unknown>): Queued | undefined {
+function queuedOf(fields: Record<string, unknown>): Omit<Queued, 'file'> | undefined {
   const { runId, team, ticket, comment, queuedAt } = fields
   if (Object.keys(fields).sort().join() !== 'comment,queuedAt,runId,team,ticket,version') return undefined
   if (typeof runId !== 'string' || typeof team !== 'string' || typeof comment !== 'string' || typeof queuedAt !== 'string') return undefined
   if (!isUsageTicket(ticket) || Number.isNaN(Date.parse(queuedAt)) || !comment.includes(runId)) return undefined
   return { runId, team, ticket, comment, queuedAt }
 }
-
-/** The latest line's time a comment names, to order comments queued together. */
-const timestampOf = (comment: string): string => /"timestamp": "([^"]+)"/.exec(comment)?.[1] ?? ''
 
 async function namesIn(path: string, pattern: RegExp): Promise<string[]> {
   try {

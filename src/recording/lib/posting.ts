@@ -37,19 +37,32 @@ export interface Posting {
  * and the read noted; a team whose token the tracker refuses posts nothing more this time. Each comment its ticket
  * accepts leaves the queue; whatever went wrong is noted in problems.json.
  */
-export async function postQueue({ folder, now, tokens, transport }: Posting, poster: Poster, only?: string): Promise<Posted> {
-  const started = Date.parse(now())
+export async function postQueue(
+  { folder, now, tokens, transport }: Posting,
+  poster: Poster,
+  { only, startedAt = now() }: { only?: string; startedAt?: string } = {},
+): Promise<Posted> {
+  const started = Date.parse(startedAt)
   const listed = await inTurn(folder, now, async () => {
     const exported = await exportLines(folder, now())
     if (exported.status === 'stopped') return undefined
     const [queue, problems, teams] = await Promise.all([readQueue(folder), readProblems(folder), readTeams(folder)])
     if (queue.status !== 'read' || teams.status !== 'read') return undefined
-    const refused = new Set(problems.status === 'read' ? problems.value.refused.map(({ runId }) => runId) : [])
-    return { queue: queue.queued, refused, teams: teams.value }
+    const noted = problems.status === 'read' ? problems.value : { refused: [], tries: [] }
+    const refused = new Set(noted.refused.map(({ runId }) => runId))
+    // a token the tracker refused stops posting until the next session ends, or a new one is saved: only the hook tries it again
+    const stopped = new Set(
+      poster === 'hook'
+        ? []
+        : latestTries(noted.tries)
+            .filter(({ outcome }) => outcome === 'tokenRefused')
+            .map(({ team }) => team),
+    )
+    return { queue: queue.queued, refused, stopped, teams: teams.value }
   })
   if (!listed?.done) return { posted: 0, waiting: 0 }
-  const { queue, refused, teams } = listed.done
-  const chosen = queue.filter(({ runId }) => (only === undefined ? !refused.has(runId) : runId === only))
+  const { queue, refused, stopped, teams } = listed.done
+  const chosen = queue.filter(({ runId, team }) => (only === undefined ? !refused.has(runId) && !stopped.has(team) : runId === only))
 
   const named = teams.filter((team) => chosen.some((one) => one.team === team.id))
   const tokenTries: TokenTry[] = []
@@ -75,8 +88,8 @@ export async function postQueue({ folder, now, tokens, transport }: Posting, pos
     const tried = tryOf(answer, team.id, poster, at)
     if (worse(tried, outcomes.get(team.id))) outcomes.set(team.id, tried)
     if (answer.outcome === 'accepted') {
-      await inTurn(folder, now, () => unqueue(folder, one.runId))
-      gone.push(one.runId)
+      // where the folder stays busy, it waits to post again: the same run id, counted once
+      if ((await inTurn(folder, now, () => unqueue(folder, one)))?.done) gone.push(one.runId)
     } else if (answer.outcome === 'ticketRefused') {
       notedRefusals.push({ runId: one.runId, team: team.id, ticket: shownTicket(one.ticket), status: answer.status, message: answer.message, at })
     }
@@ -85,10 +98,19 @@ export async function postQueue({ folder, now, tokens, transport }: Posting, pos
   return { posted: gone.length, waiting: queue.length - gone.length }
 }
 
+/** Each team's latest try, by either poster. */
+function latestTries(tries: readonly PostTry[]): PostTry[] {
+  const latest = new Map<string, PostTry>()
+  for (const one of tries) if ((latest.get(one.team)?.at ?? '') <= one.at) latest.set(one.team, one)
+  return [...latest.values()]
+}
+
 /** Takes `runId` out of the queue unposted, as the page's Remove does, with its refusal. Whether it was waiting. */
 export async function removeQueued(folder: string, now: () => string, runId: string): Promise<boolean> {
   const done = await inTurn(folder, now, async () => {
-    const was = await unqueue(folder, runId)
+    const queue = await readQueue(folder)
+    const one = queue.status === 'read' ? queue.queued.find((queued) => queued.runId === runId) : undefined
+    const was = one !== undefined && (await unqueue(folder, one))
     await noteProblems(folder, { gone: [runId] })
     return was
   })
@@ -144,6 +166,7 @@ function tryOf(answer: PostAnswer, team: string, poster: Poster, at: string): Po
 }
 
 const RANK: Record<PostTry['outcome'], number> = { posted: 0, rateLimited: 1, unreachable: 2, tokenRefused: 3 }
+/** Whether `tried` is to be kept over `last`: as bad or worse, the later of two alike. */
 const worse = (tried: PostTry, last: PostTry | undefined): boolean => last === undefined || RANK[tried.outcome] >= RANK[last.outcome]
 
 /** A ticket as the page names it: `acme/shop#214`, or a Jira issue's key. */

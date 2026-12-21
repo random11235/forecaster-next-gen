@@ -91,7 +91,10 @@ export async function noteProblems(folder: string, notes: ProblemNotes): Promise
   const { tokens = [], tries = [], refused = [], gone = [] } = notes
   const replaced = (entry: TokenUnread) => tokens.some(({ team, poster }) => team === entry.team && (poster === undefined || poster === entry.poster))
   const tokenUnread = [...last.tokenUnread.filter((entry) => !replaced(entry)), ...tokens.flatMap(({ unread }) => (unread ? [unread] : []))]
-  const triesKept = [...last.tries.filter((entry) => !tries.some(({ team, poster }) => team === entry.team && poster === entry.poster)), ...tries]
+  // a token saved anew (a token try with no poster) clears the team's tries too: the next try says how it goes
+  const savedAnew = (entry: PostTry) => tokens.some(({ team, poster }) => team === entry.team && poster === undefined)
+  const triedAgain = (entry: PostTry) => tries.some(({ team, poster }) => team === entry.team && poster === entry.poster)
+  const triesKept = [...last.tries.filter((entry) => !triedAgain(entry) && !savedAnew(entry)), ...tries]
   const leaves = new Set([...gone, ...refused.map(({ runId }) => runId)])
   const refusedKept = [...last.refused.filter(({ runId }) => !leaves.has(runId)), ...refused]
   if (read.status === 'none' && tokenUnread.length === 0 && triesKept.length === 0 && refusedKept.length === 0) return
