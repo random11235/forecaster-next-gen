@@ -1,8 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { readUsageComment, type UsageRecord } from '../../src/cost/usageRecord.js'
-import { recordCi, type CiJob } from '../../src/recording/recording.js'
+import { recordCi, type CiJob, type UsageRecord } from '../../src/recording/recording.js'
 import { assistantLine, recordingForTest, userLine } from './recordingForTest.ts'
 
 // recording/'s CI step (spec #489, "The CI step"; #609): a GitHub Actions job's sessions recorded on its runner into a
@@ -139,8 +138,9 @@ describe('what the step records and posts', () => {
     expect(posted.map(({ url, auth }) => ({ url, auth }))).toEqual([
       { url: 'https://api.github.com/repos/acme/shop/issues/214/comments', auth: `Bearer ${TOKEN}` },
     ])
-    const read = readUsageComment(posted[0]!.body, 'https://github.com/acme/shop/issues/214')
-    expect(read).toMatchObject({ ok: true, record: { version: 2, recorder: 'ci', ticket: { ref: '214' } } })
+    const fields = JSON.parse(/```json\n([^]*)\n```/.exec(posted[0]!.body)![1]!) as Record<string, unknown>
+    expect(posted[0]!.body.startsWith('Forecaster usage record v2\n')).toBe(true)
+    expect(fields).toMatchObject({ version: 2, recorder: 'ci', ticket: { tracker: 'github', project: 'acme/shop', ref: '214' } })
     expect(posted[0]!.body).not.toContain(S1)
   })
 
