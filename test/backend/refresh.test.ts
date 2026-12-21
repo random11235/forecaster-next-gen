@@ -57,6 +57,21 @@ describe('a request with under 5 minutes left on the access token', () => {
     expect(harness.github.refreshes).toBe(1)
   })
 
+  test('that read the tokens before another’s refresh was written, and claims after, refreshes no more (#614)', async () => {
+    const harness = openBackendForTest()
+    const { jar } = await harness.signIn(4001)
+    harness.later(NEARLY_EXPIRED)
+    const claim = harness.store.holdNext('SET refresh_claim = ?2') // the first request stops just before it claims
+    const late = harness.signedIn(jar)
+    await claim.reached
+
+    expect(await harness.signedIn(jar)).toBe(true)
+    claim.release()
+
+    expect(await late).toBe(true)
+    expect(harness.github.refreshes).toBe(1)
+  })
+
   test('waits out the claim of a request that crashed refreshing, 30 seconds, then refreshes itself', async () => {
     const harness = openBackendForTest()
     const { jar } = await heldRefresh(harness) // never released: that request crashed

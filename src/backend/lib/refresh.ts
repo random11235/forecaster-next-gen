@@ -47,6 +47,15 @@ export async function usableTokens(context: BackendContext, session: Pick<Signed
       current = after
       continue
     }
+    // tokens read before another request's refresh was written can be claimed after it, the claim then ended (#614):
+    // under this claim, the record says whether they are still the stored ones, their refresh token unspent
+    const claimed = await tokenRecordOf(context, userId)
+    if (claimed === undefined) return ENDED
+    if (claimed.tokens.accessToken !== current.accessToken) {
+      await claimEnded(context.store, userId, claim.id)
+      current = claimed.tokens
+      continue
+    }
     const answer = await tokensForRefresh(context, refreshToken)
     if (answer.kind === 'tokens' && (await refreshWritten(context, userId, answer.tokens, claim.id))) return answer
     if (answer.kind === 'unreachable') {
