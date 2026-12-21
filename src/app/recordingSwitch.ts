@@ -40,6 +40,7 @@ import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHook
 // one, naming a Node that's gone, or the hook's files writable by others where the app can't tighten them; and warns of
 // a hook file changed on disk since the app wrote it, until dismissed.
 
+export { githubTeams, keyringAddon } from './lib/launchSources.js'
 export type { CiRecorderSource, CiStep, Counted, HookFinding, HookSources, PastSessions, Posted, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
 
 /** Where the app is, and what it records with, at launch. */

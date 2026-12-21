@@ -39,6 +39,32 @@ export function portFromEnv(value: string | undefined): number {
   return port
 }
 
+/** What starts the browser: Node's `spawn`, or the tests' stand-in for it. */
+type Spawn = (
+  command: string,
+  args: readonly string[],
+  options: { stdio: 'ignore'; detached: boolean },
+) => {
+  on(event: 'error', listener: (error: Error) => void): unknown
+  unref(): void
+}
+
+/**
+ * How the app opens its URL in the default browser, on `platform`: none where `FORECASTER_NO_BROWSER` is set, as the
+ * smoke test sets it. A browser that fails to start is ignored, as the URL is printed anyway, for the EM to open by hand.
+ */
+export function browserOpener(env: Readonly<Record<string, string | undefined>>, platform: NodeJS.Platform, spawn: Spawn): (url: string) => void {
+  if (env.FORECASTER_NO_BROWSER) return () => {}
+  return (url) => {
+    // On Windows, `cmd /c start "" <url>` is mangled by Node's argument quoting; rundll32 takes the URL as one plain argument.
+    const [command, args] =
+      platform === 'darwin' ? ['open', [url]] : platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]]
+    const child = spawn(command, args, { stdio: 'ignore', detached: true })
+    child.on('error', () => {})
+    child.unref()
+  }
+}
+
 export interface RunningApp {
   url: string
   close: () => Promise<void>
