@@ -1,5 +1,5 @@
 import type { RecordingUsageView } from '../../forecast/index.js'
-import type { HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
+import type { Counts, HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
 
@@ -51,7 +51,7 @@ export interface RecordingUsageScreen {
 /** The page. */
 export function renderRecordingUsageScreen({ view, recording, past, dialogOpen, posting, tokenRefused, removing }: RecordingUsageScreen): string {
   const steps = [
-    step('record', 'Record on this computer', recordStep(recording)),
+    step('record', 'Record on this computer', recordStep(recording, view.mixed)),
     step('post', 'Post to your tickets', postStep(posting, tokenRefused)),
     step(
       'ci',
@@ -86,11 +86,12 @@ function step(id: string, heading: string, body: string): string {
 }
 
 /**
- * Record on this computer: Turn on recording where it is off, the last run and Stop recording where it is on, and
- * where it broke, why, with the lines putting it back. Above each, a file newer than this app reads, and what the app
- * found of the hook's files.
+ * Record on this computer: Turn on recording where it is off; the last run, what recording counts, and Stop recording
+ * where it is on; and where it broke, why, with the lines putting it back. Above each, a file newer than this app
+ * reads, and what the app found of the hook's files. `mixed`: the tickets worked with mixed setups, as Agent setups
+ * counts them.
  */
-function recordStep(recording: RecordingState | undefined): string {
+function recordStep(recording: RecordingState | undefined, mixed: number | undefined): string {
   if (recording === undefined) {
     return '<p>Recording needs the Forecaster app on your computer: the browser build can’t add the hook to your Claude Code settings.</p>'
   }
@@ -102,6 +103,7 @@ function recordStep(recording: RecordingState | undefined): string {
       : '<p>No run recorded yet.</p>'
     return `${above}<p class="recording-on">On: each Claude Code session you end is recorded in this computer’s ledger.</p>
         ${ran}
+        ${recording.counts ? countsSaid(recording.counts, mixed) : ''}
         ${keptSaid(recording.keptMonths)}
         <form method="post" action="${RECORDING_FORMS.stop}"><button type="submit">Stop recording</button></form>
         <p class="hint">Stopping removes the hook’s entry from ${code(recording.settings)} and nothing else. What’s recorded stays in the ledger.</p>`
@@ -120,6 +122,38 @@ function recordStep(recording: RecordingState | undefined): string {
   return `${above}${unreadable}<p>Adds one hook to your own Claude Code settings, never a repo’s, that records each session when it ends.</p>
         <a class="recording-button" href="${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}">Turn on recording</a>
         ${keptSaid(recording.keptMonths)}`
+}
+
+/**
+ * What recording counts (spec #489, story 36): what wasn't recorded, the turns held by the Claude Code version that
+ * wrote them, the lines lost and the tickets worked with mixed setups; and apart from those, the lines recorded with no
+ * ticket, those from repos no team connects among them, which aren't missed: they count here, and are never posted.
+ */
+function countsSaid({ held, lost, noTicket }: Extract<Counts, { status: 'counted' }>, mixed = 0): string {
+  const missed: string[] = []
+  const turns = held.reduce((sum, { turns }) => sum + turns, 0)
+  if (turns > 0) {
+    const by = held.map(({ version, turns }) => `${turns} ${version === undefined ? 'by a version it doesn’t name' : `written by Claude Code ${escapeHtml(version)}`}`)
+    missed.push(
+      `${plural(turns, 'turn')} held, in a form this app doesn’t read yet: ${by.join(', ')}. They wait in Claude Code’s transcripts, and are recorded once an update of the app reads them.`,
+    )
+  }
+  if (lost > 0) missed.push(`${plural(lost, 'line')} lost: ${lost === 1 ? 'a transcript line that wasn’t' : 'transcript lines that weren’t'} JSON, skipped for good.`)
+  if (mixed > 0) missed.push(`${plural(mixed, 'ticket')} worked with mixed setups and not counted for any.`)
+  const notRecorded =
+    missed.length === 0
+      ? '<p>Not recorded: nothing. Every response in the transcripts Claude Code keeps is in the ledger.</p>'
+      : `<p>Not recorded:</p>
+          <ul>${missed.map((line) => `<li>${line}</li>`).join('')}</ul>`
+  const among = noTicket.unconnected > 0 ? `, ${noTicket.unconnected} of them from repos no team connects` : ''
+  const kept =
+    noTicket.lines === 0
+      ? ''
+      : `
+          <p>Recorded with no ticket: ${plural(noTicket.lines, 'response')}${among}. They count in this computer’s usage, kept here and never posted.</p>`
+  return `<div class="recording-counts" aria-label="What recording counts">
+          ${notRecorded}${kept}
+        </div>`
 }
 
 /** Why recording broke, as the page says it. */
@@ -241,7 +275,8 @@ export const RECORDING_USAGE_STYLE = `
     section.recording-step .optional { font-size: 13px; font-weight: 400; color: var(--muted); }
     section.recording-step .hint { font-size: 13px; color: var(--muted); }
     section.recording-step [role='alert'] { padding: 12px 16px; border: 1px solid var(--hairline); border-left: 4px solid var(--ink); border-radius: 6px; }
-    section.recording-step div.recording-found { display: flex; flex-direction: column; gap: 8px; }
+    section.recording-step div.recording-found, section.recording-step div.recording-counts { display: flex; flex-direction: column; gap: 8px; }
+    section.recording-step div.recording-counts ul { margin: 0; padding-left: 20px; line-height: 1.5; }
     section.recording-step figure { margin: 0; }
     section.recording-step pre { margin: 0; padding: 12px 16px; background: var(--sidebar); border: 1px solid var(--hairline); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; }
     section.recording-step code { overflow-wrap: anywhere; }

@@ -1,4 +1,5 @@
-import { join } from 'node:path'
+import { readdir } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { readWhole, writeWhole, type FileRead } from './folder.js'
 
 // `sessions/` (spec #489): one file per session read, named by its session id, holding its cursor, each transcript
@@ -16,6 +17,17 @@ export interface SessionCursor {
 export const isSessionId = (id: string): boolean => /^[A-Za-z0-9_-]{1,128}$/.test(id)
 
 export const sessionFile = (folder: string, sessionId: string) => join(folder, 'sessions', `${sessionId}.json`)
+
+/** The ids of every session read, by the files in `sessions/`, sorted; none where nothing was read yet. */
+export async function sessionIds(folder: string): Promise<string[]> {
+  try {
+    const names = (await readdir(join(folder, 'sessions'))).filter((name) => /^[A-Za-z0-9_-]{1,128}\.json$/.test(name))
+    return names.map((name) => basename(name, '.json')).sort()
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+}
 
 export function readSession(folder: string, sessionId: string): Promise<FileRead<SessionCursor>> {
   return readWhole(sessionFile(folder, sessionId), (fields) => {

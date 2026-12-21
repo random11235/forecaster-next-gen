@@ -1,12 +1,15 @@
-import type { RecordingUsageView } from '../../forecast/costingPort.js'
+import type { CostContext, RecordingUsageView } from '../../forecast/costingPort.js'
+import { usageRecordsOf, type Kept } from './agentSetups.js'
+import { mixedTickets } from './measuredUsage.js'
 import { USAGE_COMMENT_MARKER_V1, writeUsageComment } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
 
 /**
  * The Recording usage page: the recorder records headless Claude Code runs, so the page names its harness and effort
- * levels, and shows a record as the recorder writes it.
+ * levels, and shows a record as the recorder writes it; and, where the context reads the tracker, the tickets worked
+ * with mixed setups, counted from the records Agent setups counts them from (#599), this computer's ledger's included.
  */
-export function recordingUsageView(): RecordingUsageView {
+export function recordingUsageView(kept: Kept, context: CostContext): RecordingUsageView {
   const { name, efforts, provider } = HARNESSES.claudeCode
   const example = writeUsageComment({
     version: 1,
@@ -17,5 +20,6 @@ export function recordingUsageView(): RecordingUsageView {
     effort: 'high',
     models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input: 512, output: 41207, cacheWrite: 84211, cacheRead: 2311870 } }],
   })
-  return { marker: USAGE_COMMENT_MARKER_V1, harness: { harness: 'claudeCode', name, efforts, provider }, example }
+  const view = { marker: USAGE_COMMENT_MARKER_V1, harness: { harness: 'claudeCode', name, efforts, provider }, example }
+  return context.readMarked ? { ...view, mixed: mixedTickets(usageRecordsOf(kept, context.teamId)) } : view
 }

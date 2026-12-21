@@ -180,7 +180,8 @@ describe('a usage record of a Claude Code `result` event', () => {
 })
 
 test('the Recording usage page names Claude Code’s levels, and its example is a record the tool reads', async () => {
-  const view = await costingForTest().recordingUsageView()
+  const costing = costingForTest()
+  const view = await costing.recordingUsageView(costing.context)
 
   expect(view.harness).toEqual({ harness: 'claudeCode', name: 'Claude Code', efforts: ['low', 'medium', 'high', 'xhigh', 'max'], provider: 'anthropic' })
   expect(readUsageComment(view.example, ON).ok).toBe(true)

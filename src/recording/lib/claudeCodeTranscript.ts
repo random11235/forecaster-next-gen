@@ -25,8 +25,11 @@ export type TranscriptLine =
   | { kind: 'other' }
   /** `<synthetic>`, or a compaction's copy with its four counts 0: read past, counted nowhere. */
   | { kind: 'dropped' }
-  /** An assistant entry missing a field read, or with one of the wrong kind: the cursor stops here, and at its response. */
-  | { kind: 'held'; key: string | undefined }
+  /**
+   * An assistant entry missing a field read, or with one of the wrong kind: the cursor stops here, and at its response.
+   * With the Claude Code version that wrote it, where it names one.
+   */
+  | { kind: 'held'; key: string | undefined; version: string | undefined }
   /** Not JSON: before the last line, lost for good; the last line, a write in progress. */
   | { kind: 'notJson' }
   | { kind: 'turn'; turn: Turn }
@@ -43,8 +46,9 @@ export function readTranscriptLine(line: string, sessionId: string): TranscriptL
   }
   if (!isObject(entry) || entry.type !== 'assistant') return { kind: 'other' }
   const message = entry.message
-  if (!isObject(message)) return { kind: 'held', key: undefined }
-  const held: TranscriptLine = { kind: 'held', key: isText(message.id) ? message.id : undefined }
+  const writtenBy = isText(entry.version) ? entry.version : undefined
+  if (!isObject(message)) return { kind: 'held', key: undefined, version: writtenBy }
+  const held: TranscriptLine = { kind: 'held', key: isText(message.id) ? message.id : undefined, version: writtenBy }
   if (message.model === '<synthetic>') return { kind: 'dropped' }
   const usage = message.usage
   if (!isObject(usage)) return held

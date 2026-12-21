@@ -28,6 +28,12 @@ export function ticketRule(teams: readonly RecordingTeam[], remote: string | und
   }
 }
 
+/** Whether `remote` is a GitHub team's connected repo: no other repo's sessions name a GitHub ticket. */
+export function connectsRepo(teams: readonly RecordingTeam[], remote: string | undefined): boolean {
+  const repo = remote === undefined ? undefined : githubRepoOf(remote)
+  return repo !== undefined && teams.some((team) => team.tracker === 'github' && team.repo.toLowerCase() === repo.toLowerCase())
+}
+
 /** `owner/repo` of a GitHub remote URL, over HTTPS or SSH; or none, for any other remote. */
 function githubRepoOf(remote: string): string | undefined {
   const match = /^(?:https:\/\/(?:[^@/]+@)?|ssh:\/\/git@|git@)github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(remote.trim())

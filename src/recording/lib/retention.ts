@@ -1,9 +1,9 @@
 import { readdir, stat, unlink } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { readExportLogs, readQueue, type Stopped } from './exportQueue.js'
 import { readWhole, writeWhole, type FileRead } from './folder.js'
 import { monthFiles, readLedger, usageFolder } from './ledgerFiles.js'
-import { readSession, sessionFile } from './sessions.js'
+import { readSession, sessionFile, sessionIds } from './sessions.js'
 import { readTeams } from './teams.js'
 
 // Retention (spec #489, "Retention"; #607): the ledger keeps whole months, 12 by default. How many is one setting,
@@ -95,8 +95,7 @@ export async function prune(folder: string, now: string): Promise<Pruned> {
 /** Removes each session's file none of whose transcripts' paths exists any longer: how many. */
 async function removeGoneSessions(folder: string): Promise<number> {
   let removed = 0
-  for (const name of await names(join(folder, 'sessions'), /^[A-Za-z0-9_-]{1,128}\.json$/)) {
-    const sessionId = basename(name, '.json')
+  for (const sessionId of await sessionIds(folder)) {
     const read = await readSession(folder, sessionId)
     if (read.status !== 'read') continue
     const there = await Promise.all(read.value.transcripts.map(({ path }) => exists(path)))

@@ -10,6 +10,9 @@ import { readIfThere } from './folder.js'
 /** A subagent's transcript, and the branch of the worktree it ran in: none where it named no worktree; held, where its meta file can't tell. */
 export type Subagent = { path: string; worktree: { branch: string | undefined } | 'held' }
 
+/** Whether `path` is a subagent's transcript, `<session>/subagents/agent-<id>.jsonl`, not a session's own. */
+export const isSubagentTranscript = (path: string): boolean => /[/\\]subagents[/\\]agent-[^/\\]+\.jsonl$/.test(path)
+
 /** The subagents' transcripts of the session whose transcript is `transcript`, by name; none where it has none. */
 export async function subagentsOf(transcript: string): Promise<Subagent[]> {
   const folder = join(dirname(transcript), basename(transcript, '.jsonl'), 'subagents')

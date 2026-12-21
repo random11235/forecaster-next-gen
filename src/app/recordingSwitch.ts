@@ -2,6 +2,7 @@ import { mkdir, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   openRecording,
+  type Counts,
   type Keychain,
   type PastSessions,
   type Posted,
@@ -37,7 +38,7 @@ import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHook
 // one, naming a Node that's gone, or the hook's files writable by others where the app can't tighten them; and warns of
 // a hook file changed on disk since the app wrote it, until dismissed.
 
-export type { HookFinding, HookSources, PastSessions, Posted, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
+export type { Counts, HookFinding, HookSources, PastSessions, Posted, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
 
 /** Where the app is, and what it records with, at launch. */
 export interface RecordingLaunch {
@@ -91,7 +92,10 @@ export interface RecordingCommon {
 export type RecordingState = RecordingCommon &
   (
     | /** Off: the entry turning it on adds to its `hooks.SessionEnd`. */ { kind: 'off'; adds: string }
-    | /** On, with the last run recorded, if any. */ { kind: 'on'; last?: LastRun }
+    | /**
+       * On, with the last run recorded, if any, and what recording counts: what wasn't recorded, and the lines with no
+       * ticket; none where a file stops it, as `newer` says.
+       */ { kind: 'on'; last?: LastRun; counts?: Extract<Counts, { status: 'counted' }> }
     | /** Broken, and the entry turning it on again puts back. */ ({ kind: 'broken'; adds: string } & RecordingBroken)
     | /** The settings file can't be changed, and why: it is left alone. */ { kind: 'unreadable'; why: string }
   )
@@ -166,8 +170,8 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     const adds = JSON.stringify(hookGroup(paths), null, 2)
     if (read.installed) {
       if (loose.length > 0) return { ...common, kind: 'broken', adds, why: 'loose', loose }
-      const last = lastRun(await recording.lines())
-      return { ...common, kind: 'on', ...(last && { last }) }
+      const [last, counts] = [lastRun(await recording.lines()), await recording.counts()]
+      return { ...common, kind: 'on', ...(last && { last }), ...(counts.status === 'counted' && { counts }) }
     }
     const broken = await brokenEntry(read, record.installed)
     if (broken) return { ...common, kind: 'broken', adds, ...broken }

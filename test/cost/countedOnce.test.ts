@@ -122,6 +122,13 @@ describe('a finished ticket of mixed setups', () => {
     expect(await shown(costing)).toMatchObject({ mixed: 1 })
   })
 
+  test('is counted on the Recording usage page as Agent setups counts it', async () => {
+    const costing = await withRecords([ticket(1, [v1('run-1', 1000), v1('run-2', 1000, { effort: 'high' })]), ticket(2, [v1('run-3', 3000)])])
+
+    expect(await costing.recordingUsageView(costing.context)).toMatchObject({ mixed: 1 })
+    expect(await shown(costing)).toMatchObject({ mixed: 1 })
+  })
+
   test('isn’t one where a comment with no effort is of the others’ model: it counts toward their setup', async () => {
     const costing = await withRecords([ticket(1, [v1('run-1', 1000), v2Changed(1, [{ ...OPUS, tokens: tokens(500) }])])])
 

@@ -96,7 +96,7 @@ async function hasLinesPast(folder: string, sessionId: string, path: string, tex
 }
 
 /** The `cwd` and `timestamp` the transcript's first lines name, each read alone, and never anything else of a line; blank where none does. */
-function startOf(text: string): { cwd: string; first: string } {
+export function startOf(text: string): { cwd: string; first: string } {
   let cwd = ''
   let first = ''
   for (const line of text.split('\n')) {

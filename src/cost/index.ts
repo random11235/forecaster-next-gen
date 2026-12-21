@@ -75,7 +75,7 @@ export function openCosting({ storage, prices, clock, settings = DEFAULT_COST_SE
       await book.fetchForPicker(context.teamId)
       return agentSetupsView(await keptFor(context), context, opening)
     },
-    recordingUsageView: async () => recordingUsageView(),
+    recordingUsageView: async (context) => recordingUsageView(await keptFor(context), context),
     submit: async (context, edit) => submitCostEdit(await keptFor(context), context, edit),
     readRecords: async (context) => readRecords(storage, context, now()),
     async costForecast(input) {

@@ -101,6 +101,7 @@ describe('the Agent setups screen', () => {
     ])
     const usage = byRole(page, 'region', { name: 'Usage per ticket' })
     expect(text(usage)).toContain('Each range is the milestone’s average per ticket, not any one ticket’s. Thinking counts as output')
+    expect(text(usage)).toContain('cache reads usually dominate, often running to several million a ticket.')
     expect(text(usage)).toContain('Needs usage per ticket.')
     expect(values(usage, 'input[type=number]').slice(0, 2)).toEqual(['20000', '60000'])
     expect(postsTo(one(usage, 'form'))).toBe('/agent-setups/usage')

@@ -342,14 +342,19 @@ export interface RecordingUsageView {
   harness: HarnessChoice
   /** A record as the recorder posts it, a comment on the ticket. */
   example: string
+  /**
+   * Finished tickets worked with mixed setups and so measured for none, as Agent setups counts them (`RecordsShown`);
+   * none where the context reads no tracker: the browser build.
+   */
+  mixed?: number
 }
 
 /** What the team's handle asks of a costing: each a call passed on to it, with the context added. */
 export interface CostingPort {
   /** The Agent setups screen, as `opening` asks. */
   agentSetupsView(context: CostContext, opening?: AgentSetupsOpening): Promise<AgentSetupsView>
-  /** The Recording usage page, the same for every team. */
-  recordingUsageView(): Promise<RecordingUsageView>
+  /** The Recording usage page: the recorder, the same for every team, and the team's tickets worked with mixed setups. */
+  recordingUsageView(context: CostContext): Promise<RecordingUsageView>
   /** A change on the Agent setups screen, saved as it is made, or refused. */
   submit(context: CostContext, edit: CostEdit): Promise<CostSubmitted>
   /** Reads the usage records through the context's reader, with the milestone's reads; nothing without one. */

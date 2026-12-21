@@ -1,10 +1,9 @@
-import { readdir } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { readExportLogs, readQueue } from './exportQueue.js'
 import { readLedger } from './ledgerFiles.js'
 import { migrateProblems, readProblems } from './problems.js'
 import { readRetention } from './retention.js'
-import { readSession } from './sessions.js'
+import { readSession, sessionIds } from './sessions.js'
 import { readTeams } from './teams.js'
 
 // The folder's versions (spec #489, "What the folder holds"; #607): a ledger line or a file whose version is newer than
@@ -24,8 +23,8 @@ export async function newerIn(folder: string): Promise<string | undefined> {
   if (logs.status === 'stopped' && logs.why === 'newer') return logs.file
   const queue = await readQueue(folder)
   if (queue.status === 'stopped' && queue.why === 'newer') return queue.file
-  for (const name of await sessionFiles(folder)) {
-    const one = await readSession(folder, basename(name, '.json'))
+  for (const sessionId of await sessionIds(folder)) {
+    const one = await readSession(folder, sessionId)
     if (one.status === 'newer') return one.file
   }
   return undefined
@@ -39,13 +38,4 @@ export async function migrate(folder: string): Promise<Migrated> {
   const newer = await newerIn(folder)
   if (newer !== undefined) return { status: 'stopped', why: 'newer', file: newer }
   return { status: 'migrated', files: (await migrateProblems(folder)) ? [join(folder, 'problems.json')] : [] }
-}
-
-async function sessionFiles(folder: string): Promise<string[]> {
-  try {
-    return (await readdir(join(folder, 'sessions'))).filter((name) => /^[A-Za-z0-9_-]{1,128}\.json$/.test(name)).sort()
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
 }

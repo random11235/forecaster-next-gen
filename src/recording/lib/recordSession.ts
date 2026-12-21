@@ -6,7 +6,7 @@ import { appendToLedger, readLedger } from './ledgerFiles.js'
 import { isSessionId, readSession, writeSession, type SessionCursor } from './sessions.js'
 import { readTeams } from './teams.js'
 import { originOf, ticketRule } from './tickets.js'
-import { subagentsOf, type Subagent } from './claudeCodeSubagents.js'
+import { isSubagentTranscript, subagentsOf, type Subagent } from './claudeCodeSubagents.js'
 import { keptMonths, pastCutoff } from './retention.js'
 
 // Recording a session (ADRs 0009 to 0011, as #596 proposes to amend them): its transcript's lines past the session's
@@ -82,7 +82,7 @@ export async function readSessionPast(folder: string, session: SessionEnd, recor
       fresh.push(record)
     }
     transcripts.push({ path, lines: read.to })
-    held += read.held
+    held += read.held.length
     lost += read.lost
   }
   return { status: 'read', fresh, cursor: { transcripts, lost: cursor.lost + lost }, held, lost }
@@ -114,7 +114,7 @@ function readPast(lines: readonly string[], from: number, sessionId: string, lin
         to = Math.min(to, open.first)
         responses.delete(key)
       }
-      return { records: recordsOf(responses), to, lost: lost.filter((at) => at < to).length, held: cutOff ? 0 : heldPast(lines, i, sessionId) }
+      return { records: recordsOf(responses), to, lost: lost.filter((at) => at < to).length, held: cutOff ? [] : heldPast(lines, i, sessionId) }
     }
     if (read.kind === 'notJson') lost.push(i)
     if (read.kind === 'turn' && record) {
@@ -124,12 +124,36 @@ function readPast(lines: readonly string[], from: number, sessionId: string, lin
       latest = read.turn.key
     }
   }
-  return { records: recordsOf(responses), to: lines.length, lost: lost.length, held: 0 }
+  return { records: recordsOf(responses), to: lines.length, lost: lost.length, held: [] }
 }
 
-/** How many of the lines from `from` on are a response's, all held for a later read. */
-const heldPast = (lines: readonly string[], from: number, sessionId: string): number =>
-  lines.slice(from).filter((rest) => ['turn', 'held'].includes(readTranscriptLine(rest, sessionId).kind)).length
+/** The lines from `from` on that are a response's, all held for a later read: each by the Claude Code version that wrote it, where it names one. */
+function heldPast(lines: readonly string[], from: number, sessionId: string): (string | undefined)[] {
+  return lines.slice(from).flatMap((rest) => {
+    const read = readTranscriptLine(rest, sessionId)
+    return read.kind === 'turn' ? [read.turn.harnessVersion] : read.kind === 'held' ? [read.version] : []
+  })
+}
+
+/**
+ * The turns held past a session's cursor, as its next read would hold them: each by the Claude Code version that wrote
+ * it, where it names one. Read from the transcripts the cursor names that are still on disk, the session's own and its
+ * subagents', writing nothing; a subagent's transcript the cursor doesn't name yet waits for a read, held by none.
+ */
+export async function heldPastCursor(sessionId: string, cursor: SessionCursor, now: string): Promise<(string | undefined)[]> {
+  const own = cursor.transcripts.find(({ path }) => !isSubagentTranscript(path))
+  if (own === undefined) return []
+  const files: Subagent[] = [{ path: own.path, worktree: { branch: undefined } }, ...(await subagentsOf(own.path))]
+  const held: (string | undefined)[] = []
+  for (const { path, worktree } of files) {
+    const from = cursor.transcripts.find((one) => one.path === path)?.lines
+    if (from === undefined) continue
+    const lines = linesOf((await readIfThere(path)) ?? '')
+    // the ticket a turn names doesn't hold it, so none is read
+    held.push(...(worktree === 'held' ? heldPast(lines, from, sessionId) : readPast(lines, from, sessionId, (turn) => lineFor(turn, undefined, 'hook', now)).held))
+  }
+  return held
+}
 
 const recordsOf = (responses: Map<string, { record: UsageRecord }>): UsageRecord[] => [...responses.values()].map((one) => one.record)
 

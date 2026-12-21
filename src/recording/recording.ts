@@ -8,6 +8,7 @@ import type { UsageRecord } from '../cost/usageRecord.js'
 import { openRecordingTokens, type Keychain } from '../secrets/recordingToken.js'
 import { inTurn } from './lib/folder.js'
 import { readLedger } from './lib/ledgerFiles.js'
+import { countRecording, type Counts, type HeldTurns } from './lib/counts.js'
 import { countPastSessions, sweepPastSessions, type PastSessions, type Swept } from './lib/pastSessions.js'
 import type { Transport } from '../connectors/postComment.js'
 import { readExportLogs } from './lib/exportQueue.js'
@@ -19,6 +20,8 @@ import { keptMonths, LEDGER_MONTHS, prune, writeRetention, type Pruned } from '.
 import { migrate, newerIn, type Migrated } from './lib/versions.js'
 
 export type {
+  Counts,
+  HeldTurns,
   Keychain,
   Migrated,
   Pruned,
@@ -80,6 +83,12 @@ export interface Recording {
   pastSessions(from: { projects: string }): Promise<PastSessions>
   /** Records every session in Claude Code's `projects` folder past its cursor, as the sweep, oldest session first. */
   sweep(from: { projects: string }): Promise<Swept>
+  /**
+   * What wasn't recorded: the turns held past each session's cursor, by the Claude Code version that wrote them, the
+   * most first, and the lines skipped as lost, in the sessions whose transcripts are still on disk. Apart from those,
+   * the ledger's lines naming no ticket, and among them those from a checkout no GitHub team connects. Writes nothing.
+   */
+  counts(): Promise<Counts>
   /** Every line of the ledger that this version reads, by month, then as written. */
   lines(): Promise<UsageRecord[]>
   /** Writes the teams whose tickets sessions are recorded on, as the app's connections name them, over those before. */
@@ -148,6 +157,7 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
       const newer = await newerIn(folder)
       return newer === undefined ? sweepPastSessions({ folder, now }, projects) : { status: 'stopped', why: 'newer', file: newer }
     },
+    counts: () => countRecording(folder, now()),
     async lines() {
       return (await readLedger(folder)).records
     },
