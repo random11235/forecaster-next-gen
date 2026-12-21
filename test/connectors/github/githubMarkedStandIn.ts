@@ -22,6 +22,8 @@ interface StandInIssue {
   comments: { body: string; user: string }[]
   /** Deleted since search indexed it: its comments are not found. */
   gone?: true
+  /** A pull request, which GitHub's issue endpoint gives as an issue too. */
+  pullRequest?: true
 }
 
 /** Comments that say nothing of records, `count` of them. */
@@ -53,6 +55,8 @@ const ISSUES: StandInIssue[] = [
   { number: 12, closedAt: null, comments: [...chatter(1), { body: RECORD, user: 'runner-b' }] },
   { number: 13, closedAt: '2026-11-14T10:00:00Z', parent: 12, comments: [] },
   { number: 14, closedAt: null, parent: 12, comments: [] },
+  // a pull request, merged
+  { number: 15, closedAt: '2026-11-19T10:00:00Z', comments: [], pullRequest: true },
 ]
 
 const nodeId = (number: number) => `I_marked_${number}`
@@ -106,8 +110,9 @@ function standIn(repo: string): Transport {
     if (one) {
       const issue = ISSUES.find(({ number }) => number === Number(one[1]))
       if (!issue || issue.gone) return json(404, { message: 'Not Found' })
-      const { number, closedAt } = issue
-      return json(200, { node_id: nodeId(number), number, state: closedAt === null ? 'open' : 'closed', closed_at: closedAt, html_url: htmlUrl(number) })
+      const { number, closedAt, pullRequest } = issue
+      const state = closedAt === null ? 'open' : 'closed'
+      return json(200, { node_id: nodeId(number), number, state, closed_at: closedAt, html_url: htmlUrl(number), ...(pullRequest && { pull_request: {} }) })
     }
     const comments = /\/issues\/(\d+)\/comments$/.exec(asked.pathname)
     const issue = comments && ISSUES.find(({ number }) => number === Number(comments[1]))
@@ -151,8 +156,9 @@ export const githubMarked: MarkedSubject = {
   childless: nodeId(1),
   comments: { [nodeId(1)]: [RECORD], [nodeId(2)]: [RECORD, `  ${RECORD}`], [nodeId(5)]: [RECORD], [nodeId(7)]: [RECORD], [nodeId(12)]: [RECORD] },
   byRef: {
-    // #11 finished with no marked comment, #14 open, #1 finished with one, #6 deleted, #99 never made, and a Jira key
-    refs: ['11', '14', '1', '6', '99', 'SYN-3'],
+    // #11 finished with no marked comment, #14 open, #1 finished with one, #6 deleted, #99 never made, #15 a pull
+    // request, and a Jira key
+    refs: ['11', '14', '1', '6', '99', '15', 'SYN-3'],
     tickets: [
       { id: nodeId(11), url: htmlUrl(11), finishedAt: '2026-11-16T10:00:00Z' },
       { id: nodeId(14), url: htmlUrl(14) },

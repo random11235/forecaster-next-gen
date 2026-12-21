@@ -1,7 +1,8 @@
 // recording/'s entry point (spec #489, "One recording module"): recording a Claude Code session's responses into this
 // computer's ledger, reading the ledger back, and the teams whose tickets a session's branches name. Whoever records
 // (the hook in scripts/; the app's sweep, its count of past sessions and its page in app/) passes only what differs: the folder and the clock. Nothing
-// else reads a transcript, a ledger or a file of the folder itself. Each call runs whole in one of the folder's turns.
+// else reads a transcript, a ledger or a file of the folder itself. Each call runs whole in one of the folder's turns,
+// or, for past sessions, each session in one of its own.
 import type { UsageRecord } from '../cost/usageRecord.js'
 import { inTurn } from './lib/folder.js'
 import { readLedger } from './lib/ledgerFiles.js'

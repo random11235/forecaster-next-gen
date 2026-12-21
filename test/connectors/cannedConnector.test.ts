@@ -256,5 +256,6 @@ describe("demo mode's connector, refusing on cue", () => {
     expect(await connector.searchChoices('epic', 'payment')).toEqual({ ok: false, failure })
     expect(await connector.read('milestone:"Synthetic launch"', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure })
     expect(await connector.markedTickets?.('Forecaster usage record v1', 10)).toEqual({ ok: false, failure })
+    expect(await connector.ticketsByRef?.(['313'])).toEqual({ ok: false, failure })
   })
 })

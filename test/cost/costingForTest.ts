@@ -49,6 +49,8 @@ export interface CostingForTest extends Costing {
   byRef: TicketByRef[]
   /** The refs each read by ref asked for, in order. */
   refsAsked: string[][]
+  /** Set, each read by ref fails so. */
+  byRefFails?: 'unavailable' | 'unauthorised'
   /** Moves the clock to `now`. */
   at(now: string): void
 }
@@ -92,6 +94,7 @@ export function costingForTest(options: { now?: string; settings?: CostSettings 
         ...(test.ledger && { ledger: async () => [...(test.ledger ?? [])] }),
         readTickets: async (refs: readonly string[]) => {
           test.refsAsked.push([...refs])
+          if (test.byRefFails) return { ok: false as const, failure: test.byRefFails }
           return { ok: true as const, tickets: refs.flatMap((ref) => test.byRef.filter(({ url }) => url.endsWith(`/${ref}`))) }
         },
       }

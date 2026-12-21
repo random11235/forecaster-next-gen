@@ -109,6 +109,22 @@ describe('the Turn on recording dialog', () => {
     expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('Claude Code keeps no past sessions to record.')
   })
 
+  test('a ledger file newer than this app reads: the count says to update the app', async () => {
+    threeSessions()
+    const { get } = await launched()
+    mkdirSync(join(dir, 'data', 'recording', 'ledger', 'usage'), { recursive: true })
+    writeFileSync(join(dir, 'data', 'recording', 'ledger', 'usage', '2026-12.jsonl'), `${JSON.stringify({ 'forecaster.record.version': 2 })}\n`)
+
+    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('is newer than this app reads. Update the app.')
+  })
+
+  test('one past session, on one ticket, is said in the singular', async () => {
+    session(S1, '214-checkout', '2026-12-10T09:00:00.000Z')
+    const { get } = await launched()
+
+    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('1 session on 1 ticket, 0 of them on no ticket, back to 2026-12-10.')
+  })
+
   test('confirming records them; cancelling records nothing', async () => {
     threeSessions()
     const { get, post, recording } = await launched()

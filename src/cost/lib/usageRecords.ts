@@ -1,6 +1,7 @@
 import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, TicketLink, UnmatchedSetup } from '../../forecast/costingPort.js'
 import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, StoredUsageRecords, UsageComment } from '../costStorage.js'
-import { isOn, ledgerRefs, ledgerUsage, type LedgerUsage } from './ledgerUsage.js'
+import { ledgerUsage, type LedgerUsage } from './ledgerUsage.js'
+import { isTicketAt } from './usageComment.js'
 import { readUsageComment, USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2 } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
 import { countedOnce, mainModel } from './countedComments.js'
@@ -41,38 +42,40 @@ export async function readRecords(storage: CostStorage, context: CostContext, no
     }
     reads.push({ marker, tickets: read.tickets })
   }
-  const byRef = await ledgerTickets(context, merged(reads))
-  if (!byRef.ok) {
-    const kept = storage.usageRecords(teamId) ?? { readAt: undefined, tickets: [] }
-    storage.saveUsageRecords(teamId, { ...kept, failed: { at: now, reason: FAILED[byRef.failure] } })
-    return
-  }
+  const read = merged(reads)
+  const before = storage.usageRecords(teamId)?.tickets ?? []
+  const byRef = await ledgerTickets(context, read, before)
   // counted once as read, while the tickets' parents are known: a run on a leaf and its parent is kept on the leaf
-  const tickets = countedOnce([...merged(reads), ...byRef.tickets].map((ticket) => ({ ...recordedTicket(ticket), parentId: ticket.parentId })))
-  storage.saveUsageRecords(teamId, { readAt: now, tickets: tickets.map(({ parentId: _, ...ticket }) => ticket), failed: undefined })
+  const tickets = countedOnce(read.map((ticket) => ({ ...recordedTicket(ticket), parentId: ticket.parentId })))
+  const failed = byRef.failure === undefined ? undefined : { at: now, reason: FAILED[byRef.failure] }
+  storage.saveUsageRecords(teamId, { readAt: now, tickets: [...tickets.map(({ parentId: _, ...ticket }) => ticket), ...byRef.tickets], failed })
 }
 
 const MARKERS = [USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2] as const
 
 /**
- * The finished tickets this computer's ledger names that the marked read didn't give, read by ref with no comments,
- * so a ticket whose only usage is in the ledger counts (#604); none without a ledger or a read by ref. An open one
- * counts once it finishes and is read again.
+ * The finished tickets this computer's ledger names that the marked read didn't give, read by ref and kept with no
+ * comments, so a ticket whose only usage is in the ledger counts (#604); none without a ledger or a read by ref. An
+ * open one counts once it finishes and is read again. A read by ref that fails keeps those it read `before`, saying
+ * why, and never the marked read's tickets from being kept.
  */
 async function ledgerTickets(
   context: CostContext,
   read: readonly MarkedTicket[],
-): Promise<{ ok: true; tickets: MarkedTicket[] } | Extract<MarkedTicketsRead, { ok: false }>> {
-  if (!context.ledger || !context.readTickets) return { ok: true, tickets: [] }
-  const ledger = ledgerUsage(await context.ledger())
-  const missing = ledger.comments.filter((comment) => !read.some(({ url }) => isOn(comment, url)))
-  const refs = ledgerRefs({ ...ledger, comments: missing })
-  if (refs.length === 0) return { ok: true, tickets: [] }
-  const found = await context.readTickets(refs)
-  if (!found.ok) return found
+  before: readonly StoredRecordedTicket[],
+): Promise<{ tickets: StoredRecordedTicket[]; failure?: Extract<MarkedTicketsRead, { ok: false }>['failure'] }> {
+  if (!context.ledger || !context.readTickets) return { tickets: [] }
   const known = new Set(read.map(({ id }) => id))
-  const tickets = found.tickets.filter(({ id, finishedAt }) => finishedAt !== undefined && !known.has(id))
-  return { ok: true, tickets: tickets.map((ticket) => ({ ...ticket, comments: [] })) }
+  const comments = ledgerUsage(await context.ledger()).comments.filter((comment) => !read.some(({ url }) => isTicketAt(comment.ticket, url)))
+  const refs = [...new Set(comments.map(({ ticket }) => ticket.ref))]
+  if (refs.length === 0) return { tickets: [] }
+  const found = await context.readTickets(refs)
+  if (!found.ok) {
+    const kept = before.filter(({ id, records, leaves }) => records.length === 0 && !leaves && !known.has(id))
+    return { tickets: kept, failure: found.failure }
+  }
+  const finished = found.tickets.filter(({ id, finishedAt }) => finishedAt !== undefined && !known.has(id))
+  return { tickets: finished.map(({ id, url, finishedAt }) => ({ id, url, ...(finishedAt !== undefined && { finishedAt }), records: [], unreadable: 0 })) }
 }
 
 /**

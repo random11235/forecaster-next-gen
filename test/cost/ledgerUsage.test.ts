@@ -153,6 +153,22 @@ describe('ledger lines through the costing port', () => {
     expect(await measured(costing)).toMatchObject({ tickets: 0 })
   })
 
+  test('reads by ref only the tickets the marked read didn’t give', async () => {
+    const costing = await withLedger([line(1, 1000, ON(1))], { marked: [ticket(1, [comment('other-run', 1000)])] })
+
+    expect(costing.refsAsked).toEqual([])
+  })
+
+  test('a read by ref that fails keeps the marked read and the tickets read by ref before, saying why', async () => {
+    const costing = await withLedger([line(1, 1000, ON(1))], { byRef: [ticket(1)] })
+    costing.byRefFails = 'unavailable'
+    costing.marked = { ok: true, tickets: [ticket(2, [comment('run-2', 1000)])], incomplete: false }
+    await costing.readRecords(costing.context)
+
+    expect(await measured(costing)).toMatchObject({ tickets: 2, average: { input: 1000 } })
+    expect((await costing.agentSetupsView(costing.context)).records?.failed?.reason).toBe('the tracker can’t be reached just now, or is limiting requests')
+  })
+
   test('the browser build, handing no ledger, counts none', async () => {
     const costing = await withLedger([line(1, 1000, ON(1))], { byRef: [ticket(1)] })
 

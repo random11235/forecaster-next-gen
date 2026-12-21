@@ -48,17 +48,11 @@ export function ledgerUsage(lines: readonly string[]): LedgerUsage {
   return { comments, noTicket }
 }
 
-/** The tickets' tickets the ledger has a ticket's lines for, refs and all, as `readTickets` asks for them. */
-export const ledgerRefs = ({ comments }: LedgerUsage): string[] => [...new Set(comments.map(({ ticket }) => ticket.ref))]
-
-/** Whether a ledger comment is on the ticket the tracker shows at `url`. */
-export const isOn = (comment: UsageCommentV2, url: string): boolean => isTicketAt(comment.ticket, url)
-
 /** The records as read from the tracker, each ticket with the ledger's comments on it beside its own. */
 export function withLedger(stored: StoredUsageRecords | undefined, ledger: LedgerUsage | undefined): StoredUsageRecords | undefined {
   if (!stored || !ledger || ledger.comments.length === 0) return stored
   const tickets = stored.tickets.map((ticket): StoredRecordedTicket => {
-    const ours = ledger.comments.filter((comment) => isOn(comment, ticket.url))
+    const ours = ledger.comments.filter((comment) => isTicketAt(comment.ticket, ticket.url))
     return ours.length === 0 ? ticket : { ...ticket, records: [...ticket.records, ...ours] }
   })
   return { ...stored, tickets }

@@ -35,7 +35,7 @@ function costing() {
     storage,
     () => Promise.reject(new Error('Nothing is fetched.')),
     { now: () => '2026-12-20T09:00:00Z', timeZone: 'UTC' },
-    async () => [LINE, LINE],
+    async () => [LINE, LINE, { ...LINE, 'forecaster.record.id': `claudeCode:${'1'.repeat(64)}` }],
   )
   if (!opened) throw new Error('no costing')
   return opened
@@ -46,8 +46,20 @@ const LOCAL = { teamId: 'team', today: '2026-12-20', readMarked: async () => ({ 
 test('the local build’s Agent setups counts the ledger’s lines, saying those naming no ticket', async () => {
   const view = await costing().agentSetupsView(LOCAL)
 
-  expect(view.records?.noTicket).toBe(1)
-  expect(text(render(renderAgentSetupsScreen(view)))).toContain('1 response in this computer’s ledger names no ticket: counted in no ticket’s usage.')
+  expect(view.records?.noTicket).toBe(2)
+  expect(text(render(renderAgentSetupsScreen(view)))).toContain('2 responses in this computer’s ledger name no ticket: counted in no ticket’s usage.')
+})
+
+test('every call that counts usage is handed the ledger: a submit, a read of records and the forecast’s cost', async () => {
+  const opened = costing()
+  await opened.readRecords(LOCAL)
+  const submitted = await opened.submit(LOCAL, { kind: 'readRecords' })
+
+  expect(submitted).toEqual({ saved: true, opening: {} })
+  expect((await opened.agentSetupsView(LOCAL)).records).toMatchObject({ noTicket: 2, readAt: '2026-12-20T09:00:00Z' })
+  expect(
+    await opened.costForecast({ context: LOCAL, trials: [], seed: 1, startDate: '2026-12-01', periodDays: 7, maxPeriods: 4, percentiles: [50] }),
+  ).toBeUndefined()
 })
 
 test('the browser build’s context, which reads no tracker, is handed no ledger', async () => {

@@ -83,6 +83,43 @@ describe('the count of past sessions', () => {
     expect(await at.open().pastSessions({ projects: projects() })).toEqual({ status: 'counted', sessions: 0, tickets: 0, noTicket: 0 })
   })
 
+  test('a session whose subagent wrote lines since the hook recorded it counts again; a file beside the projects counts nothing', async () => {
+    await threeSessions()
+    const s1 = join(projects(), '-home-dev-shop', `${S1}.jsonl`)
+    await at.open().record({ transcript: { sessionId: S1, path: s1, cwd: at.repo } })
+    at.subagent(
+      s1,
+      'a1',
+      [
+        assistantLine({
+          sessionId: S1,
+          cwd: at.repo,
+          gitBranch: '214-checkout',
+          requestId: 'req_sub',
+          message: {
+            id: 'msg_sub',
+            type: 'message',
+            role: 'assistant',
+            model: 'claude-opus-5-5',
+            usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 },
+          },
+        }),
+      ],
+      {},
+    )
+    writeFileSync(join(projects(), 'stray.jsonl'), '')
+
+    expect(await at.open().pastSessions({ projects: projects() })).toMatchObject({ status: 'counted', sessions: 3, tickets: 2 })
+  })
+
+  test('a session whose transcript names no checkout names no GitHub ticket', async () => {
+    at.remote('git@github.com:acme/shop.git')
+    await at.open().setTeams([GITHUB_TEAM])
+    const transcript = at.fixtureFolder('worktree-subagent', '00000000-0000-4000-8000-000000000004')
+
+    expect(await at.open().pastSessions({ projects: join(transcript, '..', '..') })).toMatchObject({ status: 'counted', tickets: 0, noTicket: 1 })
+  })
+
   test('a subagent’s transcript is its session’s, not a session of its own', async () => {
     const transcript = at.fixtureFolder('worktree-subagent', '00000000-0000-4000-8000-000000000004')
 

@@ -49,7 +49,7 @@ export type RecordingState =
 /** Turns recording on and off. */
 export interface RecordingSwitch {
   state(): Promise<RecordingState>
-  /** The sessions Claude Code still keeps that turning recording on would record, counted; nothing written. */
+  /** The sessions Claude Code still keeps that turning recording on would record, counted on the teams connected now; nothing recorded. */
   pastSessions(): Promise<PastSessions>
   /** Adds the entry, after backing the settings up, then records the sessions Claude Code still keeps: unchanged where it is there already. */
   turnOn(): Promise<RecordingState>
@@ -57,7 +57,7 @@ export interface RecordingSwitch {
   stop(): Promise<RecordingState>
   /** Every line of this computer's ledger, for this copy of the app to count at once. */
   lines(): Promise<UsageRecord[]>
-  /** The sweep started at launch where recording is on, once it ends; none where recording is off. */
+  /** The sweep started at launch where recording is on, once it ends, for the app to say what it recorded; none where recording is off, or it failed. */
   swept: Promise<Swept | undefined>
 }
 
