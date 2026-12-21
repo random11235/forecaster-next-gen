@@ -11,3 +11,4 @@ Recording usage with one click, the next spec ([#489](https://github.com/random1
 - [Setups, prices and measured usage](cost-setups.md): agent setups, prices from models.dev, and measured usage per ticket.
 - [Usage records](cost-usage-records.md): the usage record, the recorder, and reading records from the tracker.
 - [Screens](cost-screens.md): the cost on the Milestone forecast, Agent setups and Recording usage.
+- [Usage accuracy](usage-accuracy.md): a register of the known ways recorded usage, and the cost from it, can be wrong or incomplete.
