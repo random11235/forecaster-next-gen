@@ -30,3 +30,13 @@ export interface MarkedLeaf {
   id: string
   finishedAt?: string
 }
+
+/**
+ * A ticket read by its ref, a GitHub issue's number or a Jira issue's key (spec #489, "Counted at once"): its id, as
+ * `Ticket.id`, where the tracker shows it, and when it finished, none while it is open; whatever its comments.
+ */
+export interface TicketByRef {
+  id: string
+  url: string
+  finishedAt?: string
+}

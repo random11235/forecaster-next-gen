@@ -28,7 +28,13 @@ function session(project: string, id: string, branch: string, time: string, ids:
       gitBranch: branch,
       timestamp: new Date(Date.parse(time) + i * 1000).toISOString(),
       requestId: `req_${msg}`,
-      message: { id: msg, type: 'message', role: 'assistant', model: 'claude-opus-5-5', usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 10 } },
+      message: {
+        id: msg,
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-opus-5-5',
+        usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 10 },
+      },
     }),
   ])
   writeFileSync(path, lines.map((line) => `${line}\n`).join(''))
@@ -64,7 +70,13 @@ describe('the count of past sessions', () => {
     const s1 = join(projects(), '-home-dev-shop', `${S1}.jsonl`)
     await at.open().record({ transcript: { sessionId: S1, path: s1, cwd: at.repo } })
 
-    expect(await at.open().pastSessions({ projects: projects() })).toEqual({ status: 'counted', sessions: 2, tickets: 1, noTicket: 1, oldest: '2026-12-02T09:00:00.000Z' })
+    expect(await at.open().pastSessions({ projects: projects() })).toEqual({
+      status: 'counted',
+      sessions: 2,
+      tickets: 1,
+      noTicket: 1,
+      oldest: '2026-12-02T09:00:00.000Z',
+    })
   })
 
   test('none where Claude Code has no projects folder', async () => {
@@ -96,7 +108,9 @@ describe('the sweep', () => {
 
     expect(await at.open().sweep({ projects: projects() })).toEqual({ status: 'swept', sessions: 2, written: 2 })
     expect(await at.open().sweep({ projects: projects() })).toEqual({ status: 'swept', sessions: 0, written: 0 })
-    expect(await at.open().record({ transcript: { sessionId: S2, path: join(projects(), '-home-dev-shop', `${S2}.jsonl`), cwd: at.repo } })).toMatchObject({ written: 0 })
+    expect(await at.open().record({ transcript: { sessionId: S2, path: join(projects(), '-home-dev-shop', `${S2}.jsonl`), cwd: at.repo } })).toMatchObject({
+      written: 0,
+    })
     expect(await at.open().lines()).toHaveLength(4)
   })
 

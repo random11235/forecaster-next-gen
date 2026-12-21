@@ -1,4 +1,4 @@
-import type { Connector, MarkedLeaf, Transport } from '../../src/connectors/connector.js'
+import type { Connector, MarkedLeaf, Transport, TicketByRef } from '../../src/connectors/connector.js'
 import type { Wait } from '../../src/connectors/remote.js'
 import type { Connection } from '../../src/model/connection.js'
 import { noWait, recordingWait } from './backoff.js'
@@ -97,6 +97,11 @@ export interface MarkedSubject {
   gone: string
   /** The comments opening with the marker, by ticket id, oldest first. */
   comments: Record<string, string[]>
+  /**
+   * A read of tickets by ref (#604): refs naming a finished ticket with no marked comment, an open one, a finished one
+   * with one, a ticket deleted, one never made and one of another tracker; and the tickets it gives, in the refs' order.
+   */
+  byRef: { refs: string[]; tickets: TicketByRef[] }
 }
 
 /** Recordings keep no headers, so any credential stands in for the one they were recorded with. */

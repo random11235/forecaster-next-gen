@@ -163,6 +163,29 @@ describe("canned connector's read of marked comments", () => {
   })
 })
 
+describe('a canned read of tickets by ref', () => {
+  const COMMENTED: MarkedTicket[] = [
+    { id: 'T1', url: 'https://tracker.example/T1', finishedAt: '2026-11-01T10:00:00Z', comments: [] },
+    { id: 'T4', url: 'https://tracker.example/T4', finishedAt: '2026-11-10T10:00:00Z', comments: ['Looks good'] },
+  ]
+
+  test('gives the commented tickets whose urls end with the refs, whatever their comments, in the refs’ order', async () => {
+    const result = await cannedConnector({ ...FIXTURE, commented: COMMENTED }).ticketsByRef(['T4', 'T9', 'T1'])
+
+    expect(result).toEqual({
+      ok: true,
+      tickets: [
+        { id: 'T4', url: 'https://tracker.example/T4', finishedAt: '2026-11-10T10:00:00Z' },
+        { id: 'T1', url: 'https://tracker.example/T1', finishedAt: '2026-11-01T10:00:00Z' },
+      ],
+    })
+  })
+
+  test.each(FAILURES)('returns $failure on cue', async (failure) => {
+    expect(await cannedConnector({ ...FIXTURE, commented: failure }).ticketsByRef(['T1'])).toEqual({ ok: false, ...failure })
+  })
+})
+
 describe("demo mode's connector", () => {
   const REPO: Connection = { tracker: 'github', owner: 'shop-team', repo: 'shop' }
 

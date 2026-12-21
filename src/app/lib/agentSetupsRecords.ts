@@ -19,13 +19,18 @@ const day = (instant: string): string => formatDate(instant.slice(0, 10))
 const records = (count: number, one: string, many: string): string => `${count} ${count === 1 ? `record ${one}` : `records ${many}`}`
 
 /**
- * The notes on the records read: those matching no setup, the tickets worked with mixed setups, and those that
- * couldn't be read, linking their tickets.
+ * The notes on the records read: those matching no setup, the tickets worked with mixed setups, this computer's
+ * ledger's responses naming no ticket, and those that couldn't be read, linking their tickets.
  */
-function notes({ unmatched, unmatchedSetups, mixed, unreadable }: RecordsShown): string {
+function notes({ unmatched, unmatchedSetups, mixed, unreadable, noTicket = 0 }: RecordsShown): string {
   const lines: string[] = []
   if (unmatched > 0) lines.push(`${records(unmatched, 'matches', 'match')} no setup.${unmatchedSetups.map(offered).join('')}`)
   if (mixed > 0) lines.push(`${mixed === 1 ? '1 ticket was' : `${mixed} tickets were`} worked with mixed setups and not counted for any.`)
+  if (noTicket > 0) {
+    lines.push(
+      `${noTicket === 1 ? '1 response' : `${noTicket} responses`} in this computer’s ledger ${noTicket === 1 ? 'names' : 'name'} no ticket: counted in no ticket’s usage.`,
+    )
+  }
   if (unreadable.count > 0) {
     const tickets = unreadable.tickets.map(({ url, name }) => `<a href="${escapeHtml(url)}">${escapeHtml(name)}</a>`).join(', ')
     lines.push(`${records(unreadable.count, 'couldn’t', 'couldn’t')} be read: ${tickets}.`)

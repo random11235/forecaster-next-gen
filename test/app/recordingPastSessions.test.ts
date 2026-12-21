@@ -92,9 +92,7 @@ describe('the Turn on recording dialog', () => {
 
     const dialog = byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog', { name: 'Turn on recording' })
 
-    expect(text(dialog)).toContain(
-      'It also records the sessions Claude Code still keeps: 3 sessions on 2 tickets, 1 of them on no ticket, back to 2026-12-02.',
-    )
+    expect(text(dialog)).toContain('It also records the sessions Claude Code still keeps: 3 sessions on 2 tickets, 1 of them on no ticket, back to 2026-12-02.')
   })
 
   test('with no past sessions, it says there are none to record', async () => {

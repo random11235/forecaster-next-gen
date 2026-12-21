@@ -14,8 +14,7 @@ import { isSessionId, readSession } from './sessions.js'
 
 /** What turning recording on would record: sessions, the tickets they name, those naming none, and the oldest response's time. */
 export type PastSessions =
-  | { status: 'counted'; sessions: number; tickets: number; noTicket: number; oldest?: string }
-  | Extract<Recorded, { status: 'stopped' }>
+  { status: 'counted'; sessions: number; tickets: number; noTicket: number; oldest?: string } | Extract<Recorded, { status: 'stopped' }>
 
 /** What a sweep recorded: how many sessions it wrote lines of, and how many lines. */
 export type Swept = { status: 'swept'; sessions: number; written: number } | Extract<Recorded, { status: 'stopped' }>
@@ -82,9 +81,7 @@ async function waiting(folder: string, projects: string): Promise<SessionEnd[]> 
       found.push({ sessionId, path, cwd, first })
     }
   }
-  return found
-    .sort((a, b) => a.first.localeCompare(b.first) || a.path.localeCompare(b.path))
-    .map(({ sessionId, path, cwd }) => ({ sessionId, path, cwd }))
+  return found.sort((a, b) => a.first.localeCompare(b.first) || a.path.localeCompare(b.path)).map(({ sessionId, path, cwd }) => ({ sessionId, path, cwd }))
 }
 
 /** Whether any of the session's transcripts has more lines than its cursor read; a cursor that can't be read is left to the read to say. */

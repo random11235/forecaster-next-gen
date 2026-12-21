@@ -1,4 +1,4 @@
-import type { CostContext, MarkedTicketsRead } from '../costingPort.js'
+import type { CostContext, MarkedTicketsRead, TicketsByRefRead } from '../costingPort.js'
 import { teamConnection } from './connection.js'
 import type { TeamCall } from './teamCall.js'
 
@@ -10,7 +10,8 @@ export const MARKED_TICKETS_CAP = 200
 
 /**
  * What a cost call is made with: the team, today, and, in the local server build, a reader of the tracker's marked
- * comments through the team's connection, up to `MARKED_TICKETS_CAP` tickets; the browser build reads none.
+ * comments through the team's connection, up to `MARKED_TICKETS_CAP` tickets, and of tickets by ref; the browser
+ * build reads none.
  */
 export function costContext({ teamId, at, reading }: TeamCall): CostContext {
   const context: CostContext = { teamId, today: at.today }
@@ -24,7 +25,16 @@ export function costContext({ teamId, at, reading }: TeamCall): CostContext {
     const read = await connector.markedTickets(marker, MARKED_TICKETS_CAP)
     return read.ok ? read : { ok: false, failure: read.failure }
   }
-  return { ...context, readMarked }
+  const readTickets = async (refs: readonly string[]): Promise<TicketsByRefRead> => {
+    const connected = await teamConnection(reading, teamId)
+    if (!connected) return { ok: false, failure: 'notConnected' }
+    const { connector } = connected
+    if (connector === 'keychainFailed') return { ok: false, failure: 'keychainFailed' }
+    if (!connector.ticketsByRef) return { ok: false, failure: 'notRead' }
+    const read = await connector.ticketsByRef(refs)
+    return read.ok ? read : { ok: false, failure: read.failure }
+  }
+  return { ...context, readMarked, readTickets }
 }
 
 /**

@@ -112,3 +112,28 @@ describe.each(reading)('%s connector, a read of marked comments', (_, marked) =>
     expect(await markedTickets(connector(), MARKED.marker, MARKED.cap)).toEqual({ ok: false, failure })
   })
 })
+
+describe.each(reading)('%s connector, a read of tickets by ref', (_, marked) => {
+  /** The connector's read by ref; one that has none fails the case. */
+  function ticketsByRef(connector: Connector, refs: string[]) {
+    if (!connector.ticketsByRef) throw new Error('The connector reads no tickets by ref')
+    return connector.ticketsByRef(refs)
+  }
+
+  test('gives each ticket a ref names, with its id, url and finish, whether or not it has a marked comment, and leaves out refs naming none', async () => {
+    const result = await ticketsByRef(marked.synthetic(), marked.byRef.refs)
+
+    expect(result).toEqual({ ok: true, tickets: marked.byRef.tickets })
+  })
+
+  test('reads nothing for no refs', async () => {
+    expect(await ticketsByRef(marked.unreachable(), [])).toEqual({ ok: true, tickets: [] })
+  })
+
+  test.each([
+    ['with a refused token', () => marked.refusedToken(), 'unauthorised'],
+    ['when the tracker can’t be reached', () => marked.unreachable(), 'unavailable'],
+  ] as const)('fails %s', async (_, connector, failure) => {
+    expect(await ticketsByRef(connector(), marked.byRef.refs)).toMatchObject({ ok: false, failure })
+  })
+})

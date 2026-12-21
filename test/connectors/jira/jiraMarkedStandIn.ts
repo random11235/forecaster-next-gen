@@ -162,6 +162,12 @@ function standIn(project: string): Transport {
       return json(200, { issueChangeLogs })
     }
     if (path === '/rest/api/3/search/jql') return search(project, body)
+    const byKey = new RegExp(`^/rest/api/3/issue/(${project}-\\d+)$`).exec(path)
+    if (byKey) {
+      const issue = ISSUES.find(({ id }) => keyOf(id) === byKey[1])
+      if (!issue || issue.gone) return json(404, { errorMessages: ['Issue does not exist or you do not have permission to see it.'], errors: {} })
+      return json(200, { id: issue.id, key: keyOf(issue.id), fields: { status: statusOf(issue) } })
+    }
     const comments = /^\/rest\/api\/2\/issue\/(\d+)\/comment$/.exec(path)
     const issue = comments && ISSUES.find(({ id }) => id === comments[1])
     if (!issue || issue.gone) return json(404, { errorMessages: ['Issue does not exist or you do not have permission to see it.'], errors: {} })
@@ -215,6 +221,16 @@ export function jiraMarkedFailing(fails: (url: string, body: string) => boolean)
 }
 
 export const jiraMarked: MarkedSubject = {
+  byRef: {
+    // SYN-11 finished with no marked comment, SYN-16 open, SYN-1 finished with one, SYN-6 deleted, SYN-99 never made,
+    // another project's key, and a GitHub issue's number
+    refs: ['SYN-11', 'SYN-16', 'SYN-1', 'SYN-6', 'SYN-99', 'OTHER-1', '12'],
+    tickets: [
+      { id: '20011', url: `https://${CONNECTION.site}/browse/SYN-11`, finishedAt: '2026-11-16T10:00:00.000Z' },
+      { id: '20016', url: `https://${CONNECTION.site}/browse/SYN-16` },
+      { id: '20001', url: `https://${CONNECTION.site}/browse/SYN-1`, finishedAt: '2026-11-01T10:00:00.000Z' },
+    ],
+  },
   synthetic: () => connect(standIn(CONNECTION.projectKey)),
   refusedToken: () => connect(standIn(CONNECTION.projectKey), 'refused'),
   unknown: () => jiraConnector({ ...CONNECTION, projectKey: 'SYNUNKNOWN' }, 'token', standIn(CONNECTION.projectKey), noWait),

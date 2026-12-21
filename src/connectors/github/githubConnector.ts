@@ -37,6 +37,7 @@ import {
 import { GITHUB_API, GITHUB_HEADERS, githubPaths } from './endpoints.js'
 import { epicQuery, everyIssue as everyIssueOf, numberOf, PAGE, SUB_ISSUE_LEVELS, type Issue, type SearchResponse } from './issueSearch.js'
 import { githubMarkedTickets } from './markedTickets.js'
+import { githubTicketsByRef } from './ticketsByRef.js'
 
 /**
  * The GitHub connector. It reads through GitHub's REST API: issue search, rather than GraphQL's, because only REST
@@ -286,6 +287,7 @@ export function githubConnector(
 
   return {
     markedTickets: githubMarkedTickets(repo, get, search),
+    ticketsByRef: githubTicketsByRef(repo, get),
     searchChoices: searchChoicesIn(SEARCHES),
 
     // Three requests, and one more for each full list.

@@ -102,6 +102,13 @@ function standIn(repo: string): Transport {
       }))
       return json(200, { total_count: items.length, incomplete_results: false, items: paged(asked, items) })
     }
+    const one = new RegExp(`^/repos/${repo}/issues/(\\d+)$`).exec(asked.pathname)
+    if (one) {
+      const issue = ISSUES.find(({ number }) => number === Number(one[1]))
+      if (!issue || issue.gone) return json(404, { message: 'Not Found' })
+      const { number, closedAt } = issue
+      return json(200, { node_id: nodeId(number), number, state: closedAt === null ? 'open' : 'closed', closed_at: closedAt, html_url: htmlUrl(number) })
+    }
     const comments = /\/issues\/(\d+)\/comments$/.exec(asked.pathname)
     const issue = comments && ISSUES.find(({ number }) => number === Number(comments[1]))
     if (!issue || issue.gone) return json(404, { message: 'Not Found' })
@@ -143,4 +150,13 @@ export const githubMarked: MarkedSubject = {
   openParent: { id: nodeId(12), leaves: [{ id: nodeId(13), finishedAt: '2026-11-14T10:00:00Z' }, { id: nodeId(14) }] },
   childless: nodeId(1),
   comments: { [nodeId(1)]: [RECORD], [nodeId(2)]: [RECORD, `  ${RECORD}`], [nodeId(5)]: [RECORD], [nodeId(7)]: [RECORD], [nodeId(12)]: [RECORD] },
+  byRef: {
+    // #11 finished with no marked comment, #14 open, #1 finished with one, #6 deleted, #99 never made, and a Jira key
+    refs: ['11', '14', '1', '6', '99', 'SYN-3'],
+    tickets: [
+      { id: nodeId(11), url: htmlUrl(11), finishedAt: '2026-11-16T10:00:00Z' },
+      { id: nodeId(14), url: htmlUrl(14) },
+      { id: nodeId(1), url: htmlUrl(1), finishedAt: '2026-11-01T10:00:00Z' },
+    ],
+  },
 }

@@ -3,9 +3,9 @@
 // `openForecasting`. A build or a launch without cost hands none, and the handle offers no cost at all.
 
 import type { Failure } from '../model/failure.js'
-import type { MarkedTicket } from '../model/markedTicket.js'
+import type { MarkedTicket, TicketByRef } from '../model/markedTicket.js'
 
-export type { MarkedTicket }
+export type { MarkedTicket, TicketByRef }
 
 /**
  * The tracker's finished tickets with marked comments, newest finished first, as the team's connection reads them; or
@@ -15,6 +15,9 @@ export type { MarkedTicket }
 export type MarkedTicketsRead =
   | { ok: true; tickets: readonly MarkedTicket[]; incomplete: boolean }
   | { ok: false; failure: Failure['failure'] | 'keychainFailed' | 'notConnected' | 'notRead' }
+
+/** The tickets read by ref, as the team's connection reads them; or why they couldn't be, as for marked tickets. */
+export type TicketsByRefRead = { ok: true; tickets: readonly TicketByRef[] } | Extract<MarkedTicketsRead, { ok: false }>
 
 /**
  * What each call of the costing is made with, which the team's handle adds: the team, today, the EM's date, and, in
@@ -28,6 +31,17 @@ export interface CostContext {
   today: string
   /** Reads the connection's finished tickets with comments opening with `marker`; none in the browser build, which reads no tracker. */
   readMarked?: (marker: string) => Promise<MarkedTicketsRead>
+  /**
+   * Reads the connection's tickets by ref (a GitHub issue's number, a Jira issue's key), whatever their comments, so a
+   * ticket whose only usage is in this computer's ledger counts; none in the browser build.
+   */
+  readTickets?: (refs: readonly string[]) => Promise<TicketsByRefRead>
+  /**
+   * This computer's ledger (spec #489, "Counted at once"): each usage record's line as written, read through
+   * recording/ by app/'s wiring, which cost/ reads, groups by ticket and counts with the tracker's usage comments;
+   * none where nothing is recorded here, as in the browser build.
+   */
+  ledger?: () => Promise<readonly string[]>
 }
 
 /** The four kinds of token a model bills, each at its own price. */
@@ -229,6 +243,8 @@ export interface RecordsShown {
   unmatchedSetups: readonly UnmatchedSetup[]
   /** Finished tickets whose comments span more than one harness, main model or effort: measured for no setup. */
   mixed: number
+  /** This computer's ledger lines naming no ticket: in no ticket's measured usage or spent so far; none with no ledger handed. */
+  noTicket?: number
   unreadable: { count: number; tickets: readonly TicketLink[] }
 }
 

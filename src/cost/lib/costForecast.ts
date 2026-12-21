@@ -12,7 +12,7 @@ import type {
   SetupNeed,
 } from '../../forecast/costingPort.js'
 import type { ModelPrices, StoredAgentSetup, TokenKind } from '../costStorage.js'
-import { measuredOf, nameOf, needsOf, type Kept } from './agentSetups.js'
+import { measuredOf, nameOf, needsOf, usageRecordsOf, type Kept } from './agentSetups.js'
 import { bootstrapAverages, measuredInUse, pricedById, unspreadUsage, type TicketTokens } from './measuredUsage.js'
 import { spentSoFar } from './spentSoFar.js'
 import { billedOver, DAYS_A_MONTH, daysBetween, planSaid, wholeSubscription, type Subscription } from './plans.js'
@@ -117,7 +117,7 @@ export function costForecast(
     const { shown, perTrial } = meteredCost(draw, trials, draws)
     const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
     // the milestone's tickets only where it is connected, its read whole and reaching the start date
-    const records = storage.usageRecords(teamId)
+    const records = usageRecordsOf(kept, teamId)
     const milestone = finished && { finished, open: open ?? [] }
     const priced =
       milestone &&

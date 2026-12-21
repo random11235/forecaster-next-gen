@@ -35,9 +35,7 @@ export async function recordSession(folder: string, session: SessionEnd, recorde
 }
 
 /** What recording `session` would write: its lines not yet in the ledger, and its cursor moved past what was read; or what stops it. */
-export type SessionPast =
-  | { status: 'read'; fresh: UsageRecord[]; cursor: SessionCursor; held: number; lost: number }
-  | Extract<Recorded, { status: 'stopped' }>
+export type SessionPast = { status: 'read'; fresh: UsageRecord[]; cursor: SessionCursor; held: number; lost: number } | Extract<Recorded, { status: 'stopped' }>
 
 /** Reads `session`'s responses past its cursor, as `recorder` would record them at `now`, writing nothing. */
 export async function readSessionPast(folder: string, session: SessionEnd, recorder: UsageRecorder, now: string): Promise<SessionPast> {

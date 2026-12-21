@@ -6,6 +6,7 @@ import {
   type CostSettings,
   type MarkedTicketsRead,
   type PriceSource,
+  type TicketByRef,
 } from '../../src/cost/index.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 
@@ -32,7 +33,8 @@ export interface CostingForTest extends Costing {
   prices: CannedPrices
   /**
    * What the team's handle calls the costing with in the local server build: the team, today, the clock's date in UTC,
-   * the zone the test's clock is in, and a reader of the tracker's marked comments answering with `marked`.
+   * the zone the test's clock is in, and a reader of the tracker's marked comments answering with `marked`,
+   * this computer's ledger, and a read of tickets by ref answering from `byRef`.
    */
   readonly context: CostContext
   /** What the browser build's handle calls it with: the team and today, reading no tracker. */
@@ -41,6 +43,12 @@ export interface CostingForTest extends Costing {
   marked: MarkedTicketsRead
   /** The markers the reader was asked for, in order. */
   markers: string[]
+  /** This computer's ledger, its lines as written, which the local build's context hands over as it is when read; handed none unless set. */
+  ledger?: string[]
+  /** The tickets the context's read by ref finds among, each by the ref its url ends with: none unless set. */
+  byRef: TicketByRef[]
+  /** The refs each read by ref asked for, in order. */
+  refsAsked: string[][]
   /** Moves the clock to `now`. */
   at(now: string): void
 }
@@ -75,8 +83,18 @@ export function costingForTest(options: { now?: string; settings?: CostSettings 
     prices,
     marked: { ok: true, tickets: [], incomplete: false },
     markers: [],
+    byRef: [],
+    refsAsked: [],
     get context() {
-      return { ...test.browserContext, readMarked: async (marker: string) => (test.markers.push(marker), structuredClone(test.marked)) }
+      return {
+        ...test.browserContext,
+        readMarked: async (marker: string) => (test.markers.push(marker), structuredClone(test.marked)),
+        ...(test.ledger && { ledger: async () => [...(test.ledger ?? [])] }),
+        readTickets: async (refs: readonly string[]) => {
+          test.refsAsked.push([...refs])
+          return { ok: true as const, tickets: refs.flatMap((ref) => test.byRef.filter(({ url }) => url.endsWith(`/${ref}`))) }
+        },
+      }
     },
     get browserContext() {
       return { teamId: TEAM, today: now.slice(0, 10) }

@@ -1,5 +1,6 @@
 import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, TicketLink, UnmatchedSetup } from '../../forecast/costingPort.js'
-import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, UsageComment } from '../costStorage.js'
+import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, StoredUsageRecords, UsageComment } from '../costStorage.js'
+import { isOn, ledgerRefs, ledgerUsage, type LedgerUsage } from './ledgerUsage.js'
 import { readUsageComment, USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2 } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
 import { countedOnce, mainModel } from './countedComments.js'
@@ -27,7 +28,8 @@ const FAILED: Record<Extract<MarkedTicketsRead, { ok: false }>['failure'], strin
  * Reads the team's usage records through the context's reader, at `now`, replacing those last read; a failed read
  * keeps them, saying why. Nothing without a reader, as in the browser build.
  */
-export async function readRecords(storage: CostStorage, { teamId, readMarked }: CostContext, now: string): Promise<void> {
+export async function readRecords(storage: CostStorage, context: CostContext, now: string): Promise<void> {
+  const { teamId, readMarked } = context
   if (!readMarked) return
   const reads: { marker: string; tickets: readonly MarkedTicket[] }[] = []
   for (const marker of MARKERS) {
@@ -39,12 +41,39 @@ export async function readRecords(storage: CostStorage, { teamId, readMarked }: 
     }
     reads.push({ marker, tickets: read.tickets })
   }
+  const byRef = await ledgerTickets(context, merged(reads))
+  if (!byRef.ok) {
+    const kept = storage.usageRecords(teamId) ?? { readAt: undefined, tickets: [] }
+    storage.saveUsageRecords(teamId, { ...kept, failed: { at: now, reason: FAILED[byRef.failure] } })
+    return
+  }
   // counted once as read, while the tickets' parents are known: a run on a leaf and its parent is kept on the leaf
-  const tickets = countedOnce(merged(reads).map((ticket) => ({ ...recordedTicket(ticket), parentId: ticket.parentId })))
+  const tickets = countedOnce([...merged(reads), ...byRef.tickets].map((ticket) => ({ ...recordedTicket(ticket), parentId: ticket.parentId })))
   storage.saveUsageRecords(teamId, { readAt: now, tickets: tickets.map(({ parentId: _, ...ticket }) => ticket), failed: undefined })
 }
 
 const MARKERS = [USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2] as const
+
+/**
+ * The finished tickets this computer's ledger names that the marked read didn't give, read by ref with no comments,
+ * so a ticket whose only usage is in the ledger counts (#604); none without a ledger or a read by ref. An open one
+ * counts once it finishes and is read again.
+ */
+async function ledgerTickets(
+  context: CostContext,
+  read: readonly MarkedTicket[],
+): Promise<{ ok: true; tickets: MarkedTicket[] } | Extract<MarkedTicketsRead, { ok: false }>> {
+  if (!context.ledger || !context.readTickets) return { ok: true, tickets: [] }
+  const ledger = ledgerUsage(await context.ledger())
+  const missing = ledger.comments.filter((comment) => !read.some(({ url }) => isOn(comment, url)))
+  const refs = ledgerRefs({ ...ledger, comments: missing })
+  if (refs.length === 0) return { ok: true, tickets: [] }
+  const found = await context.readTickets(refs)
+  if (!found.ok) return found
+  const known = new Set(read.map(({ id }) => id))
+  const tickets = found.tickets.filter(({ id, finishedAt }) => finishedAt !== undefined && !known.has(id))
+  return { ok: true, tickets: tickets.map((ticket) => ({ ...ticket, comments: [] })) }
+}
 
 /**
  * Each ticket read under either marker once, in the order first read, holding the comments that open with each
@@ -82,12 +111,16 @@ function ticketLink(url: string): TicketLink {
 }
 
 /**
- * The records last read, as Agent setups says them, against the team's setups as they are now; none in the browser
- * build, which reads none. Each run is counted once, as countedComments.ts counts them, before it is matched.
+ * The records last read, this computer's ledger's lines beside them, as Agent setups says them, against the team's
+ * setups as they are now, with the ledger's lines naming no ticket counted apart; none in the browser build, which reads none. Each run is counted once, as countedComments.ts counts them, before it is matched.
  */
-export function recordsShown(storage: CostStorage, { teamId, readMarked }: CostContext, setups: readonly StoredAgentSetup[]): RecordsShown | undefined {
+export function recordsShown(
+  stored: StoredUsageRecords | undefined,
+  { readMarked }: CostContext,
+  setups: readonly StoredAgentSetup[],
+  ledger: LedgerUsage | undefined,
+): RecordsShown | undefined {
   if (!readMarked) return undefined
-  const stored = storage.usageRecords(teamId)
   const runs = countedOnce(stored?.tickets ?? []).flatMap(({ records }) => records)
   const unmatched = runs.filter((record) => !setups.some((setup) => recordMatches(record, setup)))
   const withUnreadable = (stored?.tickets ?? []).filter(({ unreadable }) => unreadable > 0)
@@ -96,6 +129,7 @@ export function recordsShown(storage: CostStorage, { teamId, readMarked }: CostC
     ...(stored?.failed && { failed: stored.failed }),
     unmatched: unmatched.length,
     mixed: mixedTickets(stored),
+    ...(ledger && { noTicket: ledger.noTicket }),
     unmatchedSetups: unmatchedSetups(unmatched),
     unreadable: {
       count: withUnreadable.reduce((sum, { unreadable }) => sum + unreadable, 0),

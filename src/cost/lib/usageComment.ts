@@ -114,7 +114,7 @@ function modelOf(model: unknown): UsageCommentModel | string {
 }
 
 /** Whether `ticket` is the one the tracker shows at `url`: a GitHub repo's issue, or a Jira site's. */
-function isTicketAt(ticket: UsageTicket, url: string): boolean {
+export function isTicketAt(ticket: UsageTicket, url: string): boolean {
   const at = URL.parse(url)
   if (!at) return false
   const path = at.pathname.replace(/\/+$/, '').split('/').slice(1)

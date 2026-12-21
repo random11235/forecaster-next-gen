@@ -66,7 +66,10 @@ const connecting: Connecting = demo
 if (demo) console.log('Demo mode: tickets come from the canned connector and its synthetic fixture.')
 
 /** Costing, unless launched with `FORECASTER_COST=off`: then no screen shows cost, and the cost store is never opened. */
-const costing = process.env.FORECASTER_COST === 'off' ? undefined : openAppCosting(storage, fetch, systemClock())
+/** Recording, once launch has readied it: its ledger is counted by the costing from then on. */
+let recording: RecordingSwitch | undefined
+const costing =
+  process.env.FORECASTER_COST === 'off' ? undefined : openAppCosting(storage, fetch, systemClock(), async () => (recording ? recording.lines() : []))
 
 /**
  * The keychain's native addon for this platform and architecture, which `@napi-rs/keyring` loads from the one of its
@@ -116,7 +119,7 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
 }
 
 try {
-  const recording = await readyRecording()
+  recording = await readyRecording()
   const app = await startAppAndOpenBrowser({
     port,
     openBrowser: browserOpener,
