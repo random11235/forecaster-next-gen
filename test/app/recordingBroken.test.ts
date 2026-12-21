@@ -1,0 +1,231 @@
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Element } from 'happy-dom'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { route } from '../../src/app/routes.js'
+import { launchRecording } from '../../src/app/recordingSwitch.js'
+import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
+import { forecastingForTest } from '../forecast/forecastingForTest.js'
+import { allByRole, byRole, hasRole, render, text } from './dom.js'
+
+// Recording that broke (spec #489, "The Recording usage page"; #607), through the routes, on a switch launched on a
+// real temp folder: Claude Code's folder, holding a `settings.json` each case writes; the app's data folder, whose
+// hook folder a case changes between launches; and the app's copies of the hook's script and addon.
+
+const PAGE = '/agent-setups/recording-usage'
+const NODE = process.execPath
+const NOW = '2026-12-20T09:00:00.000Z'
+
+let dir = ''
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'forecaster-broken-'))
+  mkdirSync(join(dir, 'claude'))
+  mkdirSync(join(dir, 'app'))
+  writeFileSync(join(dir, 'app', 'sessionEndHook.js'), '// the hook')
+  writeFileSync(join(dir, 'app', 'keyring.linux-x64-gnu.node'), 'the addon')
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+const settingsPath = () => join(dir, 'claude', 'settings.json')
+const settings = () => JSON.parse(readFileSync(settingsPath(), 'utf8')) as { theme?: string; hooks: { SessionEnd: unknown[]; Stop?: unknown } }
+const base = () => join(dir, 'data', 'recording')
+const hookFolder = () => join(base(), 'hook')
+const script = () => join(hookFolder(), 'sessionEndHook.mjs')
+const addon = () => join(hookFolder(), 'keyring.linux-x64-gnu.node')
+const ledger = () => join(base(), 'ledger')
+const command = (node = NODE) => `"${node}" "${script()}" "${ledger()}"`
+const ours = (fields: Record<string, unknown> = { timeout: 10 }, node = NODE) => ({ hooks: [{ type: 'command', command: command(node), ...fields }] })
+
+/** Settings of the developer's own, with `entry` as the hook's entry beside another hook of theirs, unless none. */
+const theirs = (entry?: object) => ({
+  theme: 'dark',
+  hooks: {
+    SessionEnd: [{ hooks: [{ type: 'command', command: 'echo bye' }] }, ...(entry ? [entry] : [])],
+    Stop: [{ hooks: [{ type: 'command', command: 'echo stop' }] }],
+  },
+})
+
+/** The switch, launched at `dir` at `now`; and the page's requests, answered with it. */
+async function launched(now = NOW) {
+  const recording = await launchRecording({
+    dataFolder: join(dir, 'data'),
+    env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
+    home: join(dir, 'home'),
+    platform: 'linux',
+    node: NODE,
+    sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
+    teams: () => [],
+    keychain: memoryKeychain(),
+    connectionToken: async () => undefined,
+    clock: { now: () => now },
+  })
+  const team = await forecastingForTest({ costing: true })
+  const get = async () => {
+    const reply = await route({ method: 'GET', path: PAGE }, team, undefined, recording)
+    if (reply.kind !== 'html') throw new Error(`no page: ${reply.kind}`)
+    return byRole(render(reply.html), 'region', { name: 'Record on this computer' })
+  }
+  const post = (path: string) => route({ method: 'POST', path, form: new URLSearchParams() }, team, undefined, recording)
+  return { recording, get, post }
+}
+
+const write = (settings: object) => writeFileSync(settingsPath(), `${JSON.stringify(settings, null, 2)}\n`)
+const alerts = (step: Element) => allByRole(step, 'alert').map(text)
+
+describe('the hook’s entry', () => {
+  test.each([
+    ['without its timeout', () => ours({}), 'lost its "timeout"'],
+    ['with a lower timeout', () => ours({ timeout: 5 }), '"timeout": 5, less than the 10 seconds'],
+    ['naming a Node that’s gone', () => ours({ timeout: 10 }, join(dir, 'gone', 'node')), 'isn’t there any more'],
+  ])('%s: broken, the install step open again with the corrected lines', async (_, entry, said) => {
+    write(theirs(entry()))
+    const { get } = await launched()
+    const step = await get()
+
+    expect(alerts(step).join(' ')).toContain(said)
+    expect(JSON.parse(byRole(step, 'figure', { name: 'The corrected lines' }).textContent)).toEqual(ours())
+    expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
+  })
+
+  test('taken out of settings.json after the app added it: broken, saying so', async () => {
+    write(theirs())
+    const { post, get } = await launched()
+    await post(`${PAGE}/turn-on`)
+    write(theirs())
+
+    const step = await get()
+
+    expect(alerts(step).join(' ')).toContain('the hook’s entry was taken out of')
+    expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
+  })
+
+  test('never added, or stopped: off, not broken', async () => {
+    write(theirs())
+    const { post, get } = await launched()
+    expect(hasRole(await get(), 'link', { name: 'Turn on recording' })).toBe(true)
+
+    await post(`${PAGE}/turn-on`)
+    await post(`${PAGE}/stop`)
+
+    expect(hasRole(await get(), 'link', { name: 'Turn on recording' })).toBe(true)
+    expect(alerts(await get())).toEqual([])
+  })
+
+  test('putting it back writes the corrected lines in place of the broken entry, keeping the rest of the file', async () => {
+    write(theirs(ours({ timeout: 5 })))
+    const { post, get } = await launched()
+
+    await post(`${PAGE}/turn-on`)
+
+    expect(settings()).toEqual(theirs(ours()))
+    expect(text(await get())).toContain('On: each Claude Code session you end is recorded')
+  })
+})
+
+describe('the hook’s files', () => {
+  test.each([
+    ['script', script, 'The hook’s script changed on disk'],
+    ['keychain addon', addon, 'The hook’s keychain addon changed on disk'],
+  ])('a %s changed on disk: the next launch warns, with when, its path and sha256, and rewrites it', async (_, file, said) => {
+    await launched()
+    writeFileSync(file(), 'tampered')
+
+    const { get, post } = await launched('2026-12-21T10:30:00.000Z')
+    const [warning] = allByRole(await get(), 'alert')
+
+    expect(text(warning!)).toContain(said)
+    expect(text(warning!)).toContain('Found 2026-12-21 10:30 UTC')
+    // the path and sha256 are in its details, closed until opened
+    expect(warning!.textContent).toContain(file())
+    expect(warning!.textContent).toContain(createHash('sha256').update('tampered').digest('hex'))
+    expect(readFileSync(file(), 'utf8')).not.toBe('tampered')
+
+    await launched()
+    expect(alerts(await get())).toHaveLength(1)
+    await post(`${PAGE}/dismiss`)
+    expect(alerts(await get())).toEqual([])
+  })
+
+  test('unchanged since the app wrote them: no warning', async () => {
+    await launched()
+    const { get } = await launched()
+
+    expect(alerts(await get())).toEqual([])
+  })
+
+  test('a folder, script or addon others can write is tightened, and the page says so', async () => {
+    write(theirs())
+    const first = await launched()
+    await first.post(`${PAGE}/turn-on`)
+    chmodSync(hookFolder(), 0o777)
+    chmodSync(script(), 0o666)
+
+    const { get } = await launched()
+
+    expect(statSync(hookFolder()).mode & 0o777).toBe(0o700)
+    expect(statSync(script()).mode & 0o777).toBe(0o600)
+    expect(text(await get())).toContain(`Other users could write ${hookFolder()}. Forecaster made it yours alone`)
+    expect(text(await get())).toContain('On: each Claude Code session you end is recorded')
+  })
+
+  test('loosened while the app runs: tightened as the page looks', async () => {
+    write(theirs())
+    const { post, get } = await launched()
+    await post(`${PAGE}/turn-on`)
+    chmodSync(base(), 0o775)
+
+    expect(text(await get())).toContain(`Other users could write ${base()}.`)
+    expect(statSync(base()).mode & 0o777).toBe(0o700)
+  })
+})
+
+describe('the folder’s versions', () => {
+  test('a file newer than this app reads: the page says to update the app, and the hook’s files are left as they are', async () => {
+    write(theirs())
+    const first = await launched()
+    await first.post(`${PAGE}/turn-on`)
+    writeFileSync(script(), '// a newer hook')
+    writeFileSync(join(ledger(), 'teams.json'), '{"version":2}')
+
+    const { get } = await launched()
+
+    expect(alerts(await get()).join(' ')).toContain(`Update the app: ${join(ledger(), 'teams.json')} was written by a newer Forecaster`)
+    expect(readFileSync(script(), 'utf8')).toBe('// a newer hook')
+    expect(readFileSync(join(ledger(), 'teams.json'), 'utf8')).toBe('{"version":2}')
+  })
+
+  test('an older file is migrated as the app starts, and the hook’s files rewritten', async () => {
+    mkdirSync(ledger(), { recursive: true })
+    writeFileSync(join(ledger(), 'problems.json'), JSON.stringify({ version: 1, tokenUnread: [] }))
+
+    await launched()
+
+    expect(JSON.parse(readFileSync(join(ledger(), 'problems.json'), 'utf8'))).toEqual({ version: 2, tokenUnread: [], tries: [], refused: [] })
+    expect(readFileSync(script(), 'utf8')).toBe('// the hook')
+  })
+})
+
+describe('retention', () => {
+  test('the page says how long the ledger is kept, and how long Claude Code keeps its transcripts', async () => {
+    write(theirs())
+    const { post, get } = await launched()
+    expect(text(await get())).toContain('The ledger keeps 12 months of usage')
+
+    await post(`${PAGE}/turn-on`)
+
+    expect(text(await get())).toContain('The ledger keeps 12 months of usage, by whole months. Claude Code keeps its own transcripts 30 days by default')
+  })
+
+  test('the app prunes the ledger as it starts', async () => {
+    mkdirSync(join(ledger(), 'usage'), { recursive: true })
+    writeFileSync(join(ledger(), 'usage', '2025-11.jsonl'), '')
+    writeFileSync(join(ledger(), 'usage', '2025-12.jsonl'), '')
+
+    await launched()
+
+    expect(existsSync(join(ledger(), 'usage', '2025-11.jsonl'))).toBe(false)
+    expect(existsSync(join(ledger(), 'usage', '2025-12.jsonl'))).toBe(true)
+  })
+})

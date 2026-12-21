@@ -1,10 +1,15 @@
-import { chmod, copyFile, mkdir, rename } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { chmod, copyFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
-// The hook's files in the app's data folder (spec #489, "The script"): its script, and beside it the keychain's native
-// addon (`@napi-rs/keyring`), which the bundled script can't hold. The app rewrites both from its own copies at each
-// launch, into a folder only the user can write: mode 0700 on macOS and Linux, where the files are made the user's
-// alone too; on Windows, the folder is in the user's own `%LOCALAPPDATA%`, which only they can write.
+// The hook's files in the app's data folder (spec #489, "The script"; ADR 0014): its script, and beside it the
+// keychain's native addon (`@napi-rs/keyring`), which the bundled script can't hold. The app rewrites both from its own
+// copies at each launch, into a folder only the user can write: mode 0700 on macOS and Linux, where the files are made
+// the user's alone too; on Windows, the folder is in the user's own `%LOCALAPPDATA%`, which only they can write.
+// Before rewriting, it compares each with the sha256 it last wrote, kept in `hook.json` beside the folder, and notes a
+// change, with when it was found, for the page. A folder or file other users can write is tightened, and noted; one
+// that can't be is said. `hook.json` also says whether the app installed the hook's entry, so the page can tell an
+// entry taken out of the settings from one never added.
 
 /** The app's own copies of the hook's files. */
 export interface HookSources {
@@ -14,10 +19,20 @@ export interface HookSources {
   addon: string
 }
 
-/** Where the hook's files were written. */
+/** Where the hook's files are written. */
 export interface HookFiles {
   script: string
   addon: string
+}
+
+/** What the app found of the hook's files: one changed on disk since it wrote it, with its sha256 then; or one others could write, tightened. */
+export type HookFinding = { kind: 'changed'; file: string; sha256: string; foundAt: string } | { kind: 'tightened'; file: string; foundAt: string }
+
+/** `hook.json`: each hook file's sha256 as last written, whether the app installed the entry, and what it found, until dismissed. */
+interface HookRecord {
+  written: Record<string, string>
+  installed: boolean
+  found: HookFinding[]
 }
 
 /**
@@ -26,15 +41,129 @@ export interface HookFiles {
  */
 const SCRIPT = 'sessionEndHook.mjs'
 
-/** Rewrites the hook's script and addon into `folder` from `from`, making `folder` and them writable by the user alone. */
-export async function writeHookFiles(from: HookSources, folder: string, platform: NodeJS.Platform = process.platform): Promise<HookFiles> {
-  const posix = platform !== 'win32'
-  await mkdir(folder, { recursive: true, ...(posix && { mode: 0o700 }) })
-  if (posix) await chmod(folder, 0o700)
-  const written = { script: join(folder, SCRIPT), addon: join(folder, basename(from.addon)) }
-  await copyWhole(from.script, written.script, posix ? 0o600 : undefined)
-  await copyWhole(from.addon, written.addon, posix ? 0o700 : undefined)
-  return written
+const RECORD_VERSION = 1
+
+/** The hook's files, kept in `base`: the folder they are written into, where they are, and the record of them. */
+export interface HookFolder {
+  base: string
+  folder: string
+  files: HookFiles
+  platform: NodeJS.Platform
+}
+
+/** The hook's files in `base`'s `hook/` folder, for the app's copies `from`. */
+export function hookFolder(from: HookSources, base: string, platform: NodeJS.Platform): HookFolder {
+  const folder = join(base, 'hook')
+  return { base, folder, files: { script: join(folder, SCRIPT), addon: join(folder, basename(from.addon)) }, platform }
+}
+
+/**
+ * Rewrites the hook's script and addon from `from`, after noting each changed since it was last written, and making
+ * their folders and them writable by the user alone: the paths still writable by others.
+ */
+export async function writeHookFiles(from: HookSources, hook: HookFolder, now: string): Promise<{ loose: string[] }> {
+  const posix = hook.platform !== 'win32'
+  await mkdir(hook.folder, { recursive: true, ...(posix && { mode: 0o700 }) })
+  const record = await readRecord(hook)
+  const changed: HookFinding[] = []
+  for (const file of [hook.files.script, hook.files.addon]) {
+    const sha256 = await sha256Of(file)
+    const last = record.written[file]
+    if (sha256 !== undefined && last !== undefined && sha256 !== last) changed.push({ kind: 'changed', file, sha256, foundAt: now })
+  }
+  const paths = [hook.base, hook.folder, hook.files.script, hook.files.addon]
+  const looseBefore = posix ? await looseOf(paths) : []
+  if (posix) for (const folder of [hook.base, hook.folder]) await chmod(folder, 0o700).catch(() => undefined)
+  await copyWhole(from.script, hook.files.script, posix ? 0o600 : undefined)
+  await copyWhole(from.addon, hook.files.addon, posix ? 0o700 : undefined)
+  const written: Record<string, string> = {}
+  for (const file of [hook.files.script, hook.files.addon]) written[file] = (await sha256Of(file))!
+  const loose = posix ? await looseOf(paths) : []
+  const tightened = looseBefore.filter((file) => !loose.includes(file)).map((file): HookFinding => ({ kind: 'tightened', file, foundAt: now }))
+  await writeRecord(hook, { ...record, written, found: [...record.found, ...changed, ...tightened] })
+  return { loose }
+}
+
+/**
+ * Makes the hook's folders and files writable by the user alone where others can write them, noting each tightened:
+ * the paths that still are, where the app can't change them. None on Windows, whose folder is the user's own.
+ */
+export async function tighten(hook: HookFolder, now: string): Promise<{ loose: string[] }> {
+  if (hook.platform === 'win32') return { loose: [] }
+  const paths = [hook.base, hook.folder, hook.files.script, hook.files.addon]
+  const loose = await looseOf(paths)
+  if (loose.length === 0) return { loose }
+  for (const path of loose) await chmod(path, path === hook.files.script ? 0o600 : 0o700).catch(() => undefined)
+  const left = await looseOf(paths)
+  const tightened = loose.filter((path) => !left.includes(path))
+  if (tightened.length > 0) {
+    const record = await readRecord(hook)
+    await writeRecord(hook, { ...record, found: [...record.found, ...tightened.map((file): HookFinding => ({ kind: 'tightened', file, foundAt: now }))] })
+  }
+  return { loose: left }
+}
+
+/** What the app found of the hook's files, not yet dismissed, and whether it installed the hook's entry. */
+export async function hookRecord(hook: HookFolder): Promise<Pick<HookRecord, 'installed' | 'found'>> {
+  const { installed, found } = await readRecord(hook)
+  return { installed, found }
+}
+
+/** Notes whether the app installed the hook's entry: on turning recording on, or off. */
+export async function markInstalled(hook: HookFolder, installed: boolean): Promise<void> {
+  const record = await readRecord(hook)
+  if (record.installed !== installed) await writeRecord(hook, { ...record, installed })
+}
+
+/** Clears what the app found, once the page has shown it and the user dismissed it. */
+export async function dismissFound(hook: HookFolder): Promise<void> {
+  const record = await readRecord(hook)
+  if (record.found.length > 0) await writeRecord(hook, { ...record, found: [] })
+}
+
+const recordFile = (hook: HookFolder) => join(hook.base, 'hook.json')
+
+/** The record; an empty one where there is none yet, or it can't be read, as the app's before this one never wrote it. */
+async function readRecord(hook: HookFolder): Promise<HookRecord> {
+  const empty: HookRecord = { written: {}, installed: false, found: [] }
+  try {
+    const fields = JSON.parse(await readFile(recordFile(hook), 'utf8')) as Partial<HookRecord> & { version?: unknown }
+    if (fields.version !== RECORD_VERSION || typeof fields.written !== 'object' || !Array.isArray(fields.found)) return empty
+    return { written: fields.written ?? {}, installed: fields.installed === true, found: fields.found }
+  } catch {
+    return empty
+  }
+}
+
+async function writeRecord(hook: HookFolder, record: HookRecord): Promise<void> {
+  const temporary = `${recordFile(hook)}.${randomUUID()}.tmp`
+  await writeFile(temporary, `${JSON.stringify({ version: RECORD_VERSION, ...record }, null, 2)}\n`, { mode: 0o600 })
+  await rename(temporary, recordFile(hook))
+}
+
+/** The paths among `paths` that users other than their owner can write: group- or other-writable. */
+async function looseOf(paths: readonly string[]): Promise<string[]> {
+  const loose: string[] = []
+  for (const path of paths) {
+    const mode = await stat(path).then(
+      (stats) => stats.mode,
+      () => undefined,
+    )
+    if (mode !== undefined && (mode & 0o022) !== 0) loose.push(path)
+  }
+  return loose
+}
+
+/** The sha256 hex of `file`; none where there is no file. */
+async function sha256Of(file: string): Promise<string | undefined> {
+  try {
+    return createHash('sha256')
+      .update(await readFile(file))
+      .digest('hex')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
 }
 
 /** Copies `from` to a temporary name beside `to`, sets its mode, then renames it over `to`. */

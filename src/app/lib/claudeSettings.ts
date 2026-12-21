@@ -20,8 +20,12 @@ export interface HookPaths {
   folder: string
 }
 
-/** The settings file, as read: its text (none where there is no file yet), and whether the entry is in it. */
-export type SettingsRead = { kind: 'read'; text?: string; settings: Settings; installed: boolean } | { kind: 'unreadable'; why: string }
+/**
+ * The settings file, as read: its text (none where there is no file yet), whether the entry is in it as the app adds
+ * it, and the first hook naming the hook's script, whatever its Node or time limit: the Node it runs, and its timeout.
+ */
+export type SettingsRead =
+  { kind: 'read'; text?: string; settings: Settings; installed: boolean; ours?: { node?: string; timeout: unknown } } | { kind: 'unreadable'; why: string }
 
 /** A `settings.json`'s top-level object. */
 type Settings = Record<string, unknown>
@@ -64,7 +68,10 @@ export async function readSettings(file: string, paths: HookPaths): Promise<Sett
   if (groups === undefined) return { kind: 'unreadable', why: 'Its `hooks.SessionEnd` isn’t a list of hook groups, as Claude Code reads it.' }
   const command = hookCommand(paths)
   const installed = groups.some(({ hooks }) => hooks.some((hook) => hook.command === command && hook.timeout === HOOK_TIMEOUT))
-  return { kind: 'read', text, settings, installed }
+  const hook = groups.flatMap((group) => ourHooks(group, paths.script))[0]
+  // the entry's Node is its command's first path, quoted as the app writes it
+  const node = hook && /^"([^"]+)"/.exec(String(hook.command))?.[1]
+  return { kind: 'read', text, settings, installed, ...(hook && { ours: { ...(node && { node }), timeout: hook.timeout } }) }
 }
 
 /** Whether the read settings hold an entry naming the hook's script, whatever its Node or time limit. */

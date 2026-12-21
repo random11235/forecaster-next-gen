@@ -1,5 +1,5 @@
 import type { RecordingUsageView } from '../../forecast/index.js'
-import type { PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
+import type { HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
 
@@ -21,6 +21,7 @@ export const TURN_ON_DIALOG = { name: 'dialog', value: 'turn-on' } as const
 export const RECORDING_FORMS = {
   turnOn: `${RECORDING_USAGE_PATH}/turn-on`,
   stop: `${RECORDING_USAGE_PATH}/stop`,
+  dismiss: `${RECORDING_USAGE_PATH}/dismiss`,
   token: TOKEN_FORM_PATH,
   ...POSTING_FORMS,
 } as const
@@ -84,33 +85,92 @@ function step(id: string, heading: string, body: string): string {
       </section></li>`
 }
 
-/** Record on this computer: Turn on recording where it is off, the last run and Stop recording where it is on. */
+/**
+ * Record on this computer: Turn on recording where it is off, the last run and Stop recording where it is on, and
+ * where it broke, why, with the lines putting it back. Above each, a file newer than this app reads, and what the app
+ * found of the hook's files.
+ */
 function recordStep(recording: RecordingState | undefined): string {
   if (recording === undefined) {
     return '<p>Recording needs the Forecaster app on your computer: the browser build can’t add the hook to your Claude Code settings.</p>'
   }
+  const above = `${newerSaid(recording.newer)}${foundSaid(recording.found)}`
   if (recording.kind === 'on') {
     const { last } = recording
     const ran = last
       ? `<p>Last run recorded ${escapeHtml(shownAt(last.at))}, ${last.ticket ? `on ${escapeHtml(last.ticket)}` : 'on no ticket'}.</p>`
       : '<p>No run recorded yet.</p>'
-    return `<p class="recording-on">On: each Claude Code session you end is recorded in this computer’s ledger.</p>
+    return `${above}<p class="recording-on">On: each Claude Code session you end is recorded in this computer’s ledger.</p>
         ${ran}
+        ${keptSaid(recording.keptMonths)}
         <form method="post" action="${RECORDING_FORMS.stop}"><button type="submit">Stop recording</button></form>
         <p class="hint">Stopping removes the hook’s entry from ${code(recording.settings)} and nothing else. What’s recorded stays in the ledger.</p>`
+  }
+  if (recording.kind === 'broken') {
+    return `${above}<p role="alert">${brokenSaid(recording)}</p>
+        <p>Putting it back writes these lines to the ${code('hooks.SessionEnd')} of ${code(recording.settings)}, in place of the hook’s entry there, keeping everything else:</p>
+        <figure aria-label="The corrected lines"><pre><code>${escapeHtml(recording.adds)}</code></pre></figure>
+        <form method="post" action="${RECORDING_FORMS.turnOn}"><button type="submit">Put the hook back</button></form>
+        ${keptSaid(recording.keptMonths)}`
   }
   const unreadable =
     recording.kind === 'unreadable'
       ? `<p role="alert">Your Claude Code settings, ${code(recording.settings)}, were left alone. ${escapeHtml(recording.why)} Fix the file, then turn recording on.</p>\n        `
       : ''
-  return `${unreadable}<p>Adds one hook to your own Claude Code settings, never a repo’s, that records each session when it ends.</p>
-        <a class="recording-button" href="${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}">Turn on recording</a>`
+  return `${above}${unreadable}<p>Adds one hook to your own Claude Code settings, never a repo’s, that records each session when it ends.</p>
+        <a class="recording-button" href="${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}">Turn on recording</a>
+        ${keptSaid(recording.keptMonths)}`
+}
+
+/** Why recording broke, as the page says it. */
+function brokenSaid(broken: Extract<RecordingState, { kind: 'broken' }>): string {
+  const settings = code(broken.settings)
+  switch (broken.why) {
+    case 'removed':
+      return `Recording stopped: the hook’s entry was taken out of ${settings}, so the sessions you end aren’t recorded.`
+    case 'noTimeout':
+      return `The hook’s entry in ${settings} lost its ${code('"timeout"')}, so a slow tracker could hold up the end of a session.`
+    case 'lowerTimeout':
+      return `The hook’s entry in ${settings} has ${code(`"timeout": ${broken.timeout}`)}, less than the 10 seconds the hook may take, so Claude Code can stop it before it records.`
+    case 'nodeGone':
+      return `Recording stopped: the hook’s entry runs Node at ${code(broken.node)}, which isn’t there any more, so the sessions you end aren’t recorded.`
+    case 'loose':
+      return `Other users of this computer can write ${broken.loose.map(code).join(', ')}, and Forecaster couldn’t make ${broken.loose.length === 1 ? 'it' : 'them'} yours alone, so someone else could change what runs when your sessions end. Make ${broken.loose.length === 1 ? 'it' : 'them'} writable by you alone, then put the hook back.`
+  }
+}
+
+/** A file newer than this app reads: recording stops here until the app is updated. */
+function newerSaid(newer: string | undefined): string {
+  if (newer === undefined) return ''
+  return `<p role="alert">Update the app: ${code(newer)} was written by a newer Forecaster than this one. Until you update, the hook records and posts nothing, leaving each session for the newer app to sweep up.</p>
+        `
+}
+
+/** What the app found of the hook's files since the user last dismissed it: each changed on disk, or tightened. */
+function foundSaid(found: readonly HookFinding[]): string {
+  if (found.length === 0) return ''
+  const each = found.map((one) => {
+    const name = one.file.endsWith('.node') ? 'keychain addon' : 'script'
+    if (one.kind === 'tightened') {
+      return `<p>Other users could write ${code(one.file)}. Forecaster made it yours alone, ${escapeHtml(shownAt(one.foundAt))}.</p>`
+    }
+    return `<div role="alert" class="recording-found"><p>The hook’s ${name} changed on disk since Forecaster wrote it. Found ${escapeHtml(shownAt(one.foundAt))}, as the app started, and replaced with the app’s own copy.</p>
+          <details><summary>Details</summary><p>Path: ${code(one.file)}</p><p>sha256 of the changed file: ${code(one.sha256)}</p></details></div>`
+  })
+  return `${each.join('\n        ')}
+        <form method="post" action="${RECORDING_FORMS.dismiss}"><button type="submit">Dismiss</button></form>
+        `
+}
+
+/** How long the ledger is kept, beside how long Claude Code keeps its own transcripts. */
+function keptSaid(months: number): string {
+  return `<p class="hint">The ledger keeps ${plural(months, 'month')} of usage, by whole months. Claude Code keeps its own transcripts 30 days by default, so the ledger is the only long-term history of your usage on this computer.</p>`
 }
 
 /** The Turn on recording dialog: the lines added and the past sessions recorded, with Turn on recording and Cancel; or why the settings are left alone. */
 function turnOnDialog(recording: Exclude<RecordingState, { kind: 'on' }>, past: PastSessions | undefined): string {
   const body =
-    recording.kind === 'off'
+    recording.kind === 'off' || recording.kind === 'broken'
       ? `<p>Forecaster backs up ${code(recording.settings)} as ${code('settings.json.forecaster-backup')}, then adds these lines to its ${code('hooks.SessionEnd')}, keeping everything else:</p>
         <figure aria-label="The lines added"><pre><code>${escapeHtml(recording.adds)}</code></pre></figure>
         <p>It runs this app’s Node and the hook’s script by their paths, and stops after 10 seconds, so a session’s end is never held up for long.</p>
@@ -180,6 +240,11 @@ export const RECORDING_USAGE_STYLE = `
     ol.recording-steps { display: flex; flex-direction: column; gap: 24px; margin: 0; padding-left: 24px; }
     section.recording-step .optional { font-size: 13px; font-weight: 400; color: var(--muted); }
     section.recording-step .hint { font-size: 13px; color: var(--muted); }
+    section.recording-step [role='alert'] { padding: 12px 16px; border: 1px solid var(--hairline); border-left: 4px solid var(--ink); border-radius: 6px; }
+    section.recording-step div.recording-found { display: flex; flex-direction: column; gap: 8px; }
+    section.recording-step figure { margin: 0; }
+    section.recording-step pre { margin: 0; padding: 12px 16px; background: var(--sidebar); border: 1px solid var(--hairline); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; }
+    section.recording-step code { overflow-wrap: anywhere; }
     details.recording summary { cursor: pointer; font-weight: 600; }
     a.recording-button, section.recording-step button, dialog.recording-dialog button { align-self: flex-start; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid var(--ink); border-radius: 6px; background: var(--page); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
     a.recording-button, dialog.recording-dialog button.primary { background: var(--ink); color: var(--page); }

@@ -126,6 +126,7 @@ async function recordingUsageReply(
     if (saved.status !== 'saved')
       return { kind: 'html', status: 400, html: await page(await recording.state(), false, { team, why: saved.why }), path: RECORDING_USAGE_PATH }
   } else if (pathname === RECORDING_FORMS.stop) await recording.stop()
+  else if (pathname === RECORDING_FORMS.dismiss) await recording.dismiss()
   else if (pathname === RECORDING_FORMS.postNow) await recording.postNow()
   else if (pathname === RECORDING_FORMS.postAgain) await recording.postAgain(form.get('runId') ?? '')
   else if (pathname === RECORDING_FORMS.remove) await recording.remove(form.get('runId') ?? '')

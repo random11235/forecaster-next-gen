@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { chmodSync, readdirSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -178,7 +178,7 @@ describe('the sweep at launch', () => {
     }
   })
 
-  test('a ledger file newer than this app reads stops the sweep at launch, recording nothing', async () => {
+  test('a ledger file newer than this app reads stops the launch’s sweep before it starts, recording nothing', async () => {
     const first = await launched()
     await first.post(`${PAGE}/turn-on`)
     session(S1, '214-checkout', '2026-12-10T09:00:00.000Z')
@@ -188,7 +188,9 @@ describe('the sweep at launch', () => {
 
     const { recording } = await launched()
 
-    expect(await recording.swept).toEqual({ status: 'stopped', why: 'newer', file: newer })
+    expect(await recording.swept).toBeUndefined()
+    expect(readdirSync(join(newer, '..'))).toEqual(['2026-12.jsonl'])
+    expect(await recording.state()).toMatchObject({ newer })
   })
 
   test('with recording off, sweeps nothing', async () => {
