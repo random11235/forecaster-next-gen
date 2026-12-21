@@ -133,13 +133,13 @@ describe('the hook’s files', () => {
     writeFileSync(file(), 'tampered')
 
     const { get, post } = await launched('2026-12-21T10:30:00.000Z')
-    const [warning] = allByRole(await get(), 'alert')
+    const warning = byRole(await get(), 'alert')
 
-    expect(text(warning!)).toContain(said)
-    expect(text(warning!)).toContain('Found 2026-12-21 10:30 UTC')
+    expect(text(warning)).toContain(said)
+    expect(text(warning)).toContain('Found 2026-12-21 10:30 UTC')
     // the path and sha256 are in its details, closed until opened
-    expect(warning!.textContent).toContain(file())
-    expect(warning!.textContent).toContain(createHash('sha256').update('tampered').digest('hex'))
+    expect(warning.textContent).toContain(file())
+    expect(warning.textContent).toContain(createHash('sha256').update('tampered').digest('hex'))
     expect(readFileSync(file(), 'utf8')).not.toBe('tampered')
 
     await launched()

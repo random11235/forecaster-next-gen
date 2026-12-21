@@ -77,7 +77,10 @@ export async function writeHookFiles(from: HookSources, hook: HookFolder, now: s
   await copyWhole(from.script, hook.files.script, posix ? 0o600 : undefined)
   await copyWhole(from.addon, hook.files.addon, posix ? 0o700 : undefined)
   const written: Record<string, string> = {}
-  for (const file of [hook.files.script, hook.files.addon]) written[file] = (await sha256Of(file))!
+  for (const file of [hook.files.script, hook.files.addon]) {
+    const sha256 = await sha256Of(file)
+    if (sha256 !== undefined) written[file] = sha256
+  }
   const loose = posix ? await looseOf(paths) : []
   const tightened = looseBefore.filter((file) => !loose.includes(file)).map((file): HookFinding => ({ kind: 'tightened', file, foundAt: now }))
   await writeRecord(hook, { ...record, written, found: [...record.found, ...changed, ...tightened] })

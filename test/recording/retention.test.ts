@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { writeUsageRecord, type UsageRecord } from '../../src/cost/usageRecord.js'
+import type { UsageRecord } from '../../src/recording/recording.js'
 import { assistantLine, GITHUB_TEAM, recordingForTest, SESSION } from './recordingForTest.ts'
 
 // Retention (spec #489, "Retention"; #607): the ledger keeps whole months, 12 by default, a setting the app and the
@@ -33,7 +33,7 @@ function ledgerLine(month: string, id: string, ticket?: string): string {
     'gen_ai.usage.output_tokens': 50,
     ...(ticket && { 'forecaster.ticket': { tracker: 'github', project: 'acme/shop', ref: ticket } }),
   }
-  return `${writeUsageRecord(record)}\n`
+  return `${JSON.stringify(record)}\n`
 }
 
 /** Each month from `from` to `to`, as `2025-11`. */
