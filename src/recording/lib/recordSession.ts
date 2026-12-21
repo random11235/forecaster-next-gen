@@ -3,7 +3,7 @@ import { readUsageRecord, type UsageRecord, type UsageRecorder, type UsageTicket
 import { readTranscriptLine, type Turn } from './claudeCodeTranscript.js'
 import { readIfThere } from './folder.js'
 import { appendToLedger, readLedger } from './ledgerFiles.js'
-import { isSessionId, readSession, writeSession } from './sessions.js'
+import { isSessionId, readSession, writeSession, type SessionCursor } from './sessions.js'
 import { readTeams } from './teams.js'
 import { originOf, ticketRule } from './tickets.js'
 import { subagentsOf, type Subagent } from './claudeCodeSubagents.js'
@@ -12,7 +12,7 @@ import { subagentsOf, type Subagent } from './claudeCodeSubagents.js'
 // cursor, read until the first held turn or a cut-off last line, each response written once to the ledger, by its id,
 // with its last line's tokens, labelled with the ticket its branch names; then the cursor moved past what was read.
 
-/** A session that ended, as the hook is told of it: its id, its transcript's path, and the checkout it ran in. */
+/** A session that ended, as the hook is told of it: its id, its transcript's path, and the checkout it ran in (blank where the sweep finds none). */
 export interface SessionEnd {
   sessionId: string
   path: string
@@ -27,6 +27,20 @@ export type Recorded = { status: 'recorded'; written: number; held: number; lost
 
 /** Records `session`'s responses past its cursor, as `recorder`, at `now`. Runs inside one of the folder's turns. */
 export async function recordSession(folder: string, session: SessionEnd, recorder: UsageRecorder, now: string): Promise<Recorded> {
+  const read = await readSessionPast(folder, session, recorder, now)
+  if (read.status === 'stopped') return read
+  await appendToLedger(folder, read.fresh)
+  await writeSession(folder, session.sessionId, read.cursor)
+  return { status: 'recorded', written: read.fresh.length, held: read.held, lost: read.lost }
+}
+
+/** What recording `session` would write: its lines not yet in the ledger, and its cursor moved past what was read; or what stops it. */
+export type SessionPast =
+  | { status: 'read'; fresh: UsageRecord[]; cursor: SessionCursor; held: number; lost: number }
+  | Extract<Recorded, { status: 'stopped' }>
+
+/** Reads `session`'s responses past its cursor, as `recorder` would record them at `now`, writing nothing. */
+export async function readSessionPast(folder: string, session: SessionEnd, recorder: UsageRecorder, now: string): Promise<SessionPast> {
   if (!isSessionId(session.sessionId)) throw new Error('The session id can’t name a file')
   const teams = await readTeams(folder)
   if (teams.status === 'newer' || teams.status === 'unreadable') return { status: 'stopped', why: teams.status, file: teams.file }
@@ -36,7 +50,7 @@ export async function recordSession(folder: string, session: SessionEnd, recorde
   if (ledger.newer !== undefined) return { status: 'stopped', why: 'newer', file: ledger.newer }
 
   const known = teams.status === 'read' ? teams.value : []
-  const ticketOf = ticketRule(known, known.some((team) => team.tracker === 'github') ? await originOf(session.cwd) : undefined)
+  const ticketOf = ticketRule(known, known.some((team) => team.tracker === 'github') && session.cwd !== '' ? await originOf(session.cwd) : undefined)
   const cursor = stored.status === 'read' ? stored.value : { transcripts: [], lost: 0 }
   const files: Subagent[] = [{ path: session.path, worktree: { branch: undefined } }, ...(await subagentsOf(session.path))]
   const ids = new Set(ledger.records.map((record) => record['forecaster.record.id']))
@@ -61,9 +75,7 @@ export async function recordSession(folder: string, session: SessionEnd, recorde
     held += read.held
     lost += read.lost
   }
-  await appendToLedger(folder, fresh)
-  await writeSession(folder, session.sessionId, { transcripts, lost: cursor.lost + lost })
-  return { status: 'recorded', written: fresh.length, held, lost }
+  return { status: 'read', fresh, cursor: { transcripts, lost: cursor.lost + lost }, held, lost }
 }
 
 /** A transcript's lines; the empty segment after the last line end is no line. */

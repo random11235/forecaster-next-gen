@@ -86,8 +86,11 @@ async function recordingUsageReply(
   forecasting: Forecasting,
   recording: RecordingSwitch | undefined,
 ): Promise<Reply | undefined> {
-  const page = async (state: RecordingState | undefined, dialogOpen: boolean): Promise<string> =>
-    renderRecordingUsageScreen({ view: await forecasting.recordingUsageView(), ...(state && { recording: state }), dialogOpen })
+  const page = async (state: RecordingState | undefined, dialogOpen: boolean): Promise<string> => {
+    // the dialog counts the past sessions turning recording on would record, as it opens
+    const past = dialogOpen && state?.kind === 'off' ? await recording?.pastSessions() : undefined
+    return renderRecordingUsageScreen({ view: await forecasting.recordingUsageView(), ...(state && { recording: state }), ...(past && { past }), dialogOpen })
+  }
   if (method === 'GET' && pathname === RECORDING_USAGE_PATH) {
     return { kind: 'html', status: 200, html: await page(await recording?.state(), searchParams.get(TURN_ON_DIALOG.name) === TURN_ON_DIALOG.value) }
   }

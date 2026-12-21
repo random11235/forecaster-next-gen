@@ -1,6 +1,6 @@
 import { chmod, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { openRecording, type RecordingClock, type RecordingTeam } from '../recording/recording.js'
+import { openRecording, type PastSessions, type RecordingClock, type RecordingTeam, type Swept, type UsageRecord } from '../recording/recording.js'
 import { addEntry, hookGroup, namesScript, readSettings, removeEntry, settingsFile, type HookPaths } from './lib/claudeSettings.js'
 import { writeHookFiles, type HookSources } from './lib/hookFiles.js'
 
@@ -9,7 +9,7 @@ import { writeHookFiles, type HookSources } from './lib/hookFiles.js'
 // can name; the switch then adds or removes the hook's one `SessionEnd` entry in the user's Claude Code settings, and
 // says whether it is on and the last run recorded. Recording itself, the ledger and its folder are recording/'s.
 
-export type { HookSources }
+export type { HookSources, PastSessions, Swept, UsageRecord }
 
 /** Where the app is, and what it records with, at launch. */
 export interface RecordingLaunch {
@@ -49,10 +49,16 @@ export type RecordingState =
 /** Turns recording on and off. */
 export interface RecordingSwitch {
   state(): Promise<RecordingState>
-  /** Adds the entry, after backing the settings up: unchanged where it is there already. */
+  /** The sessions Claude Code still keeps that turning recording on would record, counted; nothing written. */
+  pastSessions(): Promise<PastSessions>
+  /** Adds the entry, after backing the settings up, then records the sessions Claude Code still keeps: unchanged where it is there already. */
   turnOn(): Promise<RecordingState>
   /** Removes the entry and nothing else, leaving the ledger as it is. */
   stop(): Promise<RecordingState>
+  /** Every line of this computer's ledger, for this copy of the app to count at once. */
+  lines(): Promise<UsageRecord[]>
+  /** The sweep started at launch where recording is on, once it ends; none where recording is off. */
+  swept: Promise<Swept | undefined>
 }
 
 /**
@@ -71,7 +77,10 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   const writeTeams = () => recording.setTeams(launch.teams())
   await writeTeams()
   const paths: HookPaths = { node, script, folder }
-  const file = settingsFile(env.CLAUDE_CONFIG_DIR || join(home, '.claude'))
+  // CLAUDE_CONFIG_DIR moves Claude Code's folder: its settings.json and its projects/ both
+  const claude = env.CLAUDE_CONFIG_DIR || join(home, '.claude')
+  const file = settingsFile(claude)
+  const projects = join(claude, 'projects')
 
   async function state(): Promise<RecordingState> {
     const read = await readSettings(file, paths)
@@ -82,16 +91,25 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     return { kind: 'on', settings: file, ...(last && { last }) }
   }
 
+  // sessions the hook missed (crashed, untrusted, or ended while recording was off) are swept up at each launch; one
+  // that fails leaves them to the next
+  const on = await readSettings(file, paths)
+  const swept = on.kind === 'read' && on.installed ? recording.sweep({ projects }).catch(() => undefined) : Promise.resolve(undefined)
+
   return {
     state,
+    pastSessions: () => recording.pastSessions({ projects }),
     async turnOn() {
       const read = await readSettings(file, paths)
       if (read.kind === 'read' && !read.installed) {
         await writeTeams()
         await addEntry(file, read, paths)
+        await recording.sweep({ projects })
       }
       return state()
     },
+    lines: () => recording.lines(),
+    swept,
     async stop() {
       const read = await readSettings(file, paths)
       if (read.kind === 'read' && namesScript(read, script)) await removeEntry(file, read, paths)
@@ -101,8 +119,8 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
 }
 
 /** The line written last, by when it was written. */
-function lastRun(lines: Awaited<ReturnType<ReturnType<typeof openRecording>['lines']>>): LastRun | undefined {
-  const last = lines.reduce<(typeof lines)[number] | undefined>(
+function lastRun(lines: readonly UsageRecord[]): LastRun | undefined {
+  const last = lines.reduce<UsageRecord | undefined>(
     (latest, line) => (latest === undefined || line['forecaster.recorded_at'] >= latest['forecaster.recorded_at'] ? line : latest),
     undefined,
   )

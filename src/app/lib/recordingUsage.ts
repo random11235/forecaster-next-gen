@@ -1,5 +1,5 @@
 import type { RecordingUsageView } from '../../forecast/index.js'
-import type { RecordingState } from '../recordingSwitch.js'
+import type { PastSessions, RecordingState } from '../recordingSwitch.js'
 import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
 
 // The Recording usage page (specs #451 and #489, #494's layout): what recording is for, then a checklist of three
@@ -30,11 +30,13 @@ export interface RecordingUsageScreen {
   view: RecordingUsageView
   /** None in a build that can't change Claude Code's settings: the browser build. */
   recording?: RecordingState
+  /** The past sessions turning recording on would record, counted as the dialog opens. */
+  past?: PastSessions
   dialogOpen: boolean
 }
 
 /** The page. */
-export function renderRecordingUsageScreen({ view, recording, dialogOpen }: RecordingUsageScreen): string {
+export function renderRecordingUsageScreen({ view, recording, past, dialogOpen }: RecordingUsageScreen): string {
   const steps = [
     step('record', 'Record on this computer', recordStep(recording)),
     step(
@@ -48,7 +50,7 @@ export function renderRecordingUsageScreen({ view, recording, dialogOpen }: Reco
       '<p>Coming next: one step to paste after your agent’s step in GitHub Actions, so CI runs record their usage too.</p>',
     ),
   ]
-  const dialog = dialogOpen && recording && recording.kind !== 'on' ? turnOnDialog(recording) : ''
+  const dialog = dialogOpen && recording && recording.kind !== 'on' ? turnOnDialog(recording, past) : ''
   const main = `    <section class="recording" aria-labelledby="recording-how">
       <h2 id="recording-how">How it works</h2>
       <p>When a Claude Code session ends, a hook writes each response’s tokens into a ledger on this computer, labelled with the ticket its branch names, or none. It reads only token counts, never what you typed or what Claude wrote, and keeps neither your branch nor your paths.</p>
@@ -96,13 +98,14 @@ function recordStep(recording: RecordingState | undefined): string {
         <a class="recording-button" href="${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}">Turn on recording</a>`
 }
 
-/** The Turn on recording dialog: the lines added, with Turn on recording and Cancel; or why the settings are left alone. */
-function turnOnDialog(recording: Exclude<RecordingState, { kind: 'on' }>): string {
+/** The Turn on recording dialog: the lines added and the past sessions recorded, with Turn on recording and Cancel; or why the settings are left alone. */
+function turnOnDialog(recording: Exclude<RecordingState, { kind: 'on' }>, past: PastSessions | undefined): string {
   const body =
     recording.kind === 'off'
       ? `<p>Forecaster backs up ${code(recording.settings)} as ${code('settings.json.forecaster-backup')}, then adds these lines to its ${code('hooks.SessionEnd')}, keeping everything else:</p>
         <figure aria-label="The lines added"><pre><code>${escapeHtml(recording.adds)}</code></pre></figure>
         <p>It runs this app’s Node and the hook’s script by their paths, and stops after 10 seconds, so a session’s end is never held up for long.</p>
+        ${pastSaid(past)}
         <form method="post" action="${RECORDING_FORMS.turnOn}"><button type="submit" class="primary">Turn on recording</button> <a href="${RECORDING_USAGE_PATH}">Cancel</a></form>`
       : `<p role="alert">${code(recording.settings)} was left alone. ${escapeHtml(recording.why)}</p>
         <p><a href="${RECORDING_USAGE_PATH}">Cancel</a></p>`
@@ -112,6 +115,20 @@ function turnOnDialog(recording: Exclude<RecordingState, { kind: 'on' }>): strin
     </dialog>
 `
 }
+
+/** The past sessions turning recording on records, as the dialog counts them. */
+function pastSaid(past: PastSessions | undefined): string {
+  if (past === undefined) return ''
+  if (past.status === 'stopped') {
+    return `<p role="alert">Past sessions can’t be counted: ${code(past.file)} ${past.why === 'newer' ? 'is newer than this app reads. Update the app' : 'can’t be read'}.</p>`
+  }
+  if (past.sessions === 0) return '<p>Claude Code keeps no past sessions to record.</p>'
+  const { sessions, tickets, noTicket, oldest } = past
+  const back = oldest === undefined ? '' : `, back to ${oldest.slice(0, 10)}`
+  return `<p>It also records the sessions Claude Code still keeps: ${plural(sessions, 'session')} on ${plural(tickets, 'ticket')}, ${noTicket} of them on no ticket${back}.</p>`
+}
+
+const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 /** An instant as the page shows it: `2026-12-20 09:00 UTC`. */
 const shownAt = (at: string): string => `${at.slice(0, 10)} ${at.slice(11, 16)} UTC`
