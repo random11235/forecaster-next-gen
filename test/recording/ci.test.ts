@@ -138,7 +138,7 @@ describe('what the step records and posts', () => {
     expect(posted.map(({ url, auth }) => ({ url, auth }))).toEqual([
       { url: 'https://api.github.com/repos/acme/shop/issues/214/comments', auth: `Bearer ${TOKEN}` },
     ])
-    const fields = JSON.parse(/```json\n([^]*)\n```/.exec(posted[0]!.body)![1]!) as Record<string, unknown>
+    const fields = JSON.parse(posted[0]!.body.split('```json\n')[1]!.split('\n```')[0]!) as Record<string, unknown>
     expect(posted[0]!.body.startsWith('Forecaster usage record v2\n')).toBe(true)
     expect(fields).toMatchObject({ version: 2, recorder: 'ci', ticket: { tracker: 'github', project: 'acme/shop', ref: '214' } })
     expect(posted[0]!.body).not.toContain(S1)
