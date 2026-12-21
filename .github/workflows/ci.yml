@@ -290,20 +290,24 @@ jobs:
       group: deploy
       cancel-in-progress: false
     steps:
-      # Only the highest `v` tag's release deploys. A re-run of an older run's publish job re-runs this job too, with
-      # that run's artifact: once a later tag is out, deploying it would roll the Worker back, and its older script would
-      # meet the later D1 schema. Deploys run one at a time and each tag is pushed before its run deploys, so a later
-      # deploy done means a later tag seen here. The steps below run only when this run's tag is still the highest.
+      # Only the highest published release deploys. A re-run of an older run's publish job re-runs this job too, with
+      # that run's artifact: once a later release is published, deploying it would roll the Worker back, and its older
+      # script would meet the later D1 schema. Releases, not tags: a tag can stand with no release (its run failed to
+      # build, or its publish was cancelled), and gating on it would leave the site older than the newest release.
+      # Deploys run one at a time and each run's release is published (by `publish`, which this job needs) before it
+      # deploys, so a later deploy done means a later release seen here. Drafts are left out (this job's read token sees
+      # none anyway), and an API failure fails the step, so it never deploys on a partial list. The steps below run only
+      # when this run's tag is still the highest published release.
       - id: latest
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release.outputs.tag }}
         run: |
           set -o pipefail
-          highest=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref | ltrimstr("refs/tags/")' |
+          highest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[] | select(.draft | not) | .tag_name' |
             grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
           if [[ "$highest" == "$TAG" ]]; then echo latest=true >> "$GITHUB_OUTPUT"
-          else echo "Not deploying $TAG: a later release tag, $highest, is out, and the Worker never goes back to an older one." | tee -a "$GITHUB_STEP_SUMMARY"
+          else echo "Not deploying $TAG: a later release, $highest, is published, and the Worker never goes back to an older one." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - if: steps.latest.outputs.latest == 'true'
         uses: actions/download-artifact@v8
