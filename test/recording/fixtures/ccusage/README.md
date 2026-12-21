@@ -4,21 +4,21 @@ Written for [#611](https://github.com/random11235/forecaster-next-gen/issues/611
 
 Each folder is one Claude Code `projects/<project>/` folder, as in [`../transcripts/`](../transcripts/README.md), whose folders the test uses too. A file is named by its session id. `two-project-folders/` holds two project folders, `a/` and `b/`, with one session's transcript in each. `fork-copy/` is `../transcripts/fork-session/`'s copy `…0002` alone, real. Every other file here is constructed: lines in the shape Claude Code 2.1.331 writes, on `main`, content `[redacted]`, each response 3 input, 2,000 cache write and 10,000 cache read tokens.
 
-| Folder                      | The edge case                                                     |
-| --------------------------- | ----------------------------------------------------------------- |
-| `streamed-last-most/`       | A response streamed over three lines, its output growing          |
-| `streamed-last-fewer/`      | A response whose last line has less output than its first         |
-| `one-message-two-requests/` | One `message.id` under two `requestId`s in one file               |
-| `two-project-folders/`      | One session's transcript in two project folders                   |
-| `non-json-line/`            | A line that isn't JSON, before the last                           |
-| `cut-off-last-line/`        | A last line cut off mid-write                                     |
-| `api-error/`                | An API error: `<synthetic>`, `isApiErrorMessage`, every count 0   |
-| `synthetic-with-tokens/`    | A `<synthetic>` line with tokens, which Claude Code doesn't write |
-| `no-request-id/`            | A response's line with no `requestId`                             |
-| `no-message-id/`            | A response's two lines with no `message.id`                       |
-| `no-timestamp/`             | A response's line with no `timestamp`                             |
-| `no-usage/`                 | A response's line with no `message.usage`                         |
-| `fork-copy/`                | A `--fork-session` copy, read without its source                  |
+| Folder                      | The edge case                                                     | Forecaster beside ccusage                                                  |
+| --------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `streamed-last-most/`       | A response streamed over three lines, its output growing          | Same                                                                       |
+| `streamed-last-fewer/`      | A response whose last line has less output than its first         | Differs: the last line’s tokens (ADR 0011), where ccusage keeps the most   |
+| `one-message-two-requests/` | One `message.id` under two `requestId`s in one file               | Differs: one response (ADR 0011), where ccusage counts two                 |
+| `two-project-folders/`      | One session's transcript in two project folders                   | Same                                                                       |
+| `non-json-line/`            | A line that isn't JSON, before the last                           | Same                                                                       |
+| `cut-off-last-line/`        | A last line cut off mid-write                                     | Differs: held with the response before it (ADRs 0009, 0011)                |
+| `api-error/`                | An API error: `<synthetic>`, `isApiErrorMessage`, every count 0   | Same totals; the line is dropped (ADR 0009)                                |
+| `synthetic-with-tokens/`    | A `<synthetic>` line with tokens, which Claude Code doesn't write | Differs: dropped (ADR 0009), where ccusage counts it                       |
+| `no-request-id/`            | A response's line with no `requestId`                             | Differs: held (ADR 0009), where ccusage counts it                          |
+| `no-message-id/`            | A response's two lines with no `message.id`                       | Differs: held (ADR 0009), where ccusage counts each line                   |
+| `no-timestamp/`             | A response's line with no `timestamp`                             | Same totals; held (ADR 0009), where ccusage skips it                       |
+| `no-usage/`                 | A response's line with no `message.usage`                         | Same totals; held (ADR 0009), where ccusage skips it                       |
+| `fork-copy/`                | A `--fork-session` copy, read without its source                  | Differs: names the source session (ADR 0011), where ccusage names the copy |
 
 ## Running ccusage by hand
 

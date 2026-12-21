@@ -11,7 +11,8 @@ import { recordingForTest } from './recordingForTest.ts'
 // a folder whose `projects/` holds them (test/recording/fixtures/ccusage/README.md). Every response is recorded,
 // with a ticket or none (these sessions are on `main`, or in no connected repo), so a session's total takes them all.
 // The ledger's input includes both cache kinds and ccusage's doesn't, so totals compare uncached input.
-// ccusage lists no response ids: the responses it counts are those whose tokens make up its totals, read by hand.
+// ccusage lists no response ids: the responses it counts are those whose tokens make up its totals, read by hand, so
+// a response whose counts are all 0 adds nothing to either tool's totals and is in neither list.
 const at = recordingForTest()
 
 const FIXTURES = new URL('fixtures/', import.meta.url)
@@ -33,7 +34,8 @@ interface Counted {
 const S1 = '00000000-0000-4000-8000-000000000001'
 const S2 = '00000000-0000-4000-8000-000000000002'
 const S4 = '00000000-0000-4000-8000-000000000004'
-const ccusageSession = (n: number) => `00000000-0000-4000-8000-000000000${n}`
+/** The session of test/recording/fixtures/ccusage/'s case numbered `n`, from 601. */
+const ccusageSession = (n: number) => `00000000-0000-4000-8000-000000000${String(n).padStart(3, '0')}`
 
 /** #596's source session, `fork-session/…0001`: 3 responses, as both tools count them. */
 const SOURCE: Counted = {
@@ -42,7 +44,7 @@ const SOURCE: Counted = {
 }
 
 /** One response of a constructed case, as test/recording/fixtures/ccusage/'s lines count it, `out` its output. */
-const one = (out = 50): Totals => ({ input: 3, cacheWrite: 2000, cacheRead: 10000, output: out })
+const oneResponse = (out = 50): Totals => ({ input: 3, cacheWrite: 2000, cacheRead: 10000, output: out })
 const sum = (...totals: Totals[]): Totals =>
   totals.reduce((a, b) => ({
     input: a.input + b.input,
@@ -52,7 +54,7 @@ const sum = (...totals: Totals[]): Totals =>
   }))
 
 /** Lays `folders` (paths under test/recording/fixtures/) out as project folders of one `projects/`, sweeps it, and reads what the ledger counted. */
-async function forecaster(...folders: string[]): Promise<Counted> {
+async function sweptCounts(...folders: string[]): Promise<Counted> {
   const projects = join(at.folder, '..', 'claude', 'projects')
   mkdirSync(projects, { recursive: true })
   folders.forEach((folder, i) => cpSync(new URL(`${folder}/`, FIXTURES), join(projects, `p${i}`), { recursive: true }))
@@ -70,8 +72,8 @@ async function forecaster(...folders: string[]): Promise<Counted> {
   return { responses: lines.map((line) => line['forecaster.record.id']), sessions }
 }
 
-/** What the ledger holds for responses `ids`: each one's `forecaster.record.id`. */
-const ids = (counted: Counted): Counted => ({
+/** `counted` with each response's `message.id` as the ledger's `forecaster.record.id` for it. */
+const asLedgerIds = (counted: Counted): Counted => ({
   ...counted,
   responses: counted.responses.map((id) => `claudeCode:${createHash('sha256').update(id).digest('hex')}`),
 })
@@ -115,28 +117,22 @@ describe('the same responses and session totals as ccusage', () => {
       edge: 'a response streamed over lines, its last holding the most',
       source: 'ccusage’s dedupe by `message.id` and `requestId`, run by hand',
       folders: ['ccusage/streamed-last-most'],
-      ccusage: { responses: ['msg_a', 'msg_b'], sessions: { [ccusageSession(601)]: sum(one(50), one(70)) } },
+      ccusage: { responses: ['msg_a', 'msg_b'], sessions: { [ccusageSession(601)]: sum(oneResponse(50), oneResponse(70)) } },
     },
     {
       edge: 'one session’s transcript under two project folders',
       source: 'ccusage’s dedupe across files, run by hand',
       folders: ['ccusage/two-project-folders/a', 'ccusage/two-project-folders/b'],
-      ccusage: { responses: ['msg_a', 'msg_b'], sessions: { [ccusageSession(612)]: sum(one(50), one(70)) } },
+      ccusage: { responses: ['msg_a', 'msg_b'], sessions: { [ccusageSession(612)]: sum(oneResponse(50), oneResponse(70)) } },
     },
     {
       edge: 'a line that isn’t JSON, before the last',
       source: 'ccusage skips a line it can’t parse, run by hand',
       folders: ['ccusage/non-json-line'],
-      ccusage: { responses: ['msg_a', 'msg_b'], sessions: { [ccusageSession(608)]: sum(one(), one()) } },
+      ccusage: { responses: ['msg_a', 'msg_b'], sessions: { [ccusageSession(608)]: sum(oneResponse(), oneResponse()) } },
     },
-    {
-      edge: 'an API error, `<synthetic>` with its counts 0',
-      source: 'ccusage counts `isApiErrorMessage` lines’ tokens, run by hand',
-      folders: ['ccusage/api-error'],
-      ccusage: { responses: ['msg_a'], sessions: { [ccusageSession(611)]: one() } },
-    },
-  ])('$edge ($source)', async ({ folders, ccusage }) => {
-    expect(await forecaster(...folders)).toEqual(ids(ccusage))
+  ])('$edge', async ({ folders, ccusage }) => {
+    expect(await sweptCounts(...folders)).toEqual(asLedgerIds(ccusage))
   })
 })
 
@@ -145,9 +141,9 @@ describe('the same responses and session totals as ccusage', () => {
 describe('where Forecaster deliberately differs from ccusage', () => {
   /** Sweeps `folders`, checks Forecaster counted `ours` and not ccusage's `theirs`. */
   async function differs(folders: string[], ours: Counted, theirs: Counted) {
-    const counted = await forecaster(...folders)
-    expect(counted).toEqual(ids(ours))
-    expect(counted).not.toEqual(ids(theirs))
+    const counted = await sweptCounts(...folders)
+    expect(counted).toEqual(asLedgerIds(ours))
+    expect(counted).not.toEqual(asLedgerIds(theirs))
   }
 
   /** The turns held past every session's cursor, by the Claude Code version that wrote them. */
@@ -161,8 +157,8 @@ describe('where Forecaster deliberately differs from ccusage', () => {
     const session = ccusageSession(602)
     await differs(
       ['ccusage/streamed-last-fewer'],
-      { responses: ['msg_a'], sessions: { [session]: one(10) } },
-      { responses: ['msg_a'], sessions: { [session]: one(50) } },
+      { responses: ['msg_a'], sessions: { [session]: oneResponse(10) } },
+      { responses: ['msg_a'], sessions: { [session]: oneResponse(50) } },
     )
   })
 
@@ -170,21 +166,21 @@ describe('where Forecaster deliberately differs from ccusage', () => {
     const session = ccusageSession(607)
     await differs(
       ['ccusage/one-message-two-requests'],
-      { responses: ['msg_a'], sessions: { [session]: one() } },
-      { responses: ['msg_a', 'msg_a'], sessions: { [session]: sum(one(), one()) } },
+      { responses: ['msg_a'], sessions: { [session]: oneResponse() } },
+      { responses: ['msg_a', 'msg_a'], sessions: { [session]: sum(oneResponse(), oneResponse()) } },
     )
   })
 
-  test('ADR 0011: a fork’s copy read alone names the session that made each request, where ccusage names the copy’s', async () => {
+  test('ADR 0011: a fork’s copy read alone names the source session, where ccusage names the copy’s', async () => {
     // the same responses and tokens, under the source's id, so they are the same lines whichever file is read first
     await differs(['ccusage/fork-copy'], SOURCE, { ...SOURCE, sessions: { [S2]: SOURCE.sessions[S1]! } })
   })
 
-  test('ADR 0011: a `/branch` copy read without its source is recorded, where ccusage skips every `forkedFrom` line', async () => {
+  test('ADR 0011: a `/branch` copy read alone is recorded, where ccusage skips `forkedFrom` lines', async () => {
     await differs(['transcripts/branch-fork'], SOURCE, { responses: [], sessions: {} })
   })
 
-  test('ADR 0009: an advisor’s iteration holds its turn, where ccusage counts it under the advisor’s model', async () => {
+  test('ADR 0009: an advisor’s iteration holds its turn, where ccusage counts it under its model', async () => {
     // the advisor's tokens count once a release reads its iteration; until then its whole response waits
     const ours: Counted = { responses: SOURCE.responses.slice(0, 2), sessions: { [S1]: { input: 4, cacheWrite: 52156, cacheRead: 70640, output: 656 } } }
     await differs(['transcripts/advisor'], ours, { ...SOURCE, sessions: { [S1]: { input: 9, cacheWrite: 103337, cacheRead: 134522, output: 2129 } } })
@@ -195,18 +191,19 @@ describe('where Forecaster deliberately differs from ccusage', () => {
     const session = ccusageSession(603)
     await differs(
       ['ccusage/no-request-id'],
-      { responses: ['msg_a'], sessions: { [session]: one() } },
-      { responses: ['msg_a', 'msg_b'], sessions: { [session]: sum(one(), one()) } },
+      { responses: ['msg_a'], sessions: { [session]: oneResponse() } },
+      { responses: ['msg_a', 'msg_b'], sessions: { [session]: sum(oneResponse(), oneResponse()) } },
     )
     expect(await held()).toEqual([{ version: '2.1.331', turns: 1 }])
   })
 
-  test('ADR 0009: a line with no `message.id` is held, where ccusage counts each such line, having no key to dedupe them by', async () => {
+  test('ADR 0009: a line with no `message.id` is held, where ccusage counts each such line', async () => {
+    // ccusage has no key to dedupe the response's two lines by, so counts both
     const session = ccusageSession(604)
     await differs(
       ['ccusage/no-message-id'],
-      { responses: ['msg_a'], sessions: { [session]: one() } },
-      { responses: ['msg_a'], sessions: { [session]: sum(one(), one(), one()) } },
+      { responses: ['msg_a'], sessions: { [session]: oneResponse() } },
+      { responses: ['msg_a'], sessions: { [session]: sum(oneResponse(), oneResponse(), oneResponse()) } },
     )
     // with no key to tell them one response, each of its two lines is a held turn of its own
     expect(await held()).toEqual([{ version: '2.1.331', turns: 2 }])
@@ -216,24 +213,32 @@ describe('where Forecaster deliberately differs from ccusage', () => {
     { field: '`timestamp`', folder: 'ccusage/no-timestamp', session: ccusageSession(605) },
     { field: 'usage', folder: 'ccusage/no-usage', session: ccusageSession(606) },
   ])('ADR 0009: a line with no $field is held, where ccusage skips it for good', async ({ folder, session }) => {
-    // the same count today, but Forecaster's response waits to be read by a release that can
-    expect(await forecaster(folder)).toEqual(ids({ responses: ['msg_a'], sessions: { [session]: one() } }))
+    // ccusage counted only msg_a too (the README's table), but has lost msg_b for good, where Forecaster's waits for a
+    // release that can read it
+    expect(await sweptCounts(folder)).toEqual(asLedgerIds({ responses: ['msg_a'], sessions: { [session]: oneResponse() } }))
     expect(await held()).toEqual([{ version: '2.1.331', turns: 1 }])
   })
 
-  test('ADR 0009: a cut-off last line waits with the response before it, where ccusage counts that response', async () => {
-    // a write in progress: msg_a is recorded whole once the last line is, as the next read finds it
+  test('ADRs 0009 and 0011: a cut-off last line holds the response before it, where ccusage counts it', async () => {
+    // a write in progress (ADR 0009), which may go on msg_a, whose tokens are its last line's (ADR 0011): recorded once
+    // the line is whole, as the next read finds it
     const session = ccusageSession(609)
-    await differs(['ccusage/cut-off-last-line'], { responses: [], sessions: {} }, { responses: ['msg_a'], sessions: { [session]: one() } })
+    await differs(['ccusage/cut-off-last-line'], { responses: [], sessions: {} }, { responses: ['msg_a'], sessions: { [session]: oneResponse() } })
+  })
+
+  test('ADR 0009: an API error’s `<synthetic>` line is dropped, where ccusage keeps it, with its counts 0', async () => {
+    // the same totals: Claude Code writes `<synthetic>` lines with every count 0, as here and on fork-copy's last line
+    // msg_b, the error, writes no line
+    expect(await sweptCounts('ccusage/api-error')).toEqual(asLedgerIds({ responses: ['msg_a'], sessions: { [ccusageSession(611)]: oneResponse() } }))
   })
 
   test('ADR 0009: a `<synthetic>` line is dropped even with tokens, where ccusage counts them', async () => {
-    // Claude Code writes `<synthetic>` lines with every count 0 (the API error case above), so on real transcripts the two agree
+    // a line Claude Code doesn't write: it pins that the drop is by model, not by the counts
     const session = ccusageSession(610)
     await differs(
       ['ccusage/synthetic-with-tokens'],
-      { responses: ['msg_a'], sessions: { [session]: one() } },
-      { responses: ['msg_a', 'msg_b'], sessions: { [session]: sum(one(), one()) } },
+      { responses: ['msg_a'], sessions: { [session]: oneResponse() } },
+      { responses: ['msg_a', 'msg_b'], sessions: { [session]: sum(oneResponse(), oneResponse()) } },
     )
   })
 })
