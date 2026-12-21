@@ -5,13 +5,15 @@ import { readLedger } from './ledgerFiles.js'
 import { sweepPastSessions } from './pastSessions.js'
 import { postQueue, type PostLimits } from './posting.js'
 import type { Recorded } from './recordSession.js'
-import { writeTeams } from './teams.js'
+import { writeTeams, type RecordingTeam } from './teams.js'
+import { ticketRule } from './tickets.js'
+import type { UsageTicket } from '../../cost/usageRecord.js'
 
 // The CI step (spec #489, "The CI step"; #609): a GitHub Actions job's Claude Code sessions, recorded on its runner
 // into a temporary folder, through the same code as the hook and the sweep, as `forecaster.recorder: ci`; then each
 // ticket's lines exported as one version 2 usage comment, stamped `ci`, and posted with the job's token. A turn whose
-// branches name no ticket takes the step's `issue` input's, else `GITHUB_HEAD_REF`'s (ADR 0010): a runner's checkout is
-// usually a detached `HEAD`. A line naming none is never posted, and goes with the runner: only its count is given.
+// branches name no ticket takes the issue of the job's repo the step's `issue` input names, else `GITHUB_HEAD_REF`'s
+// (ADR 0010): a runner's checkout is usually a detached `HEAD`. A line naming none is never posted, and goes with the runner: only its count is given.
 
 /** The team the job posts as: the repo it runs in, with the job's token. */
 const CI_TEAM = 'ci'
@@ -44,10 +46,16 @@ export type CiRecorded =
 
 /** Records `job`'s sessions into `folder`, a fresh one of its own, then exports and posts each ticket's lines with the job's token. */
 export async function recordCiJob({ folder, now, transport }: { folder: string; now: () => string; transport: Transport }, job: CiJob): Promise<CiRecorded> {
-  const teams = await inTurn(folder, now, () => writeTeams(folder, [{ id: CI_TEAM, tracker: 'github', repo: job.repo }]))
+  const team: RecordingTeam = { id: CI_TEAM, tracker: 'github', repo: job.repo }
+  const teams = await inTurn(folder, now, () => writeTeams(folder, [team]))
   if (!teams) return { status: 'busy' }
-  const fallbacks = [job.issue?.trim().replace(/^#/, ''), job.headRef].filter((one): one is string => one !== undefined && one !== '')
-  const swept = await sweepPastSessions({ folder, now }, job.projects, { recorder: 'ci', fallbacks })
+  // the input and the pull request's branch name the job's repo's issues, whatever checkout a session ran in, as its token posts to no other repo
+  const jobTicket = ticketRule([team], `https://github.com/${job.repo}`)
+  const fallback = [job.issue?.trim().replace(/^#/, ''), job.headRef].reduce<UsageTicket | undefined>(
+    (found, one) => found ?? (one ? jobTicket(one) : undefined),
+    undefined,
+  )
+  const swept = await sweepPastSessions({ folder, now }, job.projects, { recorder: 'ci', ...(fallback && { fallback }) })
   if (swept.status === 'stopped') return swept
   const posted = await postQueue({ folder, now, tokens: jobToken(job.token), transport }, 'hook', { limits: CI_POST_LIMITS })
   const noTicket = (await readLedger(folder)).records.filter((line) => line['forecaster.ticket'] === undefined).length

@@ -50,6 +50,7 @@ export function ciStepSaid(step: CiStep | undefined, ciLast: string | undefined)
 gh attestation verify ${CI_RECORDER_ASSET} --repo ${repo} --signer-workflow ${repo}/.github/workflows/ci.yml`
   return `<p>Agents that run in GitHub Actions leave transcripts on the runner, not on this computer. Paste this step after your agent’s step, and each CI run’s usage is posted to its ticket as one comment per ticket, as this computer’s are.</p>
         <p>It downloads the recorder from Forecaster’s ${code(`v${version}`)} release and runs it only if it matches the sha256 written here. It reads the ticket from the turn’s branch, else ${code('FORECASTER_ISSUE')}, else the pull request’s branch, and posts with the job’s own token. Lines that name no ticket are counted in the step’s log and go with the runner. It never fails the build: whatever goes wrong is a warning.</p>
+        <p class="hint">The sha256 is that of the recorder this copy of the app ships. A copy built from a checkout ahead of its release ships one the release doesn’t have, and the step then only warns: copy the step from a released app.</p>
         <figure aria-label="The CI step"><pre><code>${escapeHtml(ciStepYaml(step))}</code></pre></figure>
         <p class="hint">Optional: check the recorder yourself before you paste the step, with GitHub’s CLI. The first checks it is the release’s own, unchanged since it was published; the second that Forecaster’s release workflow built it.</p>
         <figure aria-label="Optional checks"><pre><code>${escapeHtml(checks)}</code></pre></figure>`

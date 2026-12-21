@@ -107,11 +107,15 @@ describe('the ticket a runner’s turn is recorded on', () => {
     expect(posted).toEqual([])
   })
 
-  test('a checkout of another repo names no ticket of the job’s, whatever the input says', async () => {
+  test('in a checkout of another repo, its own branch names none, and the input names the job’s repo’s issue', async () => {
     at.remote('https://github.com/someone/else')
-    runnerSession(S1, ['msg_a'])
+    runnerSession(S1, ['msg_a'], '216-cart')
 
-    expect(await record({ issue: '214' }).done).toMatchObject({ written: 1, posted: 0, noTicket: 1 })
+    const { done, posted } = record({ issue: '214' })
+
+    expect(await done).toMatchObject({ written: 1, posted: 1, noTicket: 0 })
+    expect((await lines()).map((line) => line['forecaster.ticket'])).toEqual([{ tracker: 'github', project: 'acme/shop', ref: '214' }])
+    expect(posted.map(({ url }) => url)).toEqual(['https://api.github.com/repos/acme/shop/issues/214/comments'])
   })
 })
 

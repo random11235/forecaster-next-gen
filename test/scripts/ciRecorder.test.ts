@@ -3,11 +3,12 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { ciRecorder } from '../../scripts/ciRecorder.ts'
 
 // The CI recorder as built (dist/ciRecorder.js, built by the global setup), run with Node as the pasted GitHub Actions
 // step runs it, over a runner's Claude Code folder: a session on a detached HEAD. Which ticket a turn is on, and what
-// posts, is recording/'s, tested at test/recording/; here, that the built copy records, says what it left unposted, and
-// exits 0 with a warning whatever goes wrong. No post reaches GitHub: each goes through a proxy that isn't there.
+// posts, is recording/'s, tested at test/recording/; here, that the built copy runs once, records and says what it left
+// unposted, and that the recorder's function warns, never throwing, whatever goes wrong. No post reaches GitHub.
 
 const built = new URL('../../dist/ciRecorder.js', import.meta.url).pathname
 const SESSION = '00000000-0000-4000-8000-000000000031'
@@ -78,22 +79,36 @@ test('with neither an issue input nor a pull request’s branch, it records the 
   expect(readdirSync(join(dir, 'runner-temp'))).toEqual([])
 })
 
-test('a ticket’s comment that can’t post is a warning, and it exits 0', () => {
-  const run = recorder({ FORECASTER_ISSUE: '214' })
+/** What the recorder's function posts through. */
+type Transport = NonNullable<NonNullable<Parameters<typeof ciRecorder>[2]>['transport']>
 
-  expect(run.status).toBe(0)
-  expect(run.printed).toContain('Forecaster recorded 2 lines from this job’s Claude Code sessions, and posted 0 usage comments')
-  expect(run.printed).toContain('::warning title=Forecaster CI recorder::1 usage comment didn’t post.')
-  expect(run.printed).not.toContain('named no ticket')
+/** Runs the recorder's function in this process, as the built copy runs it, with the runner's environment and `env` over it: what it logged. */
+async function inProcess(env: Record<string, string | undefined>, transport?: Transport): Promise<string[]> {
+  const logged: string[] = []
+  await ciRecorder(
+    { RUNNER_TEMP: join(dir, 'runner-temp'), GITHUB_REPOSITORY: 'acme/shop', GITHUB_TOKEN: 'ghs_job-token', ...env },
+    (line) => logged.push(line),
+    { home: join(dir, 'home'), ...(transport && { transport }) },
+  )
+  return logged
+}
+
+test('a ticket’s comment the tracker refuses is a warning', async () => {
+  const logged = await inProcess({ FORECASTER_ISSUE: '214' }, async () => new Response('{"message":"Resource not accessible by integration"}', { status: 403 }))
+
+  expect(logged).toEqual([
+    'Forecaster recorded 2 lines from this job’s Claude Code sessions, and posted 0 usage comments to their tickets.',
+    '::warning title=Forecaster CI recorder::1 usage comment didn’t post. Check the job has issues: write, and that the tickets are this repo’s issues.',
+  ])
 })
 
 test.each([
   ['no repo', { GITHUB_REPOSITORY: undefined }, 'GITHUB_REPOSITORY doesn’t name a repo'],
   ['no token', { GITHUB_TOKEN: undefined }, 'No GITHUB_TOKEN was given'],
   ['a temporary folder it can’t make', { RUNNER_TEMP: '/dev/null/nowhere' }, 'Nothing more was recorded'],
-])('with %s it warns, and exits 0', (_, env, said) => {
-  const run = recorder(env)
+])('with %s it warns, recording nothing', async (_, env, said) => {
+  const logged = await inProcess(env)
 
-  expect(run.status).toBe(0)
-  expect(run.printed).toContain(`::warning title=Forecaster CI recorder::${said}`)
+  expect(logged).toHaveLength(1)
+  expect(logged[0]).toContain(`::warning title=Forecaster CI recorder::${said}`)
 })
