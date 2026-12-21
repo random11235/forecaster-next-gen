@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { chmod, copyFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 // The hook's files in the app's data folder (spec #489, "The script"; ADR 0014): its script, and beside it the
@@ -73,13 +73,10 @@ export async function writeHookFiles(from: HookSources, hook: HookFolder, now: s
   }
   const paths = [hook.base, hook.folder, hook.files.script, hook.files.addon]
   const looseBefore = posix ? await looseOf(paths) : []
-  if (posix) for (const folder of [hook.base, hook.folder]) await chmod(folder, 0o700).catch(() => undefined)
-  await copyWhole(from.script, hook.files.script, posix ? 0o600 : undefined)
-  await copyWhole(from.addon, hook.files.addon, posix ? 0o700 : undefined)
-  const written: Record<string, string> = {}
-  for (const file of [hook.files.script, hook.files.addon]) {
-    const sha256 = await sha256Of(file)
-    if (sha256 !== undefined) written[file] = sha256
+  if (posix) for (const folder of [hook.base, hook.folder]) await chmod(folder, 0o700).catch(cantChange)
+  const written = {
+    [hook.files.script]: await copyWhole(from.script, hook.files.script, posix ? 0o600 : undefined),
+    [hook.files.addon]: await copyWhole(from.addon, hook.files.addon, posix ? 0o700 : undefined),
   }
   const loose = posix ? await looseOf(paths) : []
   const tightened = looseBefore.filter((file) => !loose.includes(file)).map((file): HookFinding => ({ kind: 'tightened', file, foundAt: now }))
@@ -96,7 +93,8 @@ export async function tighten(hook: HookFolder, now: string): Promise<{ loose: s
   const paths = [hook.base, hook.folder, hook.files.script, hook.files.addon]
   const loose = await looseOf(paths)
   if (loose.length === 0) return { loose }
-  for (const path of loose) await chmod(path, path === hook.files.script ? 0o600 : 0o700).catch(() => undefined)
+  // only others' write is taken away: what the user may do with each is left as it is
+  for (const path of loose) await chmod(path, (await stat(path)).mode & 0o755).catch(cantChange)
   const left = await looseOf(paths)
   const tightened = loose.filter((path) => !left.includes(path))
   if (tightened.length > 0) {
@@ -120,9 +118,11 @@ export async function markInstalled(hook: HookFolder, installed: boolean): Promi
 
 /** Clears what the app found, once the page has shown it and the user dismissed it. */
 export async function dismissFound(hook: HookFolder): Promise<void> {
-  const record = await readRecord(hook)
-  if (record.found.length > 0) await writeRecord(hook, { ...record, found: [] })
+  await writeRecord(hook, { ...(await readRecord(hook)), found: [] })
 }
+
+/** A mode the app can't change, as on a folder another user owns: it stays as it is, and is said to be loose. */
+const cantChange = (): undefined => undefined
 
 const recordFile = (hook: HookFolder) => join(hook.base, 'hook.json')
 
@@ -131,8 +131,8 @@ async function readRecord(hook: HookFolder): Promise<HookRecord> {
   const empty: HookRecord = { written: {}, installed: false, found: [] }
   try {
     const fields = JSON.parse(await readFile(recordFile(hook), 'utf8')) as Partial<HookRecord> & { version?: unknown }
-    if (fields.version !== RECORD_VERSION || typeof fields.written !== 'object' || !Array.isArray(fields.found)) return empty
-    return { written: fields.written ?? {}, installed: fields.installed === true, found: fields.found }
+    if (fields.version !== RECORD_VERSION || typeof fields.written !== 'object' || fields.written === null || !Array.isArray(fields.found)) return empty
+    return { written: fields.written, installed: fields.installed === true, found: fields.found }
   } catch {
     return empty
   }
@@ -169,10 +169,12 @@ async function sha256Of(file: string): Promise<string | undefined> {
   }
 }
 
-/** Copies `from` to a temporary name beside `to`, sets its mode, then renames it over `to`. */
-async function copyWhole(from: string, to: string, mode: number | undefined): Promise<void> {
+/** Copies `from` to a temporary name beside `to`, sets its mode, then renames it over `to`: the sha256 of what it wrote. */
+async function copyWhole(from: string, to: string, mode: number | undefined): Promise<string> {
+  const content = await readFile(from)
   const temporary = `${to}.${process.pid}.tmp`
-  await copyFile(from, temporary)
+  await writeFile(temporary, content)
   if (mode !== undefined) await chmod(temporary, mode)
   await rename(temporary, to)
+  return createHash('sha256').update(content).digest('hex')
 }

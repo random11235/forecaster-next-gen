@@ -77,6 +77,29 @@ describe('a version newer than this reader knows', () => {
   })
 })
 
+describe('a version no reader knows', () => {
+  test.each([
+    ['given as text', '{"version":"2","teams":[]}'],
+    ['below 1', '{"version":0,"teams":[]}'],
+    ['in a file that isn’t an object', '[2]'],
+  ])('%s: the file is unreadable, not newer, and stops the read', async (_, text) => {
+    at.write('teams.json', text)
+
+    expect(await at.open().record(at.session(at.transcript(SESSION, [assistantLine()])))).toEqual({
+      status: 'stopped',
+      why: 'unreadable',
+      file: join(at.folder, 'teams.json'),
+    })
+    expect(await at.open().newer()).toBeUndefined()
+  })
+})
+
+test('a queued comment that can’t be read isn’t newer', async () => {
+  at.write('queue/00000000-0000-4000-8000-00000000000f.json', '{"version":1}')
+
+  expect(await at.open().newer()).toBeUndefined()
+})
+
 describe('an older version', () => {
   test('problems.json of version 1 is read, and migrated to version 2 with every list', async () => {
     const note = { team: GITHUB_TEAM.id, poster: 'hook', at: '2026-12-19T09:00:00.000Z', why: 'locked' }

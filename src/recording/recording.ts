@@ -91,9 +91,9 @@ export interface Recording {
   /**
    * Deletes each month of the ledger, with its export log, once every day in it is older than the months kept, but one
    * holding a line on a connected team's ticket not yet exported; and the file of each session whose transcripts are
-   * all gone. The queue is left as it is. As the app does when it starts.
+   * all gone. The queue is left as it is. As the app does when it starts; throws where another reader holds the folder throughout.
    */
-  prune(): Promise<Pruned | { status: 'busy' }>
+  prune(): Promise<Pruned>
   /** How many months the ledger keeps: the setting, or its default. */
   keptMonths(): Promise<number>
   /** Sets how many months the ledger keeps. No page sets it yet. */
@@ -108,6 +108,12 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
   const now = () => clock.now()
   const tokens = openRecordingTokens(keychain)
   const posting = { folder, now, tokens, transport }
+  /** Runs `work` in one of the folder's turns; throws where another reader holds it throughout the wait. */
+  const turn = async <T>(work: () => Promise<T>): Promise<T> => {
+    const done = await inTurn(folder, now, work)
+    if (!done) throw new Error('Another reader held the recording folder')
+    return done.done
+  }
   return {
     async record({ transcript }) {
       // the hook's time limits run from its start, recording included
@@ -137,26 +143,16 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
     },
     async setTeams(teams) {
       // teams.json newer than this app knows is a newer app's: it is left as it is
-      const done = await inTurn(folder, now, async () => ((await readTeams(folder)).status === 'newer' ? undefined : writeTeams(folder, teams)))
-      if (!done) throw new Error('Another reader held the recording folder')
+      await turn(async () => ((await readTeams(folder)).status === 'newer' ? undefined : writeTeams(folder, teams)))
     },
     newer: () => newerIn(folder),
-    async migrate() {
-      const done = await inTurn(folder, now, () => migrate(folder))
-      if (!done) throw new Error('Another reader held the recording folder')
-      return done.done
-    },
-    async prune() {
-      return (await inTurn(folder, now, () => prune(folder, now())))?.done ?? { status: 'busy' }
-    },
+    migrate: () => turn(() => migrate(folder)),
+    prune: () => turn(() => prune(folder, now())),
     async keptMonths() {
       const kept = await keptMonths(folder)
       return kept.status === 'read' ? kept.months : LEDGER_MONTHS
     },
-    async setKeptMonths(months) {
-      const done = await inTurn(folder, now, () => writeRetention(folder, months))
-      if (!done) throw new Error('Another reader held the recording folder')
-    },
+    setKeptMonths: (months) => turn(() => writeRetention(folder, months)),
     saveToken: (given) => saveToken({ folder, now, tokens }, given),
     posting: async () => teamPostings({ folder, tokens }, await waitingComments(folder, now)),
   }

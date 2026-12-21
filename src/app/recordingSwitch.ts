@@ -232,8 +232,9 @@ async function brokenEntry(read: Extract<SettingsRead, { kind: 'read' }>, instal
   const { ours } = read
   if (ours === undefined) return installed ? { why: 'removed' } : undefined
   if (ours.node !== undefined && !(await exists(ours.node))) return { why: 'nodeGone', node: ours.node }
-  if (ours.timeout === undefined) return { why: 'noTimeout' }
-  if (typeof ours.timeout === 'number' && ours.timeout < HOOK_TIMEOUT) return { why: 'lowerTimeout', timeout: ours.timeout }
+  // a timeout Claude Code wouldn't read as seconds is none
+  if (typeof ours.timeout !== 'number') return { why: 'noTimeout' }
+  if (ours.timeout < HOOK_TIMEOUT) return { why: 'lowerTimeout', timeout: ours.timeout }
   return undefined
 }
 

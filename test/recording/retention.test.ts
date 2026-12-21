@@ -177,6 +177,13 @@ describe('sessions’ files', () => {
     expect(existsSync(sessionFile())).toBe(false)
   })
 
+  test('a session’s file that can’t be read is left as it is', async () => {
+    at.write(`sessions/${SESSION}.json`, '{"version":1}')
+
+    expect(await at.open().prune()).toMatchObject({ sessions: 0 })
+    expect(existsSync(sessionFile())).toBe(true)
+  })
+
   test('judged by its transcripts’ own paths, not by where the sweep looks', async () => {
     const elsewhere = join(at.repo, 'elsewhere')
     mkdirSync(elsewhere)
@@ -189,5 +196,28 @@ describe('sessions’ files', () => {
 
     expect(existsSync(sessionFile())).toBe(true)
     expect(readFileSync(sessionFile(), 'utf8')).toContain(path)
+  })
+})
+
+describe('what stops pruning', () => {
+  test.each([
+    ['the setting unreadable', 'retention.json', '{"version":1,"months":"twelve"}', 'unreadable'],
+    ['the setting newer', 'retention.json', '{"version":2,"months":12}', 'newer'],
+    ['teams.json unreadable', 'teams.json', '{"version":1}', 'unreadable'],
+    ['an export log’s line newer', 'usage/2026-12.exports.jsonl', '{"version":2}\n', 'newer'],
+    ['a queued comment unreadable', 'queue/00000000-0000-4000-8000-00000000000f.json', '{"version":1}', 'unreadable'],
+  ])('%s: it deletes nothing', async (_, file, text, why) => {
+    aYearAndAHalf()
+    at.write(file, text)
+
+    expect(await at.open().prune()).toEqual({ status: 'stopped', why, file: join(at.folder, file) })
+    expect(usage()).toContain('2025-06.jsonl')
+  })
+
+  test('an unreadable setting stops recording too, and the page’s figure falls back to the default', async () => {
+    at.write('retention.json', '{"version":1,"months":0}')
+
+    expect(await at.open().record(at.session(at.transcript(SESSION, [assistantLine()])))).toMatchObject({ status: 'stopped', why: 'unreadable' })
+    expect(await at.open().keptMonths()).toBe(12)
   })
 })

@@ -135,7 +135,7 @@ function brokenSaid(broken: Extract<RecordingState, { kind: 'broken' }>): string
     case 'nodeGone':
       return `Recording stopped: the hook’s entry runs Node at ${code(broken.node)}, which isn’t there any more, so the sessions you end aren’t recorded.`
     case 'loose':
-      return `Other users of this computer can write ${broken.loose.map(code).join(', ')}, and Forecaster couldn’t make ${broken.loose.length === 1 ? 'it' : 'them'} yours alone, so someone else could change what runs when your sessions end. Make ${broken.loose.length === 1 ? 'it' : 'them'} writable by you alone, then put the hook back.`
+      return `Other users of this computer can write ${broken.loose.map(code).join(', ')}, and Forecaster couldn’t make that yours alone, so someone else could change what runs when your sessions end. Make it writable by you alone, then put the hook back.`
   }
 }
 

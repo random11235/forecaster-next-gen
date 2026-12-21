@@ -239,7 +239,7 @@ describe('at launch', () => {
 
   test('on Windows, the files go in the user’s %LOCALAPPDATA%', async () => {
     const local = join(dir, 'local')
-    await launchRecording({
+    const recording = await launchRecording({
       dataFolder: join(dir, 'data'),
       env: { LOCALAPPDATA: local, CLAUDE_CONFIG_DIR: join(dir, 'claude') },
       home: join(dir, 'home'),
@@ -253,6 +253,8 @@ describe('at launch', () => {
     })
 
     expect(existsSync(join(local, 'Forecaster', 'recording', 'hook', 'sessionEndHook.mjs'))).toBe(true)
+    // no modes are read there, so nothing is loose, and turned on it is on
+    expect((await recording.turnOn()).kind).toBe('on')
   })
 })
 

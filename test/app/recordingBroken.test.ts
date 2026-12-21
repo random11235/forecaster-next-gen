@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Element } from 'happy-dom'
@@ -101,6 +101,14 @@ describe('the hook’s entry', () => {
     expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
   })
 
+  test('with a longer timeout: off, as an entry Turn on recording puts right', async () => {
+    write(theirs(ours({ timeout: 30 })))
+    const { get } = await launched()
+
+    expect(hasRole(await get(), 'link', { name: 'Turn on recording' })).toBe(true)
+    expect(alerts(await get())).toEqual([])
+  })
+
   test('never added, or stopped: off, not broken', async () => {
     write(theirs())
     const { post, get } = await launched()
@@ -170,6 +178,36 @@ describe('the hook’s files', () => {
     expect(text(await get())).toContain('On: each Claude Code session you end is recorded')
   })
 
+  // the hook's addon made a link to /tmp, which others can write and only its owner can change: run only where that owner
+  // isn't this user, so tightening fails, and never touches the machine's /tmp
+  const shared = statSync('/tmp', { throwIfNoEntry: false })
+  test.skipIf(!shared || shared.uid === process.getuid?.() || (shared.mode & 0o002) === 0)(
+    'one that can’t be tightened: the page says so, and opens the install step again',
+    async () => {
+      write(theirs())
+      const { post, get } = await launched()
+      await post(`${PAGE}/turn-on`)
+      rmSync(addon())
+      symlinkSync('/tmp', addon())
+
+      const step = await get()
+
+      expect(alerts(step).join(' ')).toContain(`Other users of this computer can write ${addon()}, and Forecaster couldn’t make that yours alone`)
+      expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
+    },
+  )
+
+  test('a record of them that can’t be read is started afresh', async () => {
+    await launched()
+    writeFileSync(join(base(), 'hook.json'), '{')
+    writeFileSync(script(), 'tampered')
+
+    const { get } = await launched()
+
+    expect(alerts(await get())).toEqual([])
+    expect(readFileSync(script(), 'utf8')).toBe('// the hook')
+  })
+
   test('loosened while the app runs: tightened as the page looks', async () => {
     write(theirs())
     const { post, get } = await launched()
@@ -177,7 +215,7 @@ describe('the hook’s files', () => {
     chmodSync(base(), 0o775)
 
     expect(text(await get())).toContain(`Other users could write ${base()}.`)
-    expect(statSync(base()).mode & 0o777).toBe(0o700)
+    expect(statSync(base()).mode & 0o022).toBe(0)
   })
 })
 
