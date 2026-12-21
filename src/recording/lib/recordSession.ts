@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readUsageRecord, type UsageRecord, type UsageRecorder, type UsageTicket } from '../../cost/usageRecord.js'
-import { readTranscriptLine, type Tokens, type Turn } from './claudeCodeTranscript.js'
+import { readTranscriptLine, type ModelTokens, type Turn } from './claudeCodeTranscript.js'
 import { readIfThere } from './folder.js'
 import { appendToLedger, readLedger } from './ledgerFiles.js'
 import { isSessionId, ownTranscript, readSession, writeSession, type SessionCursor } from './sessions.js'
@@ -199,27 +199,27 @@ export async function heldPastCursor(sessionId: string, cursor: SessionCursor, n
 const recordsOf = (responses: Map<string, { records: UsageRecord[] }>): UsageRecord[] => [...responses.values()].flatMap((one) => one.records)
 
 /**
- * The ledger lines of `turn`, one per model it ran on, its own model's first; none where a line it makes isn't one,
- * such as an effort its harness doesn't have.
+ * The ledger lines of `turn`, one per model it ran on; none where a line it makes isn't one, such as an effort its
+ * harness doesn't have.
  */
 function lineFor(turn: Turn, ticket: UsageTicket | undefined, recorder: UsageRecorder, now: string): UsageRecord[] | undefined {
   const records: UsageRecord[] = []
-  for (const [i, { model, tokens }] of turn.models.entries()) {
-    const record = modelLine(turn, i === 0 ? turn.key : stepKey(turn.key, model), model, tokens, ticket, recorder, now)
+  for (const share of turn.models) {
+    const record = modelLine(turn, share, ticket, recorder, now)
     if (record === undefined) return undefined
     records.push(record)
   }
   return records
 }
 
-/**
- * The response key of a response's line for a model other than its own, such as an advisor's: the response's key and
- * the model, so the response's lines are the same ids whichever recorder reads it (ADR 0011).
- */
-const stepKey = (key: string, model: string): string => `${key}\n${model}`
-
-/** The ledger line of one model's share of `turn`, under `key`; none where it isn't a readable usage record. */
-function modelLine(turn: Turn, key: string, model: string, tokens: Tokens, ticket: UsageTicket | undefined, recorder: UsageRecorder, now: string) {
+/** The ledger line of one model's share of `turn`; none where it isn't a readable usage record. */
+function modelLine(
+  turn: Turn,
+  { key, model, tokens }: ModelTokens,
+  ticket: UsageTicket | undefined,
+  recorder: UsageRecorder,
+  now: string,
+): UsageRecord | undefined {
   const { input, cacheRead, cacheWrite, output } = tokens
   const record = {
     'forecaster.record.version': 1,

@@ -16,8 +16,8 @@ export interface Turn {
   effort: string | null
   branch: string
   /**
-   * The response's tokens by model, its own model (`message.model`) first: one for a plain response, and one more for
-   * each other model its steps ran on (an advisor's, a fallback's), by the rule in `byModel`.
+   * The response's tokens by model, each its own ledger line: one for a plain response, and one more for each other
+   * model its steps ran on (an advisor's, a fallback's), by the rule in `byModel`.
    */
   models: ModelTokens[]
 }
@@ -30,8 +30,9 @@ export interface Tokens {
   output: number
 }
 
-/** One model's share of a response. */
+/** One model's share of a response, under its key: the response's for its own model, else the response's and the model's. */
 export interface ModelTokens {
+  key: string
   model: string
   tokens: Tokens
 }
@@ -88,7 +89,7 @@ export function readTranscriptLine(line: string, sessionId: string): TranscriptL
       harnessVersion: version as string,
       effort: typeof effort === 'string' ? effort : null,
       branch: gitBranch as string,
-      models: byModel(message.model as string, total, steps),
+      models: byModel(message.id as string, message.model as string, total, steps),
     },
   }
 }
@@ -134,8 +135,8 @@ function tokensOf(usage: Record<string, unknown>): Tokens | undefined {
  * of its own steps added up and the total less the other models' steps. Right whether the total includes the steps or
  * leaves them out, and a step on another model, such as an advisor's, counts once, under its model.
  */
-function byModel(own: string, total: Tokens, steps: readonly Step[]): ModelTokens[] {
-  if (steps.length === 0) return [{ model: own, tokens: total }]
+function byModel(key: string, own: string, total: Tokens, steps: readonly Step[]): ModelTokens[] {
+  if (steps.length === 0) return [{ key, model: own, tokens: total }]
   const zero = (): Tokens => ({ input: 0, cacheRead: 0, cacheWrite: 0, output: 0 })
   const ownSteps = zero()
   const others = new Map<string, Tokens>()
@@ -150,7 +151,8 @@ function byModel(own: string, total: Tokens, steps: readonly Step[]): ModelToken
     const rest = total[kind] - [...others.values()].reduce((sum, tokens) => sum + tokens[kind], 0)
     ownTokens[kind] = Math.max(ownSteps[kind], rest)
   }
-  return [{ model: own, tokens: ownTokens }, ...[...others].map(([model, tokens]) => ({ model, tokens }))]
+  // another model's line is keyed by the response and the model, so every recorder writes the same ids (ADR 0011)
+  return [{ key, model: own, tokens: ownTokens }, ...[...others].map(([model, tokens]) => ({ key: `${key}\n${model}`, model, tokens }))]
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)

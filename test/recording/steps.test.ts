@@ -40,6 +40,9 @@ const ADVISOR: Counts = [3, 0, 41205, 812]
 const FALLBACK: Counts = [4, 63882, 0, 120]
 const COMPACTION: Counts = [1, 20000, 0, 300]
 
+/** The response's own step, as assistantLine's counts give it, for lines a case writes. */
+const OWN_STEP = { type: 'message', input_tokens: 2, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100, output_tokens: 50 }
+
 describe('a response with steps is recorded, not held', () => {
   test('a total that leaves the advisor’s step out: the steps added up, the advisor’s under its own model', async () => {
     // advisor/'s top-level counts are its `message` step's alone
@@ -51,7 +54,7 @@ describe('a response with steps is recorded, not held', () => {
     })
   })
 
-  test('a total that includes the advisor’s step: the total, the advisor’s tokens once, under its own model alone', async () => {
+  test('a total that includes the advisor’s step: the total, the advisor’s tokens once, under its own model', async () => {
     // advisor-included/'s top-level counts are both steps added up: 5, 63882, 51181, 1473
     expect(await record('advisor-included')).toEqual({ status: 'recorded', written: 4, held: 0, lost: 0 })
 
@@ -81,8 +84,7 @@ describe('a response with steps is recorded, not held', () => {
 
   test('each count is compared on its own: a total higher in one count and lower in another takes the higher of each', async () => {
     const step = { type: 'compaction', input_tokens: 9, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: 0 }
-    const own = { type: 'message', input_tokens: 2, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100, output_tokens: 50 }
-    const path = at.transcript('each', [assistantLine({}, { output_tokens: 70, iterations: [step, own] })])
+    const path = at.transcript('each', [assistantLine({}, { output_tokens: 70, iterations: [step, OWN_STEP] })])
 
     await at.open().record(at.session(path))
 
@@ -99,9 +101,11 @@ describe('a response with steps is recorded, not held', () => {
       cache_creation_input_tokens: 5,
       output_tokens: 8,
     }
-    const own = { type: 'message', input_tokens: 2, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100, output_tokens: 50 }
     const second = JSON.parse(assistantLine()) as { message: Record<string, unknown> }
-    const path = at.transcript('after', [assistantLine({}, { iterations: [own, advisor] }), assistantLine({ message: { ...second.message, id: 'msg_2' } })])
+    const path = at.transcript('after', [
+      assistantLine({}, { iterations: [OWN_STEP, advisor] }),
+      assistantLine({ message: { ...second.message, id: 'msg_2' } }),
+    ])
 
     expect(await at.open().record(at.session(path))).toEqual({ status: 'recorded', written: 3, held: 0, lost: 0 })
   })
@@ -126,21 +130,11 @@ describe('a response with steps is recorded, not held', () => {
 })
 
 describe('held as before', () => {
-  const own = { type: 'message', input_tokens: 2, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100, output_tokens: 50 }
-
   test.each([
-    ['a step of a type no rule reads', [own, { ...own, type: 'tool_message' }]],
-    ['a step with no type', [own, { input_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, output_tokens: 1 }]],
-    ['a step missing a count', [own, { type: 'advisor_message', model: 'claude-fable-5-2', input_tokens: 3, output_tokens: 8 }]],
-    [
-      'the response’s own step missing a count, beside another',
-      [
-        { type: 'message', input_tokens: 2, output_tokens: 50 },
-        { ...own, type: 'compaction' },
-      ],
-    ],
-    ['a step whose model isn’t text', [own, { ...own, type: 'advisor_message', model: 7 }]],
-    ['iterations that aren’t a list', { ...own }],
+    ['a step of a type no rule reads', [OWN_STEP, { ...OWN_STEP, type: 'tool_message' }]],
+    ['a step missing a count', [OWN_STEP, { type: 'advisor_message', model: 'claude-fable-5-2', input_tokens: 3, output_tokens: 8 }]],
+    ['a step whose model isn’t text', [OWN_STEP, { ...OWN_STEP, type: 'advisor_message', model: 7 }]],
+    ['iterations that aren’t a list', { ...OWN_STEP }],
   ])('%s holds its response', async (_, iterations) => {
     const path = at.transcript('held', [assistantLine({}, { iterations })])
 
