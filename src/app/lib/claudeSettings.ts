@@ -1,11 +1,13 @@
-import { copyFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 // The recording hook's entry in the user's Claude Code settings (spec #489, "Install"): one `SessionEnd` entry in
 // `settings.json`, never a repo's, naming the app's Node, the hook's script and the recording folder by absolute paths,
 // with `"timeout": 10`. Adding it backs the file up first, as `settings.json.forecaster-backup`, and keeps the rest of
-// the file, written back in the indent it was read in. Removing it takes out that entry alone, and the `SessionEnd`
-// list and `hooks` object it leaves empty. A file that isn't valid JSON, or whose `hooks` aren't as Claude Code reads
+// the file, written back in the indent it was read in. Removing it takes out that entry alone: where what is left is
+// the backup, as JSON, the backup's own bytes are put back, and where there was no file to back up and nothing is
+// left, the file goes; otherwise the entry is taken out, with the `SessionEnd` list and `hooks` object it leaves
+// empty. A file that isn't valid JSON, or whose `hooks` aren't as Claude Code reads
 // them, is left alone, with why.
 
 /** The hook's time limit, in seconds: Claude Code's exit is never held up longer. */
@@ -72,18 +74,37 @@ export function namesScript(read: Extract<SettingsRead, { kind: 'read' }>, scrip
 
 /** Adds the entry, replacing one naming the hook's script that differs, after backing the file up. */
 export async function addEntry(file: string, read: Extract<SettingsRead, { kind: 'read' }>, paths: HookPaths): Promise<void> {
-  const settings = withoutEntry(read.settings, paths.script)
-  const hooks = (settings.hooks ?? {}) as Settings
-  const groups = (hooks.SessionEnd ?? []) as HookGroup[]
-  const added = { ...settings, hooks: { ...hooks, SessionEnd: [...groups, hookGroup(paths)] } }
+  const added = withEntry(withoutEntry(read.settings, paths.script), paths)
   await mkdir(dirname(file), { recursive: true })
   if (read.text !== undefined) await copyFile(file, `${file}.forecaster-backup`)
   await writeWhole(file, formattedLike(read.text, added))
 }
 
+/** `settings` with the entry added at the end of its `SessionEnd` list. */
+function withEntry(settings: Settings, paths: HookPaths): Settings {
+  const hooks = (settings.hooks ?? {}) as Settings
+  const groups = (hooks.SessionEnd ?? []) as HookGroup[]
+  return { ...settings, hooks: { ...hooks, SessionEnd: [...groups, hookGroup(paths)] } }
+}
+
 /** Removes every entry naming the hook's script, and nothing else. */
-export async function removeEntry(file: string, read: Extract<SettingsRead, { kind: 'read' }>, script: string): Promise<void> {
-  await writeWhole(file, formattedLike(read.text, withoutEntry(read.settings, script)))
+export async function removeEntry(file: string, read: Extract<SettingsRead, { kind: 'read' }>, paths: HookPaths): Promise<void> {
+  const left = withoutEntry(read.settings, paths.script)
+  const backup = await readFile(`${file}.forecaster-backup`, 'utf8').catch(() => undefined)
+  if (backup === undefined && Object.keys(left).length === 0) return rm(file)
+  if (backup !== undefined && isBackupWithEntry(backup, read.settings, paths)) return writeWhole(file, backup)
+  await writeWhole(file, formattedLike(read.text, left))
+}
+
+/** Whether `settings` are the backup `text` with the entry added, and nothing else changed since: keys in the same order. */
+function isBackupWithEntry(text: string, settings: Settings, paths: HookPaths): boolean {
+  try {
+    const backedUp = JSON.parse(text) as unknown
+    if (typeof backedUp !== 'object' || backedUp === null || Array.isArray(backedUp)) return false
+    return JSON.stringify(withEntry(backedUp as Settings, paths)) === JSON.stringify(settings)
+  } catch {
+    return false
+  }
 }
 
 /** `settings` without the hooks naming `script`, and without a group, `SessionEnd` list or `hooks` object they leave empty. */

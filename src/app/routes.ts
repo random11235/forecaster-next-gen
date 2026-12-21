@@ -12,7 +12,7 @@ import {
   renderRecordingUsageScreen,
   TURN_ON_DIALOG,
 } from './agentSetupsScreen.js'
-import type { RecordingSwitch } from './recordingSwitch.js'
+import type { RecordingState, RecordingSwitch } from './recordingSwitch.js'
 import { AGENT_SETUPS_PATH, type Sidebar } from './html.js'
 import { renderHowItWorksScreen } from './howItWorksScreen.js'
 import { renderPrivacyScreen } from './privacyScreen.js'
@@ -86,7 +86,7 @@ async function recordingUsageReply(
   forecasting: Forecasting,
   recording: RecordingSwitch | undefined,
 ): Promise<Reply | undefined> {
-  const page = async (state: Awaited<ReturnType<RecordingSwitch['state']>> | undefined, dialogOpen: boolean): Promise<string> =>
+  const page = async (state: RecordingState | undefined, dialogOpen: boolean): Promise<string> =>
     renderRecordingUsageScreen({ view: await forecasting.recordingUsageView(), ...(state && { recording: state }), dialogOpen })
   if (method === 'GET' && pathname === RECORDING_USAGE_PATH) {
     return { kind: 'html', status: 200, html: await page(await recording?.state(), searchParams.get(TURN_ON_DIALOG.name) === TURN_ON_DIALOG.value) }

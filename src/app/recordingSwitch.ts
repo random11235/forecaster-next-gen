@@ -19,6 +19,7 @@ export interface RecordingLaunch {
   env: Readonly<Record<string, string | undefined>>
   /** The user's home folder, where Claude Code's folder is unless `CLAUDE_CONFIG_DIR` moves it. */
   home: string
+  /** This computer's platform, unless given: on Windows the folder is in `LOCALAPPDATA`, and no modes are set. */
   platform?: NodeJS.Platform
   /** The Node the app runs under, by its absolute path: the hook runs with it, never with `node` from `PATH`. */
   node: string
@@ -60,10 +61,11 @@ export interface RecordingSwitch {
  */
 export async function launchRecording(launch: RecordingLaunch): Promise<RecordingSwitch> {
   const { env, home, node, clock, platform = process.platform } = launch
-  const base = platform === 'win32' && env.LOCALAPPDATA ? join(env.LOCALAPPDATA, 'Forecaster') : launch.dataFolder
+  // a folder of the app's own, so tightening it never touches a folder the data file was merely put in
+  const base = join(platform === 'win32' && env.LOCALAPPDATA ? join(env.LOCALAPPDATA, 'Forecaster') : launch.dataFolder, 'recording')
   await mkdir(base, { recursive: true })
   if (platform !== 'win32') await chmod(base, 0o700)
-  const folder = join(base, 'recording')
+  const folder = join(base, 'ledger')
   const { script } = await writeHookFiles(launch.sources, join(base, 'hook'), platform)
   const recording = openRecording({ folder, clock })
   const writeTeams = () => recording.setTeams(launch.teams())
@@ -74,7 +76,8 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   async function state(): Promise<RecordingState> {
     const read = await readSettings(file, paths)
     if (read.kind === 'unreadable') return { kind: 'unreadable', settings: file, why: read.why }
-    if (!namesScript(read, script)) return { kind: 'off', settings: file, adds: JSON.stringify(hookGroup(paths), null, 2) }
+    // an entry naming the script with another Node or time limit is off: Turn on recording puts it right
+    if (!read.installed) return { kind: 'off', settings: file, adds: JSON.stringify(hookGroup(paths), null, 2) }
     const last = lastRun(await recording.lines())
     return { kind: 'on', settings: file, ...(last && { last }) }
   }
@@ -91,7 +94,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     },
     async stop() {
       const read = await readSettings(file, paths)
-      if (read.kind === 'read' && namesScript(read, script)) await removeEntry(file, read, script)
+      if (read.kind === 'read' && namesScript(read, script)) await removeEntry(file, read, paths)
       return state()
     },
   }

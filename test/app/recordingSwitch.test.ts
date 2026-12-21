@@ -30,8 +30,8 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 const settingsPath = () => join(dir, 'claude', 'settings.json')
 const settings = () => readFileSync(settingsPath(), 'utf8')
-const script = () => join(dir, 'data', 'hook', 'sessionEndHook.mjs')
-const folder = () => join(dir, 'data', 'recording')
+const script = () => join(dir, 'data', 'recording', 'hook', 'sessionEndHook.mjs')
+const folder = () => join(dir, 'data', 'recording', 'ledger')
 
 /** The switch, launched at `dir`; and the page's requests, answered with it. */
 async function launched(written?: string) {
@@ -173,6 +173,17 @@ describe('On', () => {
     expect(await openRecording({ folder: folder(), clock: { now: () => NOW } }).lines()).toHaveLength(1)
   })
 
+  test.each([
+    ['laid out by hand', '{"theme":"dark",  "hooks": {"SessionEnd": [], "Stop": [ {"hooks": [{"type": "command", "command": "echo stop"}]} ]}}'],
+    ['none', undefined],
+  ])('settings %s: Stop recording puts them back byte for byte', async (_, written) => {
+    const { post } = await launched(written)
+    await post(`${PAGE}/turn-on`)
+    await post(`${PAGE}/stop`)
+
+    expect(existsSync(settingsPath()) ? settings() : undefined).toBe(written)
+  })
+
   test('Stop recording keeps others’ hooks', async () => {
     const { post } = await launched(THEIRS)
     await post(`${PAGE}/turn-on`)
@@ -205,12 +216,13 @@ describe('On', () => {
 describe('at launch', () => {
   test('the script and the addon beside it are written into a folder only the user can write', async () => {
     await launch()
-    const hook = join(dir, 'data', 'hook')
+    const hook = join(dir, 'data', 'recording', 'hook')
 
     expect(readFileSync(script(), 'utf8')).toBe('// the hook')
     expect(readFileSync(join(hook, 'keyring.linux-x64-gnu.node'), 'utf8')).toBe('the addon')
     expect(statSync(hook).mode & 0o777).toBe(0o700)
-    expect(statSync(join(dir, 'data')).mode & 0o022).toBe(0)
+    expect(statSync(join(dir, 'data', 'recording')).mode & 0o777).toBe(0o700)
+    expect(statSync(join(dir, 'data')).mode & 0o777).toBe(0o755)
   })
 
   test('a script changed on disk is rewritten at the next launch', async () => {
@@ -235,7 +247,7 @@ describe('at launch', () => {
       clock: { now: () => NOW },
     })
 
-    expect(existsSync(join(local, 'Forecaster', 'hook', 'sessionEndHook.mjs'))).toBe(true)
+    expect(existsSync(join(local, 'Forecaster', 'recording', 'hook', 'sessionEndHook.mjs'))).toBe(true)
   })
 })
 
