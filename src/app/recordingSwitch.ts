@@ -1,6 +1,16 @@
 import { chmod, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { openRecording, type PastSessions, type RecordingClock, type RecordingTeam, type Swept, type UsageRecord } from '../recording/recording.js'
+import {
+  openRecording,
+  type Keychain,
+  type PastSessions,
+  type RecordingClock,
+  type RecordingTeam,
+  type Swept,
+  type TeamPosting,
+  type TokenSaved,
+  type UsageRecord,
+} from '../recording/recording.js'
 import { addEntry, hookGroup, namesScript, readSettings, removeEntry, settingsFile, type HookPaths } from './lib/claudeSettings.js'
 import { writeHookFiles, type HookSources } from './lib/hookFiles.js'
 
@@ -9,7 +19,7 @@ import { writeHookFiles, type HookSources } from './lib/hookFiles.js'
 // can name; the switch then adds or removes the hook's one `SessionEnd` entry in the user's Claude Code settings, and
 // says whether it is on and the last run recorded. Recording itself, the ledger and its folder are recording/'s.
 
-export type { HookSources, PastSessions, RecordingTeam, Swept, UsageRecord }
+export type { HookSources, PastSessions, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
 
 /** Where the app is, and what it records with, at launch. */
 export interface RecordingLaunch {
@@ -27,6 +37,10 @@ export interface RecordingLaunch {
   sources: HookSources
   /** The teams whose tickets a session's branch can name, from the app's connections. */
   teams: () => RecordingTeam[]
+  /** The keychain recording tokens are kept in: the OS keychain, or demo mode's in memory. */
+  keychain: Keychain
+  /** A team's connection's own token, which is never kept as its recording token; none where it has none or it can't be read. */
+  connectionToken: (teamId: string) => Promise<string | undefined>
   clock: RecordingClock
 }
 
@@ -57,6 +71,10 @@ export interface RecordingSwitch {
   stop(): Promise<RecordingState>
   /** Every line of this computer's ledger, for this copy of the app to count at once. */
   lines(): Promise<UsageRecord[]>
+  /** Each connected team's posting: whether its recording token is saved, and the hook's last failed read of it. */
+  posting(): Promise<TeamPosting[]>
+  /** Saves a team's recording token from the page's form, or refuses it, saying why. */
+  saveToken(form: { team: string; token: string; email?: string }): Promise<TokenSaved>
   /** The sweep started at launch where recording is on, once it ends, for the app to say what it recorded; none where recording is off, or it failed. */
   swept: Promise<Swept | undefined>
 }
@@ -73,7 +91,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   if (platform !== 'win32') await chmod(base, 0o700)
   const folder = join(base, 'ledger')
   const { script } = await writeHookFiles(launch.sources, join(base, 'hook'), platform)
-  const recording = openRecording({ folder, clock })
+  const recording = openRecording({ folder, clock, keychain: launch.keychain })
   const writeTeams = () => recording.setTeams(launch.teams())
   await writeTeams()
   const paths: HookPaths = { node, script, folder }
@@ -113,6 +131,15 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
       return state()
     },
     lines: () => recording.lines(),
+    async posting() {
+      // the teams as connected now, so a team connected since launch is asked for its token
+      await writeTeams()
+      return recording.posting()
+    },
+    async saveToken(form) {
+      const connectionToken = await launch.connectionToken(form.team).catch(() => undefined)
+      return recording.saveToken({ ...form, ...(connectionToken !== undefined && { connectionToken }) })
+    },
     swept,
     async stop() {
       const read = await readSettings(file, paths)

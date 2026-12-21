@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { demoConnector } from '../connectors/canned.js'
 import { githubConnector } from '../connectors/github.js'
 import { jiraConnector } from '../connectors/jira.js'
-import { openKeychainSecrets } from '../secrets/keychainSecrets.js'
-import { openMemorySecrets } from '../secrets/memorySecrets.js'
+import { openKeychainSecrets, osKeychain } from '../secrets/keychainSecrets.js'
+import { memoryKeychain, openMemorySecrets } from '../secrets/memorySecrets.js'
 import type { Connecting } from '../forecast/index.js'
 import { openSqliteStorage, type SqliteStorage } from '../storage/sqliteStorage.js'
 import { systemClock } from './appContext.js'
@@ -110,6 +110,9 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
           const connection = storage.connection(id)
           return connection?.tracker === 'github' ? [{ id, tracker: 'github' as const, repo: `${connection.owner}/${connection.repo}` }] : []
         }),
+      // demo mode keeps recording tokens in memory, as it does the connection's
+      keychain: demo ? memoryKeychain() : osKeychain,
+      connectionToken: (teamId) => connecting.secrets.token(teamId),
       clock: systemClock(),
     })
   } catch (error) {

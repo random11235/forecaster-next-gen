@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { route } from '../../src/app/routes.js'
 import { launchRecording, type RecordingTeam } from '../../src/app/recordingSwitch.js'
+import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { assistantLine } from '../recording/recordingForTest.js'
 import { byRole, render, text } from './dom.js'
@@ -64,6 +65,8 @@ async function launched(moved = true) {
     node: '/opt/node/bin/node',
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.node') },
     teams: () => teams,
+    keychain: memoryKeychain(),
+    connectionToken: async () => undefined,
     clock: { now: () => NOW },
   })
   const team = await forecastingForTest({ costing: true })

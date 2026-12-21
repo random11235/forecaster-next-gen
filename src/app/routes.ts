@@ -11,6 +11,7 @@ import {
   renderAgentSetupsScreen,
   renderRecordingUsageScreen,
   TURN_ON_DIALOG,
+  type TokenRefused,
 } from './agentSetupsScreen.js'
 import type { RecordingState, RecordingSwitch } from './recordingSwitch.js'
 import { AGENT_SETUPS_PATH, type Sidebar } from './html.js'
@@ -59,7 +60,13 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
     return { kind: 'html', status: 200, html: renderAgentSetupsScreen(await forecasting.agentSetupsView(agentSetupsOpening(searchParams))) }
   }
   if (pathname.startsWith(RECORDING_USAGE_PATH) && forecasting.costs) {
-    const reply = await recordingUsageReply(request.method, pathname, searchParams, forecasting, recording)
+    const reply = await recordingUsageReply(
+      { method: request.method, form: request.form ?? new URLSearchParams() },
+      pathname,
+      searchParams,
+      forecasting,
+      recording,
+    )
     if (reply) return reply
   }
   if (request.method === 'GET' && pathname === SCREEN_PATHS.inputs) return inputsReply(request, 200, await forecasting.inputsScreen(opening), shown)
@@ -76,26 +83,41 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
 
 /**
  * The Recording usage page, its Turn on recording dialog open where the URL asks; or its forms, posted. A GET only ever
- * shows the page: only the page's own POST turns recording on (architecture-security.md). Turned on, or stopped, it
- * goes back to the page; a settings file left alone answers with the page saying why. None for any other request.
+ * shows the page: only the page's own POST turns recording on (architecture-security.md). Turned on, stopped, or a
+ * recording token saved, it goes back to the page; a settings file left alone, or a token refused, answers with the
+ * page saying why. None for any other request.
  */
 async function recordingUsageReply(
-  method: string,
+  { method, form }: Pick<Request, 'method'> & { form: URLSearchParams },
   pathname: string,
   searchParams: URLSearchParams,
   forecasting: Forecasting,
   recording: RecordingSwitch | undefined,
 ): Promise<Reply | undefined> {
-  const page = async (state: RecordingState | undefined, dialogOpen: boolean): Promise<string> => {
+  const page = async (state: RecordingState | undefined, dialogOpen: boolean, tokenRefused?: TokenRefused): Promise<string> => {
     // the dialog counts the past sessions turning recording on would record, as it opens
     const past = dialogOpen && state?.kind === 'off' ? await recording?.pastSessions() : undefined
-    return renderRecordingUsageScreen({ view: await forecasting.recordingUsageView(), ...(state && { recording: state }), ...(past && { past }), dialogOpen })
+    const posting = await recording?.posting()
+    return renderRecordingUsageScreen({
+      view: await forecasting.recordingUsageView(),
+      ...(state && { recording: state }),
+      ...(past && { past }),
+      dialogOpen,
+      ...(posting && { posting }),
+      ...(tokenRefused && { tokenRefused }),
+    })
   }
   if (method === 'GET' && pathname === RECORDING_USAGE_PATH) {
     return { kind: 'html', status: 200, html: await page(await recording?.state(), searchParams.get(TURN_ON_DIALOG.name) === TURN_ON_DIALOG.value) }
   }
   if (method !== 'POST' || !recording) return undefined
-  if (pathname === RECORDING_FORMS.stop) await recording.stop()
+  if (pathname === RECORDING_FORMS.token) {
+    const team = form.get('team') ?? ''
+    const email = form.get('email')
+    const saved = await recording.saveToken({ team, token: form.get('token') ?? '', ...(email !== null && { email }) })
+    if (saved.status !== 'saved')
+      return { kind: 'html', status: 400, html: await page(await recording.state(), false, { team, why: saved.why }), path: RECORDING_USAGE_PATH }
+  } else if (pathname === RECORDING_FORMS.stop) await recording.stop()
   else if (pathname === RECORDING_FORMS.turnOn) {
     const state = await recording.turnOn()
     if (state.kind === 'unreadable') return { kind: 'html', status: 400, html: await page(state, true), path: RECORDING_USAGE_PATH }

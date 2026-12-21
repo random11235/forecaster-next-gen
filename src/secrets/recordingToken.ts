@@ -1,0 +1,88 @@
+import type { Keychain } from './keychain.js'
+
+export type { Keychain }
+
+// The recording token (spec #489, ADR 0014): one per developer, per team, kept in the OS keychain under a service of
+// its own, apart from the connection's tokens, keyed by team. The app saves it and the recording hook reads it, both
+// through recording/. This file loads no keychain itself: its caller hands it one, the OS keychain's addon as the app
+// or the hook loads it, or a fake in tests, so the hook's bundle holds none of `@napi-rs/keyring`'s loader.
+
+/** The keychain service recording tokens are kept under; each team's is the item whose account is the team's ID. */
+export const RECORDING_TOKEN_SERVICE = 'forecaster-recording-token'
+
+/** How long a read may take: a keychain that asks to be unlocked, or for permission, answers no sooner, so a read that would prompt fails. */
+export const READ_LIMIT_MS = 1000
+
+/** A recording token, with, for Jira, the email of the account it is sent with. */
+export interface RecordingToken {
+  token: string
+  email?: string
+}
+
+/** A team's recording token, read: the token; none saved; or why the keychain couldn't give it. */
+export type RecordingTokenRead = { status: 'read'; token: RecordingToken } | { status: 'none' } | { status: 'failed'; why: string }
+
+/** Recording tokens in a keychain. */
+export interface RecordingTokens {
+  /** Saves the team's recording token over the one it has. Throws an error naming the team, never the keychain's own, which might quote the token. */
+  save(teamId: string, token: RecordingToken): Promise<void>
+  /** Reads the team's recording token, failing where the keychain refuses, or takes over `READ_LIMIT_MS`, as one asking to be unlocked does. */
+  read(teamId: string): Promise<RecordingTokenRead>
+}
+
+/** The item's version of what it holds, which this reader knows and writes. */
+const ITEM_VERSION = 1
+
+export function openRecordingTokens(keychain: Keychain, options: { service?: string; limitMs?: number } = {}): RecordingTokens {
+  const { service = RECORDING_TOKEN_SERVICE, limitMs = READ_LIMIT_MS } = options
+  return {
+    async save(teamId, { token, email }) {
+      try {
+        await keychain(service, teamId).setPassword(JSON.stringify({ version: ITEM_VERSION, token, ...(email !== undefined && { email }) }))
+      } catch {
+        throw new Error(`The OS keychain couldn't save the recording token for team "${teamId}". Check the keychain is unlocked and the Forecaster may use it.`)
+      }
+    },
+    async read(teamId) {
+      const signal = AbortSignal.timeout(limitMs)
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const late = new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => resolve('late'), limitMs)
+      })
+      try {
+        const read = await Promise.race([keychain(service, teamId).getPassword(signal), late])
+        if (read === 'late')
+          return { status: 'failed', why: `The keychain didn’t answer within ${limitMs / 1000} s, as when it asks to be unlocked or for permission.` }
+        if (read === null) return { status: 'none' }
+        const token = tokenOf(read)
+        return token ? { status: 'read', token } : { status: 'failed', why: 'The keychain’s item isn’t a recording token this version of Forecaster reads.' }
+      } catch (error) {
+        // a read that failed gave no token, so the keychain's answer can't quote one: it is kept, for the page to say
+        return { status: 'failed', why: answerOf(error) }
+      } finally {
+        clearTimeout(timer)
+      }
+    },
+  }
+}
+
+/** The token an item holds, read strictly; none for anything else, never quoting it. */
+function tokenOf(text: string): RecordingToken | undefined {
+  let fields: unknown
+  try {
+    fields = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (typeof fields !== 'object' || fields === null) return undefined
+  const { version, token, email, ...rest } = fields as Record<string, unknown>
+  if (version !== ITEM_VERSION || typeof token !== 'string' || token === '' || Object.keys(rest).length > 0) return undefined
+  if (email !== undefined && typeof email !== 'string') return undefined
+  return { token, ...(email !== undefined && { email }) }
+}
+
+/** What the keychain answered, kept to one line of 200 characters. */
+function answerOf(error: unknown): string {
+  const said = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
+  return said === '' ? 'The keychain refused, saying nothing.' : said.slice(0, 200)
+}

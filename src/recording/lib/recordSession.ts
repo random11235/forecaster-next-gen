@@ -25,13 +25,21 @@ export interface SessionEnd {
  */
 export type Recorded = { status: 'recorded'; written: number; held: number; lost: number } | { status: 'stopped'; why: 'newer' | 'unreadable'; file: string }
 
-/** Records `session`'s responses past its cursor, as `recorder`, at `now`. Runs inside one of the folder's turns. */
-export async function recordSession(folder: string, session: SessionEnd, recorder: UsageRecorder, now: string): Promise<Recorded> {
+/**
+ * Records `session`'s responses past its cursor, as `recorder`, at `now`: what it came to, and the lines it wrote. Runs
+ * inside one of the folder's turns.
+ */
+export async function recordSession(
+  folder: string,
+  session: SessionEnd,
+  recorder: UsageRecorder,
+  now: string,
+): Promise<{ recorded: Recorded; fresh: readonly UsageRecord[] }> {
   const read = await readSessionPast(folder, session, recorder, now)
-  if (read.status === 'stopped') return read
+  if (read.status === 'stopped') return { recorded: read, fresh: [] }
   await appendToLedger(folder, read.fresh)
   await writeSession(folder, session.sessionId, read.cursor)
-  return { status: 'recorded', written: read.fresh.length, held: read.held, lost: read.lost }
+  return { recorded: { status: 'recorded', written: read.fresh.length, held: read.held, lost: read.lost }, fresh: read.fresh }
 }
 
 /** What recording `session` would write: its lines not yet in the ledger, and its cursor moved past what was read; or what stops it. */

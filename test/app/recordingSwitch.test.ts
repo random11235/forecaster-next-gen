@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { route } from '../../src/app/routes.js'
 import { launchRecording, type RecordingSwitch } from '../../src/app/recordingSwitch.js'
 import { openRecording } from '../../src/recording/recording.js'
+import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { assistantLine } from '../recording/recordingForTest.js'
 import { byRole, hasRole, render, text } from './dom.js'
@@ -54,6 +55,8 @@ function launch(platform: NodeJS.Platform = 'linux'): Promise<RecordingSwitch> {
     node: NODE,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }],
+    keychain: memoryKeychain(),
+    connectionToken: async () => undefined,
     clock: { now: () => NOW },
   })
 }
@@ -170,7 +173,7 @@ describe('On', () => {
     expect(await post(`${PAGE}/stop`)).toEqual({ kind: 'redirect', location: PAGE })
     expect(settings()).toBe(tabbed)
     expect((await recording.state()).kind).toBe('off')
-    expect(await openRecording({ folder: folder(), clock: { now: () => NOW } }).lines()).toHaveLength(1)
+    expect(await openRecording({ folder: folder(), clock: { now: () => NOW }, keychain: memoryKeychain() }).lines()).toHaveLength(1)
   })
 
   test.each([
@@ -244,6 +247,8 @@ describe('at launch', () => {
       node: NODE,
       sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
       teams: () => [],
+      keychain: memoryKeychain(),
+      connectionToken: async () => undefined,
       clock: { now: () => NOW },
     })
 
@@ -259,7 +264,7 @@ async function record(branch: string): Promise<void> {
   execFileSync('git', ['config', 'remote.origin.url', 'https://github.com/acme/shop.git'], { cwd: repo })
   const transcript = join(dir, `${branch}.jsonl`)
   writeFileSync(transcript, `${assistantLine({ gitBranch: branch })}\n`)
-  await openRecording({ folder: folder(), clock: { now: () => NOW } }).record({
+  await openRecording({ folder: folder(), clock: { now: () => NOW }, keychain: memoryKeychain() }).record({
     transcript: { sessionId: '00000000-0000-4000-8000-000000000001', path: transcript, cwd: repo },
   })
 }

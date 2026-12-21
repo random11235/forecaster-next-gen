@@ -1,5 +1,5 @@
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -54,6 +54,19 @@ test('two hooks ending at once on one folder, a session and its fork’s copy, w
 
   expect(statuses).toEqual([0, 0])
   expect(readFileSync(join(folder, 'usage/2026-12.jsonl'), 'utf8').trimEnd().split('\n')).toHaveLength(3)
+})
+
+test('with no keychain addon beside it, a session on a team’s ticket notes the token unread for the page, and exits 0', () => {
+  const folder = join(dir, 'recording')
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'teams.json'), JSON.stringify({ version: 1, teams: [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }] }))
+  execFileSync('git', ['init', '-q'], { cwd: dir })
+  execFileSync('git', ['config', 'remote.origin.url', 'https://github.com/acme/shop.git'], { cwd: dir })
+
+  expect(hook([folder], sessionEnd())).toEqual({ status: 0, printed: '' })
+  expect(JSON.parse(readFileSync(join(folder, 'problems.json'), 'utf8')).tokenUnread).toEqual([
+    { team: 'team-1', poster: 'hook', at: expect.any(String), why: expect.stringContaining('No keychain addon is beside the hook') },
+  ])
 })
 
 describe('it exits 0, printing nothing', () => {

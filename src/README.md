@@ -9,7 +9,7 @@ Each folder here is a **module**: `app/`, `backend/`, `connectors/`, `cost/`, `e
 
 `backend/` is the web build's backend, run by the Cloudflare Worker for `/api/*` (ADR-0008): `backend.ts` opens it on what it is given, `worker.ts` wires Cloudflare's to it, and `migrations/` holds its D1 schema. It imports only `model/` and the GitHub endpoints the connector names, and nothing in `src/` imports it: the page reaches it over HTTP.
 
-`recording/` reads Claude Code's transcripts into this computer's ledger of usage records, in a folder of the app's data folder (spec #489): its entry point `recording.ts` is what the hook in `scripts/` and `app/` reach it through. It imports only `cost/usageRecord.ts`, the line's format.
+`recording/` reads Claude Code's transcripts into this computer's ledger of usage records, in a folder of the app's data folder (spec #489): its entry point `recording.ts` is what the hook in `scripts/` and `app/` reach it through. It imports only `cost/usageRecord.ts`, the line's format, and `secrets/recordingToken.ts`, the recording token's keychain item, opened on the keychain its caller hands it.
 
 The factory, which builds tickets with an agent, is not part of the app: it is its own module, `factory/` at the repo's root ([`docs/agents/factory.md`](../docs/agents/factory.md#the-module)). It imports nothing from `src/`, `scripts/` or `test/`, and none of them imports it.
 

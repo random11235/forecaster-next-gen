@@ -4,30 +4,37 @@
 // else reads a transcript, a ledger or a file of the folder itself. Each call runs whole in one of the folder's turns,
 // or, for past sessions, each session in one of its own.
 import type { UsageRecord } from '../cost/usageRecord.js'
+import { openRecordingTokens, type Keychain } from '../secrets/recordingToken.js'
 import { inTurn } from './lib/folder.js'
 import { readLedger } from './lib/ledgerFiles.js'
 import { countPastSessions, sweepPastSessions, type PastSessions, type Swept } from './lib/pastSessions.js'
+import { readTokensFor, saveToken, teamPostings, type TeamPosting, type TokenGiven, type TokenSaved } from './lib/postingTokens.js'
 import { recordSession, type Recorded, type SessionEnd } from './lib/recordSession.js'
 import { writeTeams, type RecordingTeam } from './lib/teams.js'
 
-export type { PastSessions, Recorded, RecordingTeam, SessionEnd, Swept, UsageRecord }
+export type { Keychain, PastSessions, Recorded, RecordingTeam, SessionEnd, Swept, TeamPosting, TokenGiven, TokenSaved, UsageRecord }
 
 /** The UTC instant now, as `2026-12-20T09:00:00.000Z`. */
 export interface RecordingClock {
   now(): string
 }
 
-/** What recording is opened on: the folder in the app's data folder, and the clock. */
+/**
+ * What recording is opened on: the folder in the app's data folder, the clock, and the keychain recording tokens are
+ * kept in, which the app and the hook each load from the keychain's addon, and tests fake.
+ */
 export interface RecordingOptions {
   folder: string
   clock: RecordingClock
+  keychain: Keychain
 }
 
 /** Recording, opened on one folder. */
 export interface Recording {
   /**
    * Records a session that ended, as the hook does, into the ledger: its responses past its cursor. Busy, where another
-   * reader holds the folder throughout the wait.
+   * reader holds the folder throughout the wait. Then reads the recording token of each team whose tickets its new
+   * lines name, as posting them will, noting for the page each the keychain couldn't give within its limit.
    */
   record(from: { transcript: SessionEnd }): Promise<Recorded | { status: 'busy' }>
   /**
@@ -41,14 +48,21 @@ export interface Recording {
   lines(): Promise<UsageRecord[]>
   /** Writes the teams whose tickets sessions are recorded on, as the app's connections name them, over those before. */
   setTeams(teams: readonly RecordingTeam[]): Promise<void>
+  /** Saves a team's recording token in the keychain, or refuses it, saying why: one that isn't the kind its tracker takes, or is its connection's own. */
+  saveToken(given: TokenGiven): Promise<TokenSaved>
+  /** Each team written, with whether its recording token is saved and the hook's last failed read of it. */
+  posting(): Promise<TeamPosting[]>
 }
 
-export function openRecording({ folder, clock }: RecordingOptions): Recording {
+export function openRecording({ folder, clock, keychain }: RecordingOptions): Recording {
   const now = () => clock.now()
+  const tokens = openRecordingTokens(keychain)
   return {
     async record({ transcript }) {
       const done = await inTurn(folder, now, () => recordSession(folder, transcript, 'hook', now()))
-      return done?.done ?? { status: 'busy' }
+      if (!done) return { status: 'busy' }
+      await readTokensFor({ folder, now, tokens }, done.done.fresh)
+      return done.done.recorded
     },
     pastSessions: ({ projects }) => countPastSessions({ folder, now }, projects),
     sweep: ({ projects }) => sweepPastSessions({ folder, now }, projects),
@@ -59,5 +73,7 @@ export function openRecording({ folder, clock }: RecordingOptions): Recording {
       const done = await inTurn(folder, now, () => writeTeams(folder, teams))
       if (!done) throw new Error('Another reader held the recording folder')
     },
+    saveToken: (given) => saveToken({ folder, now, tokens }, given),
+    posting: () => teamPostings({ folder, tokens }),
   }
 }

@@ -1,5 +1,6 @@
 import type { RecordingUsageView } from '../../forecast/index.js'
-import type { PastSessions, RecordingState } from '../recordingSwitch.js'
+import type { PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
+import { postStep, RECORDING_POST_STYLE, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
 
 // The Recording usage page (specs #451 and #489, #494's layout): what recording is for, then a checklist of three
@@ -16,8 +17,8 @@ export const RECORDING_USAGE_PATH = `${AGENT_SETUPS_PATH}/recording-usage`
 /** The page with its Turn on recording dialog open, as a GET reaches it. */
 export const TURN_ON_DIALOG = { name: 'dialog', value: 'turn-on' } as const
 
-/** Where the page's own forms post: turning recording on, and stopping it. */
-export const RECORDING_FORMS = { turnOn: `${RECORDING_USAGE_PATH}/turn-on`, stop: `${RECORDING_USAGE_PATH}/stop` } as const
+/** Where the page's own forms post: turning recording on, stopping it, and saving a recording token. */
+export const RECORDING_FORMS = { turnOn: `${RECORDING_USAGE_PATH}/turn-on`, stop: `${RECORDING_USAGE_PATH}/stop`, token: TOKEN_FORM_PATH } as const
 
 const HEADER: PageHeader = {
   context: 'Agent setups',
@@ -33,17 +34,17 @@ export interface RecordingUsageScreen {
   /** The past sessions turning recording on would record, counted as the dialog opens. */
   past?: PastSessions
   dialogOpen: boolean
+  /** Each connected team's posting, where the app can keep recording tokens. */
+  posting?: readonly TeamPosting[]
+  /** A recording token the page's form gave that wasn't saved, and why. */
+  tokenRefused?: TokenRefused
 }
 
 /** The page. */
-export function renderRecordingUsageScreen({ view, recording, past, dialogOpen }: RecordingUsageScreen): string {
+export function renderRecordingUsageScreen({ view, recording, past, dialogOpen, posting, tokenRefused }: RecordingUsageScreen): string {
   const steps = [
     step('record', 'Record on this computer', recordStep(recording)),
-    step(
-      'post',
-      'Post to your tickets',
-      '<p>Coming next: posting each ticket’s usage to it as one comment, with a token of its own. Until then, what’s recorded stays on this computer.</p>',
-    ),
+    step('post', 'Post to your tickets', postStep(posting, tokenRefused)),
     step(
       'ci',
       'Write CI runs’ usage to their tickets <span class="optional">Optional</span>',
@@ -182,4 +183,4 @@ export const RECORDING_USAGE_STYLE = `
     table.recording-args { border-collapse: collapse; }
     table.recording-args th { text-align: left; vertical-align: top; padding: 6px 16px 6px 0; white-space: nowrap; font-weight: 400; }
     table.recording-args td { padding: 6px 0; line-height: 1.5; }
-`
+${RECORDING_POST_STYLE}`

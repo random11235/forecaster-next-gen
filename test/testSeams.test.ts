@@ -52,9 +52,10 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // Seam E: the Worker's backend, through its entry point, opened on an in-memory D1 and a canned GitHub; and the
   // Worker's own entry, for the settings it reads from Cloudflare's (#543).
   backend: ['backend/backend.js', 'backend/worker.js'],
-  secrets: ['secrets/secrets.js', 'secrets/memorySecrets.js', 'secrets/keychainSecrets.js'],
-  // recording/ (spec #489): reading transcripts into the ledger, through its entry point, on a real temp folder (#601).
-  recording: ['recording/recording.js'],
+  secrets: ['secrets/secrets.js', 'secrets/memorySecrets.js', 'secrets/keychainSecrets.js', 'secrets/recordingToken.js'],
+  // recording/ (spec #489): reading transcripts into the ledger, through its entry point, on a real temp folder (#601);
+  // its recording tokens in a keychain held in memory, the fake openRecording is handed in the OS keychain's place (#605).
+  recording: ['recording/recording.js', 'secrets/memorySecrets.js'],
   // The app as it launches, local server or web build, with what it is built on, and the version its footer shows; the
   // routes the local server answers with, and the web build's page script, which its page's tests answer and run
   // in-process (#237); each screen's render function, which its component test calls with a view (#236); and the

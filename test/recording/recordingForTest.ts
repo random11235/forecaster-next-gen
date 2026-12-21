@@ -3,7 +3,8 @@ import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileS
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach } from 'vitest'
-import { openRecording, type Recording, type RecordingTeam } from '../../src/recording/recording.js'
+import { openRecording, type Keychain, type Recording, type RecordingTeam } from '../../src/recording/recording.js'
+import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 
 // What test/recording/'s tests share: recording/ opened on a real temp folder and a clock, a git repo for the session's
 // `cwd` whose `remote.origin.url` a case sets, and transcripts: #596's fixtures, copied, or lines a case writes in the
@@ -65,7 +66,9 @@ export const userLine = (): string => JSON.stringify({ type: 'user', sessionId: 
 export function recordingForTest() {
   let dir = ''
   let now = NOW
+  let keychain: Keychain = memoryKeychain()
   beforeEach(() => {
+    keychain = memoryKeychain()
     dir = mkdtempSync(join(tmpdir(), 'forecaster-recording-'))
     mkdirSync(join(dir, 'repo'))
     mkdirSync(join(dir, 'projects'))
@@ -83,9 +86,13 @@ export function recordingForTest() {
     get repo() {
       return join(dir, 'repo')
     },
-    /** Recording, opened on the folder and the clock. */
+    /** Recording, opened on the folder, the clock and the keychain: one in memory, unless a case swaps it. */
     open(): Recording {
-      return openRecording({ folder: at.folder, clock: { now: () => now } })
+      return openRecording({ folder: at.folder, clock: { now: () => now }, keychain })
+    },
+    /** Swaps the keychain recording is opened with. */
+    useKeychain(other: Keychain) {
+      keychain = other
     },
     /** Moves the clock. */
     setNow(instant: string) {

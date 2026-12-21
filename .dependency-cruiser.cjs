@@ -109,9 +109,10 @@ module.exports = {
     },
     {
       name: 'secrets-only-from-app-and-forecast',
-      comment: 'Only app/ builds a Secrets and forecast/ takes the interface; nothing else imports secrets/.',
+      comment:
+        'Only app/ builds a Secrets and forecast/ takes the interface, and recording/ keeps the recording token (its own rule); nothing else imports secrets/.',
       severity: 'error',
-      from: { path: `^${R}/`, pathNot: `^${R}/(app|forecast|secrets)/` },
+      from: { path: `^${R}/`, pathNot: `^${R}/(app|forecast|secrets|recording)/` },
       to: { path: `^${R}/secrets/` },
     },
     {
@@ -124,10 +125,10 @@ module.exports = {
     {
       name: 'web-page-loads-no-secrets',
       comment:
-        "The browser build's page script (app/webMain.ts) reaches nothing in secrets/ but the interface, secrets/secrets.ts, which holds only types (verbatimModuleSyntax makes an import of it an `import type`), so the page loads nothing from secrets/.",
+        "The browser build's page script (app/webMain.ts) reaches nothing in secrets/ but the interfaces, secrets/secrets.ts and secrets/keychain.ts, which hold only types (verbatimModuleSyntax makes an import of them an `import type`), and the recording token's item, secrets/recordingToken.ts, which loads no keychain and is reached only through the Recording usage page's types; so the page loads nothing from secrets/.",
       severity: 'error',
       from: { path: `^${R}/app/webMain\\.ts$` },
-      to: { path: `^${R}/secrets/`, pathNot: `^${R}/secrets/secrets\\.ts$`, reachable: true },
+      to: { path: `^${R}/secrets/`, pathNot: `^${R}/secrets/(secrets|keychain|recordingToken)\\.ts$`, reachable: true },
     },
     {
       name: 'package-json-only-from-app-version',
@@ -192,13 +193,15 @@ module.exports = {
       to: { path: `^${R}/cost/`, pathNot: `^${R}/cost/usageRecord\\.ts$` },
     },
     // recording/ (spec #489, "One recording module") reads transcripts and keeps the ledger. It writes lines in cost/'s
-    // format, and only the hook and the CI step (scripts/) and the app reach it.
+    // format, keeps the recording token through secrets/'s item for it alone, and only the hook and the CI step
+    // (scripts/) and the app reach it.
     {
       name: 'recording-imports-only-usage-record',
-      comment: "recording/ imports nothing from the rest of src/ but the usage record's format, cost/usageRecord.ts.",
+      comment:
+        "recording/ imports nothing from the rest of src/ but the usage record's format, cost/usageRecord.ts, and the recording token's keychain item, secrets/recordingToken.ts.",
       severity: 'error',
       from: { path: `^${R}/recording/` },
-      to: { path: `^${R}/`, pathNot: [`^${R}/recording/`, `^${R}/cost/usageRecord\\.ts$`] },
+      to: { path: `^${R}/`, pathNot: [`^${R}/recording/`, `^${R}/cost/usageRecord\\.ts$`, `^${R}/secrets/recordingToken\\.ts$`] },
     },
     {
       name: 'recording-only-from-app',

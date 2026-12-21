@@ -51,7 +51,7 @@ export async function sweepPastSessions({ folder, now }: Clocked, projects: stri
   let sessions = 0
   let written = 0
   for (const session of await waiting(folder, projects)) {
-    const done = await inTurn(folder, now, () => recordSession(folder, session, 'sweep', now()))
+    const done = await inTurn(folder, now, async () => (await recordSession(folder, session, 'sweep', now())).recorded)
     if (!done) continue
     if (done.done.status === 'stopped') return done.done
     if (done.done.written > 0) sessions += 1
