@@ -150,7 +150,9 @@ export async function heldPastCursor(sessionId: string, cursor: SessionCursor, n
     if (from === undefined) continue
     const lines = linesOf((await readIfThere(path)) ?? '')
     // the ticket a turn names doesn't hold it, so none is read
-    held.push(...(worktree === 'held' ? heldPast(lines, from, sessionId) : readPast(lines, from, sessionId, (turn) => lineFor(turn, undefined, 'hook', now)).held))
+    held.push(
+      ...(worktree === 'held' ? heldPast(lines, from, sessionId) : readPast(lines, from, sessionId, (turn) => lineFor(turn, undefined, 'hook', now)).held),
+    )
   }
   return held
 }

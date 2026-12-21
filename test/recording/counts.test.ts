@@ -25,11 +25,7 @@ describe('what wasn’t recorded', () => {
   })
 
   test('held turns are counted by the Claude Code version that wrote them, a held line naming none apart', async () => {
-    const held = at.transcript('held', [
-      response(1),
-      response(2, { requestId: undefined, version: '2.2.0' }),
-      response(3, { version: '2.2.0' }),
-    ])
+    const held = at.transcript('held', [response(1), response(2, { requestId: undefined, version: '2.2.0' }), response(3, { version: '2.2.0' })])
     const unnamed = at.transcript('unnamed', [response(9, { version: undefined })])
     await at.open().record(at.session(held))
     await at.open().record(at.session(unnamed, OTHER))

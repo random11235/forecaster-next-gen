@@ -24,8 +24,7 @@ export interface HeldTurns {
 
 /** What wasn't recorded, and the lines recorded with no ticket; or the file that stops every reader. */
 export type Counts =
-  | { status: 'counted'; held: HeldTurns[]; lost: number; noTicket: { lines: number; unconnected: number } }
-  | Extract<Recorded, { status: 'stopped' }>
+  { status: 'counted'; held: HeldTurns[]; lost: number; noTicket: { lines: number; unconnected: number } } | Extract<Recorded, { status: 'stopped' }>
 
 /** Counts what wasn't recorded and the ledger's lines naming no ticket, at `now`, writing nothing. */
 export async function countRecording(folder: string, now: string): Promise<Counts> {

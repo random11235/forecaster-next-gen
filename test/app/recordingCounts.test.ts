@@ -95,5 +95,7 @@ test('held turns are said by the Claude Code version that wrote them, with the l
 test('lines with no ticket are said apart, as recorded and kept here, those from repos no team connects among them', async () => {
   const step = await recordStep([[response(1, { gitBranch: 'main' }), response(2, { gitBranch: '214-checkout' })]])
 
-  expect(step).toContain('Recorded with no ticket: 2 responses, 2 of them from repos no team connects. They count in this computer’s usage, kept here and never posted.')
+  expect(step).toContain(
+    'Recorded with no ticket: 2 responses, 2 of them from repos no team connects. They count in this computer’s usage, kept here and never posted.',
+  )
 })
