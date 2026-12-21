@@ -90,7 +90,7 @@ export interface Recording {
   migrate(): Promise<Migrated>
   /**
    * Deletes each month of the ledger, with its export log, once every day in it is older than the months kept, but one
-   * holding a line on a connected team's ticket not yet exported; and the file of each session whose transcripts are
+   * holding a line naming a ticket not yet exported; and the file of each session whose transcripts are
    * all gone. The queue is left as it is. As the app does when it starts; throws where another reader holds the folder throughout.
    */
   prune(): Promise<Pruned>
@@ -103,6 +103,9 @@ export interface Recording {
   /** Each team written, with whether its recording token is saved, the hook's last failed read of it, and its comments waiting. */
   posting(): Promise<TeamPosting[]>
 }
+
+/** What posting came to where a newer file stopped it: nothing posted, and the queue left to a newer app. */
+const NOTHING_POSTED: Posted = { posted: 0, waiting: 0 }
 
 export function openRecording({ folder, clock, keychain, transport = globalThis.fetch }: RecordingOptions): Recording {
   const now = () => clock.now()
@@ -129,15 +132,22 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
       if (done.done.recorded.status === 'recorded') await postQueue(posting, 'hook', { startedAt })
       return done.done.recorded
     },
-    post: () => postQueue(posting, 'app'),
-    postAgain: (runId) => postQueue(posting, 'app', { only: runId }),
+    // a file newer than this reader knows stops the app's posting and sweeping as it stops the hook: none posts or records
+    post: async () => ((await newerIn(folder)) === undefined ? postQueue(posting, 'app') : NOTHING_POSTED),
+    postAgain: async (runId) => ((await newerIn(folder)) === undefined ? postQueue(posting, 'app', { only: runId }) : NOTHING_POSTED),
     remove: (runId) => removeQueued(folder, now, runId),
     async exported() {
       const read = await readExportLogs(folder)
       return read.status === 'read' ? read.exported.map(({ runId }) => runId) : []
     },
-    pastSessions: ({ projects }) => countPastSessions({ folder, now }, projects),
-    sweep: ({ projects }) => sweepPastSessions({ folder, now }, projects),
+    async pastSessions({ projects }) {
+      const newer = await newerIn(folder)
+      return newer === undefined ? countPastSessions({ folder, now }, projects) : { status: 'stopped', why: 'newer', file: newer }
+    },
+    async sweep({ projects }) {
+      const newer = await newerIn(folder)
+      return newer === undefined ? sweepPastSessions({ folder, now }, projects) : { status: 'stopped', why: 'newer', file: newer }
+    },
     async lines() {
       return (await readLedger(folder)).records
     },

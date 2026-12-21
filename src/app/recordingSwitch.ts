@@ -1,5 +1,5 @@
 import { mkdir, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import {
   openRecording,
   type Keychain,
@@ -135,7 +135,10 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   const { env, home, node, clock, platform = process.platform } = launch
   // a folder of the app's own, so tightening it never touches a folder the data file was merely put in
   const base = join(platform === 'win32' && env.LOCALAPPDATA ? join(env.LOCALAPPDATA, 'Forecaster') : launch.dataFolder, 'recording')
-  await mkdir(base, { recursive: true })
+  // made the user's alone as it is made, so a fresh folder is never noted as tightened
+  // the folder it is in is left as made, as it may be the user's home
+  await mkdir(dirname(base), { recursive: true })
+  await mkdir(base, { recursive: true, ...(platform !== 'win32' && { mode: 0o700 }) })
   const folder = join(base, 'ledger')
   const recording = openRecording({ folder, clock, keychain: launch.keychain, ...(launch.transport && { transport: launch.transport }) })
   const hook = hookFolder(launch.sources, base, platform)
@@ -190,6 +193,8 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     },
     async turnOn() {
       const read = await readSettings(file, paths)
+      // the hook's files others can write are tightened again: where they can't be, the page still says so
+      await tighten(hook, clock.now())
       if (read.kind === 'read' && !read.installed) {
         await writeTeams()
         await addEntry(file, read, paths)

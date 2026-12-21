@@ -54,6 +54,22 @@ describe('a version newer than this reader knows', () => {
     expect(await at.open().newer()).toBe(join(at.folder, file))
   })
 
+  test('stops the app’s posting, its sweep and its count of past sessions too', async () => {
+    await aCommentWaiting()
+    at.write('teams.json', '{"version":2}')
+    at.transcript('waiting', [assistantLine({ requestId: 'req_9' }).replace('"msg_1"', '"msg_9"')])
+    const posts = at.posts.length
+    const before = snapshot()
+    const stopped = { status: 'stopped', why: 'newer', file: join(at.folder, 'teams.json') }
+
+    expect(await at.open().post()).toEqual({ posted: 0, waiting: 0 })
+    expect(await at.open().postAgain('any')).toEqual({ posted: 0, waiting: 0 })
+    expect(await at.open().sweep({ projects: join(at.repo, '..', 'projects') })).toEqual(stopped)
+    expect(await at.open().pastSessions({ projects: join(at.repo, '..', 'projects') })).toEqual(stopped)
+    expect(at.posts).toHaveLength(posts)
+    expect(snapshot()).toEqual(before)
+  })
+
   test('stops migrating and pruning too', async () => {
     at.write('usage/2024-01.jsonl', '{"forecaster.record.version":2}\n')
 

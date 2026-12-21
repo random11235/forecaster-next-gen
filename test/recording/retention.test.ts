@@ -93,10 +93,10 @@ describe('pruning, with a clock at 2026-12-20', () => {
     expect(usage()).toEqual(['2025-10.jsonl'])
   })
 
-  test('a line on a ticket of no team connected now holds no month back', async () => {
+  test('a line on a ticket of a team not connected now, never exported, holds its month back too', async () => {
     at.write('usage/2025-10.jsonl', ledgerLine('2025-10', '2', '214'))
 
-    expect(await at.open().prune()).toMatchObject({ deleted: ['2025-10'], kept: [] })
+    expect(await at.open().prune()).toMatchObject({ deleted: [], kept: ['2025-10'] })
   })
 })
 

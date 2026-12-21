@@ -1,6 +1,6 @@
 import { readdir, stat, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { readExportLogs, readQueue, ownsTicket, type Stopped } from './exportQueue.js'
+import { readExportLogs, readQueue, type Stopped } from './exportQueue.js'
 import { readWhole, writeWhole, type FileRead } from './folder.js'
 import { monthFiles, readLedger, usageFolder } from './ledgerFiles.js'
 import { readSession, sessionFile } from './sessions.js'
@@ -9,7 +9,7 @@ import { readTeams } from './teams.js'
 // Retention (spec #489, "Retention"; #607): the ledger keeps whole months, 12 by default. How many is one setting,
 // `retention.json` in the folder, which the app and the hook both read; no page changes it yet, and without the file
 // the default holds. When the app starts it deletes each month file once every day in it is older than that, with the
-// month's export log beside it, but never while the month holds a line naming a connected team's ticket that isn't
+// month's export log beside it, but never while the month holds a line naming a ticket that isn't
 // exported yet: not in an export log, or in one whose comment still waits in the queue. Shortening the setting deletes
 // months for good; lengthening it brings none back. No writer records a response from a month already past it. The
 // queue is never touched. A session's file goes once none of its transcripts' paths exists.
@@ -66,13 +66,12 @@ export async function prune(folder: string, now: string): Promise<Pruned> {
 
   const waiting = new Set(queue.queued.map(({ runId }) => runId))
   const exportedAs = new Map(logs.exported.flatMap(({ runId, ids }) => ids.map((id) => [id, runId] as const)))
-  const known = teams.status === 'read' ? teams.value : []
-  // a line on a connected team's ticket not yet accepted by it: never queued, or its comment still waiting
+  // a line naming a ticket not yet accepted by it: never queued, or its comment still waiting; whether or not its
+  // team is connected now, as a team connected again exports it
   const unexported = new Set(
     ledger.records
       .filter((line) => {
-        const ticket = line['forecaster.ticket']
-        if (!ticket || !known.some((team) => ownsTicket(team, ticket))) return false
+        if (!line['forecaster.ticket']) return false
         const runId = exportedAs.get(line['forecaster.record.id'])
         return runId === undefined || waiting.has(runId)
       })

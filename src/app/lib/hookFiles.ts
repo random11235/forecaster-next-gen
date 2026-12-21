@@ -126,22 +126,34 @@ const cantChange = (): undefined => undefined
 
 const recordFile = (hook: HookFolder) => join(hook.base, 'hook.json')
 
-/** The record; an empty one where there is none yet, or it can't be read, as the app's before this one never wrote it. */
-async function readRecord(hook: HookFolder): Promise<HookRecord> {
+/**
+ * The record; an empty one where there is none yet, or it can't be read, as the app's before this one never wrote it.
+ * One a newer app wrote is read as empty too, and never written over.
+ */
+async function readRecord(hook: HookFolder): Promise<HookRecord & { newer?: true }> {
   const empty: HookRecord = { written: {}, installed: false, found: [] }
   try {
-    const fields = JSON.parse(await readFile(recordFile(hook), 'utf8')) as Partial<HookRecord> & { version?: unknown }
-    if (fields.version !== RECORD_VERSION || typeof fields.written !== 'object' || fields.written === null || !Array.isArray(fields.found)) return empty
-    return { written: fields.written, installed: fields.installed === true, found: fields.found }
+    const fields = JSON.parse(await readFile(recordFile(hook), 'utf8')) as Record<string, unknown>
+    const { version, written, installed, found } = fields
+    if (typeof version === 'number' && version > RECORD_VERSION) return { ...empty, newer: true }
+    if (version !== RECORD_VERSION || typeof written !== 'object' || written === null || !Array.isArray(found)) return empty
+    return { written: written as Record<string, string>, installed: installed === true, found: found.filter(isFinding) }
   } catch {
     return empty
   }
 }
 
-async function writeRecord(hook: HookFolder, record: HookRecord): Promise<void> {
+async function writeRecord(hook: HookFolder, { newer, ...record }: HookRecord & { newer?: true }): Promise<void> {
+  if (newer) return
   const temporary = `${recordFile(hook)}.${randomUUID()}.tmp`
   await writeFile(temporary, `${JSON.stringify({ version: RECORD_VERSION, ...record }, null, 2)}\n`, { mode: 0o600 })
   await rename(temporary, recordFile(hook))
+}
+
+function isFinding(value: unknown): value is HookFinding {
+  if (typeof value !== 'object' || value === null) return false
+  const { kind, file, sha256, foundAt } = value as Record<string, unknown>
+  return typeof file === 'string' && typeof foundAt === 'string' && (kind === 'tightened' || (kind === 'changed' && typeof sha256 === 'string'))
 }
 
 /** The paths among `paths` that users other than their owner can write: group- or other-writable. */
