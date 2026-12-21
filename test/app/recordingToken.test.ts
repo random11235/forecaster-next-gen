@@ -28,7 +28,10 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 /** The page's requests, on a switch whose teams are `teams`. */
-async function launched(teams: RecordingTeam[] = [TEAM]) {
+async function launched(
+  teams: RecordingTeam[] = [TEAM],
+  connectionToken = async (team: string): Promise<string | undefined> => (team === TEAM.id ? CONNECTION_TOKEN : undefined),
+) {
   const recording = await launchRecording({
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
@@ -38,7 +41,7 @@ async function launched(teams: RecordingTeam[] = [TEAM]) {
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => teams,
     keychain: memoryKeychain(),
-    connectionToken: async (team) => (team === TEAM.id ? CONNECTION_TOKEN : undefined),
+    connectionToken,
     clock: { now: () => NOW },
   })
   const forecasting = await forecastingForTest({ costing: true })
@@ -84,6 +87,12 @@ test('a fine-grained token is saved, back on the page, which says so and never s
   const reply = await get()
   expect(text(postStep(reply))).toContain('A recording token for acme/shop is saved in this computer’s keychain')
   expect(JSON.stringify(reply)).not.toContain(PAT)
+})
+
+test('a connection token the app’s keychain can’t read leaves nothing to compare with: a fine-grained token is saved', async () => {
+  const { save } = await launched([TEAM], () => Promise.reject(new Error('locked')))
+
+  expect(await save({ team: TEAM.id, token: PAT })).toEqual({ kind: 'redirect', location: PAGE })
 })
 
 test('with no team connected, the step says to connect one first, with no field', async () => {
