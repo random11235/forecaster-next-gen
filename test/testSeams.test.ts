@@ -58,9 +58,11 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // The app as it launches, local server or web build, with what it is built on, and the version its footer shows; the
   // routes the local server answers with, and the web build's page script, which its page's tests answer and run
   // in-process (#237); each screen's render function, which its component test calls with a view (#236); and the
-  // headers the Worker serves the web build's page with (#541); and the move from the Pages site, both its sides (#542).
+  // headers the Worker serves the web build's page with (#541); and the move from the Pages site, both its sides (#542);
+  // and turning recording on and off, launched on a real temp folder (#603).
   app: [
     'app/launch.js',
+    'app/recordingSwitch.js',
     'app/contentSecurity.js',
     'app/costing.js',
     'app/routes.js',
@@ -101,6 +103,11 @@ const ALLOWED_BEYOND_SEAM: Exception[] = [
     file: 'test/forecast/forecastingForTest.ts',
     imported: 'cost/index.js',
     why: "Seam B's handle costs with the real costing, as app/'s wiring opens it, to check it passes its cost calls on",
+  },
+  {
+    file: 'test/app/recordingSwitch.test.ts',
+    imported: 'recording/recording.js',
+    why: 'a run is recorded as the hook records it, and the ledger read back, to check the page shows the last run and stopping keeps the ledger',
   },
   ...['test/storage/migrations.beforeTheMvp.test.ts', 'test/storage/migrations.v6to9.test.ts', 'test/storage/migrations.v21.test.ts'].map((file) => ({
     file,

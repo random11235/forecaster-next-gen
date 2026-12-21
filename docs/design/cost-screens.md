@@ -18,3 +18,12 @@ _Partly built (#455, #456): the list, Add a setup (harness, its own effort level
 - **04 Prices**: metered only, read-only behind "Override prices", models.dev's beside the typed.
 
 "Cost the forecast with this setup" and Remove sit at the form's foot. Above the list: when prices were last fetched, "Fetch prices again", when records were last read, "Read records again", and notes on records that match no setup or couldn't be read. Inputs keeps only what drives the date.
+
+### Recording usage
+
+_Partly built (#603): the page Off and On, Turn on recording and Stop recording, and Other ways to record. Post to your tickets and Write CI runs' usage to their tickets are placeholders until #606 and #609; the past-session count, the counts of what wasn't recorded, and the broken states are not built yet: spec [Recording usage turns on with one click](https://github.com/random11235/forecaster-next-gen/issues/489), from [#494](https://github.com/random11235/forecaster-next-gen/issues/494)'s layout._ At `/agent-setups/recording-usage`, linked from 03 Usage per ticket and not from the sidebar. It opens with what recording is for, why before how, then a checklist of three steps:
+
+- **Record on this computer.** Off, **Turn on recording**, a link: the page at `?dialog=turn-on` opens a dialog previewing the exact lines added to `hooks.SessionEnd` in the user's `settings.json` (`~/.claude`, or `CLAUDE_CONFIG_DIR`), with **Turn on recording**, which posts, and Cancel. Turned on, the page goes back to itself; a `settings.json` that isn't valid JSON, or whose `hooks` Claude Code wouldn't read, is left alone, and the dialog and the step say why. On, it says when the last run was recorded and on which ticket (`owner/repo#214`, or a Jira key), that it had none, or that nothing is recorded yet, with **Stop recording**, which removes the entry and nothing else, leaving the ledger as it is. The browser build can't change the settings, so the step says recording needs the app.
+- **Post to your tickets**, and, optional, **Write CI runs' usage to their tickets**: what each will do, as placeholders.
+
+**Other ways to record**, collapsed, on every state: the command-line recorder for headless runs scripted outside Claude Code's transcripts, its arguments, an example, and a record as it posts it (the port's `recordingUsageView()`). How the install is kept safe: [`architecture-security.md`](architecture-security.md), item 3.

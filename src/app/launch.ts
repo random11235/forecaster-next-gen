@@ -5,6 +5,7 @@ import type { Storage } from '../storage/storage.js'
 import { SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Reply, type Request } from './appContext.js'
 import { route } from './routes.js'
+import type { RecordingSwitch } from './recordingSwitch.js'
 
 /** Localhost only: the Forecaster is a local, single-user tool and is never reachable from the network. */
 const HOST = '127.0.0.1'
@@ -21,6 +22,8 @@ export interface LaunchOptions {
   costing?: CostingPort
   /** The UTC instant now, which reads are made at, and the EM's time zone, which today is the date in; the system clock unless given. */
   clock?: Clock
+  /** What the Recording usage page turns recording on and off with; without it, the page says recording needs the app. */
+  recording?: RecordingSwitch
 }
 
 /** The port the app starts on when PORT doesn't name one. */
@@ -43,10 +46,10 @@ export interface RunningApp {
 
 /** Starts the local server and opens the browser on the Milestone forecast screen. */
 export async function startAppAndOpenBrowser(options: LaunchOptions): Promise<RunningApp> {
-  const { storage, connecting, costing, clock = systemClock() } = options
+  const { storage, connecting, costing, recording, clock = systemClock() } = options
   const forecasting = openForecasting({ storage, clock, ...(connecting && { connecting }), ...(costing && { costing }) })
   const server = createServer((request, response) => {
-    serve(request, response, forecasting).catch((error: unknown) => {
+    serve(request, response, forecasting, recording).catch((error: unknown) => {
       response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
       response.end(`Forecaster error: ${String(error)}`)
     })
@@ -75,7 +78,7 @@ export async function startAppAndOpenBrowser(options: LaunchOptions): Promise<Ru
 }
 
 /** Hands the request to the routes and writes their reply. */
-async function serve(request: IncomingMessage, response: ServerResponse, forecasting: Forecasting): Promise<void> {
+async function serve(request: IncomingMessage, response: ServerResponse, forecasting: Forecasting, recording?: RecordingSwitch): Promise<void> {
   const method = request.method ?? 'GET'
   const refusal = refuseOtherSites(request, method)
   if (refusal) return refuse(response, refusal)
@@ -85,7 +88,7 @@ async function serve(request: IncomingMessage, response: ServerResponse, forecas
   const form = method === 'POST' ? new URLSearchParams(await readBody(request)) : undefined
   const saveInPlace = request.headers[SAVE_IN_PLACE.header] === SAVE_IN_PLACE.value
   const routed: Request = { method, path, ...(form && { form }), ...(saveInPlace && { saveInPlace }) }
-  send(response, await route(routed, forecasting))
+  send(response, await route(routed, forecasting, undefined, recording))
 }
 
 /**

@@ -6,10 +6,13 @@ import {
   agentSetupsOpening,
   agentSetupsPath,
   agentSetupsShown,
+  RECORDING_FORMS,
   RECORDING_USAGE_PATH,
   renderAgentSetupsScreen,
   renderRecordingUsageScreen,
+  TURN_ON_DIALOG,
 } from './agentSetupsScreen.js'
+import type { RecordingSwitch } from './recordingSwitch.js'
 import { AGENT_SETUPS_PATH, type Sidebar } from './html.js'
 import { renderHowItWorksScreen } from './howItWorksScreen.js'
 import { renderPrivacyScreen } from './privacyScreen.js'
@@ -37,9 +40,10 @@ import type { Reply, Request } from './appContext.js'
  * only where the handle connects a tracker (the local server build), and Agent setups at `/agent-setups`, with its
  * Recording usage page, only where it costs, its sidebar linking Agent setups on every screen. Each request makes one
  * call of the handle. Where the page is served with a backend (the Worker's, #543), `signIn` says whether the EM is signed in with GitHub, which
- * the Inputs screen shows.
+ * the Inputs screen shows. Where the app can change Claude Code's settings (the local server build), `recording` turns
+ * recording on and off from the Recording usage page.
  */
-export async function route(request: Request, forecasting: Forecasting, signIn?: SignIn): Promise<Reply> {
+export async function route(request: Request, forecasting: Forecasting, signIn?: SignIn, recording?: RecordingSwitch): Promise<Reply> {
   const { pathname, searchParams } = new URL(request.path, 'http://app')
   const opening = openingOf(searchParams)
   const sidebar: Sidebar = { agentSetups: forecasting.costs }
@@ -54,8 +58,9 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
   if (request.method === 'GET' && pathname === AGENT_SETUPS_PATH && forecasting.costs) {
     return { kind: 'html', status: 200, html: renderAgentSetupsScreen(await forecasting.agentSetupsView(agentSetupsOpening(searchParams))) }
   }
-  if (request.method === 'GET' && pathname === RECORDING_USAGE_PATH && forecasting.costs) {
-    return { kind: 'html', status: 200, html: renderRecordingUsageScreen(await forecasting.recordingUsageView()) }
+  if (pathname.startsWith(RECORDING_USAGE_PATH) && forecasting.costs) {
+    const reply = await recordingUsageReply(request.method, pathname, searchParams, forecasting, recording)
+    if (reply) return reply
   }
   if (request.method === 'GET' && pathname === SCREEN_PATHS.inputs) return inputsReply(request, 200, await forecasting.inputsScreen(opening), shown)
   if (request.method === 'GET' && forecasting.connects) {
@@ -67,6 +72,32 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
   if (!posted) return { kind: 'notFound' }
   const outcome = await forecasting.submit(posted, { ...opening, inPlace: request.saveInPlace === true })
   return outcomeReply(request, outcome, { capacityOpen: opening.capacityOpen === true, shown })
+}
+
+/**
+ * The Recording usage page, its Turn on recording dialog open where the URL asks; or its forms, posted. A GET only ever
+ * shows the page: only the page's own POST turns recording on (architecture-security.md). Turned on, or stopped, it
+ * goes back to the page; a settings file left alone answers with the page saying why. None for any other request.
+ */
+async function recordingUsageReply(
+  method: string,
+  pathname: string,
+  searchParams: URLSearchParams,
+  forecasting: Forecasting,
+  recording: RecordingSwitch | undefined,
+): Promise<Reply | undefined> {
+  const page = async (state: Awaited<ReturnType<RecordingSwitch['state']>> | undefined, dialogOpen: boolean): Promise<string> =>
+    renderRecordingUsageScreen({ view: await forecasting.recordingUsageView(), ...(state && { recording: state }), dialogOpen })
+  if (method === 'GET' && pathname === RECORDING_USAGE_PATH) {
+    return { kind: 'html', status: 200, html: await page(await recording?.state(), searchParams.get(TURN_ON_DIALOG.name) === TURN_ON_DIALOG.value) }
+  }
+  if (method !== 'POST' || !recording) return undefined
+  if (pathname === RECORDING_FORMS.stop) await recording.stop()
+  else if (pathname === RECORDING_FORMS.turnOn) {
+    const state = await recording.turnOn()
+    if (state.kind === 'unreadable') return { kind: 'html', status: 400, html: await page(state, true), path: RECORDING_USAGE_PATH }
+  } else return undefined
+  return { kind: 'redirect', location: RECORDING_USAGE_PATH }
 }
 
 /** What every screen is shown with: the sidebar, and on the Inputs screen whether the EM is signed in, where it can be. */

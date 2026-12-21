@@ -1,4 +1,8 @@
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { demoConnector } from '../connectors/canned.js'
 import { githubConnector } from '../connectors/github.js'
@@ -10,6 +14,7 @@ import { openSqliteStorage, type SqliteStorage } from '../storage/sqliteStorage.
 import { systemClock } from './appContext.js'
 import { openAppCosting } from './costing.js'
 import { portFromEnv, startAppAndOpenBrowser } from './launch.js'
+import { launchRecording, type RecordingSwitch } from './recordingSwitch.js'
 
 /** The one local SQLite file, in `data/` at the repo root (beside `dist/`). */
 const DEFAULT_DATA_FILE = fileURLToPath(new URL('../../data/forecaster.db', import.meta.url))
@@ -63,8 +68,63 @@ if (demo) console.log('Demo mode: tickets come from the canned connector and its
 /** Costing, unless launched with `FORECASTER_COST=off`: then no screen shows cost, and the cost store is never opened. */
 const costing = process.env.FORECASTER_COST === 'off' ? undefined : openAppCosting(storage, fetch, systemClock())
 
+/**
+ * The keychain's native addon for this platform and architecture, which `@napi-rs/keyring` loads from the one of its
+ * optional packages installed here: the hook can't bundle it, so the app copies it beside the hook's script.
+ */
+function keyringAddon(): string {
+  const keyring = createRequire(import.meta.url).resolve('@napi-rs/keyring/package.json')
+  const { optionalDependencies = {} } = JSON.parse(readFileSync(keyring, 'utf8')) as { optionalDependencies?: Record<string, string> }
+  const fromKeyring = createRequire(keyring)
+  const ours = Object.keys(optionalDependencies).filter((name) => name.includes(`-${process.platform}-${process.arch}`))
+  for (const name of ours) {
+    try {
+      const manifest = fromKeyring.resolve(`${name}/package.json`)
+      const { main } = JSON.parse(readFileSync(manifest, 'utf8')) as { main?: string }
+      if (main) return join(dirname(manifest), main)
+    } catch {
+      // not installed here: another libc's, or another platform's
+    }
+  }
+  throw new Error(`no keychain addon is installed for ${process.platform}-${process.arch}`)
+}
+
+/**
+ * Recording, where the app costs: the hook's script and addon rewritten into the data folder, and the teams whose
+ * GitHub repos a session's branch can name. Where that fails, the app still starts, and the page says recording needs the app.
+ */
+async function readyRecording(): Promise<RecordingSwitch | undefined> {
+  if (!costing) return undefined
+  try {
+    return await launchRecording({
+      dataFolder: dirname(dataFile),
+      env: process.env,
+      home: homedir(),
+      node: process.execPath,
+      sources: { script: fileURLToPath(new URL('../sessionEndHook.js', import.meta.url)), addon: keyringAddon() },
+      teams: () =>
+        storage.teams().flatMap(({ id }) => {
+          const connection = storage.connection(id)
+          return connection?.tracker === 'github' ? [{ id, tracker: 'github' as const, repo: `${connection.owner}/${connection.repo}` }] : []
+        }),
+      clock: systemClock(),
+    })
+  } catch (error) {
+    console.error(`Forecaster could not ready recording: ${String(error)}`)
+    return undefined
+  }
+}
+
 try {
-  const app = await startAppAndOpenBrowser({ port, openBrowser: browserOpener, storage, connecting, ...(costing && { costing }) })
+  const recording = await readyRecording()
+  const app = await startAppAndOpenBrowser({
+    port,
+    openBrowser: browserOpener,
+    storage,
+    connecting,
+    ...(costing && { costing }),
+    ...(recording && { recording }),
+  })
   console.log(`Forecaster running at ${app.url} (Ctrl+C to stop)`)
   const stop = (): void =>
     void app.close().then(() => {

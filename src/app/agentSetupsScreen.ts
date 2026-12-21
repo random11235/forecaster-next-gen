@@ -12,7 +12,7 @@ import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
 // the forecast's Warnings lines about prices, and the Recording usage page: through this file, so a build without
 // cost, which swaps it, holds none
 export { costWarningLines } from './lib/agentSetupsPrices.js'
-export { RECORDING_USAGE_PATH, renderRecordingUsageScreen } from './lib/recordingUsage.js'
+export { RECORDING_FORMS, RECORDING_USAGE_PATH, renderRecordingUsageScreen, TURN_ON_DIALOG } from './lib/recordingUsage.js'
 
 // The Agent setups screen (spec #451): the team's setups listed on the left, the picked one's form on the right in
 // numbered sections, as Inputs has, each saving as it changes (inputsScript.ts); and the forms it posts. A build without

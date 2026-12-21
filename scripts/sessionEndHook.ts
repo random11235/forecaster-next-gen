@@ -2,7 +2,7 @@
 // JSON on stdin, and it records the session's responses past its cursor into this computer's ledger, through
 // recording/'s entry point alone, passing the folder and the clock. It posts nothing yet. `npm run build` bundles it
 // into the built app, as dist/sessionEndHook.js, which runs with Node alone; the app installs it with the folder's
-// absolute path as its one argument:
+// absolute path as its one argument, after copying it into its data folder as sessionEndHook.mjs (app/recordingSwitch.ts):
 //
 //   /path/to/node /path/to/dist/sessionEndHook.js /path/to/recording-folder
 //
