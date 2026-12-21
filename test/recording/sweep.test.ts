@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { assistantLine, GITHUB_TEAM, recordingForTest, userLine } from './recordingForTest.ts'
@@ -193,6 +193,18 @@ describe('the sweep', () => {
       written: 0,
     })
     expect(await at.open().lines()).toHaveLength(4)
+  })
+
+  test('a project folder it can’t read fails it, writing nothing, for the caller to try again', async () => {
+    await threeSessions()
+    chmodSync(join(projects(), '-home-dev-shop'), 0o000)
+
+    try {
+      await expect(at.open().sweep({ projects: projects() })).rejects.toThrow(/EACCES/)
+    } finally {
+      chmodSync(join(projects(), '-home-dev-shop'), 0o755)
+    }
+    expect(existsSync(join(at.folder, 'usage'))).toBe(false)
   })
 
   test('a newer file in the folder stops it, writing nothing', async () => {
