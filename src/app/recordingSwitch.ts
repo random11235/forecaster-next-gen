@@ -127,7 +127,7 @@ export interface RecordingSwitch {
   jiraConnected(): boolean
   /** Saves a team's recording token from the page's form, or refuses it, saying why. */
   saveToken(form: { team: string; token: string }): Promise<TokenSaved>
-  /** The sweep started at launch where recording is on, once it ends, for the app to say what it recorded; none where recording is off, or it failed. */
+  /** The sweep started at launch where recording is on, or its entry's Node is gone, once it ends, for the app to say what it recorded; none otherwise, or where it failed. */
   swept: Promise<Swept | undefined>
   /** The posting started at launch, once the sweep ends; none where it failed. */
   posted: Promise<Posted | undefined>
@@ -234,14 +234,16 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     }
   }
 
-  // sessions the hook missed (crashed, untrusted, or ended while recording was off) are swept up at each launch; one
-  // that fails leaves them to the next
+  // sessions the hook missed (crashed, untrusted, ended while recording was off, or since the Node its entry names went)
+  // are swept up at each launch; one that fails leaves them to the next
   const read = await readSettings(file, paths)
   const held = current && read.kind === 'read' ? await entry(read.ours) : 'off'
-  const on = held === 'on'
+  // `entry` finds the Node gone before it looks at the folder, and an entry recording elsewhere isn't swept for here
+  const recordsHere = read.kind === 'read' && read.ours?.folder === folder
+  const sweeps = held === 'on' || (held !== 'off' && held.why === 'nodeGone' && recordsHere)
   // an entry the app's before this one installed is the app's too, and so is one that has broken since
   if (held !== 'off') await markInstalled(hook, true).catch(failed)
-  const swept = on ? recording.sweep({ projects }).then(said, failed) : Promise.resolve(undefined)
+  const swept = sweeps ? recording.sweep({ projects }).then(said, failed) : Promise.resolve(undefined)
   // the queue the hook left, and the sweep's lines, post as the app starts
   const posted = current ? swept.then(() => recording.post()).catch(failed) : Promise.resolve(undefined)
   // the recorder this copy ships is hashed once, the first time the page shows its step

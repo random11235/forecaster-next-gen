@@ -189,7 +189,7 @@ function brokenSaid(broken: Extract<RecordingState, { kind: 'broken' }>): string
     case 'lowerTimeout':
       return `Claude Code can stop the hook before it records. The hook may take 10 seconds, but its entry in ${settings} only gives it ${code(`"timeout": ${broken.timeout}`)}.`
     case 'nodeGone':
-      return `Recording has stopped. The hook runs Node from ${code(broken.node)}, which isn’t there any more, so the sessions you end aren’t recorded.`
+      return `Node is gone from ${code(broken.node)}, so the hook can’t run. Until you put the hook back, sessions are only recorded when Forecaster starts, if Claude Code still keeps them.`
     case 'quoted':
       return quotedSaid(broken.settings)
     case 'scriptGone':
