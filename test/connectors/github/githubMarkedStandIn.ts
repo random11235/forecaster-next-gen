@@ -112,7 +112,9 @@ function standIn(repo: string): Transport {
       if (!issue || issue.gone) return json(404, { message: 'Not Found' })
       const { number, closedAt, pullRequest } = issue
       const state = closedAt === null ? 'open' : 'closed'
-      return json(200, { node_id: nodeId(number), number, state, closed_at: closedAt, html_url: htmlUrl(number), ...(pullRequest && { pull_request: {} }) })
+      const sub_issues_summary = { total: ISSUES.filter(({ parent }) => parent === number).length }
+      const fields = { node_id: nodeId(number), number, state, closed_at: closedAt, html_url: htmlUrl(number), sub_issues_summary }
+      return json(200, { ...fields, ...(pullRequest && { pull_request: {} }) })
     }
     const comments = /\/issues\/(\d+)\/comments$/.exec(asked.pathname)
     const issue = comments && ISSUES.find(({ number }) => number === Number(comments[1]))
@@ -150,9 +152,10 @@ export const githubMarked: MarkedSubject = {
   open: nodeId(4),
   closedParent: {
     id: nodeId(7),
+    ref: '7',
     leaves: [{ id: nodeId(10) }, { id: nodeId(11), finishedAt: '2026-11-16T10:00:00Z' }, { id: nodeId(9), finishedAt: '2026-11-12T10:00:00Z' }],
   },
-  openParent: { id: nodeId(12), leaves: [{ id: nodeId(13), finishedAt: '2026-11-14T10:00:00Z' }, { id: nodeId(14) }] },
+  openParent: { id: nodeId(12), ref: '12', leaves: [{ id: nodeId(13), finishedAt: '2026-11-14T10:00:00Z' }, { id: nodeId(14) }] },
   childless: nodeId(1),
   comments: { [nodeId(1)]: [RECORD], [nodeId(2)]: [RECORD, `  ${RECORD}`], [nodeId(5)]: [RECORD], [nodeId(7)]: [RECORD], [nodeId(12)]: [RECORD] },
   byRef: {

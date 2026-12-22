@@ -36,11 +36,14 @@ function line(id: number, input: number, ticket: UsageTicket | undefined, change
   })
 }
 
+/** When issue `number` finished: day `number` of November 2026. */
+const finishedOn = (number: number): string => new Date(Date.UTC(2026, 10, number, 10)).toISOString()
+
 /** Issue `number` of shop-team/shop, finished on day `number` of November, with `comments`. */
 const ticket = (number: number, comments: string[] = []): MarkedTicket => ({
   id: `I_${number}`,
   url: `https://github.com/shop-team/shop/issues/${number}`,
-  finishedAt: new Date(Date.UTC(2026, 10, number, 10)).toISOString(),
+  finishedAt: finishedOn(number),
   comments,
 })
 
@@ -52,6 +55,19 @@ const comment = (runId: string, input: number): string =>
     timestamp: '2026-11-20T10:00:00Z',
     harness: 'claudeCode',
     harnessVersion: '2.1.0',
+    effort: 'medium',
+    models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input, output: 0, cacheWrite: 0, cacheRead: 0 } }],
+  })
+
+/** The comment ledger lines of `input` tokens on issue `number` were posted as, its run id `runId`. */
+const posted = (runId: string, number: number, input: number): string =>
+  writeUsageComment({
+    version: 2,
+    runId,
+    ticket: ON(number),
+    timestamp: '2026-11-20T10:00:00.000Z',
+    harness: 'claudeCode',
+    harnessVersion: '2.1.331',
     effort: 'medium',
     models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input, output: 0, cacheWrite: 0, cacheRead: 0 } }],
   })
@@ -68,7 +84,7 @@ async function withLedger(ledger: string[], { marked = [], byRef = [] }: { marke
   for (const edit of [ADD_OPUS, { kind: 'setPrices', setup: 1, prices: DOLLAR } as const, { kind: 'setUsage', setup: 1, usage: TYPED } as const])
     await costing.submit(costing.context, edit)
   costing.ledger = ledger
-  costing.byRef = byRef.map(({ id, url, finishedAt }) => ({ id, url, ...(finishedAt && { finishedAt }) }))
+  costing.byRef = byRef.map(({ comments: _, ...read }) => read)
   costing.marked = { ok: true, tickets: marked, incomplete: false }
   await costing.readRecords(costing.context)
   return costing
@@ -78,7 +94,7 @@ const measured = async (costing: CostingForTest) => (await costing.agentSetupsVi
 
 const TRIALS: CostTrial[] = [{ remaining: 1, finishPeriod: 1 }]
 
-async function spent(costing: CostingForTest, finished: MarkedTicket[]) {
+async function spent(costing: CostingForTest, finished: MarkedTicket[], open: string[] = []) {
   await costing.submit(costing.context, { kind: 'costWith', setup: 1 })
   const cost = await costing.costForecast({
     context: costing.context,
@@ -89,6 +105,7 @@ async function spent(costing: CostingForTest, finished: MarkedTicket[]) {
     maxPeriods: 12,
     percentiles: [50],
     finished: finished.map(({ id, finishedAt }) => ({ id, finishedAt: finishedAt ?? '' })),
+    open,
   })
   if (cost?.shown.kind !== 'costed' || cost.shown.billing !== 'metered') throw new Error('not costed, metered')
   return cost.shown.spent
@@ -172,17 +189,7 @@ describe('ledger lines through the costing port', () => {
 
   test('a usage comment named in the export log doesn’t count beside its lines; once the month’s files are gone, it counts from the tracker', async () => {
     const runId = `${createHash('sha256').update(SESSION).digest('hex')}/00000000-0000-4000-8000-0000000000aa`
-    const posted = writeUsageComment({
-      version: 2,
-      runId,
-      ticket: ON(1),
-      timestamp: '2026-11-20T10:00:00.000Z',
-      harness: 'claudeCode',
-      harnessVersion: '2.1.331',
-      effort: 'medium',
-      models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input: 3000, output: 0, cacheWrite: 0, cacheRead: 0 } }],
-    })
-    const costing = await withLedger([line(1, 3000, ON(1))], { marked: [ticket(1, [posted])] })
+    const costing = await withLedger([line(1, 3000, ON(1))], { marked: [ticket(1, [posted(runId, 1, 3000)])] })
     costing.exported = [runId]
 
     expect(await measured(costing)).toMatchObject({ tickets: 1, average: { input: 3000 } })
@@ -199,5 +206,66 @@ describe('ledger lines through the costing port', () => {
     const costing = await withLedger([line(1, 1000, ON(1))], { byRef: [ticket(1)] })
 
     expect((await costing.agentSetupsView(costing.browserContext)).records).toBeUndefined()
+  })
+})
+
+describe('ledger lines on a parent, such as a spec, read by ref (ADR 0012)', () => {
+  /** Spec 20, with `leaves`: finished on day 20 of November, or open. */
+  const spec = (leaves: NonNullable<MarkedTicket['leaves']>, finished = true): MarkedTicket => {
+    const { finishedAt: _, ...open } = ticket(20)
+    return { ...open, leaves, ...(finished && { finishedAt: finishedOn(20) }) }
+  }
+  const done = (number: number) => ({ id: `I_${number}`, finishedAt: finishedOn(number) })
+  const open = (number: number) => ({ id: `I_${number}` })
+
+  test.each([
+    ['finished', true],
+    ['open', false],
+  ])('are spread over its finished leaves, the parent %s, and count on no ticket of its own', async (_, finished) => {
+    const costing = await withLedger([line(1, 3000, ON(20)), line(2, 1000, ON(1))], {
+      byRef: [spec([done(1), done(2), done(3), open(4)], finished), ticket(1)],
+    })
+
+    // 1: 1,000 of its own and a share of 1,000; 2 and 3: their shares
+    expect(await measured(costing)).toMatchObject({ tickets: 3, average: { input: 4000 / 3 } })
+  })
+
+  test.each([
+    ['finished', true],
+    ['open', false],
+  ])('stay unspread with no leaf finished, the parent %s: measured for none, and in spent so far split over its leaves', async (_, finished) => {
+    const costing = await withLedger([line(1, 2_000_000, ON(20)), line(2, 1_000_000, ON(6))], { byRef: [spec([open(1), open(2)], finished), ticket(6)] })
+
+    expect(await measured(costing)).toMatchObject({ tickets: 1, average: { input: 1_000_000 } })
+    expect(await spent(costing, [ticket(6)], ['I_1'])).toMatchObject({ shared: { tickets: 1, dollars: 1 } })
+  })
+
+  test('on a sub-parent are spread over its own leaves, beside its parent’s over all of them', async () => {
+    const sub = { ...ticket(21), leaves: [done(1)] }
+    const costing = await withLedger([line(1, 3000, ON(20)), line(2, 2000, ON(21))], { byRef: [spec([done(1), done(2), done(3)]), sub] })
+
+    // 1: 1,000 of the spec's and all 2,000 of the sub-parent's; 2 and 3: 1,000 of the spec's
+    expect(await measured(costing)).toMatchObject({ tickets: 3, average: { input: 5000 / 3 } })
+  })
+
+  test('count the same once their comment is posted and read back', async () => {
+    const parent = spec([done(1), done(2)], false)
+    const costing = await withLedger([line(1, 3000, ON(20))], { byRef: [parent] })
+    const before = await costing.agentSetupsView(costing.context, { setup: 1 })
+    const runId = `${createHash('sha256').update(SESSION).digest('hex')}/00000000-0000-4000-8000-0000000000aa`
+    costing.marked = { ok: true, tickets: [{ ...parent, comments: [posted(runId, 20, 3000)] }], incomplete: false }
+    costing.exported = [runId]
+    await costing.readRecords(costing.context)
+
+    expect(before.form?.measured).toMatchObject({ tickets: 2, average: { input: 1500 } })
+    expect(await costing.agentSetupsView(costing.context, { setup: 1 })).toEqual(before)
+  })
+
+  test('are still spread when a later read by ref fails', async () => {
+    const costing = await withLedger([line(1, 3000, ON(20))], { byRef: [spec([done(1), done(2)], false)] })
+    costing.byRefFails = 'unavailable'
+    await costing.readRecords(costing.context)
+
+    expect(await measured(costing)).toMatchObject({ tickets: 2, average: { input: 1500 } })
   })
 })

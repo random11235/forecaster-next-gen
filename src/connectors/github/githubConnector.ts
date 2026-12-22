@@ -287,7 +287,7 @@ export function githubConnector(
 
   return {
     markedTickets: githubMarkedTickets(repo, get, search),
-    ticketsByRef: githubTicketsByRef(repo, get),
+    ticketsByRef: githubTicketsByRef(repo, get, search),
     searchChoices: searchChoicesIn(SEARCHES),
 
     // Three requests, and one more for each full list.

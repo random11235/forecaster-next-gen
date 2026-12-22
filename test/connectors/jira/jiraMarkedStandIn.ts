@@ -253,9 +253,10 @@ export const jiraMarked: MarkedSubject = {
   open: '20004',
   closedParent: {
     id: '20009',
+    ref: 'SYN-9',
     leaves: [{ id: '20011', finishedAt: '2026-11-16T10:00:00.000Z' }, { id: '20012', finishedAt: '2026-11-12T10:00:00.000Z' }, { id: '20013' }],
   },
-  openParent: { id: '20014', leaves: [{ id: '20015', finishedAt: '2026-11-14T10:00:00.000Z' }, { id: '20016' }] },
+  openParent: { id: '20014', ref: 'SYN-14', leaves: [{ id: '20015', finishedAt: '2026-11-14T10:00:00.000Z' }, { id: '20016' }] },
   childless: '20001',
   comments: {
     '20008': [RECORD],
