@@ -63,8 +63,8 @@ Change nothing else. Don’t commit, push or open a pull request: tell the devel
 export function skillSaid(address: string, paths: { page: string; dialog: string }, step: CiStep | undefined): string {
   return closed(
     'Set it up from Claude Code with the Forecaster skill',
-    `<p>Save this skill as ${code(SKILL_FILE)}, then ask Claude to turn on Forecaster’s recording. It opens this page’s Turn on recording dialog for you to confirm, and adds the CI step to your team’s workflow for you to commit. It installs nothing and posts nothing.</p>
+    `<p>Save this skill as ${code(SKILL_FILE)}, then ask Claude to turn on Forecaster’s recording. Claude opens this page’s Turn on recording dialog for you to confirm. It also adds the CI step to your team’s workflow for you to commit. The skill itself installs nothing and posts nothing.</p>
         ${copyable('The Forecaster skill', forecasterSkill(address, paths, step))}
-        <p>It names this app’s address, ${code(address)}. Started on another port, copy it again.</p>`,
+        <p>The skill uses this app’s address, ${code(address)}. If you start Forecaster on another port, copy the skill again.</p>`,
   )
 }

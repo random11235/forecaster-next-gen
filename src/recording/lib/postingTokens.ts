@@ -60,10 +60,10 @@ export async function saveToken({ folder, now, tokens }: Clocked, given: TokenGi
 function refusal(team: RecordingTeam, token: string, email: string, connectionToken: string | undefined): string | undefined {
   if (token === '') return 'Paste the token first.'
   if (connectionToken !== undefined && token === connectionToken.trim()) {
-    return 'That’s your connection’s own token, which stays read-only and never posts. Make a token of its own for recording.'
+    return 'It’s the token your connection uses, which stays read-only and never posts. Make a separate token for recording.'
   }
   if (team.tracker === 'github' && !/^github_pat_\w+$/.test(token)) {
-    return 'That isn’t a fine-grained token: those start github_pat_. A classic token (ghp_) or gh’s sign-in (gho_) reaches every repo you can, so Forecaster won’t keep one.'
+    return 'It isn’t a fine-grained token. Those start with github_pat_. A classic token (ghp_) or gh’s sign-in token (gho_) reaches every repo you can, so Forecaster won’t keep one.'
   }
   if (team.tracker === 'jira' && !/^[^\s@]+@[^\s@]+$/.test(email))
     return 'Give the email of the Atlassian account the token is for: Jira takes the two together.'

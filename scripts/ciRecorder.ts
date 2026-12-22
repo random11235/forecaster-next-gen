@@ -35,8 +35,9 @@ export async function ciRecorder(
 ): Promise<void> {
   const repo = env.GITHUB_REPOSITORY ?? ''
   const token = env.GITHUB_TOKEN ?? ''
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return log(warning('GITHUB_REPOSITORY doesn’t name a repo, so nothing was recorded. Run this step in GitHub Actions.'))
-  if (token === '') return log(warning('No GITHUB_TOKEN was given, so nothing was recorded. Set it to ${{ github.token }} in the step’s env.'))
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo))
+    return log(warning('Nothing was recorded, because GITHUB_REPOSITORY doesn’t name a repo. Run this step in GitHub Actions.'))
+  if (token === '') return log(warning('Nothing was recorded, because the step has no GITHUB_TOKEN. Set it to ${{ github.token }} in the step’s env.'))
   let folder: string | undefined
   try {
     folder = await mkdtemp(join(env.RUNNER_TEMP || tmpdir(), 'forecaster-ci-'))
@@ -50,17 +51,17 @@ export async function ciRecorder(
         ...(env.GITHUB_HEAD_REF !== undefined && { headRef: env.GITHUB_HEAD_REF }),
       },
     )
-    if (done.status === 'busy') return log(warning('Another recorder held the job’s temporary folder, so nothing was recorded.'))
-    if (done.status === 'stopped') return log(warning('A file in the job’s temporary folder can’t be read, so nothing was recorded.'))
+    if (done.status === 'busy') return log(warning('Nothing was recorded, because another recorder was using the job’s temporary folder.'))
+    if (done.status === 'stopped') return log(warning('Nothing was recorded, because a file in the job’s temporary folder can’t be read.'))
     log(
       `Forecaster recorded ${count(done.written, 'line')} from this job’s Claude Code sessions, and posted ${count(done.posted, 'usage comment')} to their tickets.`,
     )
-    if (done.noTicket > 0) log(`${count(done.noTicket, 'line')} named no ticket, and ${done.noTicket === 1 ? 'was' : 'were'} left unposted.`)
+    if (done.noTicket > 0) log(`${count(done.noTicket, 'line')} had no ticket, so ${done.noTicket === 1 ? 'it wasn’t' : 'they weren’t'} posted.`)
     if (done.unread !== undefined) {
       log(warning(`${count(done.unread, 'session file')} couldn’t be read, so ${done.unread === 1 ? 'its' : 'their'} usage wasn’t recorded.`))
     }
     if (done.unposted > 0) {
-      log(warning(`${count(done.unposted, 'usage comment')} didn’t post. Check the job has issues: write, and that the tickets are this repo’s issues.`))
+      log(warning(`${count(done.unposted, 'usage comment')} didn’t post. Check that the job has issues: write, and that the tickets are issues in this repo.`))
     }
   } catch (error) {
     const { code } = Object(error) as { code?: unknown }

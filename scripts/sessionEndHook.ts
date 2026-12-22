@@ -55,8 +55,7 @@ function addonKeychain(folder: string): Keychain {
   const load = (): Addon => {
     const written = addonWritten(join(folder, '..', 'hook.json'))
     const file = written && join(folder, written.name)
-    if (file === undefined || !existsSync(file))
-      throw new Error(`No keychain addon is beside the hook in ${folder}: start the Forecaster app to write it again.`)
+    if (file === undefined || !existsSync(file)) throw new Error('The hook’s keychain addon is missing. Start Forecaster again to put it back.')
     if (createHash('sha256').update(readFileSync(file)).digest('hex') !== written?.sha256)
       throw new Error(`The keychain addon beside the hook isn’t the one Forecaster wrote: start the Forecaster app to write it again.`)
     return createRequire(import.meta.url)(file) as Addon

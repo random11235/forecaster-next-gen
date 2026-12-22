@@ -29,7 +29,7 @@ describe('saved, then read', () => {
 
   test('a save the keychain refuses throws naming the team, never the keychain’s error', async () => {
     await expect(openRecordingTokens(answering(async () => null)).save('team', { token: 'github_pat_secret' })).rejects.toThrow(
-      /^The OS keychain couldn't save the recording token for team "team"\./,
+      /^This computer's keychain couldn't save the recording token for team "team"\./,
     )
   })
 })
@@ -52,15 +52,15 @@ test('a delete the keychain refuses throws naming the team, never the keychain�
 describe('a read that fails', () => {
   test.each([
     ['the keychain refuses', () => Promise.reject(new Error('  the collection\n is locked ')), 'the collection is locked'],
-    ['the keychain refuses, saying nothing', () => Promise.reject(new Error('')), 'The keychain refused, saying nothing.'],
+    ['the keychain refuses, saying nothing', () => Promise.reject(new Error('')), 'The keychain refused and gave no reason. If it’s locked, unlock it.'],
     ['the keychain throws what isn’t an Error', () => Promise.reject('denied'), 'denied'],
     ['the keychain refuses at length', () => Promise.reject(new Error('denied '.repeat(40))), `${'denied '.repeat(27)}denied…`],
-    ['the item isn’t JSON', async () => 'github_pat_1', 'isn’t a recording token this version of Forecaster reads'],
+    ['the item isn’t JSON', async () => 'github_pat_1', 'isn’t a recording token this version of Forecaster can read. Save the token again.'],
     ['the item is JSON null', async () => 'null', 'isn’t a recording token'],
     ['the item has another key', async () => '{"version":1,"token":"t","scope":"x"}', 'isn’t a recording token'],
     ['the item’s email isn’t text', async () => '{"version":1,"token":"t","email":1}', 'isn’t a recording token'],
     ['the item has no token', async () => '{"version":1,"token":""}', 'isn’t a recording token'],
-    ['a newer Forecaster saved it', async () => '{"version":2,"token":"t"}', 'newer version of Forecaster: update the app'],
+    ['a newer Forecaster saved it', async () => '{"version":2,"token":"t"}', 'A newer version of Forecaster saved the token. Update Forecaster.'],
   ])('%s', async (_, read, why) => {
     expect(await openRecordingTokens(answering(read)).read('team')).toEqual({ status: 'failed', why: expect.stringContaining(why) })
   })

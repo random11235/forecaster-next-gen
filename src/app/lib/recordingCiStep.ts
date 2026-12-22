@@ -24,12 +24,12 @@ export function ciStepYaml({ repo, version, sha256 }: CiStep): string {
   shell: bash
   env:
     GITHUB_TOKEN: \${{ github.token }}
-    # Optional: the issue this job works on. Otherwise the pull request's branch names it.
+    # Optional: the issue this job works on. If it's blank, the pull request's branch names it.
     FORECASTER_ISSUE: ''
   run: |
     recorder="$RUNNER_TEMP/${CI_RECORDER_ASSET}"
     if ! curl -fsSL --retry 3 -o "$recorder" ${url}; then
-      ${warn('The recorder couldn’t be downloaded, so nothing was recorded.')}; exit 0
+      ${warn('Nothing was recorded, because the recorder couldn’t be downloaded.')}; exit 0
     fi
     if ! echo "${sha256}  $recorder" | shasum -a 256 -c --status; then
       ${warn('The recorder didn’t match its sha256, so it wasn’t run.')}; exit 0
@@ -49,7 +49,7 @@ export function ciStepSaid(step: CiStep | undefined, ciLast: string | undefined)
   if (step === undefined) {
     return closed(
       CI_SUMMARY,
-      '<p>The step comes with a released Forecaster app: this copy wasn’t built from a GitHub repo’s release, so it can’t name the recorder to download.</p>',
+      '<p>You need a released Forecaster app to get this step. This copy wasn’t built from a GitHub repo’s release, so it can’t name the recorder to download.</p>',
     )
   }
   const { repo, version } = step
@@ -57,11 +57,11 @@ export function ciStepSaid(step: CiStep | undefined, ciLast: string | undefined)
 gh attestation verify ${CI_RECORDER_ASSET} --repo ${repo} --signer-workflow ${repo}/.github/workflows/ci.yml`
   return closed(
     CI_SUMMARY,
-    `<p>Agents that run in GitHub Actions leave their transcripts on the runner. Paste this step after your agent’s step, and each run’s usage is posted to its ticket.</p>
+    `<p>Paste this step after your agent’s step in GitHub Actions, and each run’s usage is posted to its ticket. Forecaster can’t record those runs itself, because their transcripts stay on the runner.</p>
         ${copyable('The CI step', ciStepYaml(step))}
-        <p>It reads the ticket from the turn’s branch, else ${code('FORECASTER_ISSUE')}, else the pull request’s branch, and posts with the job’s own token. Lines that name no ticket are counted in the step’s log and go with the runner. It never fails the build: whatever goes wrong is a warning.</p>
-        <p>It downloads the recorder from Forecaster’s ${code(`v${version}`)} release and runs it only if it matches the sha256 written here, that of the recorder this copy of the app ships. A copy built from a checkout ahead of its release ships one the release doesn’t have, and the step then only warns: copy the step from a released app.</p>
-        <p>Optional: check the recorder yourself with GitHub’s CLI. The first command checks it is the release’s own, unchanged since it was published; the second that Forecaster’s release workflow built it.</p>
+        <p>The step never fails the build. If something goes wrong, it only warns. It takes the ticket from the turn’s branch. If that names none, it uses ${code('FORECASTER_ISSUE')}, then the pull request’s branch. It posts with the job’s own token. Usage that names no ticket isn’t posted or kept, but the step’s log counts it.</p>
+        <p>The step downloads the recorder from Forecaster’s ${code(`v${version}`)} release, and runs it only if its sha256 matches the one written here. That sha256 is for the recorder that came with this app. If you built this app from a checkout ahead of its release, the two may not match, and then the step only warns. In that case, copy the step from a released app.</p>
+        <p>Optional: check the recorder yourself with GitHub’s CLI. The first command checks that it is the release’s own file, unchanged since it was published. The second checks that Forecaster’s release workflow built it.</p>
         ${copyable('Optional checks', checks)}`,
   )
 }

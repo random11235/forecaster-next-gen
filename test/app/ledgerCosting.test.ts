@@ -47,13 +47,17 @@ test('the local build’s Agent setups counts the ledger’s lines, saying those
   const view = await costing().agentSetupsView(LOCAL)
 
   expect(view.records?.noTicket).toBe(2)
-  expect(text(render(renderAgentSetupsScreen(view)))).toContain('2 responses in this computer’s ledger name no ticket: counted in no ticket’s usage.')
+  expect(text(render(renderAgentSetupsScreen(view)))).toContain(
+    '2 responses in this computer’s ledger have no ticket, so they don’t count in any ticket’s usage.',
+  )
 })
 
 test('one response naming no ticket is said in the singular', async () => {
   const view = await costing([LINE]).agentSetupsView(LOCAL)
 
-  expect(text(render(renderAgentSetupsScreen(view)))).toContain('1 response in this computer’s ledger names no ticket: counted in no ticket’s usage.')
+  expect(text(render(renderAgentSetupsScreen(view)))).toContain(
+    '1 response in this computer’s ledger has no ticket, so it doesn’t count in any ticket’s usage.',
+  )
 })
 
 test('every call that counts usage is handed the ledger: a submit, a read of records and the forecast’s cost', async () => {

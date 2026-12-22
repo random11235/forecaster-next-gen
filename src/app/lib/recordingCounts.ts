@@ -13,21 +13,27 @@ export function missedSaid({ held, lost, unread = 0 }: Counted): string {
   const missed: string[] = []
   const turns = held.reduce((sum, { turns }) => sum + turns, 0)
   if (turns > 0) {
-    const by = held.map(
-      ({ version, turns }) => `${version === undefined ? 'by a version it doesn’t name' : `by Claude Code ${escapeHtml(version)}`} (${turns})`,
-    )
+    const [are, them, transcripts] = turns === 1 ? ['is', 'it', 'transcript'] : ['are', 'them', 'transcripts']
+    const by = held.map(({ version, turns }) => `${version === undefined ? 'unknown version' : escapeHtml(version)} (${turns} waiting)`)
     missed.push(
-      `${plural(turns, 'turn')} held, waiting behind turns this app can’t read yet, written ${by.join(', ')}. They wait in Claude Code’s transcripts, and are recorded once an update of the app reads them.`,
+      `${plural(turns, 'turn')} ${are} waiting, because Forecaster can’t yet read ${them} or a turn before ${them}. Reading stopped at turns from ${held.length === 1 ? 'this version' : 'these versions'} of Claude Code: ${by.join(', ')}. An update to Forecaster can record ${them} while Claude Code still keeps the ${transcripts}.`,
     )
   }
   if (lost > 0)
-    missed.push(`${plural(lost, 'line')} lost: ${lost === 1 ? 'a transcript line that wasn’t' : 'transcript lines that weren’t'} JSON, skipped for good.`)
-  if (unread > 0)
-    missed.push(`${plural(unread, 'session')} not read: a transcript, or the folder holding it, can’t be opened. Forecaster tries again each time it starts.`)
-  if (missed.length === 0) return ''
+    missed.push(`${plural(lost, 'transcript line')} ${lost === 1 ? 'was' : 'were'} lost for good, because ${lost === 1 ? 'it wasn’t' : 'they weren’t'} JSON.`)
+  const said: string[] = []
+  if (missed.length > 0) {
+    said.push(`<p>In the sessions whose transcripts Claude Code still keeps, some usage hasn’t been recorded:</p>
+          <ul>${missed.map((line) => `<li>${line}</li>`).join('')}</ul>`)
+  }
+  if (unread > 0) {
+    said.push(
+      '<p>Some sessions may not be fully recorded, because Forecaster can’t open their transcripts or folders. Forecaster tries again each time it starts.</p>',
+    )
+  }
+  if (said.length === 0) return ''
   return `<div class="recording-counts">
-          <p>Not recorded, in the sessions whose transcripts Claude Code still keeps:</p>
-          <ul>${missed.map((line) => `<li>${line}</li>`).join('')}</ul>
+          ${said.join('\n          ')}
         </div>`
 }
 
@@ -35,5 +41,5 @@ export function missedSaid({ held, lost, unread = 0 }: Counted): string {
 export function noTicketSaid({ noTicket }: Counted): string {
   if (noTicket.lines === 0) return ''
   const among = noTicket.unconnected > 0 ? `, ${noTicket.unconnected} of them from repos no team connects` : ''
-  return `<p>Recorded with no ticket: ${plural(noTicket.lines, 'response')}${among}. They count in this computer’s usage, kept here and never posted. Which repo a response came from is known only while its session’s transcript is kept.</p>`
+  return `<p>${plural(noTicket.lines, 'response')} ${noTicket.lines === 1 ? 'was' : 'were'} recorded with no ticket${among}. This usage counts on this computer and is never posted. Forecaster knows a response’s repo only while Claude Code keeps its transcript.</p>`
 }

@@ -87,8 +87,8 @@ const alerts = (step: Element) => allByRole(step, 'alert').map(text)
 
 describe('the hook’s entry', () => {
   test.each([
-    ['without its timeout', () => ours({}), 'lost its "timeout"'],
-    ['with a lower timeout', () => ours({ timeout: 5 }), '"timeout": 5, less than the 10 seconds'],
+    ['without its timeout', () => ours({}), 'has lost its "timeout"'],
+    ['with a lower timeout', () => ours({ timeout: 5 }), 'only gives it "timeout": 5.'],
     ['naming a Node that’s gone', () => ours({ timeout: 10 }, join(dir, 'gone', 'node')), 'isn’t there any more'],
   ])('%s: broken, the install step open again with the corrected lines', async (_, entry, said) => {
     write(theirs(entry()))
@@ -108,7 +108,7 @@ describe('the hook’s entry', () => {
 
     const step = await get()
 
-    expect(alerts(step).join(' ')).toContain('the hook’s entry was taken out of')
+    expect(alerts(step).join(' ')).toContain('Recording has stopped. The hook’s entry was removed from')
     expect(text(step)).not.toContain('in place of')
     expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
   })
@@ -183,8 +183,8 @@ describe('the hook’s entry', () => {
 
 describe('the hook’s files', () => {
   test.each([
-    ['script', script, 'The hook’s script changed on disk'],
-    ['keychain addon', addon, 'The hook’s keychain addon changed on disk'],
+    ['script', script, 'The hook’s script was changed on disk'],
+    ['keychain addon', addon, 'The hook’s keychain addon was changed on disk'],
   ])('a %s changed on disk: the next launch warns, with when, its path and sha256, and rewrites it', async (_, file, said) => {
     await launched()
     writeFileSync(file(), 'tampered')
@@ -193,7 +193,7 @@ describe('the hook’s files', () => {
     const warning = byRole(await get(), 'alert')
 
     expect(text(warning)).toContain(said)
-    expect(text(warning)).toContain('Found 21 Dec 2026, 10:30 UTC')
+    expect(text(warning)).toContain('found this when it started on 21 Dec 2026, 10:30 UTC')
     // the path and sha256 are in its details, closed until opened
     expect(warning.textContent).toContain(file())
     expect(warning.textContent).toContain(createHash('sha256').update('tampered').digest('hex'))
@@ -223,7 +223,7 @@ describe('the hook’s files', () => {
 
     expect(statSync(hookFolder()).mode & 0o777).toBe(0o700)
     expect(statSync(script()).mode & 0o777).toBe(0o600)
-    expect(text(await get())).toContain(`Other users could write ${hookFolder()}. Forecaster made it yours alone`)
+    expect(text(await get())).toContain(`Other users of this computer could write to ${hookFolder()}. Forecaster changed it on `)
     expect(text(await get())).toContain('Recording is on.')
   })
 
@@ -241,7 +241,9 @@ describe('the hook’s files', () => {
 
       const step = await get()
 
-      expect(alerts(step).join(' ')).toContain(`Other users of this computer can write ${addon()}, and Forecaster couldn’t make that yours alone`)
+      expect(alerts(step).join(' ')).toContain(
+        `Other users of this computer can write to ${addon()}, so they could change what runs when your sessions end. Forecaster couldn’t fix this.`,
+      )
       expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
     },
   )
@@ -292,7 +294,7 @@ describe('the hook’s files', () => {
     const record = JSON.parse(readFileSync(join(base(), 'hook.json'), 'utf8'))
     expect(Object.keys(record.written)).toEqual([script(), addon()])
     write(theirs())
-    expect(alerts(await get()).join(' ')).toContain('entry was taken out')
+    expect(alerts(await get()).join(' ')).toContain('entry was removed from')
   })
 
   test('loosened while the app runs: tightened as the page looks', async () => {
@@ -302,7 +304,7 @@ describe('the hook’s files', () => {
     chmodSync(base(), 0o775)
     chmodSync(hookFolder(), 0o777)
 
-    expect(text(await get())).toContain(`Other users could write ${base()}.`)
+    expect(text(await get())).toContain(`Other users of this computer could write to ${base()}.`)
     expect([base(), hookFolder()].map((folder) => statSync(folder).mode & 0o777)).toEqual([0o700, 0o700])
   })
 })
@@ -317,7 +319,7 @@ describe('the folder’s versions', () => {
 
     const { get } = await launched()
 
-    expect(alerts(await get()).join(' ')).toContain(`Update the app: ${join(ledger(), 'teams.json')} was written by a newer Forecaster`)
+    expect(alerts(await get()).join(' ')).toContain(`Update Forecaster. ${join(ledger(), 'teams.json')} was written by a newer version`)
     expect(readFileSync(script(), 'utf8')).toBe('// a newer hook')
     expect(readFileSync(join(ledger(), 'teams.json'), 'utf8')).toBe('{"version":2}')
   })
@@ -343,7 +345,7 @@ describe('retention', () => {
     await post(`${PAGE}/turn-on`)
 
     expect((await page()).body.textContent).toContain(
-      'The ledger keeps 12 months of usage, by whole months. Claude Code keeps its own transcripts 30 days by default',
+      'The ledger keeps 12 months of usage, in whole months. A month with usage still to post is kept until that usage is posted. Claude Code keeps its transcripts for 30 days by default',
     )
   })
 

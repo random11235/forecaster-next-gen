@@ -118,7 +118,7 @@ const SPENT_HOW_ESTIMATED =
 
 /** How shared usage not yet spread is priced, added to the tooltip where spent so far holds some. */
 const SHARED_HOW_PRICED =
-  'Shared usage is a parent’s usage records, such as a spec’s own runs: until one of its tickets finishes, it is priced split evenly over all of them, and this milestone counts its own tickets’ shares.'
+  'Shared usage is what was recorded on a parent ticket, such as a spec’s own runs. Until one of the parent’s tickets finishes, the cost is split evenly over all of them. This milestone counts the shares of its own tickets.'
 
 /**
  * A metered setup's spent so far, said as an estimate at the confidence the other setups are compared at (85%), not
@@ -130,9 +130,11 @@ function renderMeteredSpent({ spent, others }: Costed & MeteredBreakdown): strin
   if (!spent || !at) return ''
   const tickets = `${spent.finished} finished ${spent.finished === 1 ? 'ticket' : 'tickets'}`
   // shared usage not yet spread: a parent's records, priced in shares over its leaves in the milestone (ADR 0012)
-  const shared = spent.shared ? `, with ${dollars(spent.shared.dollars)} of shared usage not yet spread, over ${spent.shared.tickets} of its tickets` : ''
+  const shared = spent.shared
+    ? ` This includes ${dollars(spent.shared.dollars)} of shared usage from parent tickets, split over ${spent.shared.tickets} of this milestone’s tickets.`
+    : ''
   return `
-        <p class="note spent has-tooltip" ${focusableTrigger('cost-spent')}>Spent so far: <span class="estimate">an estimated <span class="cost">${dollars(at.dollars)}</span> or less (${at.percent}% confident)</span>, from ${tickets}, ${spent.measured} of them measured${shared}${tooltip('cost-spent', spent.shared ? `${SPENT_HOW_ESTIMATED} ${SHARED_HOW_PRICED}` : SPENT_HOW_ESTIMATED)}</p>`
+        <p class="note spent has-tooltip" ${focusableTrigger('cost-spent')}>Spent so far: <span class="estimate">an estimated <span class="cost">${dollars(at.dollars)}</span> or less (${at.percent}% confident)</span>, from ${tickets}, ${spent.measured} of them measured.${shared}${tooltip('cost-spent', spent.shared ? `${SPENT_HOW_ESTIMATED} ${SHARED_HOW_PRICED}` : SPENT_HOW_ESTIMATED)}</p>`
 }
 
 /** Each kind's shade in the split, by its place in it: the screen's bar colours, darkest last. */

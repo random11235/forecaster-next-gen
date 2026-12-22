@@ -68,7 +68,7 @@ test('Agent setups says how many tickets were worked with mixed setups and not c
 
   await route({ method: 'POST', path: '/agent-setups/read-records', form: new URLSearchParams() }, forecasting)
 
-  expect(text(await screenOf(forecasting))).toContain('2 tickets were worked with mixed setups and not counted for any.')
+  expect(text(await screenOf(forecasting))).toContain('2 tickets were worked with mixed setups, so they aren’t counted for any setup.')
 })
 
 test('Agent setups says how many runs are left unspread, on a parent with no finished leaf', async () => {
@@ -83,7 +83,7 @@ test('Agent setups says how many runs are left unspread, on a parent with no fin
   }
 
   expect(await said([parent(5, [record('run-1'), record('run-2')])])).toContain(
-    '2 runs on a parent ticket, such as a spec, count for no setup until one of its tickets finishes.',
+    '2 runs on a parent ticket, such as a spec, won’t count for any setup until one of its tickets finishes.',
   )
   expect(await said([ticket(3, [record('run-1')])])).not.toContain('on a parent ticket')
 })

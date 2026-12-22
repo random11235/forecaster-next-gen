@@ -107,14 +107,14 @@ test('a token the keychain won’t delete is said, stops no Turn on recording, a
   const { app, send } = await launched(true, { keychain: refusingToDelete(keychain) })
   await send('POST', `${PAGE}/token`, { team: TEAM, token: PAT })
   await send('POST', '/inputs/connect/disconnect')
-  expect(await pageText(send)).toContain('still in this computer’s keychain')
+  expect(await pageText(send)).toContain('keychain wouldn’t delete the recording token')
   expect(await send('POST', `${PAGE}/turn-on`)).toMatchObject({ kind: 'redirect' })
   expect(turnedOn()).toBe(true)
 
   const later = await launched(true, { keychain, app })
 
   expect(await later.token()).toBeNull()
-  expect(await pageText(later.send)).not.toContain('still in this computer’s keychain')
+  expect(await pageText(later.send)).not.toContain('keychain wouldn’t delete the recording token')
 })
 
 /** Puts a folder where teams.json goes, so writing it fails. */
@@ -144,6 +144,6 @@ test('teams that can’t be written stop no Disconnect: the app’s log says so'
   expect(await send('POST', '/inputs/connect/disconnect')).toMatchObject({ kind: 'redirect' })
 
   expect(app.storage.connection(TEAM)).toBeUndefined()
-  expect(log).toHaveBeenCalledWith(expect.stringContaining('couldn’t bring recording’s teams up to date'))
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('couldn’t update recording’s list of connected repos'))
   log.mockRestore()
 })

@@ -271,7 +271,13 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
           await addEntry(file, read, paths)
         } catch (error) {
           const { settings, keptMonths, found } = before
-          return { settings, keptMonths, found, kind: 'unreadable', why: `It couldn’t be written: ${(error as Error).message}.` }
+          return {
+            settings,
+            keptMonths,
+            found,
+            kind: 'unreadable',
+            why: `The file couldn’t be written: ${(error as Error).message}. Check that you can read and write the file, then turn recording on.`,
+          }
         }
       }
       stopped = false
@@ -281,7 +287,8 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
       await recording.post().catch(failed)
       return state()
     },
-    teamsChanged: () => teams.update().catch((error: Error) => console.error(`Forecaster couldn’t bring recording’s teams up to date: ${error.message}`)),
+    teamsChanged: () =>
+      teams.update().catch((error: Error) => console.error(`Forecaster couldn’t update recording’s list of connected repos: ${error.message}`)),
     lines: () => ledgerRead(() => recording.lines()),
     exported: () => ledgerRead(() => recording.exported()),
     postNow: () => recording.post(),

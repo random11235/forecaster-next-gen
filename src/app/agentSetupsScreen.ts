@@ -232,7 +232,7 @@ ${radios('plan', 'Pricing plan', ['metered', 'subscription'] as const, form.plan
   inputSection(
     'Usage per ticket',
     'Usage per ticket',
-    'The tokens a ticket takes with this setup, low to high. Each range is the milestone’s average per ticket, not any one ticket’s. Thinking counts as output, and cache reads usually dominate, often running to several million a ticket.',
+    'This is how many tokens a ticket takes with this setup, from low to high. Each range is the milestone’s average per ticket, so a single ticket can fall outside it. Thinking counts as output. Cache reads are usually the biggest number, often several million a ticket.',
     `${usageSourceLines(form)}${form.measured?.inUse ? error('usage') : usageRanges}
         <p class="hint">Runs can record what they use on their tickets: see <a href="${RECORDING_USAGE_PATH}">Recording usage</a>.</p>`,
     { id: 'usage' },

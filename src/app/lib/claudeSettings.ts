@@ -61,18 +61,23 @@ export async function readSettings(file: string, paths: HookPaths): Promise<Sett
     text = await readFile(file, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'read', settings: {}, exact: false, hooksOff: false }
-    return { kind: 'unreadable', why: `It couldn’t be read: ${(error as Error).message}` }
+    return {
+      kind: 'unreadable',
+      why: `The file couldn’t be read: ${(error as Error).message}. Check that you can read and write the file, then turn recording on.`,
+    }
   }
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
   } catch (error) {
-    return { kind: 'unreadable', why: `It isn’t valid JSON: ${(error as Error).message}.` }
+    return { kind: 'unreadable', why: `The file isn’t valid JSON: ${(error as Error).message}. Fix the file, then turn recording on.` }
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { kind: 'unreadable', why: 'It isn’t a JSON object.' }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+    return { kind: 'unreadable', why: 'The file isn’t a JSON object. Fix the file, then turn recording on.' }
   const settings = parsed as Settings
   const groups = sessionEndGroups(settings)
-  if (groups === undefined) return { kind: 'unreadable', why: 'Its `hooks.SessionEnd` isn’t a list of hook groups, as Claude Code reads it.' }
+  if (groups === undefined)
+    return { kind: 'unreadable', why: 'Its `hooks.SessionEnd` isn’t a list of hook groups, as Claude Code reads it. Fix the file, then turn recording on.' }
   const hook = groups.flatMap((group) => ourHooks(group, paths.script))[0]
   const ours = hook && foundHook(hook, paths.script)
   const exact = ours !== undefined && !ours.quoted && ours.node === paths.node && ours.folder === paths.folder && ours.timeout === HOOK_TIMEOUT

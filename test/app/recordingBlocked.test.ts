@@ -95,7 +95,7 @@ describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
     const reply = await post('turn-on')
 
     expect(reply.status).toBe(400)
-    expect(reply.alerts).toContain('It couldn’t be written: EACCES')
+    expect(reply.alerts).toContain('The file couldn’t be written: EACCES')
     expect(readFileSync(settings(), 'utf8')).toBe(THEIRS)
   })
 
@@ -119,8 +119,8 @@ describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
     const { get, post } = await launched()
     chmodSync(folder(), 0o500)
 
-    expect((await get()).alerts).toContain(`can’t write its folder, ${base()}`)
-    expect((await post('turn-on')).alerts).toContain('can’t write its folder')
+    expect((await get()).alerts).toContain(`can’t write to its folder, ${base()}`)
+    expect((await post('turn-on')).alerts).toContain('can’t write to its folder')
     expect(existsSync(settings())).toBe(false)
     chmodSync(folder(), 0o700)
     expect((await get()).alerts).toBe('')
@@ -155,7 +155,7 @@ describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
     chmodSync(join(dir, 'data'), 0o500)
     const { recording, get } = await launched()
 
-    expect((await get()).alerts).toContain('can’t write its folder')
+    expect((await get()).alerts).toContain('can’t write to its folder')
     expect(await recording.lines()).toEqual([])
     expect(statSync(join(dir, 'data')).mode & 0o777).toBe(0o500)
   })

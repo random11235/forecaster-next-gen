@@ -191,7 +191,7 @@ describe('the recording token', () => {
     await post('token', { team: TEAM.id, token: PAT })
 
     expect(sent).toEqual(['https://api.github.com/repos/acme/shop/issues/214/comments'])
-    expect(text(postStep(await get()))).toContain('Every ticket’s lines are posted. Last posted 20 Dec 2026, 09:00 UTC.')
+    expect(text(postStep(await get()))).toContain('Every ticket’s usage is posted. Last posted 20 Dec 2026, 09:00 UTC.')
   })
 
   test('saved, though posting fails: back to the page, the token kept', async () => {
@@ -226,7 +226,7 @@ describe('the recording token', () => {
 test('what it keeps is said as it is: no branch name, but each transcript’s path', async () => {
   const said = more(await (await launched()).get())
 
-  expect(said).toContain('It never keeps what you typed, what Claude wrote or your branch’s name. It does keep each transcript’s path')
+  expect(said).toContain('The ledger never keeps what you typed, what Claude wrote or your branch’s name. A file beside it keeps each transcript’s path')
   expect(said).not.toContain('nor your paths')
 })
 
@@ -238,7 +238,7 @@ test.each([
   await post('turn-on')
   const step = postStep(await get())
 
-  expect(text(step)).toContain('Recording against Jira tickets isn’t available yet. Usage on them is still recorded on this computer, with no ticket.')
+  expect(text(step)).toContain('Forecaster can’t record against Jira tickets yet. It still records their usage on this computer, with no ticket.')
   expect(text(step)).not.toContain('Inputs screen')
   expect(step.querySelector('input[name="token"]') !== null).toBe(field)
 })

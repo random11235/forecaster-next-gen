@@ -61,8 +61,8 @@ describe('saving a team’s recording token', () => {
   })
 
   test.each([
-    ['a classic token', GITHUB_TEAM.id, { token: 'ghp_abc' }, /isn’t a fine-grained token: those start github_pat_/],
-    ['the connection’s own', GITHUB_TEAM.id, { token: PAT, connectionToken: PAT }, /your connection’s own token, which stays read-only/],
+    ['a classic token', GITHUB_TEAM.id, { token: 'ghp_abc' }, /isn’t a fine-grained token\. Those start with github_pat_/],
+    ['the connection’s own', GITHUB_TEAM.id, { token: PAT, connectionToken: PAT }, /the token your connection uses, which stays read-only/],
     ['no token', GITHUB_TEAM.id, { token: '  ' }, /Paste the token first/],
     ['a Jira token with no email', JIRA_TEAM.id, { token: 'ATATT3x' }, /email of the Atlassian account/],
     ['a team not connected', 'team-other', { token: PAT }, /isn’t connected to a tracker/],
@@ -199,7 +199,12 @@ describe('the hook’s read, once a team has usage comments waiting', () => {
     await at.open().setTeams([GITHUB_TEAM])
 
     expect(await at.open().posting()).toEqual([
-      { team: GITHUB_TEAM, token: { failed: expect.stringContaining('newer version of Forecaster: update the app') }, waiting: 0, refused: [] },
+      {
+        team: GITHUB_TEAM,
+        token: { failed: expect.stringContaining('A newer version of Forecaster saved the token. Update Forecaster.') },
+        waiting: 0,
+        refused: [],
+      },
     ])
   })
 

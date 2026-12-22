@@ -131,7 +131,9 @@ describe('turning on', () => {
     expect(reply).toMatchObject({ kind: 'html', status: 400 })
     expect(settings()).toBe(broken)
     expect(existsSync(`${settingsPath()}.forecaster-backup`)).toBe(false)
-    expect(text(byRole(shown(reply), 'alert'))).toMatch(/were left alone\. It isn’t valid JSON: .*position/)
+    expect(text(byRole(shown(reply), 'alert'))).toMatch(
+      /^Forecaster didn’t change your Claude Code settings, .*\. The file isn’t valid JSON: .*position.*\. Fix the file, then turn recording on\./,
+    )
   })
 
   test('already on: turning on again changes nothing', async () => {
@@ -192,7 +194,7 @@ describe('On', () => {
     await post(`${PAGE}/turn-on`)
     const step = byRole(shown(await get()), 'region', { name: 'Record on this computer' })
 
-    expect(text(step)).toContain('No run recorded yet.')
+    expect(text(step)).toContain('No run has been recorded yet.')
     expect(hasRole(step, 'button', { name: 'Stop recording' })).toBe(true)
   })
 

@@ -73,8 +73,9 @@ const response = (n: number, fields: Record<string, unknown> = {}): string => {
 test('with nothing missed, the page says nothing went unrecorded', async () => {
   const { step, how } = await recordStep([[response(1)]])
 
-  expect(how).toContain('Not recorded: nothing, in the sessions whose transcripts Claude Code still keeps.')
-  expect(step).not.toContain('Not recorded')
+  expect(how).toContain('Nothing was missed in the sessions whose transcripts Claude Code still keeps.')
+  expect(step).not.toContain('hasn’t been recorded')
+  expect(step).not.toContain('may not be fully recorded')
 })
 
 test('a session whose transcript can’t be read is said, and never that nothing went unrecorded', async () => {
@@ -83,8 +84,8 @@ test('a session whose transcript can’t be read is said, and never that nothing
 
   const { step, how } = await recordStep([[response(1)]])
 
-  expect(step).toContain('1 session not read')
-  expect(how).not.toContain('Not recorded: nothing')
+  expect(step).toContain('Some sessions may not be fully recorded, because Forecaster can’t open their transcripts or folders.')
+  expect(how).not.toContain('Nothing was missed')
 })
 
 test('held turns are said by the Claude Code version that wrote them, with the lines lost', async () => {
@@ -93,14 +94,17 @@ test('held turns are said by the Claude Code version that wrote them, with the l
     ['not json', response(3, { version: undefined })],
   ])
 
-  expect(step).toContain('3 turns held, waiting behind turns this app can’t read yet, written by Claude Code 2.2.0 (2), by a version it doesn’t name (1).')
-  expect(step).toContain('1 line lost: a transcript line that wasn’t JSON, skipped for good.')
+  expect(step).toContain(
+    '3 turns are waiting, because Forecaster can’t yet read them or a turn before them. Reading stopped at turns from these versions of Claude Code: 2.2.0 (2 waiting), unknown version (1 waiting).',
+  )
+  expect(step).toContain('1 transcript line was lost for good, because it wasn’t JSON.')
+  expect(step).not.toContain('may not be fully recorded')
 })
 
 test('lines with no ticket are said apart, as recorded and kept here, those from repos no team connects among them', async () => {
   const { how } = await recordStep([[response(1, { gitBranch: 'main' }), response(2, { gitBranch: '214-checkout' })]])
 
   expect(how).toContain(
-    'Recorded with no ticket: 2 responses, 2 of them from repos no team connects. They count in this computer’s usage, kept here and never posted.',
+    '2 responses were recorded with no ticket, 2 of them from repos no team connects. This usage counts on this computer and is never posted.',
   )
 })

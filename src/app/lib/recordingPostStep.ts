@@ -51,15 +51,15 @@ export const postStep = (shown: Posting): string => `${connectedSaid(shown)}${le
 /** Each connected repo's posting; or what to do first, where there is none to show. */
 function connectedSaid({ posting, refused, on, jira }: Posting): string {
   const repos = posting.filter((one): one is RepoPosting => one.team.tracker === 'github')
-  const noJira = jira ? '<p>Recording against Jira tickets isn’t available yet. Usage on them is still recorded on this computer, with no ticket.</p>' : ''
+  const noJira = jira ? '<p>Forecaster can’t record against Jira tickets yet. It still records their usage on this computer, with no ticket.</p>' : ''
   if (repos.length === 0) {
     return noJira || '<p>To post usage to your team’s tickets, first connect its GitHub repo on the <a href="/inputs">Inputs screen</a>.</p>'
   }
   // with recording off, only a team already posting has anything to show
   const shown = repos.filter((one) => on || inUse(one) || refused?.team === one.team.id)
-  if (shown.length === 0) return `<p>Once recording is on, you can also post each ticket’s usage to the ticket, for your whole team to count.</p>${noJira}`
+  if (shown.length === 0) return `<p>Once recording is on, you can also post each ticket’s usage to the ticket, so your whole team can count it.</p>${noJira}`
   const teams = shown.map((one) => teamPosting(one, repos.length > 1, refused?.team === one.team.id ? refused.why : undefined))
-  return `<p>Puts each ticket’s usage on the ticket as a comment, so your whole team’s Forecaster counts it.</p>
+  return `<p>Forecaster posts each ticket’s usage as a comment on the ticket, so your whole team’s Forecaster counts it.</p>
 ${teams.join('\n')}
         ${noJira}`
 }
@@ -69,7 +69,10 @@ const inUse = ({ token, waiting, refused }: TeamPosting): boolean => token !== '
 /** One repo's posting: its line and what went wrong, then its token's field, closed where a saved one works. */
 function teamPosting(posting: RepoPosting, named: boolean, refused: string | undefined): string {
   const { team, token, hookUnread, lastTry, waiting } = posting
-  const failed = typeof token === 'object' ? `<p role="alert">This computer’s keychain couldn’t be read: ${escapeHtml(token.failed)}</p>` : ''
+  const failed =
+    typeof token === 'object'
+      ? `<p role="alert">Forecaster couldn’t read the recording token from this computer’s keychain. ${escapeHtml(token.failed)}</p>`
+      : ''
   const unread = hookUnread
     ? `<p role="alert">The hook couldn’t read the recording token from the keychain on ${escapeHtml(shownAt(hookUnread.at))}. The keychain answered: ${escapeHtml(hookUnread.why)} Until it can, the session’s usage waits on this computer. A locked keychain needs unlocking, a missing addon the app started again, and a token it can’t read saving again.</p>`
     : ''
@@ -86,7 +89,7 @@ function teamPosting(posting: RepoPosting, named: boolean, refused: string | und
 function tokenForm(team: RepoPosting['team'], refused: string | undefined): string {
   const why = `token-refused-${escapeHtml(team.id)}`
   const invalid = refused === undefined ? '' : ` aria-invalid="true" aria-describedby="${why}" autofocus`
-  return `<p>Make a <a href="${MAKE_TOKEN}" target="_blank" rel="noopener">fine-grained token</a> for ${code(team.repo)} only, with Issues: Read and write and an expiry, then paste it here.</p>
+  return `<p>Make a <a href="${MAKE_TOKEN}" target="_blank" rel="noopener">fine-grained token</a> for ${code(team.repo)} only. Give it Issues: Read and write and an expiry date, then paste it here.</p>
         <form method="post" action="${TOKEN_FORM_PATH}" class="recording-token">
           <input type="hidden" name="team" value="${escapeHtml(team.id)}">
           <label>Recording token <input type="password" name="token" autocomplete="off" spellcheck="false"${invalid}></label>
@@ -105,20 +108,20 @@ function postingLine({ team, token, waiting, refused, lastTry, hookUnread }: Rep
   if (waiting === 0) {
     // a refused comment says itself, below: its ticket's lines aren't posted
     if (refused.length > 0 || lastTry?.outcome !== 'posted') return saved && `<p>${saved}</p>`
-    return `<p data-posting="posted">${saved} <span class="recording-on">Every ticket’s lines are posted.</span> Last posted ${escapeHtml(shownAt(lastTry.at))}.</p>`
+    return `<p data-posting="posted">${saved} <span class="recording-on">Every ticket’s usage is posted.</span> Last posted ${escapeHtml(shownAt(lastTry.at))}.</p>`
   }
   const count = comments(waiting)
   const savedFirst = saved && `<p>${saved}</p>\n        `
   const postNow = `<form method="post" action="${POSTING_FORMS.postNow}"><button type="submit">Post now</button></form>`
   if (lastTry?.outcome === 'tokenRefused') {
-    return `${savedFirst}<p role="alert" data-posting="token-refused">${count} on this computer only: GitHub refused the recording token on ${escapeHtml(shownAt(lastTry.at))}. Save a new token below to post them.</p>`
+    return `${savedFirst}<p role="alert" data-posting="token-refused">${count} on this computer only, because GitHub refused the recording token on ${escapeHtml(shownAt(lastTry.at))}. Save a new token below to start posting again.</p>`
   }
   if (lastTry?.outcome === 'unreachable' || lastTry?.outcome === 'rateLimited') {
     const why = lastTry.outcome === 'unreachable' ? 'couldn’t be reached' : 'was limiting requests'
-    return `${savedFirst}<p role="alert" data-posting="unreachable">${count} on this computer only: GitHub ${why} on ${escapeHtml(shownAt(lastTry.at))}. They post when a session ends or this app starts.</p>
+    return `${savedFirst}<p role="alert" data-posting="unreachable">${count} on this computer only, because GitHub ${why} on ${escapeHtml(shownAt(lastTry.at))}. Forecaster tries again when a session ends or when it starts.</p>
         ${postNow}`
   }
-  if (token !== 'saved') return `<p data-posting="waiting">${count} waiting to post. Save a recording token below to post them.</p>`
+  if (token !== 'saved') return `<p data-posting="waiting">${count} waiting to post. Save a recording token below to start posting.</p>`
   return `${savedFirst}<p data-posting="waiting">${count} waiting to post.</p>${hookUnread ? `\n        ${postNow}` : ''}`
 }
 
@@ -152,7 +155,7 @@ function leftBehind({ tokens, comments: waiting }: Disconnected = { tokens: 0, c
     tokens === 0
       ? ''
       : `
-        <p role="alert">${tokens === 1 ? 'The recording token of a repo you disconnected is' : `The recording tokens of ${tokens} repos you disconnected are`} still in this computer’s keychain, which wouldn’t delete ${tokens === 1 ? 'it' : 'them'}. Forecaster tries again each time it starts.</p>`
+        <p role="alert">This computer’s keychain wouldn’t delete the recording ${tokens === 1 ? 'token of a repo' : `tokens of ${tokens} repos`} you disconnected. Forecaster tries again each time it starts.</p>`
   if (waiting.length === 0) return kept
   const items = waiting.map((comment) => {
     const id = `left-${escapeHtml(comment.runId)}`
@@ -160,7 +163,7 @@ function leftBehind({ tokens, comments: waiting }: Disconnected = { tokens: 0, c
   })
   return `${kept}
         <div role="alert" class="recording-refused" aria-label="Usage comments for repos no longer connected">
-          <p>${waiting.length === 1 ? '1 usage comment waits' : `${waiting.length} usage comments wait`} for a repo that’s no longer connected. Connect it again to post, or remove:</p>
+          <p>${waiting.length === 1 ? '1 usage comment is for a ticket whose repo is no longer connected. It can post once the repo' : `${waiting.length} usage comments are for tickets whose repo is no longer connected. Each can post once its repo`} is connected again and has a recording token. You can also remove ${waiting.length === 1 ? 'it' : 'them'}:</p>
           <ul>
 ${items.join('\n')}
           </ul>
@@ -184,7 +187,7 @@ export function removeDialog(posting: readonly TeamPosting[], left: Disconnected
   if (!comment) return ''
   return `    <dialog open aria-labelledby="remove-heading" class="recording-dialog">
         <h2 id="remove-heading" tabindex="-1">Remove the usage comment for ${escapeHtml(commentName(comment, listed))}?</h2>
-        <p>It won’t be posted to ${escapeHtml(comment.ticket)}, so its tokens won’t count on the ticket for your team. Its lines stay in this computer’s ledger, and still count on this computer.</p>
+        <p>It won’t be posted to ${escapeHtml(comment.ticket)}, so your team won’t see its tokens counted on the ticket. The usage stays in this computer’s ledger and still counts here.</p>
         <form method="post" action="${POSTING_FORMS.remove}"><input type="hidden" name="runId" value="${escapeHtml(runId)}"><button type="submit" class="primary">Remove</button> <a class="recording-cancel" href="${RECORDING_PAGE}">Cancel</a></form>
     </dialog>
 `

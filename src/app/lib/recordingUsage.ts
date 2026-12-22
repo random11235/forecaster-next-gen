@@ -46,7 +46,7 @@ export const RECORDING_USAGE_SCRIPT = recordingUsageScript(RECORDING_USAGE_PATH)
 const HEADER: PageHeader = {
   context: 'Agent setups',
   heading: 'Recording usage',
-  lede: 'Measures what each ticket really took, from the Claude Code sessions you run on its branch.',
+  lede: 'See how many tokens each ticket really took, from the Claude Code sessions you run on its branch.',
 }
 
 /** What the page shows: the record and harness the recorder writes, recording's state where the app can switch it, and whether the dialog is open. */
@@ -88,7 +88,7 @@ ${[...(recording === undefined ? [] : more(screen, recording)), otherWaysSaid(vi
 
 /** A build that can't change Claude Code's settings: the browser build. */
 const NEEDS_APP =
-  '    <section class="recording"><p>Recording, posting to tickets and the CI step need the Forecaster app on your computer. The browser build can’t change your Claude Code settings.</p></section>'
+  '    <section class="recording"><p>You need the Forecaster app on your computer to record usage, post it to tickets or set up the CI step. The browser build can’t change your Claude Code settings.</p></section>'
 
 /** The two sections always open, and the dialog the URL asks for. */
 function sections(screen: RecordingUsageScreen, recording: RecordingState): string {
@@ -144,7 +144,9 @@ function recordStep(recording: RecordingState, asked: boolean, focused: boolean)
   switch (recording.kind) {
     case 'on': {
       const { last, counts } = recording
-      const ran = last ? `Last run: ${escapeHtml(shownAt(last.at))}, on ${last.ticket ? escapeHtml(last.ticket) : 'no ticket'}.` : 'No run recorded yet.'
+      const ran = last
+        ? `Last run: ${escapeHtml(shownAt(last.at))}, on ${last.ticket ? escapeHtml(last.ticket) : 'no ticket'}.`
+        : 'No run has been recorded yet.'
       const said = recording.hooksOff
         ? `${hooksOffSaid(recording.settings, focus)}<p>${ran}</p>`
         : `<p${focus}><strong class="recording-on">Recording is on.</strong> ${ran}</p>`
@@ -157,7 +159,7 @@ function recordStep(recording: RecordingState, asked: boolean, focused: boolean)
         ${putBackSaid(recording)}
         <form method="post" action="${RECORDING_FORMS.turnOn}"><button type="submit">Put the hook back</button></form>`
     case 'unreadable':
-      return `${above}<p role="alert"${asked ? ' tabindex="-1" autofocus' : ''}>Your Claude Code settings, ${code(recording.settings)}, were left alone. ${escapeHtml(recording.why)} Fix the file, then turn recording on.</p>
+      return `${above}<p role="alert"${asked ? ' tabindex="-1" autofocus' : ''}>Forecaster didn’t change your Claude Code settings, ${code(recording.settings)}. ${escapeHtml(recording.why)}</p>
         <a class="recording-button" href="${TURN_ON_PATH}">Turn on recording</a>`
     case 'off':
       return `${above}<p${focus}><strong>Recording is off.</strong> Turning it on adds one hook to your Claude Code settings. You see the change before you confirm.</p>
@@ -170,9 +172,9 @@ const lines = (label: string, text: string): string => `<figure aria-label="${la
 
 /** What putting the hook back writes: the entry, in place of one still there; or the script alone, where only it is gone. */
 function putBackSaid(broken: Extract<RecordingState, { kind: 'broken' }>): string {
-  if (broken.why === 'scriptGone' && broken.entryKept) return '<p>Putting it back writes the script again. Your settings stay as they are.</p>'
-  const inPlace = broken.why === 'removed' ? '' : ' in place of the hook’s entry there,'
-  return `<p>Putting it back writes these lines to the ${code('hooks.SessionEnd')} of ${code(broken.settings)},${inPlace} keeping everything else:</p>
+  if (broken.why === 'scriptGone' && broken.entryKept) return '<p>Putting the hook back writes its script again. Your settings stay as they are.</p>'
+  const inPlace = broken.why === 'removed' ? '' : ' in place of any entry the hook has there,'
+  return `<p>Putting the hook back writes these lines to ${code('hooks.SessionEnd')} in ${code(broken.settings)},${inPlace} and keeps everything else:</p>
         ${lines('The corrected lines', broken.adds)}`
 }
 
@@ -181,26 +183,26 @@ function brokenSaid(broken: Extract<RecordingState, { kind: 'broken' }>): string
   const settings = code(broken.settings)
   switch (broken.why) {
     case 'removed':
-      return `Recording stopped: the hook’s entry was taken out of ${settings}, so the sessions you end aren’t recorded.`
+      return `Recording has stopped. The hook’s entry was removed from ${settings}, so the sessions you end aren’t recorded.`
     case 'noTimeout':
-      return `The hook’s entry in ${settings} lost its ${code('"timeout"')}, so a slow tracker could hold up the end of a session.`
+      return `The hook’s entry in ${settings} has lost its ${code('"timeout"')}, so a slow tracker could hold up the end of a session.`
     case 'lowerTimeout':
-      return `The hook’s entry in ${settings} has ${code(`"timeout": ${broken.timeout}`)}, less than the 10 seconds the hook may take, so Claude Code can stop it before it records.`
+      return `Claude Code can stop the hook before it records. The hook may take 10 seconds, but its entry in ${settings} only gives it ${code(`"timeout": ${broken.timeout}`)}.`
     case 'nodeGone':
-      return `Recording stopped: the hook’s entry runs Node at ${code(broken.node)}, which isn’t there any more, so the sessions you end aren’t recorded.`
+      return `Recording has stopped. The hook runs Node from ${code(broken.node)}, which isn’t there any more, so the sessions you end aren’t recorded.`
     case 'quoted':
       return quotedSaid(broken.settings)
     case 'scriptGone':
       return scriptGoneSaid(broken.script)
     case 'loose':
-      return `Other users of this computer can write ${broken.loose.map(code).join(', ')}, and Forecaster couldn’t make that yours alone, so someone else could change what runs when your sessions end. Make it writable by you alone, then put the hook back.`
+      return `Other users of this computer can write to ${broken.loose.map(code).join(', ')}, so they could change what runs when your sessions end. Forecaster couldn’t fix this. Change the permissions so that only you can write there, then put the hook back.`
   }
 }
 
 /** A file newer than this app reads: recording stops here until the app is updated. */
 function newerSaid(newer: string | undefined): string {
   if (newer === undefined) return ''
-  return `<p role="alert">Update the app: ${code(newer)} was written by a newer Forecaster than this one. Until you update, the hook records and posts nothing, leaving each session for the newer app to sweep up.</p>
+  return `<p role="alert">Update Forecaster. ${code(newer)} was written by a newer version than this one. Until you update, the hook won’t record or post anything. It leaves each session for the newer version to pick up.</p>
         `
 }
 
@@ -210,10 +212,10 @@ function foundSaid(found: readonly HookFinding[]): string {
   const each = found.map((one) => {
     const name = one.file.endsWith('.node') ? 'keychain addon' : 'script'
     if (one.kind === 'tightened') {
-      return `<p>Other users could write ${code(one.file)}. Forecaster made it yours alone, ${escapeHtml(shownAt(one.foundAt))}.</p>`
+      return `<p>Other users of this computer could write to ${code(one.file)}. Forecaster changed it on ${escapeHtml(shownAt(one.foundAt))} so only you can.</p>`
     }
     if (one.kind === 'damaged') return damagedSaid(one.file)
-    return `<div role="alert" class="recording-found"><p>The hook’s ${name} changed on disk since Forecaster wrote it. Found ${escapeHtml(shownAt(one.foundAt))}, as the app started, and replaced with the app’s own copy.</p>
+    return `<div role="alert" class="recording-found"><p>The hook’s ${name} was changed on disk after Forecaster wrote it. Forecaster found this when it started on ${escapeHtml(shownAt(one.foundAt))}, and replaced the file with its own copy.</p>
           <details><summary>Details</summary><p>Path: ${code(one.file)}</p><p>sha256 of the changed file: ${code(one.sha256)}</p></details></div>`
   })
   return `${each.join('\n        ')}
@@ -225,9 +227,9 @@ function foundSaid(found: readonly HookFinding[]): string {
 function turnOnDialog(recording: Extract<RecordingState, { kind: 'off' | 'broken' }>, past: PastSessions | undefined): string {
   return `    <dialog open aria-labelledby="turn-on-heading" class="recording-dialog">
         <h2 id="turn-on-heading" tabindex="-1">Turn on recording</h2>
-        <p>Forecaster backs up ${code(recording.settings)} as ${code('settings.json.forecaster-backup')}, then adds these lines to its ${code('hooks.SessionEnd')}, keeping everything else:</p>
+        <p>Forecaster backs up ${code(recording.settings)} as ${code('settings.json.forecaster-backup')}, then adds these lines to ${code('hooks.SessionEnd')} and keeps everything else:</p>
         ${lines('The lines added', recording.adds)}
-        <p>It runs this app’s Node and the hook’s script by their paths, and stops after 10 seconds, so a session’s end is never held up for long.</p>
+        <p>The hook stops after 10 seconds, so it never holds up the end of a session for long.</p>
         ${pastSaid(past)}
         <form method="post" action="${RECORDING_FORMS.turnOn}"><button type="submit" class="primary">Turn on recording</button> <a class="recording-cancel" href="${RECORDING_USAGE_PATH}">Cancel</a></form>
     </dialog>
@@ -238,10 +240,10 @@ function turnOnDialog(recording: Extract<RecordingState, { kind: 'off' | 'broken
 function pastSaid(past: PastSessions | undefined): string {
   if (past === undefined) return ''
   if (past.status === 'stopped') {
-    return `<p role="alert">Past sessions can’t be counted: ${code(past.file)} ${past.why === 'newer' ? 'is newer than this app reads. Update the app' : 'can’t be read'}.</p>`
+    return `<p role="alert">Forecaster can’t count your past sessions. ${code(past.file)} ${past.why === 'newer' ? 'was written by a newer version. Update Forecaster' : 'can’t be read'}.</p>`
   }
   const { sessions, tickets, noTicket, oldest } = past
-  if (sessions === 0) return '<p>Claude Code keeps no past sessions to record.</p>'
+  if (sessions === 0) return '<p>Claude Code has no past sessions to record.</p>'
   const onTickets = sessions - noTicket
   const split =
     noTicket === 0
@@ -250,7 +252,7 @@ function pastSaid(past: PastSessions | undefined): string {
         ? ' on no ticket'
         : `: ${onTickets} on ${plural(tickets, 'ticket')}, ${noTicket} on no ticket`
   const back = oldest === undefined ? '' : `, back to ${formatDate(oldest.slice(0, 10))}`
-  return `<p>It also records the sessions Claude Code still keeps: ${plural(sessions, 'session')}${split}${back}.</p>`
+  return `<p>Forecaster also records the past sessions Claude Code still keeps: ${plural(sessions, 'session')}${split}${back}.</p>`
 }
 
 /** The screen's style, as the page holds it; the web build's CSP hashes it (#541). */

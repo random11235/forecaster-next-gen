@@ -42,7 +42,9 @@ export function openRecordingTokens(keychain: Keychain, options: { service?: str
       try {
         await keychain(service, teamId).setPassword(JSON.stringify({ version: ITEM_VERSION, token, ...(email !== undefined && { email }) }))
       } catch {
-        throw new Error(`The OS keychain couldn't save the recording token for team "${teamId}". Check the keychain is unlocked and the Forecaster may use it.`)
+        throw new Error(
+          `This computer's keychain couldn't save the recording token for team "${teamId}". Check that the keychain is unlocked and that Forecaster is allowed to use it.`,
+        )
       }
     },
     async read(teamId) {
@@ -54,11 +56,13 @@ export function openRecordingTokens(keychain: Keychain, options: { service?: str
       try {
         const read = await Promise.race([keychain(service, teamId).getPassword(signal), late])
         if (read === 'late')
-          return { status: 'failed', why: `The keychain didn’t answer within ${limitMs / 1000} s, as when it asks to be unlocked or for permission.` }
+          return { status: 'failed', why: `The keychain didn’t answer within ${limitMs / 1000} s. It may be waiting for you to unlock it or give permission.` }
         if (read === null) return { status: 'none' }
         const token = tokenOf(read)
-        if (token === 'newer') return { status: 'failed', why: 'The keychain’s item was saved by a newer version of Forecaster: update the app.' }
-        return token ? { status: 'read', token } : { status: 'failed', why: 'The keychain’s item isn’t a recording token this version of Forecaster reads.' }
+        if (token === 'newer') return { status: 'failed', why: 'A newer version of Forecaster saved the token. Update Forecaster.' }
+        return token
+          ? { status: 'read', token }
+          : { status: 'failed', why: 'What’s saved in the keychain isn’t a recording token this version of Forecaster can read. Save the token again.' }
       } catch (error) {
         // a read that failed gave no token, so the keychain's answer can't quote one: it is kept, for the page to say
         return { status: 'failed', why: answerOf(error) }
@@ -97,5 +101,9 @@ function tokenOf(text: string): RecordingToken | 'newer' | undefined {
 /** What the keychain answered, on one line, kept to 200 characters: a longer one ends after a whole word, with an ellipsis. */
 function answerOf(error: unknown): string {
   const said = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
-  return said === '' ? 'The keychain refused, saying nothing.' : said.length <= 200 ? said : `${said.slice(0, 199).replace(/\s+\S*$/, '')}…`
+  return said === ''
+    ? 'The keychain refused and gave no reason. If it’s locked, unlock it.'
+    : said.length <= 200
+      ? said
+      : `${said.slice(0, 199).replace(/\s+\S*$/, '')}…`
 }

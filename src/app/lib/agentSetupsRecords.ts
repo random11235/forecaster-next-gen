@@ -25,15 +25,18 @@ const records = (count: number, one: string, many: string): string => `${count} 
 function notes({ unmatched, unmatchedSetups, mixed, unspread, unreadable, noTicket = 0 }: RecordsShown): string {
   const lines: string[] = []
   if (unmatched > 0) lines.push(`${records(unmatched, 'matches', 'match')} no setup.${unmatchedSetups.map(offered).join('')}`)
-  if (mixed > 0) lines.push(`${mixed === 1 ? '1 ticket was' : `${mixed} tickets were`} worked with mixed setups and not counted for any.`)
+  if (mixed > 0)
+    lines.push(
+      `${mixed === 1 ? '1 ticket was' : `${mixed} tickets were`} worked with mixed setups, so ${mixed === 1 ? 'it isn’t' : 'they aren’t'} counted for any setup.`,
+    )
   if (unspread > 0) {
     lines.push(
-      `${unspread === 1 ? '1 run' : `${unspread} runs`} on a parent ticket, such as a spec, ${unspread === 1 ? 'counts' : 'count'} for no setup until one of its tickets finishes.`,
+      `${unspread === 1 ? '1 run' : `${unspread} runs`} on a parent ticket, such as a spec, won’t count for any setup until one of its tickets finishes.`,
     )
   }
   if (noTicket > 0) {
     lines.push(
-      `${noTicket === 1 ? '1 response' : `${noTicket} responses`} in this computer’s ledger ${noTicket === 1 ? 'names' : 'name'} no ticket: counted in no ticket’s usage.`,
+      `${noTicket === 1 ? '1 response' : `${noTicket} responses`} in this computer’s ledger ${noTicket === 1 ? 'has' : 'have'} no ticket, so ${noTicket === 1 ? 'it doesn’t' : 'they don’t'} count in any ticket’s usage.`,
     )
   }
   if (unreadable.count > 0) {

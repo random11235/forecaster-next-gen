@@ -31,7 +31,7 @@ describe('where the handle costs', () => {
   test('without the app to switch it, the page says recording needs the app, with no button', async () => {
     const shown = await page(PAGE)
 
-    expect(text(byRole(shown, 'main'))).toContain('Recording, posting to tickets and the CI step need the Forecaster app on your computer.')
+    expect(text(byRole(shown, 'main'))).toContain('You need the Forecaster app on your computer to record usage, post it to tickets or set up the CI step.')
     expect(hasRole(shown, 'link', { name: 'Turn on recording' })).toBe(false)
     expect(text(byRole(shown, 'navigation'))).not.toContain('Recording usage')
   })

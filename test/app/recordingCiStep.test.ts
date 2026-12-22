@@ -100,7 +100,7 @@ describe('before CI records', () => {
     const shown = await page([], { repo: undefined })
 
     expect(figure(shown, 'The CI step')).toBeUndefined()
-    expect(step(shown)).toContain('The step comes with a released Forecaster app')
+    expect(step(shown)).toContain('You need a released Forecaster app to get this step.')
   })
 
   test('a copy whose recorder isn’t there gives no step', async () => {
@@ -148,7 +148,7 @@ describe('the step, run as a runner runs it', () => {
   })
 
   test.each([
-    ['one that can’t be downloaded', undefined, 'The recorder couldn’t be downloaded, so nothing was recorded.'],
+    ['one that can’t be downloaded', undefined, 'Nothing was recorded, because the recorder couldn’t be downloaded.'],
     ['one that doesn’t match its sha256', '// another recorder\n', 'The recorder didn’t match its sha256, so it wasn’t run.'],
   ])('%s is never run: a warning, and the step passes', async (_, downloaded, said) => {
     const { status, log, node } = await run(downloaded)

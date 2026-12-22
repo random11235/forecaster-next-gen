@@ -68,7 +68,7 @@ test('with no keychain addon beside it, a session on a team’s ticket notes the
 
   expect(hook([folder], sessionEnd())).toEqual({ status: 0, printed: '' })
   expect(JSON.parse(readFileSync(join(folder, 'problems.json'), 'utf8')).tokenUnread).toEqual([
-    { team: 'team-1', poster: 'hook', at: expect.any(String), why: expect.stringContaining('No keychain addon is beside the hook') },
+    { team: 'team-1', poster: 'hook', at: expect.any(String), why: expect.stringContaining('The hook’s keychain addon is missing') },
   ])
 })
 
@@ -99,7 +99,7 @@ describe('the keychain addon', () => {
   })
 
   test('that the app has no record of writing: not loaded', () => {
-    expect(noted((folder) => rmSync(join(folder, '..', 'hook.json')))).toContain('No keychain addon is beside the hook')
+    expect(noted((folder) => rmSync(join(folder, '..', 'hook.json')))).toContain('The hook’s keychain addon is missing')
   })
 })
 

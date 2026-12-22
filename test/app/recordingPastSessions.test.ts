@@ -94,7 +94,9 @@ describe('the Turn on recording dialog', () => {
 
     const dialog = byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog', { name: 'Turn on recording' })
 
-    expect(text(dialog)).toContain('It also records the sessions Claude Code still keeps: 3 sessions: 2 on 2 tickets, 1 on no ticket, back to 2 Dec 2026.')
+    expect(text(dialog)).toContain(
+      'Forecaster also records the past sessions Claude Code still keeps: 3 sessions: 2 on 2 tickets, 1 on no ticket, back to 2 Dec 2026.',
+    )
   })
 
   test('counts tickets on the teams connected now, not only at launch', async () => {
@@ -110,7 +112,7 @@ describe('the Turn on recording dialog', () => {
   test('with no past sessions, it says there are none to record', async () => {
     const { get } = await launched()
 
-    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('Claude Code keeps no past sessions to record.')
+    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('Claude Code has no past sessions to record.')
   })
 
   test('a ledger file newer than this app reads: the count says to update the app', async () => {
@@ -119,7 +121,7 @@ describe('the Turn on recording dialog', () => {
     mkdirSync(join(dir, 'data', 'recording', 'ledger', 'usage'), { recursive: true })
     writeFileSync(join(dir, 'data', 'recording', 'ledger', 'usage', '2026-12.jsonl'), `${JSON.stringify({ 'forecaster.record.version': 2 })}\n`)
 
-    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('is newer than this app reads. Update the app.')
+    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('was written by a newer version. Update Forecaster.')
   })
 
   test('a session’s cursor that can’t be read: the count says so', async () => {

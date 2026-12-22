@@ -73,7 +73,7 @@ test('with neither an issue input nor a pull request’s branch, it records the 
     status: 0,
     printed:
       'Forecaster recorded 2 lines from this job’s Claude Code sessions, and posted 0 usage comments to their tickets.\n' +
-      '2 lines named no ticket, and were left unposted.\n',
+      '2 lines had no ticket, so they weren’t posted.\n',
   })
   // the job's ledger goes with it
   expect(readdirSync(join(dir, 'runner-temp'))).toEqual([])
@@ -98,7 +98,7 @@ test('a ticket’s comment the tracker refuses is a warning', async () => {
 
   expect(logged).toEqual([
     'Forecaster recorded 2 lines from this job’s Claude Code sessions, and posted 0 usage comments to their tickets.',
-    '::warning title=Forecaster CI recorder::1 usage comment didn’t post. Check the job has issues: write, and that the tickets are this repo’s issues.',
+    '::warning title=Forecaster CI recorder::1 usage comment didn’t post. Check that the job has issues: write, and that the tickets are issues in this repo.',
   ])
 })
 
@@ -124,8 +124,8 @@ test('a failure’s warning gives its code, never the path it names', async () =
 })
 
 test.each([
-  ['no repo', { GITHUB_REPOSITORY: undefined }, 'GITHUB_REPOSITORY doesn’t name a repo'],
-  ['no token', { GITHUB_TOKEN: undefined }, 'No GITHUB_TOKEN was given'],
+  ['no repo', { GITHUB_REPOSITORY: undefined }, 'Nothing was recorded, because GITHUB_REPOSITORY doesn’t name a repo'],
+  ['no token', { GITHUB_TOKEN: undefined }, 'Nothing was recorded, because the step has no GITHUB_TOKEN'],
   ['a temporary folder it can’t make', { RUNNER_TEMP: '/dev/null/nowhere' }, 'Something went wrong'],
 ])('with %s it warns, recording nothing', async (_, env, said) => {
   const logged = await inProcess(env)

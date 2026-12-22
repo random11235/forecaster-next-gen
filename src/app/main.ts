@@ -92,7 +92,7 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
       ...(demo && { transport: async () => new Response('{}', { status: 201 }) }),
     })
   } catch (error) {
-    console.error(`Forecaster could not ready recording: ${String(error)}`)
+    console.error(`Forecaster couldn’t get recording ready: ${String(error)}`)
     return undefined
   }
 }

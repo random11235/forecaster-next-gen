@@ -31,7 +31,7 @@ export function keepTeams(recording: Recording, teams: () => RecordingTeam[]): T
           written = JSON.stringify(now)
         }
         const failed = await recording.deleteRemovedTokens().catch((error: Error) => [error.message])
-        for (const why of failed) console.error(`Forecaster couldn’t delete a disconnected repo’s recording token: ${why}`)
+        for (const why of failed) console.error(`Forecaster couldn’t finish deleting a disconnected repo’s recording token: ${why}`)
       }),
     saveToken: (given) => inOrder(() => recording.saveToken(given)),
   }

@@ -99,18 +99,18 @@ function postStep(reply: Awaited<ReturnType<typeof route>>) {
 
 describe('the posting line', () => {
   test.each([
-    [201, 'Every ticket’s lines are posted. Last posted 20 Dec 2026, 09:00 UTC.', false],
+    [201, 'Every ticket’s usage is posted. Last posted 20 Dec 2026, 09:00 UTC.', false],
     [
       503,
-      '1 usage comment is on this computer only: GitHub couldn’t be reached on 20 Dec 2026, 09:00 UTC. They post when a session ends or this app starts.',
+      '1 usage comment is on this computer only, because GitHub couldn’t be reached on 20 Dec 2026, 09:00 UTC. Forecaster tries again when a session ends or when it starts.',
       true,
     ],
     [
       401,
-      '1 usage comment is on this computer only: GitHub refused the recording token on 20 Dec 2026, 09:00 UTC. Save a new token below to post them.',
+      '1 usage comment is on this computer only, because GitHub refused the recording token on 20 Dec 2026, 09:00 UTC. Save a new token below to start posting again.',
       false,
     ],
-    [429, '1 usage comment is on this computer only: GitHub was limiting requests on 20 Dec 2026, 09:00 UTC.', true],
+    [429, '1 usage comment is on this computer only, because GitHub was limiting requests on 20 Dec 2026, 09:00 UTC.', true],
   ])('after Post now answered %s, says “%s”', async (status, said, postNow) => {
     const page = await launched()
     await recordOn214()
@@ -132,15 +132,15 @@ describe('the posting line', () => {
 
     await page.post('post-now')
 
-    expect(text(postStep(await page.get()))).toContain('1 usage comment is waiting to post. Save a recording token below to post them.')
+    expect(text(postStep(await page.get()))).toContain('1 usage comment is waiting to post. Save a recording token below to start posting.')
     expect(page.sent).toEqual([])
   })
 
-  test('with a token saved and nothing posted yet, never says every ticket’s lines are posted', async () => {
+  test('with a token saved and nothing posted yet, never says every ticket’s usage is posted', async () => {
     const page = await launched()
 
     expect(text(postStep(await page.get()))).toContain('A recording token for acme/shop is saved.')
-    expect(text(postStep(await page.get()))).not.toContain('Every ticket’s lines are posted')
+    expect(text(postStep(await page.get()))).not.toContain('Every ticket’s usage is posted')
   })
 
   test('where the hook couldn’t read the token, the usage comments waiting offer Post now, for this app to post them', async () => {
@@ -153,7 +153,7 @@ describe('the posting line', () => {
 
     expect(hasRole(step, 'button', { name: 'Post now' })).toBe(true)
     await page.post('post-now')
-    expect(text(postStep(await page.get()))).toContain('Every ticket’s lines are posted. Last posted 20 Dec 2026, 09:00 UTC.')
+    expect(text(postStep(await page.get()))).toContain('Every ticket’s usage is posted. Last posted 20 Dec 2026, 09:00 UTC.')
   })
 })
 
@@ -193,14 +193,14 @@ describe('a ticket refusing its usage comment', () => {
     const alert = byRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })
     expect(text(alert)).toContain('1 usage comment can’t be posted: acme/shop#214 answered 404 on 20 Dec 2026, 09:00 UTC: Not Found')
     expect(hasRole(alert, 'link', { name: 'Remove' })).toBe(true)
-    expect(text(postStep(await page.get()))).not.toContain('Every ticket’s lines are posted')
+    expect(text(postStep(await page.get()))).not.toContain('Every ticket’s usage is posted')
     page.tracker.status = 201
 
     await page.post('post-again', { runId: page.runIdOf(0) })
 
     expect(page.sent.map(({ url }) => url)).toEqual(Array(2).fill('https://api.github.com/repos/acme/shop/issues/214/comments'))
     expect(page.runIdOf(1)).toBe(page.runIdOf(0))
-    expect(text(postStep(await page.get()))).toContain('Every ticket’s lines are posted.')
+    expect(text(postStep(await page.get()))).toContain('Every ticket’s usage is posted.')
   })
 
   test('a refusal with no message from the tracker gives its status alone', async () => {
@@ -234,7 +234,7 @@ describe('a ticket refusing its usage comment', () => {
     const asked = await page.get(`?remove=${encodeURIComponent(runId)}`)
     if (asked.kind !== 'html') throw new Error('no page')
     const dialog = byRole(render(asked.html), 'dialog', { name: 'Remove the usage comment for acme/shop#214?' })
-    expect(text(dialog)).toContain('Its lines stay in this computer’s ledger, and still count on this computer.')
+    expect(text(dialog)).toContain('The usage stays in this computer’s ledger and still counts here.')
     expect(hasRole(dialog, 'button', { name: 'Remove' })).toBe(true)
     expect(hasRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })).toBe(true)
 
