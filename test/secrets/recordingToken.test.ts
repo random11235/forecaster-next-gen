@@ -53,10 +53,13 @@ describe('a delete the keychain doesn’t answer within its limit', () => {
   /** A keychain whose deletes take the item only once `finish` is called, as a call already started does, abort or not. */
   function slowToDelete() {
     const keychain = memoryKeychain()
-    const deletes: { signal: AbortSignal | undefined; finish: () => Promise<void> }[] = []
+    const deletes: { signal: AbortSignal | undefined; finish: () => Promise<void>; refuse: () => void }[] = []
     const slow: Keychain = (...item) => ({
       ...keychain(...item),
-      deletePassword: (signal) => new Promise((resolve) => deletes.push({ signal, finish: async () => resolve(await keychain(...item).deletePassword()) })),
+      deletePassword: (signal) =>
+        new Promise((resolve, reject) =>
+          deletes.push({ signal, finish: async () => resolve(await keychain(...item).deletePassword()), refuse: () => reject(new Error('denied')) }),
+        ),
     })
     return { tokens: openRecordingTokens(slow, { limitMs: 20 }), deletes }
   }
@@ -80,6 +83,16 @@ describe('a delete the keychain doesn’t answer within its limit', () => {
     await deletes[0]?.finish()
     await tokens.save('team', { token: 'github_pat_new' })
 
+    expect(await tokens.read('team')).toEqual({ status: 'read', token: { token: 'github_pat_new' } })
+  })
+
+  test('a save waiting on it goes ahead once the keychain refuses it', async () => {
+    const { tokens, deletes } = slowToDelete()
+    await expect(tokens.delete('team')).rejects.toThrow()
+    const saved = tokens.save('team', { token: 'github_pat_new' })
+    deletes[0]?.refuse()
+
+    await expect(saved).resolves.toBeUndefined()
     expect(await tokens.read('team')).toEqual({ status: 'read', token: { token: 'github_pat_new' } })
   })
 
