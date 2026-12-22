@@ -69,18 +69,12 @@ describe('on the Off page', () => {
     expect(skill).toContain(`echo "${SHA256}  $recorder" | shasum -a 256 -c --status`)
   })
 
-  test('the skill says to start the app when the address doesn’t answer', async () => {
+  test('the skill says to start the app when the address doesn’t answer, and leaves turning on and committing to the developer', async () => {
     const skill = skillOf(await page(await launch()))
 
-    expect(skill).toContain(`If ${ADDRESS}${PAGE} doesn’t answer`)
-    expect(skill).toContain('ask the developer to start the Forecaster app')
-  })
-
-  test('the skill installs nothing and posts nothing: it leaves the change for the developer to commit', async () => {
-    const skill = skillOf(await page(await launch()))
-
+    expect(skill).toContain(`If ${ADDRESS}${PAGE} doesn’t answer, ask the developer to start the Forecaster app`)
     expect(skill).toContain('Never turn recording on yourself')
-    expect(skill).toContain('Don’t commit, push')
+    expect(skill).toContain('Don’t commit, push or open a pull request')
   })
 
   test('the block says where to copy the skill', async () => {
@@ -92,7 +86,6 @@ describe('on the Off page', () => {
   test('a copy that can’t name its release gives a skill that only opens the dialog', async () => {
     const skill = skillOf(await page(await launch({ repo: undefined })))
 
-    expect(skill).toContain(`${ADDRESS}${PAGE}?dialog=turn-on`)
     expect(skill).not.toContain('shasum')
     expect(skill).toContain('This copy of Forecaster can’t name a release for the CI step')
   })

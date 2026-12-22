@@ -2,7 +2,7 @@ import type { RecordingUsageView } from '../../forecast/index.js'
 import type { CiStep, HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
 import { ciStepSaid } from './recordingCiStep.js'
 import { countsSaid } from './recordingCounts.js'
-import { forecasterSkill, skillSaid } from './recordingSkill.js'
+import { skillSection } from './recordingSkill.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
 
@@ -88,23 +88,13 @@ export function renderRecordingUsageScreen({
     <ol class="recording-steps">
 ${steps.join('\n')}
     </ol>
-${recording?.kind === 'off' && address !== undefined ? skillSection(address, ciStep) : ''}${dialog}    <details class="recording">
+${recording?.kind === 'off' && address !== undefined ? skillSection(address, { page: RECORDING_USAGE_PATH, dialog: TURN_ON_PATH }, ciStep) : ''}${dialog}    <details class="recording">
       <summary>Other ways to record</summary>
 ${otherWays(view)}
     </details>
     <p><a href="${AGENT_SETUPS_PATH}">Back to Agent setups</a></p>
     <style>${RECORDING_USAGE_STYLE}</style>`
   return htmlPage(AGENT_SETUPS_PATH, HEADER, main, { sidebar: { agentSetups: true }, title: 'Recording usage' })
-}
-
-/** The Forecaster skill, after the steps and as wide as them, for an app off and served at `address`. */
-function skillSection(address: string, ciStep: CiStep | undefined): string {
-  const skill = forecasterSkill(address, { page: RECORDING_USAGE_PATH, dialog: TURN_ON_PATH }, ciStep)
-  return `    <section class="recording-step recording-skill" aria-labelledby="recording-skill">
-        <h2 id="recording-skill">The Forecaster skill</h2>
-        ${skillSaid(skill, address)}
-    </section>
-`
 }
 
 /** One step of the checklist, named by its heading. */

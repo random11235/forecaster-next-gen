@@ -10,10 +10,10 @@ import { ciStepYaml } from './recordingCiStep.js'
 // commit. It installs nothing and posts nothing.
 
 /** Where the skill is copied to. */
-export const SKILL_FILE = '~/.claude/skills/forecaster/SKILL.md'
+const SKILL_FILE = '~/.claude/skills/forecaster/SKILL.md'
 
 /** The skill's text, for the app served at `address` (`http://127.0.0.1:5180`), whose page is at `page` and its dialog at `dialog`. */
-export function forecasterSkill(address: string, { page, dialog }: { page: string; dialog: string }, step: CiStep | undefined): string {
+function forecasterSkill(address: string, { page, dialog }: { page: string; dialog: string }, step: CiStep | undefined): string {
   const pageAt = `${address}${page}`
   return `---
 name: forecaster
@@ -53,14 +53,22 @@ function stepSaid(step: CiStep): string {
 ${ciStepYaml(step)}
 \`\`\`
 
-Change nothing else. Don’t commit, push or open a pull request: tell the developer which file you changed, for them to review and commit. If no workflow runs an agent, say so and change nothing.`
+Change nothing else. Don’t commit, push or open a pull request: tell the developer which file you changed, for them to review and commit. If no workflow runs an agent, or one already has a step that runs \`forecaster-ci-recorder.mjs\`, say so and change nothing.`
 }
 
-/** The page's block: where to copy the skill, what it does, and the skill. */
-export function skillSaid(skill: string, address: string): string {
-  return `<p>Or let Claude Code turn it on. Save this skill as ${code(SKILL_FILE)}, then ask Claude to turn on Forecaster’s recording. It opens this page’s Turn on recording dialog for you to confirm, and adds the CI step to your team’s workflow for you to commit. It installs nothing and posts nothing.</p>
+/**
+ * The page's block, after the steps and as wide as them: where to copy the skill, what it does, and the skill, for the
+ * app served at `address`, whose page is at `paths.page` and its dialog at `paths.dialog`.
+ */
+export function skillSection(address: string, paths: { page: string; dialog: string }, step: CiStep | undefined): string {
+  const skill = forecasterSkill(address, paths, step)
+  return `    <section class="recording-step recording-skill" aria-labelledby="recording-skill">
+        <h2 id="recording-skill">The Forecaster skill</h2>
+        <p>Or let Claude Code turn it on. Save this skill as ${code(SKILL_FILE)}, then ask Claude to turn on Forecaster’s recording. It opens this page’s Turn on recording dialog for you to confirm, and adds the CI step to your team’s workflow for you to commit. It installs nothing and posts nothing.</p>
         <figure aria-label="The Forecaster skill"><pre><code>${escapeHtml(skill)}</code></pre></figure>
-        <p class="hint">It names this app’s address, ${code(address)}. Started on another port, copy it again.</p>`
+        <p class="hint">It names this app’s address, ${code(address)}. Started on another port, copy it again.</p>
+    </section>
+`
 }
 
 const code = (text: string): string => `<code>${escapeHtml(text)}</code>`
