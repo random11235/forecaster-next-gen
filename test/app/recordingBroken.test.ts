@@ -92,7 +92,7 @@ describe('the hook’s entry', () => {
     [
       'naming a Node that’s gone',
       () => ours({ timeout: 10 }, join(dir, 'gone', 'node')),
-      'they’re only recorded when Forecaster starts, if Claude Code still keeps them.',
+      'so the hook can’t run. Until you put the hook back, sessions are only recorded when Forecaster starts, if Claude Code still keeps them.',
     ],
   ])('%s: broken, the install step open again with the corrected lines', async (_, entry, said) => {
     write(theirs(entry()))
