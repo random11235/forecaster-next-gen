@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, test } from 'vitest'
+import type { RecordingTeam } from '../../src/recording/recording.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { assistantLine, GITHUB_TEAM, JIRA_TEAM, recordingForTest, refusingToDelete, SESSION } from './recordingForTest.ts'
 
@@ -46,6 +47,19 @@ describe('a removed team’s recording token', () => {
     await at.open().deleteRemovedTokens()
     expect(await at.open().disconnected()).toEqual(NOTHING)
     expect(await held()).toBeNull()
+  })
+
+  test('the keychain won’t delete is still to delete, though another team’s was deleted', async () => {
+    const other = { ...GITHUB_TEAM, id: 'team-other', repo: 'acme/other' }
+    at.useKeychain((service, account) => (account === other.id ? refusingToDelete(keychain) : keychain)(service, account))
+    await at.open().setTeams([GITHUB_TEAM, other])
+    for (const { id } of [GITHUB_TEAM, other]) await at.open().saveToken({ team: id, token: PAT })
+    await at.open().setTeams([])
+
+    expect(await at.open().deleteRemovedTokens()).toHaveLength(1)
+
+    expect(await held()).toBeNull()
+    expect(await at.open().disconnected()).toEqual({ ...NOTHING, tokens: 1 })
   })
 
   test('is kept once the team is connected again', async () => {
@@ -141,6 +155,55 @@ describe('the recording token of a team connected to another repo', () => {
 
     expect(await held()).toContain(NEW_PAT)
     expect(await at.open().posting()).toMatchObject([{ token: 'saved' }])
+  })
+
+  test('is still to delete once another moved team’s new token is saved', async () => {
+    const [other, otherMoved] = ['acme/tools', 'acme/kit'].map((repo) => ({ ...GITHUB_TEAM, id: 'team-other', repo })) as [RecordingTeam, RecordingTeam]
+    at.useKeychain(refusingToDelete(keychain))
+    await at.open().setTeams([GITHUB_TEAM, other])
+    for (const { id } of [GITHUB_TEAM, other]) await at.open().saveToken({ team: id, token: PAT })
+    await at.open().setTeams([MOVED, otherMoved])
+
+    await at.open().saveToken({ team: other.id, token: NEW_PAT })
+
+    expect(await at.open().posting()).toMatchObject([{ token: 'none' }, { token: 'saved' }])
+    expect(await at.open().disconnected()).toEqual({ ...NOTHING, tokens: 1 })
+  })
+
+  test('isn’t the new repo’s, though that repo is disconnected and connected again', async () => {
+    const recording = at.open()
+    await recording.setTeams([GITHUB_TEAM])
+    await recording.saveToken({ team: GITHUB_TEAM.id, token: PAT })
+
+    for (const teams of [[MOVED], [], [MOVED]]) await recording.setTeams(teams)
+
+    expect(await recording.posting()).toMatchObject([{ team: MOVED, token: 'none' }])
+  })
+
+  test('isn’t the first repo’s where the team goes back to it, having had a token of its own there', async () => {
+    const recording = at.open()
+    await recording.setTeams([GITHUB_TEAM])
+    await recording.saveToken({ team: GITHUB_TEAM.id, token: PAT })
+    for (const teams of [[], [MOVED]]) await recording.setTeams(teams)
+    await recording.saveToken({ team: MOVED.id, token: NEW_PAT })
+
+    await recording.setTeams([GITHUB_TEAM])
+
+    expect(await recording.posting()).toMatchObject([{ team: GITHUB_TEAM, token: 'none' }])
+  })
+
+  test.each([
+    ['site', { site: 'other.atlassian.net' }],
+    ['cloud id', { cloudId: 'cloud-2' }],
+  ])('is deleted, not the new site’s, for a Jira team whose %s alone changes', async (_, change) => {
+    await at.open().setTeams([JIRA_TEAM])
+    await at.open().saveToken({ team: JIRA_TEAM.id, token: 'a-token', email: 'dev@acme.test' })
+
+    await at.open().setTeams([{ ...JIRA_TEAM, ...change }])
+
+    expect(await at.open().posting()).toMatchObject([{ token: 'none' }])
+    await at.open().deleteRemovedTokens()
+    expect(await keychain('forecaster-recording-token', JIRA_TEAM.id).getPassword()).toBeNull()
   })
 
   test('is still to delete where the new repo’s can’t be saved', async () => {

@@ -1,7 +1,7 @@
-import { chmodSync, mkdirSync, readdirSync } from 'node:fs'
+import { chmodSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { assistantLine, GITHUB_TEAM, NOW, recordingForTest } from './recordingForTest.ts'
+import { answering, commentOf, GITHUB_TEAM, line, NOW, PAT, recordingForTest } from './recordingForTest.ts'
 
 // Posting the export queue (spec #489, ADR 0013, #606): once a session's lines are in the ledger, each ticket's new
 // lines of one session and one month are queued as one usage comment, and the queue posts with the team's recording
@@ -9,17 +9,7 @@ import { assistantLine, GITHUB_TEAM, NOW, recordingForTest } from './recordingFo
 // its ticket accepts it. Lines naming no ticket are never sent, and never wait.
 const at = recordingForTest()
 
-const PAT = 'github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz'
 const ISSUES = 'https://api.github.com/repos/acme/shop/issues'
-
-/** A response's line: its own message id, on `branch`, at `time`. */
-function line(id: string, { branch = '214-checkout', time = '2026-12-20T05:39:31.373Z', output = 50 } = {}): string {
-  const entry = JSON.parse(assistantLine({ gitBranch: branch, timestamp: time, requestId: `req_${id}` }, { output_tokens: output })) as {
-    message: { id: string }
-  }
-  entry.message.id = `msg_${id}`
-  return JSON.stringify(entry)
-}
 
 /** A GitHub team connected to acme/shop, its recording token saved, and the session's checkout of acme/shop. */
 async function connected() {
@@ -31,28 +21,7 @@ async function connected() {
 /** Ends a session of `lines`, as the hook does: recorded, exported and posted. */
 const end = (name: string, lines: readonly string[], session?: string) => at.open().record(at.session(at.transcript(name, lines), session))
 
-/** The usage comment a post carried: its marker line, then its fields in a fenced JSON block. */
-function commentOf(post: { body: string } | undefined) {
-  const [marker, , fence, ...rest] = (post?.body ?? '').split('\n')
-  if (marker !== 'Forecaster usage record v2' || fence !== '```json') throw new Error(`not a v2 usage comment: ${post?.body}`)
-  return JSON.parse(rest.slice(0, rest.indexOf('```')).join('\n')) as {
-    version: number
-    runId: string
-    ticket: unknown
-    timestamp: string
-    models: { tokens: { output: number } }[]
-  }
-}
-
 const waiting = async () => (await at.open().posting())[0]
-
-const answering =
-  (...statuses: (number | { status: number; body?: string; headers?: Record<string, string> })[]) =>
-  async () => {
-    const next = statuses.shift() ?? 201
-    const { status, body = '{}', headers = {} } = typeof next === 'number' ? { status: next } : next
-    return new Response(body, { status, headers })
-  }
 
 describe('exporting, cut off partway', () => {
   test('lines whose comment couldn’t be queued are exported by the next try', async () => {
@@ -289,6 +258,29 @@ describe('the time limits, by the clock recording is opened with', () => {
     await end('one', [line('1'), line('2', { branch: '215-cart' }), line('3', { branch: '216-pay' })])
 
     expect(at.posts).toHaveLength(2)
+    expect(await waiting()).toMatchObject({ waiting: 1 })
+  })
+
+  test('an answer that takes a while, but not 3 s, is waited for', async () => {
+    await connected()
+    at.answer(() => new Promise((resolve) => setTimeout(() => resolve(new Response('{}', { status: 201 })), 100)))
+
+    await end('one', [line('1')])
+
+    expect(await waiting()).toMatchObject({ waiting: 0, lastTry: { outcome: 'posted' } })
+  })
+
+  test('the hook’s 5 s run from its start, so a wait for its turn to record leaves less time to post', async () => {
+    await connected()
+    at.write('lock', JSON.stringify({ takenAt: NOW }))
+    const ended = end('one', [line('1')])
+    setTimeout(() => {
+      at.setNow('2026-12-20T09:00:05.000Z')
+      rmSync(join(at.folder, 'lock'))
+    }, 200)
+
+    expect(await ended).toMatchObject({ status: 'recorded', written: 1 })
+    expect(at.posts).toEqual([])
     expect(await waiting()).toMatchObject({ waiting: 1 })
   })
 

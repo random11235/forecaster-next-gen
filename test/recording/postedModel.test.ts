@@ -13,6 +13,7 @@ test.each([
   ['claude-opus-5-5[1m]', 'claude-opus-5-5[1m]'],
   ['us.anthropic.claude-sonnet-4-20250514-v1:0', 'us.anthropic.claude-sonnet-4-20250514-v1:0'],
   ['claude-sonnet-4@20250514', 'claude-sonnet-4@20250514'],
+  ['gpt-oss-120b', 'gpt-oss-120b'],
   [`${ARN}:inference-profile/eu.anthropic.claude-sonnet-4-20250514-v1:0`, 'eu.anthropic.claude-sonnet-4-20250514-v1:0'],
   [`${ARN}:application-inference-profile/a1b2c3d4e5f6`, 'unrecognised-model'],
   ['claude-for-123456789012', 'unrecognised-model'],

@@ -59,6 +59,40 @@ export function assistantLine(fields: Record<string, unknown> = {}, usage: Recor
   return JSON.stringify(entry)
 }
 
+/** A fine-grained GitHub token, as a recording token is. */
+export const PAT = 'github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz'
+
+/** A response's line: its own message id, on `branch`, at `time`. */
+export function line(id: string, { branch = '214-checkout', time = '2026-12-20T05:39:31.373Z', output = 50 } = {}): string {
+  const entry = JSON.parse(assistantLine({ gitBranch: branch, timestamp: time, requestId: `req_${id}` }, { output_tokens: output })) as {
+    message: { id: string }
+  }
+  entry.message.id = `msg_${id}`
+  return JSON.stringify(entry)
+}
+
+/** The usage comment a post carried: its marker line, then its fields in a fenced JSON block. */
+export function commentOf(post: { body: string } | undefined) {
+  const [marker, , fence, ...rest] = (post?.body ?? '').split('\n')
+  if (marker !== 'Forecaster usage record v2' || fence !== '```json') throw new Error(`not a v2 usage comment: ${post?.body}`)
+  return JSON.parse(rest.slice(0, rest.indexOf('```')).join('\n')) as {
+    version: number
+    runId: string
+    ticket: unknown
+    timestamp: string
+    models: { tokens: { output: number } }[]
+  }
+}
+
+/** A fake tracker answering each post with the next of `statuses`, then 201. */
+export const answering =
+  (...statuses: (number | { status: number; body?: string; headers?: Record<string, string> })[]) =>
+  async () => {
+    const next = statuses.shift() ?? 201
+    const { status, body = '{}', headers = {} } = typeof next === 'number' ? { status: next } : next
+    return new Response(body, { status, headers })
+  }
+
 /** A user's entry, whose content no reader looks at. */
 export const userLine = (): string => JSON.stringify({ type: 'user', sessionId: SESSION, message: { role: 'user', content: 'the secret prompt' } })
 
@@ -75,11 +109,12 @@ export const neverDeleting =
   (keychain: Keychain): Keychain =>
   (service, account) => ({ ...keychain(service, account), deletePassword: () => new Promise(() => {}) })
 
-/** A post the fake tracker was sent: where, the comment's text, and the signal that aborts it. */
+/** A post the fake tracker was sent: where, the comment's text, the signal that aborts it, and the authorization it carried. */
 export interface Post {
   url: string
   body: string
   signal: AbortSignal | undefined
+  authorization: string | null
 }
 
 /** A fresh folder, repo and transcripts for each test of the calling file, removed after it. */
@@ -113,7 +148,12 @@ export function recordingForTest() {
     /** Recording, opened on the folder, the clock, the keychain (one in memory, unless a case swaps it) and the fake tracker. */
     open(): Recording {
       const transport: Transport = (url, init) => {
-        posts.push({ url, body: (JSON.parse(String(init?.body)) as { body: string }).body, signal: init?.signal ?? undefined })
+        posts.push({
+          url,
+          body: (JSON.parse(String(init?.body)) as { body: string }).body,
+          signal: init?.signal ?? undefined,
+          authorization: new Headers(init?.headers).get('authorization'),
+        })
         return answer(url, init)
       }
       return openRecording({ folder: at.folder, clock: { now: () => now }, keychain, transport })
