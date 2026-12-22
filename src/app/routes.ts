@@ -79,6 +79,8 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
   const posted = request.method === 'POST' ? postedForm(pathname, request.form ?? new URLSearchParams(), forecasting) : undefined
   if (!posted) return { kind: 'notFound' }
   const outcome = await forecasting.submit(posted, { ...opening, inPlace: request.saveInPlace === true })
+  // a connection made, changed or removed changes the tickets the recording hook may name
+  await recording?.teamsChanged()
   return outcomeReply(request, outcome, { capacityOpen: opening.capacityOpen === true, shown })
 }
 
@@ -99,7 +101,8 @@ async function recordingUsageReply(
   const page = async (state: RecordingState | undefined, dialogOpen: boolean, tokenRefused?: TokenRefused, removing?: string): Promise<string> => {
     // the dialog counts the past sessions turning recording on would record, as it opens
     const past = dialogOpen && state?.kind === 'off' ? await recording?.pastSessions() : undefined
-    const posting = await recording?.posting()
+    // a folder the app can't write is said in place of what is waiting in it
+    const posting = state?.kind === 'unusable' ? undefined : await recording?.posting()
     const ciStep = await recording?.ciStep()
     return renderRecordingUsageScreen({
       view: await forecasting.recordingUsageView(),
@@ -128,14 +131,17 @@ async function recordingUsageReply(
     const saved = await recording.saveToken({ team, token: form.get('token') ?? '', ...(email !== null && { email }) })
     if (saved.status !== 'saved')
       return { kind: 'html', status: 400, html: await page(await recording.state(), false, { team, why: saved.why }), path: RECORDING_USAGE_PATH }
-  } else if (pathname === RECORDING_FORMS.stop) await recording.stop()
-  else if (pathname === RECORDING_FORMS.dismiss) await recording.dismiss()
+  } else if (pathname === RECORDING_FORMS.stop) {
+    const state = await recording.stop()
+    if (state.notStopped !== undefined) return { kind: 'html', status: 400, html: await page(state, false), path: RECORDING_USAGE_PATH }
+  } else if (pathname === RECORDING_FORMS.dismiss) await recording.dismiss()
   else if (pathname === RECORDING_FORMS.postNow) await recording.postNow()
   else if (pathname === RECORDING_FORMS.postAgain) await recording.postAgain(form.get('runId') ?? '')
   else if (pathname === RECORDING_FORMS.remove) await recording.remove(form.get('runId') ?? '')
   else if (pathname === RECORDING_FORMS.turnOn) {
     const state = await recording.turnOn()
-    if (state.kind === 'unreadable') return { kind: 'html', status: 400, html: await page(state, true), path: RECORDING_USAGE_PATH }
+    if (state.kind === 'unreadable' || state.kind === 'unusable')
+      return { kind: 'html', status: 400, html: await page(state, true), path: RECORDING_USAGE_PATH }
   } else return undefined
   return { kind: 'redirect', location: RECORDING_USAGE_PATH }
 }

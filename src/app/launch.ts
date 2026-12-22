@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net'
 import { APP_VERSION, openForecasting, type Clock, type Connecting, type CostingPort, type Forecasting } from '../forecast/index.js'
 import type { Storage } from '../storage/storage.js'
+import { FRAME_ANCESTORS } from './contentSecurity.js'
 import { SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Reply, type Request } from './appContext.js'
 import { route } from './routes.js'
@@ -75,6 +76,9 @@ export async function startAppAndOpenBrowser(options: LaunchOptions): Promise<Ru
   const { storage, connecting, costing, recording, clock = systemClock() } = options
   const forecasting = openForecasting({ storage, clock, ...(connecting && { connecting }), ...(costing && { costing }) })
   const server = createServer((request, response) => {
+    // on every answer, refusals and errors too; X-Frame-Options says it to a browser too old for frame-ancestors
+    response.setHeader('content-security-policy', FRAME_ANCESTORS)
+    response.setHeader('x-frame-options', 'DENY')
     serve(request, response, forecasting, recording).catch((error: unknown) => {
       response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
       response.end(`Forecaster error: ${String(error)}`)

@@ -11,9 +11,10 @@
 //   /path/to/node /path/to/dist/sessionEndHook.js /path/to/recording-folder
 //
 // It exits 0 whatever happens, and prints nothing: a session's end is never held up or failed by recording.
-import { readdirSync, realpathSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openRecording, type Keychain, type SessionEnd, type Transport } from '../src/recording/recording.ts'
 
@@ -44,20 +45,36 @@ function sessionOf(stdin: string): SessionEnd | undefined {
 }
 
 /**
- * The OS keychain, through the keychain's addon in `folder`, loaded the first time an item is opened. Where there is
- * none, opening an item throws, which counts as a read that failed.
+ * The OS keychain, through the keychain's addon in `folder`, loaded the first time an item is opened: only the file
+ * the app wrote, as `hook.json` beside the folder names it, and only where its sha256 is the one the app wrote. For any
+ * other, opening an item throws, which counts as a read that failed.
  */
 function addonKeychain(folder: string): Keychain {
   type Addon = { AsyncEntry: new (service: string, account: string) => ReturnType<Keychain> }
   let addon: Addon | undefined
   const load = (): Addon => {
-    const name = readdirSync(folder).find((file) => /^keyring\..+\.node$/.test(file))
-    if (name === undefined) throw new Error(`No keychain addon is beside the hook in ${folder}: start the Forecaster app to write it again.`)
-    return createRequire(import.meta.url)(join(folder, name)) as Addon
+    const written = addonWritten(join(folder, '..', 'hook.json'))
+    const file = written && join(folder, written.name)
+    if (file === undefined || !existsSync(file))
+      throw new Error(`No keychain addon is beside the hook in ${folder}: start the Forecaster app to write it again.`)
+    if (createHash('sha256').update(readFileSync(file)).digest('hex') !== written?.sha256)
+      throw new Error(`The keychain addon beside the hook isn’t the one Forecaster wrote: start the Forecaster app to write it again.`)
+    return createRequire(import.meta.url)(file) as Addon
   }
   return (service, account) => {
     addon ??= load()
     return new addon.AsyncEntry(service, account)
+  }
+}
+
+/** The addon the app last wrote, by its record in `file`: its name and sha256; none where there is no such record. */
+function addonWritten(file: string): { name: string; sha256: unknown } | undefined {
+  try {
+    const { written } = JSON.parse(readFileSync(file, 'utf8')) as { written: Record<string, unknown> }
+    const addon = Object.entries(written).find(([path]) => /^keyring\..+\.node$/.test(basename(path)))
+    return addon && { name: basename(addon[0]), sha256: addon[1] }
+  } catch {
+    return undefined
   }
 }
 

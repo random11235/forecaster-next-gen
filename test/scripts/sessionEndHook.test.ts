@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -69,6 +70,37 @@ test('with no keychain addon beside it, a session on a team’s ticket notes the
   expect(JSON.parse(readFileSync(join(folder, 'problems.json'), 'utf8')).tokenUnread).toEqual([
     { team: 'team-1', poster: 'hook', at: expect.any(String), why: expect.stringContaining('No keychain addon is beside the hook') },
   ])
+})
+
+describe('the keychain addon', () => {
+  /** What the hook, run in the app's data folder with the addon the app wrote beside it, notes of a token it couldn't read; `disturb` changes the folder first. */
+  function noted(disturb: (hookFolder: string) => void = () => {}): string {
+    const [base, hookFolder, ledger] = [join(dir, 'recording'), join(dir, 'recording', 'hook'), join(dir, 'recording', 'ledger')]
+    for (const folder of [hookFolder, ledger]) mkdirSync(folder, { recursive: true })
+    writeFileSync(join(hookFolder, 'sessionEndHook.mjs'), readFileSync(built))
+    // no addon loads from this, so the hook's note names the file it tried
+    writeFileSync(join(hookFolder, 'keyring.ours.node'), 'ours')
+    const written = { [join(hookFolder, 'keyring.ours.node')]: createHash('sha256').update('ours').digest('hex') }
+    writeFileSync(join(base, 'hook.json'), JSON.stringify({ version: 1, written, installed: true, found: [] }))
+    writeFileSync(join(ledger, 'teams.json'), JSON.stringify({ version: 1, teams: [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }] }))
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    execFileSync('git', ['config', 'remote.origin.url', 'https://github.com/acme/shop.git'], { cwd: dir })
+    disturb(hookFolder)
+    spawnSync(process.execPath, [join(hookFolder, 'sessionEndHook.mjs'), ledger], { input: sessionEnd() })
+    return JSON.parse(readFileSync(join(ledger, 'problems.json'), 'utf8')).tokenUnread[0].why
+  }
+
+  test('is the file the app wrote, never another put beside it', () => {
+    expect(noted((folder) => writeFileSync(join(folder, 'keyring.another.node'), 'theirs'))).toContain('keyring.ours.node')
+  })
+
+  test('changed since the app wrote it: not loaded, and said', () => {
+    expect(noted((folder) => writeFileSync(join(folder, 'keyring.ours.node'), 'theirs'))).toContain('isn’t the one Forecaster wrote')
+  })
+
+  test('that the app has no record of writing: not loaded', () => {
+    expect(noted((folder) => rmSync(join(folder, '..', 'hook.json')))).toContain('No keychain addon is beside the hook')
+  })
 })
 
 describe('it exits 0, printing nothing', () => {

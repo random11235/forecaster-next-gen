@@ -1,5 +1,5 @@
-import { mkdir, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import {
   openRecording,
   type Counted,
@@ -15,18 +15,9 @@ import {
   type Transport,
   type UsageRecord,
 } from '../recording/recording.js'
-import {
-  addEntry,
-  HOOK_TIMEOUT,
-  hookGroup,
-  namesScript,
-  readSettings,
-  removeEntry,
-  settingsFile,
-  type HookPaths,
-  type SettingsRead,
-} from './lib/claudeSettings.js'
+import { addEntry, HOOK_TIMEOUT, hookGroup, readSettings, removeEntry, settingsFile, type FoundHook, type HookPaths } from './lib/claudeSettings.js'
 import { ciStepOf, type CiRecorderSource, type CiStep } from './lib/ciRecorder.js'
+import { folderTrouble, isFileError, makeFolder } from './lib/recordingFolder.js'
 import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHookFiles, type HookFinding, type HookSources } from './lib/hookFiles.js'
 
 // Turning recording on and off from the Recording usage page (spec #489, #603). At each launch the app rewrites the
@@ -37,8 +28,10 @@ import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHook
 // are recording/'s. At launch, before rewriting the hook's files, the app looks for a file in the folder
 // newer than it reads: one leaves everything as it is, for a newer app. After rewriting them it prunes the ledger. The page
 // says when recording has broken (#607): the entry taken out of the settings, without its time limit or with a lower
-// one, naming a Node that's gone, or the hook's files writable by others where the app can't tighten them; and warns of
-// a hook file changed on disk since the app wrote it, until dismissed.
+// one, naming a Node that's gone or its script gone, one quoted command on Windows, or the hook's files writable by
+// others where the app can't tighten them; and warns of a hook file changed on disk since the app wrote it, until
+// dismissed. An entry that differs from the app's but still records is on, and is written again only when the page's
+// form posts. A folder the app can't write is said, never thrown.
 
 export { githubTeams, keyringAddon } from './lib/launchSources.js'
 export type { CiRecorderSource, CiStep, Counted, HookFinding, HookSources, PastSessions, Posted, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
@@ -79,10 +72,15 @@ export interface LastRun {
 
 /**
  * How recording broke: the entry taken out of the settings since the app added it, without its `timeout`, with a lower
- * one, naming a Node that's gone; or the hook's files writable by others, where the app can't tighten them.
+ * one, naming a Node that's gone, or one quoted command on Windows, whose PowerShell runs nothing of it; the hook's script
+ * gone; or the hook's files writable by others, where the app can't tighten them.
  */
 export type RecordingBroken =
-  { why: 'removed' | 'noTimeout' } | { why: 'lowerTimeout'; timeout: number } | { why: 'nodeGone'; node: string } | { why: 'loose'; loose: string[] }
+  | { why: 'removed' | 'noTimeout' | 'quoted' }
+  | { why: 'scriptGone'; script: string }
+  | { why: 'lowerTimeout'; timeout: number }
+  | { why: 'nodeGone'; node: string }
+  | { why: 'loose'; loose: string[] }
 
 /** What every state of recording shows: the settings file, how many months the ledger keeps, what the app found of the hook's files, and a file newer than it reads. */
 export interface RecordingCommon {
@@ -91,19 +89,33 @@ export interface RecordingCommon {
   found: HookFinding[]
   /** A file in the recording folder newer than this app reads, which stops recording here until the app is updated. */
   newer?: string
+  /** Why Stop recording, just asked for, couldn't take the entry out. */
+  notStopped?: string
+}
+
+/** Recording where the app can't write its own folder, and why: the page says so, and turns nothing on. `installed`: the hook's entry is in the settings, to be taken out. */
+export interface RecordingUnusable {
+  kind: 'unusable'
+  settings: string
+  folder: string
+  why: string
+  installed: boolean
+  notStopped?: string
 }
 
 /** Recording on this computer, as the page shows it. */
-export type RecordingState = RecordingCommon &
-  (
-    | /** Off: the entry turning it on adds to its `hooks.SessionEnd`. */ { kind: 'off'; adds: string }
-    | /**
-       * On, with the last run recorded, if any, and what recording counts: what wasn't recorded, and the lines with no
-       * ticket; none where a file stops it, as `newer` says.
-       */ { kind: 'on'; last?: LastRun; counts?: Counted }
-    | /** Broken, and the entry turning it on again puts back. */ ({ kind: 'broken'; adds: string } & RecordingBroken)
-    | /** The settings file can't be changed, and why: it is left alone. */ { kind: 'unreadable'; why: string }
-  )
+export type RecordingState =
+  | RecordingUnusable
+  | (RecordingCommon &
+      (
+        | /** Off: the entry turning it on adds to its `hooks.SessionEnd`. */ { kind: 'off'; adds: string }
+        | /**
+           * On, with the last run recorded, if any, and what recording counts: what wasn't recorded, and the lines with no
+           * ticket; none where a file stops it, as `newer` says. `hooksOff`: the settings turn every hook off.
+           */ { kind: 'on'; hooksOff: boolean; last?: LastRun; counts?: Counted }
+        | /** Broken, and the entry turning it on again puts back. */ ({ kind: 'broken'; adds: string } & RecordingBroken)
+        | /** The settings file can't be changed, and why: it is left alone. */ { kind: 'unreadable'; why: string }
+      ))
 
 /** Turns recording on and off. */
 export interface RecordingSwitch {
@@ -112,8 +124,13 @@ export interface RecordingSwitch {
   pastSessions(): Promise<PastSessions>
   /** Adds the entry, after backing the settings up, then records the sessions Claude Code still keeps: unchanged where it is there already. */
   turnOn(): Promise<RecordingState>
-  /** Removes the entry and nothing else, leaving the ledger as it is. */
+  /** Removes the entry and nothing else, leaving the ledger as it is; where it can't, the state says why. */
   stop(): Promise<RecordingState>
+  /**
+   * Writes the teams connected now for the hook, where they changed, and deletes the recording token of each no longer
+   * connected: called after each form that may change a connection. Never fails: what it couldn't do, the next call tries again.
+   */
+  teamsChanged(): Promise<void>
   /** Clears what the app found of the hook's files, once the page has shown it. */
   dismiss(): Promise<void>
   /** Every line of this computer's ledger, for this copy of the app to count at once. */
@@ -146,52 +163,116 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   const { env, home, node, clock, platform = process.platform } = launch
   // a folder of the app's own, so tightening it never touches a folder the data file was merely put in
   const base = join(platform === 'win32' && env.LOCALAPPDATA ? join(env.LOCALAPPDATA, 'Forecaster') : launch.dataFolder, 'recording')
-  // made the user's alone as it is made, so a fresh folder is never noted as tightened
-  // the folder it is in is left as made, as it may be the user's home
-  await mkdir(dirname(base), { recursive: true })
-  await mkdir(base, { recursive: true, ...(platform !== 'win32' && { mode: 0o700 }) })
   const folder = join(base, 'ledger')
   const recording = openRecording({ folder, clock, keychain: launch.keychain, ...(launch.transport && { transport: launch.transport }) })
-  const hook = hookFolder(launch.sources, base, platform)
+  const hook = hookFolder(launch.sources, base, platform, () => clock.now())
   const { script } = hook.files
   // a file newer than this app reads is a newer app's: its folder, its hook
   // files and its ledger are left as they are, and the page says to update the app
-  const current = (await recording.newer()) === undefined
-  if (current) await writeHookFiles(launch.sources, hook, clock.now())
-  const writeTeams = () => recording.setTeams(launch.teams())
-  await writeTeams()
-  if (current) await recording.prune().catch(failed)
+  let current = false
+  /** The teams last written, as the hook reads them, and those whose recording tokens are still to be deleted. */
+  let teams: RecordingTeam[] | undefined
+  const gone = new Set<string>()
+  async function writeTeams(): Promise<void> {
+    const now = launch.teams()
+    if (JSON.stringify(now) !== JSON.stringify(teams)) {
+      await recording.setTeams(now)
+      for (const { id } of teams ?? []) gone.add(id)
+      teams = now
+    }
+    for (const { id } of now) gone.delete(id)
+    for (const id of gone) {
+      const deleted = await recording.deleteToken(id)
+      if (deleted.status === 'failed') throw new Error(deleted.why)
+      gone.delete(id)
+    }
+  }
+  /** Why the folder couldn't be readied at launch, where it couldn't. */
+  let unready: string | undefined
+  try {
+    await makeFolder(base, platform)
+    current = (await recording.newer()) === undefined
+    if (current) await writeHookFiles(launch.sources, hook)
+    await writeTeams()
+    if (current) await recording.prune().catch(failed)
+  } catch (error) {
+    if (!isFileError(error)) throw error
+    console.error(`Forecaster can’t write its recording folder: ${error.message}`)
+    unready = error.message
+    current = false
+  }
+  const trouble = async () => unready ?? (await folderTrouble(base, folder))
   const paths: HookPaths = { node, script, folder }
   // CLAUDE_CONFIG_DIR moves Claude Code's folder: its settings.json and its projects/ both
   const claude = env.CLAUDE_CONFIG_DIR || join(home, '.claude')
   const file = settingsFile(claude)
   const projects = join(claude, 'projects')
 
+  /** How the settings' hook broke, if it did; on, where it still records; off, where there is none, or it records elsewhere. */
+  async function entry(ours: FoundHook | undefined): Promise<'off' | 'on' | RecordingBroken> {
+    if (ours === undefined) return 'off'
+    // the app's own Node is running it
+    if (ours.node !== undefined && ours.node !== node && !(await exists(ours.node))) return { why: 'nodeGone', node: ours.node }
+    // a timeout Claude Code wouldn't read as seconds is none
+    if (typeof ours.timeout !== 'number') return { why: 'noTimeout' }
+    if (ours.timeout < HOOK_TIMEOUT) return { why: 'lowerTimeout', timeout: ours.timeout }
+    if (ours.quoted && platform === 'win32') return { why: 'quoted' }
+    return ours.folder === folder ? 'on' : 'off'
+  }
+
   async function state(): Promise<RecordingState> {
+    const why = await trouble()
+    if (why !== undefined) return unusable(why)
+    try {
+      return await readState()
+    } catch (error) {
+      if (!isFileError(error)) throw error
+      return unusable(error.message)
+    }
+  }
+
+  async function unusable(why: string): Promise<RecordingState> {
     const read = await readSettings(file, paths)
+    return { kind: 'unusable', settings: file, folder: base, why, installed: read.kind === 'read' && read.ours !== undefined }
+  }
+
+  async function readState(): Promise<RecordingState> {
+    const read = await readSettings(file, paths)
+    const found = read.kind === 'read' ? await entry(read.ours) : 'off'
     // the hook's files others can write are tightened as the page looks, and what was is noted before the record is read
-    const loose = read.kind === 'read' && read.installed ? (await tighten(hook, clock.now())).loose : []
+    const loose = found === 'on' ? (await tighten(hook)).loose : []
     const [record, keptMonths, newer] = await Promise.all([hookRecord(hook), recording.keptMonths(), recording.newer()])
     const common: RecordingCommon = { settings: file, keptMonths, found: record.found, ...(newer !== undefined && { newer }) }
     if (read.kind === 'unreadable') return { ...common, kind: 'unreadable', why: read.why }
     const adds = JSON.stringify(hookGroup(paths), null, 2)
-    if (read.installed) {
+    if (found === 'on') {
+      if (!(await exists(script))) return { ...common, kind: 'broken', adds, why: 'scriptGone', script }
       if (loose.length > 0) return { ...common, kind: 'broken', adds, why: 'loose', loose }
       const last = lastRun(await recording.lines())
-      return { ...common, kind: 'on', ...(last && { last }), ...(await countsShown(recording)) }
+      return { ...common, kind: 'on', hooksOff: read.hooksOff, ...(last && { last }), ...(await countsShown(recording)) }
     }
-    const broken = await brokenEntry(read, record.installed)
-    if (broken) return { ...common, kind: 'broken', adds, ...broken }
-    // an entry naming the script with another Node that's there, or a longer time limit, is off: Turn on recording puts it right
+    if (found !== 'off') return { ...common, kind: 'broken', adds, ...found }
+    if (read.ours === undefined && record.installed) return { ...common, kind: 'broken', adds, why: 'removed' }
     return { ...common, kind: 'off', adds }
+  }
+
+  /** The ledger's `read`, for the costing screens: nothing where the app can't read its folder, which the page says. */
+  async function ledgerRead<T>(read: () => Promise<T[]>): Promise<T[]> {
+    try {
+      return await read()
+    } catch (error) {
+      if ((await trouble()) === undefined) throw error
+      return []
+    }
   }
 
   // sessions the hook missed (crashed, untrusted, or ended while recording was off) are swept up at each launch; one
   // that fails leaves them to the next
-  const on = await readSettings(file, paths)
+  const read = await readSettings(file, paths)
+  const on = current && read.kind === 'read' && (await entry(read.ours)) === 'on'
   // an entry the app's before this one installed is the app's too
-  if (on.kind === 'read' && on.installed) await markInstalled(hook, true)
-  const swept = current && on.kind === 'read' && on.installed ? recording.sweep({ projects }).then(said, failed) : Promise.resolve(undefined)
+  if (on) await markInstalled(hook, true).catch(failed)
+  const swept = on ? recording.sweep({ projects }).then(said, failed) : Promise.resolve(undefined)
   // the queue the hook left, and the sweep's lines, post as the app starts
   const posted = current ? swept.then(() => recording.post()).catch(failed) : Promise.resolve(undefined)
   // the recorder this copy ships is hashed once, the first time the page shows its step
@@ -199,36 +280,38 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
 
   return {
     state,
-    async pastSessions() {
-      // the teams as connected now, so the count names the tickets turning on would record them on
-      await writeTeams()
-      return recording.pastSessions({ projects })
-    },
+    pastSessions: () => recording.pastSessions({ projects }),
     async turnOn() {
+      const before = await state()
+      if (before.kind === 'unusable' || before.kind === 'unreadable') return before
       const read = await readSettings(file, paths)
       // the hook's files others can write are tightened again: where they can't be, the page still says so
-      await tighten(hook, clock.now())
-      if (read.kind === 'read' && !read.installed) {
-        await writeTeams()
-        await addEntry(file, read, paths)
-        await markInstalled(hook, true)
-        await recording.sweep({ projects })
-        // the past sessions' lines arrive: they post as the app's
-        await recording.post()
+      await tighten(hook)
+      const scriptGone = current && !(await exists(script))
+      if (scriptGone) await writeHookFiles(launch.sources, hook)
+      if (read.kind !== 'read' || (read.exact && !scriptGone)) return state()
+      await writeTeams()
+      if (!read.exact) {
+        try {
+          await addEntry(file, read, paths)
+        } catch (error) {
+          const { settings, keptMonths, found } = before
+          return { settings, keptMonths, found, kind: 'unreadable', why: `It couldn’t be written: ${(error as Error).message}.` }
+        }
       }
+      await markInstalled(hook, true)
+      await recording.sweep({ projects }).catch(failed)
+      // the past sessions' lines arrive: they post as the app's
+      await recording.post().catch(failed)
       return state()
     },
-    lines: () => recording.lines(),
-    exported: () => recording.exported(),
+    teamsChanged: () => writeTeams().catch((error: Error) => console.error(`Forecaster couldn’t bring recording’s teams up to date: ${error.message}`)),
+    lines: () => ledgerRead(() => recording.lines()),
+    exported: () => ledgerRead(() => recording.exported()),
     postNow: () => recording.post(),
     postAgain: (runId) => recording.postAgain(runId),
     remove: (runId) => recording.remove(runId),
-    async posting() {
-      // the teams as connected now, so a team connected since launch is asked for its token; where another reader holds
-      // the folder throughout, the teams written before are shown, and the page still opens
-      await writeTeams().catch(() => undefined)
-      return recording.posting()
-    },
+    posting: () => recording.posting(),
     async saveToken(form) {
       const connectionToken = await launch.connectionToken(form.team).catch(() => undefined)
       return recording.saveToken({ ...form, ...(connectionToken !== undefined && { connectionToken }) })
@@ -237,24 +320,19 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     posted,
     async stop() {
       const read = await readSettings(file, paths)
-      if (read.kind === 'read' && namesScript(read, script)) await removeEntry(file, read, paths)
-      await markInstalled(hook, false)
+      if (read.kind !== 'read') return state()
+      try {
+        if (read.ours !== undefined) await removeEntry(file, read, script)
+      } catch (error) {
+        return { ...(await state()), notStopped: (error as Error).message }
+      }
+      // where the app can't write its folder, the state says so
+      await markInstalled(hook, false).catch(failed)
       return state()
     },
-    dismiss: () => dismissFound(hook),
+    dismiss: () => dismissFound(hook).catch(failed),
     ciStep: () => (ciStep ??= ciStepOf(launch.ciRecorder)),
   }
-}
-
-/** How the settings' entry broke, if it did: taken out since the app added it, its time limit gone or lowered, or its Node gone. */
-async function brokenEntry(read: Extract<SettingsRead, { kind: 'read' }>, installed: boolean): Promise<RecordingBroken | undefined> {
-  const { ours } = read
-  if (ours === undefined) return installed ? { why: 'removed' } : undefined
-  if (ours.node !== undefined && !(await exists(ours.node))) return { why: 'nodeGone', node: ours.node }
-  // a timeout Claude Code wouldn't read as seconds is none
-  if (typeof ours.timeout !== 'number') return { why: 'noTimeout' }
-  if (ours.timeout < HOOK_TIMEOUT) return { why: 'lowerTimeout', timeout: ours.timeout }
-  return undefined
 }
 
 const exists = (path: string): Promise<boolean> =>

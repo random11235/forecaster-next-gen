@@ -184,6 +184,16 @@ describe('version and live reload', () => {
 })
 
 // Any page the EM's browser opens can reach localhost: a cross-site form can POST to it, and a rebound domain can read it.
+test.each(['/', '/not-a-page', '/live'])('%s can’t be shown in another site’s frame, where a click could be led onto its buttons', async (path) => {
+  app = await startOnFreePort()
+
+  const response = await fetch(new URL(path, app.url))
+  await response.body?.cancel()
+
+  expect(response.headers.get('content-security-policy')).toBe("frame-ancestors 'none'")
+  expect(response.headers.get('x-frame-options')).toBe('DENY')
+})
+
 describe('refuses requests from other sites', () => {
   /** A milestone typed on the Inputs screen, as its form posts it. */
   const MILESTONE = { name: 'Launch', startDate: '2026-11-02', ticketsRemaining: '30' }
