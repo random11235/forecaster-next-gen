@@ -95,8 +95,8 @@ describe('exporting', () => {
     await end('one', [line('1'), line('2')])
     // as if never exported, the second line's ticket written in another order
     at.write('usage/2026-12.exports.jsonl', '')
-    const [first, second] = at.read('usage/2026-12.jsonl').trimEnd().split('\n')
-    const { 'forecaster.ticket': named, ...rest } = JSON.parse(second!) as { 'forecaster.ticket': object }
+    const [first, second] = at.read('usage/2026-12.jsonl').trimEnd().split('\n') as [string, string]
+    const { 'forecaster.ticket': named, ...rest } = JSON.parse(second) as { 'forecaster.ticket': object }
     const reversed = Object.fromEntries(Object.entries(named).reverse())
     at.write('usage/2026-12.jsonl', `${first}\n${JSON.stringify({ ...rest, 'forecaster.ticket': reversed })}\n`)
 

@@ -1,15 +1,14 @@
 import type { CostContext, RecordingUsageView } from '../../forecast/costingPort.js'
-import type { Kept } from './agentSetups.js'
 import { USAGE_COMMENT_MARKER_V1, writeUsageComment } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
-import type { StoredUsageRecords } from '../costStorage.js'
+import type { CostStorage, StoredUsageRecords } from '../costStorage.js'
 
 /**
  * The Recording usage page: the recorder records headless Claude Code runs, so the page names its harness and effort
  * levels, and shows a record as the recorder writes it; and, where the context reads the tracker, when the CI
  * step last recorded, from the `ci` stamp on the usage comments it posted (#609).
  */
-export function recordingUsageView(kept: Kept, context: CostContext): RecordingUsageView {
+export function recordingUsageView(storage: CostStorage, context: CostContext): RecordingUsageView {
   const { name, efforts, provider } = HARNESSES.claudeCode
   const example = writeUsageComment({
     version: 1,
@@ -22,7 +21,7 @@ export function recordingUsageView(kept: Kept, context: CostContext): RecordingU
   })
   const view = { marker: USAGE_COMMENT_MARKER_V1, harness: { harness: 'claudeCode', name, efforts, provider }, example }
   if (!context.readMarked) return view
-  const ciLast = lastCiRecord(kept.storage.usageRecords(context.teamId))
+  const ciLast = lastCiRecord(storage.usageRecords(context.teamId))
   return { ...view, ...(ciLast !== undefined && { ciLast }) }
 }
 
