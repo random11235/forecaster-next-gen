@@ -7,7 +7,8 @@ import { githubLeaves } from './leaves.js'
 // The GitHub connector's read of tickets by ref (spec #489, "Counted at once"; #604): the issues of the repo whose
 // numbers a ledger's lines name, open or closed, whatever their comments, a few at a time. A number naming no issue
 // (never made, deleted, or a pull request) is left out. An issue says whether it has sub-issues, so the leaves are
-// searched for beneath those alone: GitHub allows few searches a minute, and most tickets are leaves themselves.
+// searched for beneath those alone: GitHub allows few searches a minute, and most tickets are leaves themselves. A
+// search GitHub cut short fails the read, so a parent is never given some of its leaves as all of them.
 
 /** How many issues a read by ref asks for at once. */
 const READS = 5
@@ -45,6 +46,7 @@ export function githubTicketsByRef(repo: string, get: <T>(path: string) => Promi
       parents.map(({ number }) => number),
     )
     if (!leaves.ok) return leaves
+    if (leaves.incomplete) return { ok: false, failure: 'unavailable' }
     const tickets = issues.map(({ node_id, html_url, number, state, closed_at }) => {
       const beneath = leaves.leaves.get(number)
       return { id: node_id, url: html_url, ...(state === 'closed' && closed_at && { finishedAt: closed_at }), ...(beneath && { leaves: beneath }) }

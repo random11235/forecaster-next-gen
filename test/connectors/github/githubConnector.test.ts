@@ -311,4 +311,14 @@ describe('GitHub connector', () => {
     // the search for leaves fails here, so a read making one would too
     expect(await githubMarked.parentStepUnavailable('leaves').ticketsByRef?.(refs)).toEqual({ ok: true, tickets })
   })
+
+  test('a read by ref whose search for leaves GitHub cut short fails, so what was read before is kept', async () => {
+    const issue = { node_id: 'I_1', html_url: 'https://github.com/a/b/issues/1', state: 'open', closed_at: null, number: 1, sub_issues_summary: { total: 1 } }
+    const connector = githubConnector(CONNECTION, 'token', async (url) => {
+      const answer = url.includes('/search/') ? { total_count: 0, incomplete_results: true, items: [] } : issue
+      return new Response(JSON.stringify(answer), { status: 200 })
+    })
+
+    expect(await connector.ticketsByRef?.(['1'])).toEqual({ ok: false, failure: 'unavailable' })
+  })
 })
