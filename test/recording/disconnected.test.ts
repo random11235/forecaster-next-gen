@@ -103,6 +103,34 @@ describe('the recording token of a team connected to another repo', () => {
     expect(await at.open().disconnected()).toEqual({ ...NOTHING, tokens: 1 })
   })
 
+  test('is no longer taken for the new repo’s where the file saying it is still to delete is damaged', async () => {
+    await movedUndeleted()
+    at.write('removedTokens.json', '{"version":1,')
+    await at.open().post()
+    expect(at.posts).toEqual([])
+    expect(await at.open().posting()).toMatchObject([{ token: 'none', waiting: 1 }])
+
+    at.useKeychain(keychain)
+    await at.open().deleteRemovedTokens()
+
+    expect(await held()).toBeNull()
+  })
+
+  test.each(['teams.json', 'removedTokens.json'])('goes at the next start where %s is damaged, as nothing says it is the new repo’s', async (file) => {
+    await movedUndeleted()
+    if (file === 'teams.json') at.write('removedTokens.json', '{"version":1,"teams":[]}')
+    at.write(file, 'not json')
+    expect(await at.open().disconnected()).toEqual(NOTHING)
+
+    await at.open().setTeams([MOVED])
+
+    expect(await at.open().posting()).toMatchObject([{ token: 'none' }])
+    expect(await at.open().disconnected()).toEqual({ ...NOTHING, tokens: 1 })
+    at.useKeychain(keychain)
+    await at.open().deleteRemovedTokens()
+    expect(await held()).toBeNull()
+  })
+
   test('gives way to one saved for the new repo, which no later deletion takes', async () => {
     await movedUndeleted()
     await at.open().saveToken({ team: MOVED.id, token: NEW_PAT })

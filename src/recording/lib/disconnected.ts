@@ -25,24 +25,26 @@ export interface Disconnected {
  * no longer connected, or connected to another repo or site: a stop between the two loses none. The last try at posting
  * there is forgotten. One noted stays noted, so a team keeps its token only if connected again to the repo it had while
  * `left` still holds it: the teams disconnected since recording was opened, as the file doesn't say which repo a token
- * is for. A file a newer app wrote leaves all as it is.
+ * is for. Where either file is damaged, nothing says which repo any team's token is for, so all are noted: a good one
+ * is asked for again, and none posts to another repo. A file a newer app wrote leaves all as it is.
  */
 export async function setTeams(folder: string, teams: readonly RecordingTeam[], left: Map<string, RecordingTeam>): Promise<void> {
   const [last, removed] = [await readTeams(folder), await readRemovedTokens(folder)]
   if (last.status === 'newer' || removed.status === 'newer') return
   const before = last.status === 'read' ? last.value : []
   const pending = removed.status === 'read' ? removed.value : []
+  const damaged = last.status === 'unreadable' || removed.status === 'unreadable'
   const gone = before.filter((one) => !teams.some((team) => sameTracker(team, one)))
   const back = teams.filter((team) => {
     const was = left.get(team.id)
-    return was !== undefined && sameTracker(team, was)
+    return !damaged && was !== undefined && sameTracker(team, was)
   })
-  const ids = new Set([...pending, ...gone.map(({ id }) => id)])
+  const ids = new Set([...pending, ...[...gone, ...(damaged ? teams : [])].map(({ id }) => id)])
   for (const { id } of back) ids.delete(id)
-  await writeRemoved(folder, pending, [...ids])
+  await writeRemoved(folder, removed.status === 'unreadable' ? undefined : pending, [...ids])
   await writeTeams(folder, teams)
   // a token already to go isn't the repo's the team was on last
-  for (const one of gone) if (!pending.includes(one.id)) left.set(one.id, one)
+  for (const one of gone) if (!damaged && !pending.includes(one.id)) left.set(one.id, one)
   for (const { id } of teams) left.delete(id)
   if (gone.length > 0) await noteProblems(folder, { moved: gone.map(({ id }) => id) })
 }
@@ -88,7 +90,9 @@ export async function deleteRemovedTokens({ folder, now, tokens }: Clocked): Pro
 
 /** What is left behind, of the comments `queue` holds; a token the keychain says it doesn't hold isn't. */
 export async function disconnected({ folder, tokens }: Omit<Clocked, 'now'>, queue: readonly Queued[]): Promise<Disconnected> {
-  const held = await Promise.all((await removedIn(folder)).map(async (id) => (await tokens.read(id)).status !== 'none'))
+  // a damaged file names no token the keychain wouldn't delete
+  const removed = await readRemovedTokens(folder)
+  const held = await Promise.all((removed.status === 'read' ? removed.value : []).map(async (id) => (await tokens.read(id)).status !== 'none'))
   const teams = await readTeams(folder)
   // where teams.json can't be read, nothing says which repos are connected
   const known = teams.status === 'read' ? teams.value : undefined
