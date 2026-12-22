@@ -1,59 +1,13 @@
-import { afterEach, describe, expect, test } from 'vitest'
-import { APP_VERSION } from '../../src/forecast/index.js'
-import { spawn, type ChildProcess } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { describe, expect, test } from 'vitest'
+import { APP_VERSION } from '../../src/forecast/index.js'
+import { appFolder, printedUrl, runEntry } from './builtApp.js'
 import { post } from './forms.js'
 
-// Starts the app the way `npm start` does: runs the built entry point, which test/buildOnce.ts builds before any test file.
-const root = fileURLToPath(new URL('../..', import.meta.url))
-const entry = 'dist/app/main.js'
-
-let child: ChildProcess | undefined
-let dataDir: string | undefined
-
-afterEach(async () => {
-  if (child && child.exitCode === null && child.signalCode === null) {
-    const exited = once(child, 'exit')
-    child.kill('SIGTERM')
-    await exited
-  }
-  child = undefined
-  if (dataDir) rmSync(dataDir, { recursive: true, force: true })
-  dataDir = undefined
-})
-
-/** Runs the built entry point with the browser opener suppressed and its data in a fresh directory. */
-function runEntry(env: Record<string, string>): ChildProcess {
-  dataDir = mkdtempSync(join(tmpdir(), 'forecaster-'))
-  child = spawn(process.execPath, [entry], {
-    cwd: root,
-    env: {
-      ...process.env,
-      FORECASTER_NO_BROWSER: '1',
-      FORECASTER_DATA_FILE: join(dataDir, 'forecaster.db'),
-      ...env,
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  return child
-}
-
-/** Resolves with the URL the app prints once it is listening. */
-function printedUrl(app: ChildProcess): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let output = ''
-    app.stdout?.on('data', (chunk: Buffer) => {
-      output += chunk.toString()
-      const match = output.match(/http:\/\/\S+\//)
-      if (match) resolve(match[0])
-    })
-    app.once('exit', (code) => reject(new Error(`app exited with ${code} before printing its URL`)))
-  })
-}
+// The app started the way `npm start` does, through the built entry point: what it serves as launched, and what it refuses.
 
 /** Resolves with the exit code and stderr of an app that is expected to stop by itself. */
 async function failure(app: ChildProcess): Promise<{ code: number | null; stderr: string }> {
@@ -118,7 +72,7 @@ describe('launch smoke test', () => {
 
   test.each([
     ['costs by default: the sidebar links Agent setups, and it answers', {}, true],
-    ['launched with FORECASTER_COST=off, offers no Agent setups link or screen', { FORECASTER_COST: 'off' }, false],
+    ['launched with FORECASTER_COST=off, offers no Agent setups link or screen, and readies no recording', { FORECASTER_COST: 'off' }, false],
   ])(
     'the built entry point %s',
     async (_, env, costs) => {
@@ -129,6 +83,8 @@ describe('launch smoke test', () => {
 
       expect(html.includes('<a href="/agent-setups">Agent setups</a>')).toBe(costs)
       expect(agentSetups.status).toBe(costs ? 200 : 404)
+      // and nothing of recording's is readied where the app doesn't cost
+      expect(existsSync(join(appFolder(), 'data', 'recording'))).toBe(costs)
     },
     15_000,
   )

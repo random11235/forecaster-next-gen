@@ -220,6 +220,13 @@ export function jiraMarkedFailing(fails: (url: string, body: string) => boolean)
   return connect(async (url, init) => (fails(url, String(init?.body ?? '')) ? json(500, { errorMessages: ['Internal server error.'] }) : jira(url, init)))
 }
 
+/** The synthetic connector, on a Jira where no `none` ticket's comments mention the marker: none finished, or none open. */
+export function jiraMarkedWithNo(none: 'finished' | 'open'): Connector {
+  const jira = standIn(CONNECTION.projectKey)
+  const searched = `statusCategory ${none === 'finished' ? '=' : '!='} Done`
+  return connect(async (url, init) => (String(init?.body ?? '').includes(searched) ? json(200, { issues: [], isLast: true }) : jira(url, init)))
+}
+
 export const jiraMarked: MarkedSubject = {
   byRef: {
     // SYN-11 finished with no marked comment, SYN-16 open, SYN-1 finished with one, SYN-6 deleted, SYN-99 never made,

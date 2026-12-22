@@ -66,7 +66,9 @@ const hasSubIssues = (number: number) => ISSUES.some(({ parent }) => parent === 
 /** The issues search finds for `q`, by the qualifiers the connector sends. */
 function found(q: string, repo: string): StandInIssue[] {
   const phrase = /in:comments "([^"]*)"/.exec(q)?.[1]
-  const parents = [...q.matchAll(new RegExp(`parent-issue:${repo}#(\\d+)`, 'g'))].map((match) => Number(match[1]))
+  // several parents are any of them only where OR stands between each two; anything else there names no parent
+  const anyOf = /\((parent-issue:[^)]*)\)/.exec(q)?.[1]?.split(' OR ')
+  const parents = anyOf?.map((one) => Number(new RegExp(`^parent-issue:${repo}#(\\d+)$`).exec(one)?.[1]))
   return ISSUES.filter(
     ({ number, closedAt, parent, comments }) =>
       (!q.includes('is:closed') || closedAt !== null) &&
@@ -74,7 +76,7 @@ function found(q: string, repo: string): StandInIssue[] {
       (!q.includes('has:sub-issue') || hasSubIssues(number)) &&
       (!q.includes('no:sub-issue') || !hasSubIssues(number)) &&
       (phrase === undefined || comments.some(({ body }) => body.includes(phrase))) &&
-      (parents.length === 0 || (parent !== undefined && parents.includes(parent))),
+      (parents === undefined || (parent !== undefined && parents.includes(parent))),
   )
 }
 
@@ -135,6 +137,9 @@ function failing(transport: Transport, fails: RegExp): Transport {
 
 /** What each step of reading parents asks for: the search for parents, for sub-issues, and the open parent's comments. */
 const PARENT_STEPS = { openParents: /has:sub-issue in:comments/, leaves: /parent-issue:/, openParentComments: /\/issues\/12\/comments\?/ }
+
+/** The synthetic connector, on the stand-in GitHub as `through` changes its answers. */
+export const githubMarkedThrough = (through: (github: Transport) => Transport): Connector => connect(through(standIn(`${REPO.owner}/${REPO.repo}`)))
 
 export const githubMarked: MarkedSubject = {
   synthetic: () => connect(standIn(`${REPO.owner}/${REPO.repo}`)),

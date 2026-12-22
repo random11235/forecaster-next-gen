@@ -6,7 +6,7 @@ None of `test/app/` is a forecasting seam: it tests `app/`, the routes, pages an
 
 ## Launch
 
-The launch smoke test builds the app and runs the built `npm start` entry point (`dist/app/main.js`) with `FORECASTER_NO_BROWSER=1`, so no browser opens, and a temporary `FORECASTER_DATA_FILE`; again in demo mode (`FORECASTER_DEMO=1`), on the canned connector built from the synthetic fixture, so no token is needed. `test/app/launch.test.ts` starts the server in-process, on port 0, and sends a foreign `Host` through `node:http`, because `fetch` sets its own.
+The launch smoke test builds the app and runs the built `npm start` entry point (`dist/app/main.js`) with `FORECASTER_NO_BROWSER=1`, so no browser opens, and a temporary `FORECASTER_DATA_FILE`; again in demo mode (`FORECASTER_DEMO=1`), on the canned connector built from the synthetic fixture, so no token is needed. Each run (`test/app/builtApp.ts`) has a temporary home and `CLAUDE_CONFIG_DIR`, so it never reads the developer's own Claude Code settings. `test/app/recordingDemo.test.ts` runs the same entry point in demo mode with its `fetch` replaced, for how `main.ts` wires recording. `test/app/launch.test.ts` starts the server in-process, on port 0, and sends a foreign `Host` through `node:http`, because `fetch` sets its own.
 
 ## Recording
 

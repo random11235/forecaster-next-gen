@@ -57,6 +57,7 @@ describe('postComment classifies the answer, sending once', () => {
     ['GitHub 429', GITHUB, answering(429, {}, { 'retry-after': '30' }), { outcome: 'rateLimited' }],
     ['GitHub 404', GITHUB, answering(404, { message: 'Not Found' }), { outcome: 'ticketRefused', status: 404, message: 'Not Found' }],
     ['GitHub 410', GITHUB, answering(410, { message: 'Issue is deleted' }), { outcome: 'ticketRefused', status: 410, message: 'Issue is deleted' }],
+    ['GitHub 500', GITHUB, answering(500, { message: 'Server Error' }), { outcome: 'noAnswer' }],
     ['GitHub 502', GITHUB, answering(502, 'Bad gateway'), { outcome: 'noAnswer' }],
     ['Jira 401', JIRA, answering(401, 'Unauthorized'), { outcome: 'tokenRefused', status: 401 }],
     ['Jira 403', JIRA, answering(403, { errorMessages: ['No permission'] }), { outcome: 'tokenRefused', status: 403 }],

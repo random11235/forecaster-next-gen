@@ -102,6 +102,12 @@ describe('a usage record', () => {
     expect(reversed).toBe(writeUsageComment(RECORD))
   })
 
+  test('of one model used through two providers reads back with both', () => {
+    const both = { ...RECORD, models: [{ ...OPUS, provider: 'amazon-bedrock' }, OPUS] }
+
+    expect(readUsageComment(writeUsageComment(both), ON)).toEqual({ ok: true, record: both })
+  })
+
   test('reads from a comment with Windows line ends', () => {
     expect(readUsageComment(writeUsageComment(RECORD).replace(/\n/g, '\r\n'), ON)).toEqual({ ok: true, record: RECORD })
   })
@@ -128,6 +134,8 @@ describe('a usage record', () => {
     ['a cost on a model', changed((fields) => (firstModel(fields).costUSD = 1.2))],
     ['a model with no id', changed((fields) => delete firstModel(fields).id)],
     ['a kind of token missing', changed((fields) => delete firstTokens(fields).cacheRead)],
+    ['a kind of token no record has', changed((fields) => (firstTokens(fields).reasoning = 5))],
+    ['tokens that aren’t an object', changed((fields) => Object.assign(firstModel(fields), { tokens: null }))],
     ['a count that isn’t whole', changed((fields) => (firstTokens(fields).input = 1.5))],
     ['a cost', changed((fields) => (fields.costUSD = 9.04))],
   ])('with %s is unreadable', (_, comment) => {

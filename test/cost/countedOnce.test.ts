@@ -53,6 +53,9 @@ const ticket = (number: number, comments: string[], change: Partial<MarkedTicket
   ...change,
 })
 
+/** Issue `number` as a parent's leaf, finished as `ticket` has it. */
+const finished = (number: number) => ({ id: `I_${number}`, finishedAt: new Date(Date.UTC(2026, 10, number, 10)).toISOString() })
+
 const ADD_OPUS: CostEdit = { kind: 'addSetup', harness: 'claudeCode', effort: 'medium', provider: 'anthropic', model: 'claude-opus-5-5' }
 
 /** A costing with setup 1, Claude Code · claude-opus-5-5 · medium, and `marked` read. */
@@ -107,6 +110,41 @@ describe('a run id posted on several tickets', () => {
 
     expect(await measured(costing)).toMatchObject({ tickets: 2, average: tokens(750) })
   })
+
+  test.each([
+    ['the leaf read first', (leaf: MarkedTicket, parent: MarkedTicket) => [leaf, parent]],
+    ['the parent read first', (leaf: MarkedTicket, parent: MarkedTicket) => [parent, leaf]],
+  ])('counts once, on the leaf, where only the parent’s leaves say it is one, %s', async (_, inOrder) => {
+    const leaf = ticket(1, [v1('run-1', 1000), v1('run-2', 500)])
+    const costing = await withRecords(inOrder(leaf, ticket(2, [v1('run-1', 1000)], { leaves: [finished(1), finished(3)] })))
+
+    // none of run-1 is shared with leaf 3
+    expect(await measured(costing)).toMatchObject({ tickets: 1, average: tokens(1500) })
+  })
+
+  test('counts once, on the newest finished, where the older is a leaf of another ticket', async () => {
+    const costing = await withRecords([ticket(1, [v1('run-1', 1000), v1('run-2', 500)], { parentId: 'I_9' }), ticket(2, [v1('run-1', 1000)])])
+
+    expect(await measured(costing)).toMatchObject({ tickets: 2, average: tokens(750) })
+  })
+
+  test('counts once, on the newest finished, where that is a parent of other leaves', async () => {
+    const costing = await withRecords([
+      ticket(1, [v1('run-1', 1000), v1('run-2', 500)]),
+      ticket(2, [v1('run-1', 1000)], { leaves: [finished(3), finished(4), finished(5), finished(6)] }),
+    ])
+
+    // 1: its own 500; 3 to 6: 250 each of run-1
+    expect(await measured(costing)).toMatchObject({ tickets: 5, average: tokens(300) })
+  })
+})
+
+test('a ticket worked with a setup’s model through another provider isn’t measured for the setup', async () => {
+  const bedrock = { ...OPUS, provider: 'amazon-bedrock', tokens: tokens(1000) }
+  const costing = await withRecords([ticket(1, [v1('run-1', 1000, { models: [bedrock] })]), ticket(2, [v1('run-2', 3000)])])
+
+  expect(await measured(costing)).toMatchObject({ tickets: 1, average: tokens(3000) })
+  expect(await shown(costing)).toMatchObject({ unmatched: 1 })
 })
 
 describe('a finished ticket of mixed setups', () => {
