@@ -1,8 +1,8 @@
 import { readdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { UsageRecord, UsageRecorder, UsageTicket } from '../../cost/usageRecord.js'
-import { subagentsOf } from './claudeCodeSubagents.js'
-import { inTurn, readIfThere } from './folder.js'
+import { readTranscript, subagentsOf } from './claudeCodeSubagents.js'
+import { inTurn } from './folder.js'
 import { linesOf, readSessionPast, recordSession, type Recorded, type SessionEnd } from './recordSession.js'
 import { isSessionId, readSession } from './sessions.js'
 
@@ -16,8 +16,11 @@ import { isSessionId, readSession } from './sessions.js'
 export type PastSessions =
   { status: 'counted'; sessions: number; tickets: number; noTicket: number; oldest?: string } | Extract<Recorded, { status: 'stopped' }>
 
-/** What a sweep recorded: how many sessions it wrote lines of, and how many lines. */
-export type Swept = { status: 'swept'; sessions: number; written: number } | Extract<Recorded, { status: 'stopped' }>
+/**
+ * What a sweep recorded: how many sessions it wrote lines of, and how many lines; and where there were any, how many
+ * transcripts and folders of them it couldn't read, left to the next sweep.
+ */
+export type Swept = { status: 'swept'; sessions: number; written: number; unread?: number } | Extract<Recorded, { status: 'stopped' }>
 
 type Clocked = { folder: string; now: () => string }
 
@@ -28,7 +31,7 @@ export async function countPastSessions({ folder, now }: Clocked, projects: stri
   let sessions = 0
   let noTicket = 0
   let oldest: string | undefined
-  for (const session of await waiting(folder, projects)) {
+  for (const session of (await waiting(folder, projects)).sessions) {
     const done = await inTurn(folder, now, () => readSessionPast(folder, session, 'sweep', now()))
     if (!done) continue
     if (done.done.status === 'stopped') return done.done
@@ -57,14 +60,17 @@ export async function sweepPastSessions(
 ): Promise<Swept> {
   let sessions = 0
   let written = 0
-  for (const session of await waiting(folder, projects)) {
+  const past = await waiting(folder, projects)
+  let { unread } = past
+  for (const session of past.sessions) {
     const done = await inTurn(folder, now, async () => (await recordSession(folder, session, recorder, now(), fallback)).recorded)
     if (!done) continue
     if (done.done.status === 'stopped') return done.done
     if (done.done.written > 0) sessions += 1
     written += done.done.written
+    unread += done.done.unread ?? 0
   }
-  return { status: 'swept', sessions, written }
+  return { status: 'swept', sessions, written, ...(unread > 0 && { unread }) }
 }
 
 const earliest = (lines: readonly UsageRecord[]): string => new Date(Math.min(...lines.map((line) => Date.parse(line.time)))).toISOString()
@@ -72,32 +78,38 @@ const earliest = (lines: readonly UsageRecord[]): string => new Date(Math.min(..
 /**
  * The sessions in `projects` with lines past their cursors in any of their transcripts, oldest first: by the first time
  * a line of the transcript names. Each is given the `cwd` its lines name, the checkout whose `origin` its branch rule
- * reads, or none.
+ * reads, or none. A transcript or project folder that can't be read is only counted, and never stops the others.
  */
-async function waiting(folder: string, projects: string): Promise<SessionEnd[]> {
+async function waiting(folder: string, projects: string): Promise<{ sessions: SessionEnd[]; unread: number }> {
   const found: (SessionEnd & { first: string })[] = []
+  let unread = 0
   for (const project of await names(projects)) {
-    for (const name of await names(join(projects, project))) {
+    const inProject = await names(join(projects, project)).catch(() => undefined)
+    if (inProject === undefined) unread += 1
+    for (const name of inProject ?? []) {
       const sessionId = basename(name, '.jsonl')
       if (!name.endsWith('.jsonl') || !isSessionId(sessionId)) continue
       const path = join(projects, project, name)
-      const text = await readIfThere(path)
+      const text = await readTranscript(path)
+      if (text === undefined) unread += 1
       if (text === undefined || !(await hasLinesPast(folder, sessionId, path, text))) continue
       const { cwd, first } = startOf(text)
       found.push({ sessionId, path, cwd, first })
     }
   }
-  return found.sort((a, b) => a.first.localeCompare(b.first) || a.path.localeCompare(b.path)).map(({ sessionId, path, cwd }) => ({ sessionId, path, cwd }))
+  found.sort((a, b) => a.first.localeCompare(b.first) || a.path.localeCompare(b.path))
+  return { sessions: found.map(({ sessionId, path, cwd }) => ({ sessionId, path, cwd })), unread }
 }
 
-/** Whether any of the session's transcripts has more lines than its cursor read; a cursor that can't be read is left to the read to say. */
+/** Whether any of the session's transcripts has more lines than its cursor read, or can't be read; a cursor that can't be read is left to the read to say. */
 async function hasLinesPast(folder: string, sessionId: string, path: string, text: string): Promise<boolean> {
   const stored = await readSession(folder, sessionId)
   if (stored.status !== 'read') return true
   const read = (file: string) => stored.value.transcripts.find((one) => one.path === file)?.lines ?? 0
   if (linesOf(text).length > read(path)) return true
   for (const subagent of await subagentsOf(path)) {
-    if (linesOf((await readIfThere(subagent.path)) ?? '').length > read(subagent.path)) return true
+    const lines = await readTranscript(subagent.path)
+    if (lines === undefined || linesOf(lines).length > read(subagent.path)) return true
   }
   return false
 }

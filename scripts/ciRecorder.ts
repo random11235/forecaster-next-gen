@@ -10,7 +10,8 @@
 // It reads, from its environment: GITHUB_REPOSITORY (the repo the job runs in, and posts to), GITHUB_TOKEN (the job's
 // token, which needs `issues: write`), FORECASTER_ISSUE (the step's `issue` input, optional), GITHUB_HEAD_REF (a pull
 // request's branch), CLAUDE_CONFIG_DIR (where Claude Code's folder is, unless it is ~/.claude) and RUNNER_TEMP.
-// It never fails the build: whatever goes wrong is a warning, and it exits 0.
+// It never fails the build: whatever goes wrong is a warning, and it exits 0. A public repo's log is public, so a
+// warning names no file, session or error message, which can hold a path or a session's id: only a count or error code.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,16 +51,20 @@ export async function ciRecorder(
       },
     )
     if (done.status === 'busy') return log(warning('Another recorder held the job’s temporary folder, so nothing was recorded.'))
-    if (done.status === 'stopped') return log(warning(`Nothing was recorded: ${done.file} can’t be read by this recorder.`))
+    if (done.status === 'stopped') return log(warning('A file in the job’s temporary folder can’t be read, so nothing was recorded.'))
     log(
       `Forecaster recorded ${count(done.written, 'line')} from this job’s Claude Code sessions, and posted ${count(done.posted, 'usage comment')} to their tickets.`,
     )
     if (done.noTicket > 0) log(`${count(done.noTicket, 'line')} named no ticket, and ${done.noTicket === 1 ? 'was' : 'were'} left unposted.`)
+    if (done.unread !== undefined) {
+      log(warning(`${count(done.unread, 'session file')} couldn’t be read, so ${done.unread === 1 ? 'its' : 'their'} usage wasn’t recorded.`))
+    }
     if (done.unposted > 0) {
       log(warning(`${count(done.unposted, 'usage comment')} didn’t post. Check the job has issues: write, and that the tickets are this repo’s issues.`))
     }
   } catch (error) {
-    log(warning(`Nothing more was recorded: ${error instanceof Error ? error.message : String(error)}`))
+    const { code } = Object(error) as { code?: unknown }
+    log(warning(`Something went wrong${typeof code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(code) ? ` (${code})` : ''}, so nothing more was recorded.`))
   } finally {
     // the job's ledger goes with it, its lines naming no ticket among them: nothing before a team store reads them
     if (folder !== undefined) await rm(folder, { recursive: true, force: true }).catch(() => undefined)

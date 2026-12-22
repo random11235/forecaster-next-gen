@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -102,10 +102,31 @@ test('a ticket’s comment the tracker refuses is a warning', async () => {
   ])
 })
 
+test('a transcript it can’t read is a warning naming no file, and the others are recorded and posted', async () => {
+  mkdirSync(join(dir, 'home', '.claude', 'projects', '-home-runner-work-shop-shop', '00000000-0000-4000-8000-000000000032.jsonl'))
+
+  const logged = await inProcess({ FORECASTER_ISSUE: '214' }, async () => new Response('{"id":1}', { status: 201 }))
+
+  expect(logged).toEqual([
+    'Forecaster recorded 2 lines from this job’s Claude Code sessions, and posted 1 usage comment to their tickets.',
+    '::warning title=Forecaster CI recorder::1 session file couldn’t be read, so its usage wasn’t recorded.',
+  ])
+})
+
+test('a failure’s warning gives its code, never the path it names', async () => {
+  const projects = join(dir, 'home', '.claude', 'projects')
+  chmodSync(projects, 0o000)
+
+  const logged = await inProcess({})
+  chmodSync(projects, 0o755)
+
+  expect(logged).toEqual(['::warning title=Forecaster CI recorder::Something went wrong (EACCES), so nothing more was recorded.'])
+})
+
 test.each([
   ['no repo', { GITHUB_REPOSITORY: undefined }, 'GITHUB_REPOSITORY doesn’t name a repo'],
   ['no token', { GITHUB_TOKEN: undefined }, 'No GITHUB_TOKEN was given'],
-  ['a temporary folder it can’t make', { RUNNER_TEMP: '/dev/null/nowhere' }, 'Nothing more was recorded'],
+  ['a temporary folder it can’t make', { RUNNER_TEMP: '/dev/null/nowhere' }, 'Something went wrong'],
 ])('with %s it warns, recording nothing', async (_, env, said) => {
   const logged = await inProcess(env)
 

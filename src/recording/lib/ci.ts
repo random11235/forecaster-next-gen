@@ -39,10 +39,13 @@ export interface CiJob {
 
 /**
  * What recording a CI job came to: the lines written, the comments posted and those that didn't post, and the lines
- * naming no ticket, which are never posted; or what stopped it.
+ * naming no ticket, which are never posted; and where there were any, the transcripts and folders of them it couldn't
+ * read; or what stopped it.
  */
 export type CiRecorded =
-  { status: 'recorded'; written: number; posted: number; unposted: number; noTicket: number } | Extract<Recorded, { status: 'stopped' }> | { status: 'busy' }
+  | { status: 'recorded'; written: number; posted: number; unposted: number; noTicket: number; unread?: number }
+  | Extract<Recorded, { status: 'stopped' }>
+  | { status: 'busy' }
 
 /** Records `job`'s sessions into `folder`, a fresh one of its own, then exports and posts each ticket's lines with the job's token. */
 export async function recordCiJob({ folder, now, transport }: { folder: string; now: () => string; transport: Transport }, job: CiJob): Promise<CiRecorded> {
@@ -59,7 +62,14 @@ export async function recordCiJob({ folder, now, transport }: { folder: string; 
   if (swept.status === 'stopped') return swept
   const posted = await postQueue({ folder, now, tokens: jobToken(job.token), transport }, 'hook', { limits: CI_POST_LIMITS })
   const noTicket = (await readLedger(folder)).records.filter((line) => line['forecaster.ticket'] === undefined).length
-  return { status: 'recorded', written: swept.written, posted: posted.posted, unposted: posted.waiting, noTicket }
+  return {
+    status: 'recorded',
+    written: swept.written,
+    posted: posted.posted,
+    unposted: posted.waiting,
+    noTicket,
+    ...(swept.unread !== undefined && { unread: swept.unread }),
+  }
 }
 
 /** The job's token, as the CI team's recording token: held in memory for the job alone, never in a keychain. */
