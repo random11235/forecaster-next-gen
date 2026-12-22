@@ -54,6 +54,7 @@ describe('a read that fails', () => {
     ['the keychain refuses', () => Promise.reject(new Error('  the collection\n is locked ')), 'the collection is locked'],
     ['the keychain refuses, saying nothing', () => Promise.reject(new Error('')), 'The keychain refused, saying nothing.'],
     ['the keychain throws what isn’t an Error', () => Promise.reject('denied'), 'denied'],
+    ['the keychain refuses at length', () => Promise.reject(new Error('denied '.repeat(40))), `${'denied '.repeat(27)}denied…`],
     ['the item isn’t JSON', async () => 'github_pat_1', 'isn’t a recording token this version of Forecaster reads'],
     ['the item is JSON null', async () => 'null', 'isn’t a recording token'],
     ['the item has another key', async () => '{"version":1,"token":"t","scope":"x"}', 'isn’t a recording token'],

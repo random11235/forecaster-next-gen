@@ -94,8 +94,8 @@ function tokenOf(text: string): RecordingToken | 'newer' | undefined {
   return { token, ...(email !== undefined && { email }) }
 }
 
-/** What the keychain answered, kept to one line of 200 characters. */
+/** What the keychain answered, on one line, kept to 200 characters: a longer one ends after a whole word, with an ellipsis. */
 function answerOf(error: unknown): string {
   const said = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
-  return said === '' ? 'The keychain refused, saying nothing.' : said.slice(0, 200)
+  return said === '' ? 'The keychain refused, saying nothing.' : said.length <= 200 ? said : `${said.slice(0, 199).replace(/\s+\S*$/, '')}…`
 }
