@@ -34,8 +34,8 @@ import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHook
 // can name; the switch then adds or removes the hook's one `SessionEnd` entry in the user's Claude Code settings, and
 // says whether it is on and the last run recorded. The app exports and posts the queue when it starts, once the
 // sweep's lines are in, and on the page's Post now and Post again (#606). Recording itself, the ledger and its folder
-// are recording/'s. At launch, before rewriting the hook's files, the app migrates the folder's older files; a file
-// newer than it reads leaves everything as it is, for a newer app. After rewriting them it prunes the ledger. The page
+// are recording/'s. At launch, before rewriting the hook's files, the app looks for a file in the folder
+// newer than it reads: one leaves everything as it is, for a newer app. After rewriting them it prunes the ledger. The page
 // says when recording has broken (#607): the entry taken out of the settings, without its time limit or with a lower
 // one, naming a Node that's gone, or the hook's files writable by others where the app can't tighten them; and warns of
 // a hook file changed on disk since the app wrote it, until dismissed.
@@ -154,9 +154,9 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   const recording = openRecording({ folder, clock, keychain: launch.keychain, ...(launch.transport && { transport: launch.transport }) })
   const hook = hookFolder(launch.sources, base, platform)
   const { script } = hook.files
-  // older files are migrated before the hook's files are rewritten; a newer one is a newer app's: its folder, its hook
+  // a file newer than this app reads is a newer app's: its folder, its hook
   // files and its ledger are left as they are, and the page says to update the app
-  const current = (await recording.migrate()).status === 'migrated'
+  const current = (await recording.newer()) === undefined
   if (current) await writeHookFiles(launch.sources, hook, clock.now())
   const writeTeams = () => recording.setTeams(launch.teams())
   await writeTeams()

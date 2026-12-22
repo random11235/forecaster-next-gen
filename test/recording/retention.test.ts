@@ -52,6 +52,7 @@ function aYearAndAHalf() {
   }
 }
 
+const keepMonths = (months: number) => at.write('retention.json', JSON.stringify({ version: 1, months }))
 const usage = () => readdirSync(join(at.folder, 'usage')).sort()
 const monthFiles = (list: readonly string[]) => list.map((month) => `${month}.jsonl`)
 
@@ -68,19 +69,15 @@ describe('pruning, with a clock at 2026-12-20', () => {
 
   test('set at 3, 2026-09 to 2026-12 stay; set back to 12, the deleted months stay gone', async () => {
     aYearAndAHalf()
-    await at.open().setKeptMonths(3)
+    keepMonths(3)
 
     await at.open().prune()
     expect(usage().filter((name) => !name.includes('exports'))).toEqual(monthFiles(months('2026-09', '2026-12')))
 
-    await at.open().setKeptMonths(12)
+    keepMonths(12)
     await at.open().prune()
     expect(usage().filter((name) => !name.includes('exports'))).toEqual(monthFiles(months('2026-09', '2026-12')))
     expect(await at.open().keptMonths()).toBe(12)
-  })
-
-  test('a setting that isn’t a whole number of months is refused', async () => {
-    await expect(at.open().setKeptMonths(0)).rejects.toThrow()
   })
 
   test('a month past the cutoff holding a line on a connected team’s ticket, never exported, is kept', async () => {
@@ -139,7 +136,7 @@ describe('a month whose ticket line waits to post', () => {
   test('pruning never touches a comment still queued, even from a month it deletes', async () => {
     await refusedIn2025()
     const before = queue()
-    await at.open().setKeptMonths(1)
+    keepMonths(1)
 
     await at.open().prune()
 

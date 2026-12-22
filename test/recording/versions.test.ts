@@ -4,8 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { assistantLine, GITHUB_TEAM, recordingForTest, SESSION } from './recordingForTest.ts'
 
 // The folder's versions (spec #489, "What the folder holds"; #607): a ledger line or a file of a version newer than
-// this reader knows stops it whole: the hook writes and posts nothing, leaving its session to a newer app's sweep. An
-// older file is migrated, as the app does when it starts.
+// this reader knows stops it whole: the hook writes and posts nothing, leaving its session to a newer app's sweep.
 const at = recordingForTest()
 
 const PAT = 'github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz'
@@ -36,7 +35,7 @@ describe('a version newer than this reader knows', () => {
     ['a ledger line', 'usage/2026-11.jsonl', '{"forecaster.record.version":2}\n'],
     ['an export log’s line', 'usage/2026-11.exports.jsonl', '{"version":2,"runId":"r","ids":[]}\n'],
     ['teams.json', 'teams.json', '{"version":2}'],
-    ['problems.json', 'problems.json', '{"version":3}'],
+    ['problems.json', 'problems.json', '{"version":2}'],
     ['retention.json', 'retention.json', '{"version":2,"months":24}'],
     ['a queued comment', 'queue/00000000-0000-4000-8000-00000000000f.json', '{"version":2}'],
     ['another session’s file', 'sessions/another.json', '{"version":2}'],
@@ -70,10 +69,9 @@ describe('a version newer than this reader knows', () => {
     expect(snapshot()).toEqual(before)
   })
 
-  test('stops migrating and pruning too', async () => {
+  test('stops pruning too', async () => {
     at.write('usage/2024-01.jsonl', '{"forecaster.record.version":2}\n')
 
-    expect(await at.open().migrate()).toEqual({ status: 'stopped', why: 'newer', file: join(at.folder, 'usage/2024-01.jsonl') })
     expect(await at.open().prune()).toMatchObject({ status: 'stopped', why: 'newer' })
     expect(readdirSync(join(at.folder, 'usage'))).toEqual(['2024-01.jsonl'])
   })
@@ -125,23 +123,4 @@ test('a queued comment that can’t be read isn’t newer', async () => {
   at.write('queue/00000000-0000-4000-8000-00000000000f.json', '{"version":1}')
 
   expect(await at.open().newer()).toBeUndefined()
-})
-
-describe('an older version', () => {
-  test('problems.json of version 1 is read, and migrated to version 2 with every list', async () => {
-    const note = { team: GITHUB_TEAM.id, poster: 'hook', at: '2026-12-19T09:00:00.000Z', why: 'locked' }
-    at.write('problems.json', JSON.stringify({ version: 1, tokenUnread: [note] }))
-
-    expect(await at.open().migrate()).toEqual({ status: 'migrated', files: [join(at.folder, 'problems.json')] })
-
-    expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 2, tokenUnread: [note], tries: [], refused: [] })
-    expect(await at.open().migrate()).toEqual({ status: 'migrated', files: [] })
-  })
-
-  test('problems.json of version 2 missing a list is unreadable', async () => {
-    at.write('problems.json', JSON.stringify({ version: 2, tokenUnread: [] }))
-
-    expect(await at.open().migrate()).toEqual({ status: 'migrated', files: [] })
-    expect(at.read('problems.json')).toBe(JSON.stringify({ version: 2, tokenUnread: [] }))
-  })
 })

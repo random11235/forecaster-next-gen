@@ -28,6 +28,8 @@ export interface RecordingTokens {
   save(teamId: string, token: RecordingToken): Promise<void>
   /** Reads the team's recording token, failing where the keychain refuses, or takes over `READ_LIMIT_MS`, as one asking to be unlocked does. */
   read(teamId: string): Promise<RecordingTokenRead>
+  /** Deletes the team's recording token, if it has one. Throws an error naming the team, never the keychain's own. */
+  delete(teamId: string): Promise<void>
 }
 
 /** The item's version of what it holds, which this reader knows and writes. */
@@ -62,6 +64,15 @@ export function openRecordingTokens(keychain: Keychain, options: { service?: str
         return { status: 'failed', why: answerOf(error) }
       } finally {
         clearTimeout(timer)
+      }
+    },
+    async delete(teamId) {
+      try {
+        await keychain(service, teamId).deletePassword()
+      } catch {
+        throw new Error(
+          `The OS keychain couldn't delete the recording token for team "${teamId}". Check the keychain is unlocked and the Forecaster may use it.`,
+        )
       }
     },
   }

@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process'
+import { stat } from 'node:fs/promises'
+import { isAbsolute, join } from 'node:path'
 import type { UsageTicket } from '../../cost/usageRecord.js'
 import type { RecordingTeam } from './teams.js'
 
@@ -40,11 +42,35 @@ function githubRepoOf(remote: string): string | undefined {
   return match ? `${match[1]}/${match[2]}` : undefined
 }
 
-/** The `remote.origin.url` of the checkout at `cwd`, read with `git config --get` alone; none where git gives none. */
-export function originOf(cwd: string): Promise<string | undefined> {
+/**
+ * The checkout a session that ran in `cwd` was in: `cwd`, while it is there. A worktree Claude Code made and has since
+ * removed, `<repo>/.claude/worktrees/<name>`, is read as its repo, which shares its `origin`. Any other folder that is
+ * gone, one inside such a worktree too, may have been a clone of another repo, so it gives none, never a guess.
+ */
+export async function checkoutOf(cwd: string): Promise<string | undefined> {
+  if (!isAbsolute(cwd)) return undefined
+  if (await isThere(cwd)) return cwd
+  const repo = /^(.+)[/\\]\.claude[/\\]worktrees[/\\][^/\\]+[/\\]?$/.exec(cwd)?.[1]
+  return repo !== undefined && (await isThere(join(repo, '.git'))) ? repo : undefined
+}
+
+/**
+ * The `remote.origin.url` of the checkout a session ran in, read with `git config --get` alone, which runs nothing the
+ * repo's config names; none where there is no checkout or git gives none. git itself starts in `folder`, the recording
+ * folder, as a program is looked for where it starts too (on Windows, always): never in the repo, which may hold a `git` of its own.
+ */
+export async function originOf(folder: string, cwd: string): Promise<string | undefined> {
+  const checkout = await checkoutOf(cwd)
+  if (checkout === undefined) return undefined
   return new Promise((resolve) => {
-    execFile('git', ['config', '--get', 'remote.origin.url'], { cwd, timeout: 2000 }, (error, stdout) => {
+    execFile('git', ['-C', checkout, 'config', '--get', 'remote.origin.url'], { cwd: folder, timeout: 2000 }, (error, stdout) => {
       resolve(error || stdout.trim() === '' ? undefined : stdout.trim())
     })
   })
 }
+
+const isThere = (path: string): Promise<boolean> =>
+  stat(path).then(
+    () => true,
+    () => false,
+  )

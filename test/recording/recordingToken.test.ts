@@ -87,6 +87,45 @@ describe('saving a team’s recording token', () => {
   })
 })
 
+describe('deleting a team’s recording token', () => {
+  test('takes it out of the keychain, even once the team is no longer connected, and leaves other teams’', async () => {
+    const keychain = memoryKeychain()
+    at.useKeychain(keychain)
+    const other = { ...GITHUB_TEAM, id: 'team-other', repo: 'acme/other' }
+    await at.open().setTeams([GITHUB_TEAM, other])
+    for (const { id } of [GITHUB_TEAM, other]) await at.open().saveToken({ team: id, token: PAT })
+    await at.open().setTeams([other])
+
+    expect(await at.open().deleteToken(GITHUB_TEAM.id)).toEqual({ status: 'deleted' })
+
+    expect(await keychain('forecaster-recording-token', GITHUB_TEAM.id).getPassword()).toBeNull()
+    expect(await at.open().posting()).toMatchObject([{ team: other, token: 'saved' }])
+    expect(await at.open().deleteToken(GITHUB_TEAM.id)).toEqual({ status: 'deleted' })
+  })
+
+  test('its waiting comments stay, posting nothing, and the notes on the old token go', async () => {
+    await at.open().setTeams([GITHUB_TEAM])
+    await at.open().saveToken({ team: GITHUB_TEAM.id, token: PAT })
+    at.answer(async () => new Response('{}', { status: 401 }))
+    await recordOnTicket()
+
+    await at.open().deleteToken(GITHUB_TEAM.id)
+
+    expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })
+    expect(at.posts).toHaveLength(1)
+    expect(await at.open().posting()).toEqual([{ team: GITHUB_TEAM, token: 'none', waiting: 1, refused: [] }])
+  })
+
+  test('a keychain that won’t delete says so, naming the team, never quoting the token', async () => {
+    at.useKeychain(() => ({ setPassword: async () => {}, getPassword: async () => null, deletePassword: () => Promise.reject(new Error(`denied ${PAT}`)) }))
+
+    const deleted = await at.open().deleteToken(GITHUB_TEAM.id)
+
+    expect(deleted).toEqual({ status: 'failed', why: expect.stringContaining('team "team-github"') })
+    expect(JSON.stringify(deleted)).not.toContain(PAT)
+  })
+})
+
 describe('the hook’s read, once a team has usage comments waiting', () => {
   test('a keychain that refuses is noted for the page, with when and what it answered', async () => {
     await at.open().setTeams([GITHUB_TEAM])
@@ -114,7 +153,7 @@ describe('the hook’s read, once a team has usage comments waiting', () => {
 
     expect(Date.now() - started).toBeLessThan(3000)
     expect(JSON.parse(at.read('problems.json'))).toMatchObject({
-      version: 2,
+      version: 1,
       tokenUnread: [{ team: GITHUB_TEAM.id, poster: 'hook', at: NOW, why: expect.stringContaining('didn’t answer within 1 s') }],
     })
   })
@@ -132,7 +171,7 @@ describe('the hook’s read, once a team has usage comments waiting', () => {
 
     await at.open().record(at.session(at.transcript('two', [JSON.stringify(next)])))
 
-    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 2, tokenUnread: [] })
+    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 1, tokenUnread: [] })
     expect(at.posts).toHaveLength(2)
   })
 
@@ -146,7 +185,7 @@ describe('the hook’s read, once a team has usage comments waiting', () => {
     await at.open().saveToken({ team: GITHUB_TEAM.id, token: PAT })
 
     expect(await at.open().posting()).toEqual([{ team: GITHUB_TEAM, token: 'saved', waiting: 1, refused: [] }])
-    expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 2, tokenUnread: [], tries: [], refused: [] })
+    expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 1, tokenUnread: [], tries: [], refused: [] })
   })
 
   test('a token item a newer Forecaster saved fails, saying to update the app', async () => {
@@ -163,11 +202,11 @@ describe('the hook’s read, once a team has usage comments waiting', () => {
   test('the hook’s read that gives the token clears only the hook’s note, keeping the app’s', async () => {
     const appNote = { team: GITHUB_TEAM.id, poster: 'app', at: NOW, why: 'locked' }
     await at.open().setTeams([GITHUB_TEAM])
-    at.write('problems.json', JSON.stringify({ version: 1, tokenUnread: [appNote, { ...appNote, poster: 'hook' }] }))
+    at.write('problems.json', JSON.stringify({ version: 1, tokenUnread: [appNote, { ...appNote, poster: 'hook' }], tries: [], refused: [] }))
 
     await recordOnTicket()
 
-    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 2, tokenUnread: [appNote] })
+    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 1, tokenUnread: [appNote] })
   })
 
   test('lines on no ticket read no token, and note nothing', async () => {

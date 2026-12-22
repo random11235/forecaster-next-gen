@@ -234,18 +234,6 @@ describe('the folder’s versions', () => {
     expect(readFileSync(join(ledger(), 'teams.json'), 'utf8')).toBe('{"version":2}')
   })
 
-  test('an older file is migrated as the app starts, and the hook’s files rewritten', async () => {
-    mkdirSync(ledger(), { recursive: true })
-    writeFileSync(join(ledger(), 'problems.json'), JSON.stringify({ version: 1, tokenUnread: [] }))
-
-    await launched()
-
-    expect(JSON.parse(readFileSync(join(ledger(), 'problems.json'), 'utf8'))).toEqual({ version: 2, tokenUnread: [], tries: [], refused: [] })
-    expect(readFileSync(script(), 'utf8')).toBe('// the hook')
-    // migrated first, then the hook's files written
-    expect(statSync(join(ledger(), 'problems.json')).mtimeMs).toBeLessThanOrEqual(statSync(script()).mtimeMs)
-  })
-
   test('a record of the hook’s files a newer app wrote is never written over', async () => {
     mkdirSync(base(), { recursive: true })
     writeFileSync(join(base(), 'hook.json'), '{"version":2}')

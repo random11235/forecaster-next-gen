@@ -118,6 +118,13 @@ test('a line whose checkout is gone is counted with no ticket, its repo untold',
   expect(await at.open().counts()).toMatchObject({ noTicket: { lines: 1, unconnected: 0 } })
 })
 
+test('a line from a removed worktree of Claude Code’s own is told by the repo it was in', async () => {
+  const path = at.transcript('gone', [response(1, { cwd: join(at.repo, '.claude/worktrees/a') })])
+  await at.open().record(at.session(path))
+
+  expect(await at.open().counts()).toMatchObject({ noTicket: { lines: 1, unconnected: 1 } })
+})
+
 test('a held turn naming no version comes after those naming one, held as often', async () => {
   await at.open().record(at.session(at.transcript('one', [response(1, { version: undefined })])))
   await at.open().record(at.session(at.transcript('two', [response(2, { requestId: undefined, version: '2.2.0' })]), OTHER))

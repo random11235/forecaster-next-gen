@@ -13,11 +13,11 @@ import { countPastSessions, sweepPastSessions, type PastSessions, type Swept } f
 import type { Transport } from '../connectors/postComment.js'
 import { readExportLogs } from './lib/exportQueue.js'
 import { postQueue, removeQueued, waitingComments, type Posted } from './lib/posting.js'
-import { saveToken, teamPostings, type TeamPosting, type TokenGiven, type TokenSaved } from './lib/postingTokens.js'
+import { deleteToken, saveToken, teamPostings, type TeamPosting, type TokenDeleted, type TokenGiven, type TokenSaved } from './lib/postingTokens.js'
 import { recordSession, type Recorded, type SessionEnd } from './lib/recordSession.js'
 import { readTeams, writeTeams, type RecordingTeam } from './lib/teams.js'
-import { keptMonths, LEDGER_MONTHS, prune, writeRetention, type Pruned } from './lib/retention.js'
-import { migrate, newerIn, type Migrated } from './lib/versions.js'
+import { keptMonths, LEDGER_MONTHS, prune, type Pruned } from './lib/retention.js'
+import { newerIn } from './lib/versions.js'
 import { recordCiJob, type CiJob, type CiRecorded } from './lib/ci.js'
 
 export type {
@@ -27,7 +27,6 @@ export type {
   Counts,
   HeldTurns,
   Keychain,
-  Migrated,
   Pruned,
   PastSessions,
   Posted,
@@ -37,6 +36,7 @@ export type {
   SessionEnd,
   Swept,
   TeamPosting,
+  TokenDeleted,
   TokenGiven,
   TokenSaved,
   UsageRecord,
@@ -99,8 +99,6 @@ export interface Recording {
   setTeams(teams: readonly RecordingTeam[]): Promise<void>
   /** The first file in the folder holding a line or a version newer than this app reads, which stops every reader; none where nothing does. */
   newer(): Promise<string | undefined>
-  /** Rewrites each file of an older version at this one, as the app does when it starts; nothing, where a newer file stops it. */
-  migrate(): Promise<Migrated>
   /**
    * Deletes each month of the ledger, with its export log, once every day in it is older than the months kept, but one
    * holding a line naming a ticket not yet exported; and the file of each session whose transcripts are
@@ -109,10 +107,13 @@ export interface Recording {
   prune(): Promise<Pruned>
   /** How many months the ledger keeps: the setting, or its default. */
   keptMonths(): Promise<number>
-  /** Sets how many months the ledger keeps. No page sets it yet. */
-  setKeptMonths(months: number): Promise<void>
   /** Saves a team's recording token in the keychain, or refuses it, saying why: one that isn't the kind its tracker takes, or is its connection's own. */
   saveToken(given: TokenGiven): Promise<TokenSaved>
+  /**
+   * Deletes a team's recording token from the keychain, by the team's id, connected or not: deleted too where it had
+   * none. Its comments waiting stay, posting nothing.
+   */
+  deleteToken(team: string): Promise<TokenDeleted>
   /** Each team written, with whether its recording token is saved, the hook's last failed read of it, and its comments waiting. */
   posting(): Promise<TeamPosting[]>
 }
@@ -181,14 +182,13 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
       await turn(async () => ((await readTeams(folder)).status === 'newer' ? undefined : writeTeams(folder, teams)))
     },
     newer: () => newerIn(folder),
-    migrate: () => turn(() => migrate(folder)),
     prune: () => turn(() => prune(folder, now())),
     async keptMonths() {
       const kept = await keptMonths(folder)
       return kept.status === 'read' ? kept.months : LEDGER_MONTHS
     },
-    setKeptMonths: (months) => turn(() => writeRetention(folder, months)),
     saveToken: (given) => saveToken({ folder, now, tokens }, given),
+    deleteToken: (team) => deleteToken({ folder, now, tokens }, team),
     posting: async () => teamPostings({ folder, tokens }, await waitingComments(folder, now)),
   }
 }

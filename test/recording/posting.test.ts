@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { chmodSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { assistantLine, GITHUB_TEAM, NOW, recordingForTest } from './recordingForTest.ts'
@@ -53,6 +53,30 @@ const answering =
     const { status, body = '{}', headers = {} } = typeof next === 'number' ? { status: next } : next
     return new Response(body, { status, headers })
   }
+
+describe('exporting, cut off partway', () => {
+  test('lines whose comment couldn’t be queued are exported by the next try', async () => {
+    await connected()
+    const queue = join(at.folder, 'queue')
+    mkdirSync(queue)
+    chmodSync(queue, 0o555)
+    await expect(end('one', [line('1')])).rejects.toThrow('EACCES')
+    chmodSync(queue, 0o755)
+
+    expect(await at.open().post()).toEqual({ posted: 1, waiting: 0 })
+  })
+
+  test('a comment queued but never logged gives way to one naming its lines afresh, so they post once', async () => {
+    await connected()
+    at.answer(answering(500))
+    await end('one', [line('1')])
+    at.write('usage/2026-12.exports.jsonl', '{"version":1,"run')
+
+    expect(await at.open().post()).toEqual({ posted: 1, waiting: 0 })
+    expect(await at.open().exported()).toEqual([commentOf(at.posts[1]).runId])
+    expect(readdirSync(join(at.folder, 'queue'))).toEqual([])
+  })
+})
 
 describe('exporting', () => {
   test('a session’s lines on one ticket post as one usage comment, its tokens summed, its run id the session’s hash and a uuid', async () => {
@@ -279,7 +303,7 @@ describe('without the token', () => {
 
     expect(at.posts).toEqual([])
     expect(await waiting()).toMatchObject({ waiting: 1, hookUnread: { at: NOW, why: 'locked' } })
-    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 2, tokenUnread: [{ team: GITHUB_TEAM.id, poster: 'hook', at: NOW, why: 'locked' }] })
+    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 1, tokenUnread: [{ team: GITHUB_TEAM.id, poster: 'hook', at: NOW, why: 'locked' }] })
   })
 
   test('the queue, the export log and problems.json never hold the token', async () => {
@@ -343,13 +367,13 @@ describe('the outbox’s files', () => {
   })
 
   test.each([
-    ['newer than this reader', '{"version":2}'],
-    ['unreadable, a try missing its fields', '{"version":1,"tokenUnread":[],"tries":[{"team":"t"}]}'],
-    ['unreadable, a try not an object', '{"version":1,"tokenUnread":[],"tries":[1]}'],
-    ['unreadable, a refusal missing its fields', '{"version":1,"tokenUnread":[],"refused":[{"runId":"r"}]}'],
-    ['unreadable, a refusal not an object', '{"version":1,"tokenUnread":[],"refused":[null]}'],
-    ['unreadable, a note not an object', '{"version":1,"tokenUnread":[1]}'],
-    ['unreadable, a key it doesn’t know', '{"version":1,"tokenUnread":[],"other":[]}'],
+    ['unreadable, a try missing its fields', '{"version":1,"tokenUnread":[],"tries":[{"team":"t"}],"refused":[]}'],
+    ['unreadable, a try not an object', '{"version":1,"tokenUnread":[],"tries":[1],"refused":[]}'],
+    ['unreadable, a refusal missing its fields', '{"version":1,"tokenUnread":[],"tries":[],"refused":[{"runId":"r"}]}'],
+    ['unreadable, a refusal not an object', '{"version":1,"tokenUnread":[],"tries":[],"refused":[null]}'],
+    ['unreadable, a note not an object', '{"version":1,"tokenUnread":[1],"tries":[],"refused":[]}'],
+    ['unreadable, a list missing', '{"version":1,"tokenUnread":[],"tries":[]}'],
+    ['unreadable, a key it doesn’t know', '{"version":1,"tokenUnread":[],"tries":[],"refused":[],"other":[]}'],
   ])('a problems.json %s is left as it is, and the post still goes', async (_, text) => {
     await connected()
     at.write('problems.json', text)
@@ -384,5 +408,16 @@ describe('a team no longer connected', () => {
 
     await at.open().setTeams([GITHUB_TEAM])
     expect(await at.open().post()).toEqual({ posted: 1, waiting: 0 })
+  })
+
+  test('connected to another repo, its old repo’s usage comments wait, never posted to the new repo’s ticket of that number', async () => {
+    await connected()
+    at.answer(answering(503))
+    await end('one', [line('1')])
+    await at.open().setTeams([{ id: GITHUB_TEAM.id, tracker: 'github', repo: 'acme/other' }])
+    at.answer(answering(201))
+
+    expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })
+    expect(at.posts).toHaveLength(1)
   })
 })

@@ -1,7 +1,7 @@
 import { postComment, type CommentPost, type PostAnswer, type Transport } from '../../connectors/postComment.js'
 import type { UsageTicket } from '../../cost/usageRecord.js'
 import type { RecordingToken, RecordingTokens } from '../../secrets/recordingToken.js'
-import { exportLines, readQueue, unqueue, type Queued } from './exportQueue.js'
+import { exportLines, ownsTicket, readQueue, unqueue, type Queued } from './exportQueue.js'
 import { inTurn } from './folder.js'
 import { noteProblems, readProblems, type Poster, type PostTry, type TicketRefusal, type TokenTry } from './problems.js'
 import { readTeams, type RecordingTeam } from './teams.js'
@@ -68,7 +68,9 @@ export async function postQueue(
   })
   if (!listed?.done) return { posted: 0, waiting: 0 }
   const { queue, refused, stopped, teams } = listed.done
-  const chosen = queue.filter(({ runId, team }) => (only === undefined ? !refused.has(runId) && !stopped.has(team) : runId === only))
+  // a comment posts only while its team connects its ticket's repo or project: another repo's issue of that number isn't its ticket
+  const connected = queue.filter(({ team, ticket }) => teams.some((one) => one.id === team && ownsTicket(one, ticket)))
+  const chosen = connected.filter(({ runId, team }) => (only === undefined ? !refused.has(runId) && !stopped.has(team) : runId === only))
 
   const named = teams.filter((team) => chosen.some((one) => one.team === team.id))
   const tokenTries: TokenTry[] = []

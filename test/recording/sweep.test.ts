@@ -195,16 +195,22 @@ describe('the sweep', () => {
     expect(await at.open().lines()).toHaveLength(4)
   })
 
-  test('a project folder it can’t read fails it, writing nothing, for the caller to try again', async () => {
+  test('a transcript, subagents’ folder and project folder it can’t read are counted, and the rest recorded', async () => {
     await threeSessions()
-    chmodSync(join(projects(), '-home-dev-shop'), 0o000)
+    // a folder where a file should be fails its read as a file it may not read does
+    mkdirSync(join(projects(), '-home-dev-other', '00000000-0000-4000-8000-000000000014.jsonl'))
+    const subagents = join(projects(), '-home-dev-other', S3, 'subagents')
+    mkdirSync(subagents, { recursive: true })
+    const locked = [subagents, join(projects(), '-home-dev-shop')]
+    for (const path of locked) chmodSync(path, 0o000)
 
     try {
-      await expect(at.open().sweep({ projects: projects() })).rejects.toThrow(/EACCES/)
+      expect(await at.open().sweep({ projects: projects() })).toEqual({ status: 'swept', sessions: 1, written: 1, unread: 3 })
     } finally {
-      chmodSync(join(projects(), '-home-dev-shop'), 0o755)
+      for (const path of locked) chmodSync(path, 0o755)
     }
-    expect(existsSync(join(at.folder, 'usage'))).toBe(false)
+    // read once it can be: nothing was passed over
+    expect(await at.open().sweep({ projects: projects() })).toEqual({ status: 'swept', sessions: 2, written: 3, unread: 1 })
   })
 
   test('a newer file in the folder stops it, writing nothing', async () => {
