@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import type { UsageRecord } from '../../src/recording/recording.js'
@@ -78,6 +78,37 @@ describe('pruning, with a clock at 2026-12-20', () => {
     await at.open().prune()
     expect(usage().filter((name) => !name.includes('exports'))).toEqual(monthFiles(months('2026-09', '2026-12')))
     expect(await at.open().keptMonths()).toBe(12)
+  })
+
+  test('set at 1, last month and this one stay', async () => {
+    aYearAndAHalf()
+    keepMonths(1)
+
+    await at.open().prune()
+
+    expect(usage().filter((name) => !name.includes('exports'))).toEqual(monthFiles(['2026-11', '2026-12']))
+    expect(await at.open().keptMonths()).toBe(1)
+  })
+
+  test('an old month with only its ledger file, or only its export log, goes, and so do those after it', async () => {
+    at.write('usage/2025-08.jsonl', ledgerLine('2025-08', '1'))
+    at.write('usage/2025-09.exports.jsonl', '')
+    at.write('usage/2025-10.jsonl', ledgerLine('2025-10', '2'))
+
+    expect(await at.open().prune()).toMatchObject({ deleted: ['2025-08', '2025-09', '2025-10'] })
+    expect(usage()).toEqual([])
+  })
+
+  test('a month that can’t be deleted is an error, never said to be deleted', async () => {
+    at.write('usage/2025-08.jsonl', ledgerLine('2025-08', '1'))
+    const folder = join(at.folder, 'usage')
+    chmodSync(folder, 0o555)
+    try {
+      await expect(at.open().prune()).rejects.toThrow('EACCES')
+    } finally {
+      chmodSync(folder, 0o755)
+    }
+    expect(usage()).toEqual(['2025-08.jsonl'])
   })
 
   test('a month past the cutoff holding a line on a connected team’s ticket, never exported, is kept', async () => {

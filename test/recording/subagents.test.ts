@@ -77,6 +77,7 @@ describe('a subagent held, not guessed', () => {
     ['not a JSON object', '["agent/486-cost"]'],
     ['naming a worktree path but no worktreeBranch', { worktreePath: '/w/agent-a1' }],
     ['spawned with a worktree but no worktreeBranch', { spawnedWithWorktree: true }],
+    ['naming a blank worktreeBranch', { worktreeBranch: '' }],
     ['naming a worktree whose worktreeBranch isn’t text', { worktreePath: '/w/agent-a1', worktreeBranch: 486 }],
   ])('a meta file %s holds the subagent’s turns, the session’s own written; each later read retries them', async (_, meta) => {
     at.remote('https://github.com/acme/shop.git')

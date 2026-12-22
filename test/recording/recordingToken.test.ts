@@ -63,6 +63,7 @@ describe('saving a team’s recording token', () => {
   test.each([
     ['a classic token', GITHUB_TEAM.id, { token: 'ghp_abc' }, /isn’t a fine-grained token\. Those start with github_pat_/],
     ['the connection’s own', GITHUB_TEAM.id, { token: PAT, connectionToken: PAT }, /the token your connection uses, which stays read-only/],
+    ['the connection’s own, kept with spaces around it', GITHUB_TEAM.id, { token: PAT, connectionToken: ` ${PAT}\n` }, /the token your connection uses/],
     ['no token', GITHUB_TEAM.id, { token: '  ' }, /Paste the token first/],
     ['a Jira token with no email', JIRA_TEAM.id, { token: 'ATATT3x' }, /email of the Atlassian account/],
     ['a team not connected', 'team-other', { token: PAT }, /isn’t connected to a tracker/],

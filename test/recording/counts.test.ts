@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { assistantLine, GITHUB_TEAM, recordingForTest, SESSION, userLine } from './recordingForTest.ts'
+import { assistantLine, GITHUB_TEAM, JIRA_TEAM, recordingForTest, SESSION, userLine } from './recordingForTest.ts'
 
 // recording/'s counts (spec #489, story 36; #608): what wasn't recorded, the turns held by the Claude Code version that
 // wrote them and the lines lost, read from the session files and the transcripts still on disk; and, apart from those,
@@ -78,6 +78,14 @@ describe('lines with no ticket', () => {
     await at.open().record(at.session(onTicket, THIRD))
 
     expect(await at.open().counts()).toMatchObject({ noTicket: { lines: 3, unconnected: 2 } })
+  })
+
+  test('a line from the repo a second team connects isn’t from a repo no team connects', async () => {
+    at.remote('https://github.com/acme/shop.git')
+    await at.open().setTeams([JIRA_TEAM, GITHUB_TEAM])
+    await at.open().record(at.session(at.transcript('main', [response(1, { cwd: at.repo, gitBranch: 'main' })])))
+
+    expect(await at.open().counts()).toMatchObject({ noTicket: { lines: 1, unconnected: 0 } })
   })
 
   test('with no team connected, every line naming no ticket is from a repo no team connects', async () => {

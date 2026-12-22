@@ -92,11 +92,12 @@ describe('a session’s responses', () => {
     const path = at.transcript('efforts', [
       assistantLine({ effort: 'low', perTurnEffort: 'max' }),
       assistantLine({ effort: undefined, message: { ...messageOf(assistantLine()), id: 'msg_2', model: 'claude-haiku-4-5' } }),
+      assistantLine({ effort: null, message: { ...messageOf(assistantLine()), id: 'msg_3' } }),
     ])
 
     await at.open().record(at.session(path))
 
-    expect((await at.open().lines()).map((line) => line['gen_ai.request.reasoning.level'])).toEqual(['low', null])
+    expect((await at.open().lines()).map((line) => line['gen_ai.request.reasoning.level'])).toEqual(['low', null, null])
   })
 
   test('a session read again writes only the responses past its cursor', async () => {
@@ -207,6 +208,41 @@ describe('held, not guessed', () => {
       { status: 'recorded', written: 1, held: 0, lost: 0 },
     ])
     expect((await at.open().lines()).map((line) => line['gen_ai.usage.output_tokens'])).toEqual([80])
+  })
+
+  test.each([
+    ['missing a field', { requestId: undefined }],
+    ['of an effort Claude Code has no level of', { effort: 'ultra' }],
+  ])('a response whose later line is %s waits whole, then is written with that line’s tokens', async (_, fields) => {
+    const first = assistantLine({}, { output_tokens: 5 })
+    const session = at.session(at.transcript('later', [first, assistantLine(fields, { output_tokens: 80 })]))
+    expect(await at.open().record(session)).toMatchObject({ written: 0, held: 1 })
+
+    at.transcript('later', [first, assistantLine({}, { output_tokens: 80 })])
+    await at.open().record(session)
+
+    expect((await ledger()).map((line) => line.output)).toEqual([80])
+  })
+
+  test('a response before another’s cut-off line waits too, and both are written once that line is whole', async () => {
+    const second = assistantLine({ message: SECOND })
+    const path = at.transcript('cut', [assistantLine(), second.slice(0, 40)], { cutOff: true })
+    expect(await at.open().record(at.session(path))).toMatchObject({ written: 0 })
+
+    at.append(path, [second.slice(40)])
+
+    expect(await at.open().record(at.session(path))).toMatchObject({ written: 2 })
+  })
+
+  test('a lost line inside a held response is counted lost only once the response is read', async () => {
+    const lines = (last: string) => at.transcript('lost', [assistantLine(), 'not json', last])
+    const session = at.session(lines(assistantLine({ requestId: undefined })))
+    expect(await at.open().record(session)).toMatchObject({ held: 1, lost: 0 })
+
+    lines(assistantLine())
+
+    expect(await at.open().record(session)).toMatchObject({ written: 1, lost: 1 })
+    expect(await at.open().counts()).toMatchObject({ lost: 1 })
   })
 
   test('a non-JSON line before the last is skipped and counted lost once; the lines after it are written', async () => {

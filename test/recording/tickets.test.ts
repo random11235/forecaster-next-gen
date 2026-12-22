@@ -61,6 +61,16 @@ describe('on GitHub, in the connected repo', () => {
     expect(await ticketsOf(['214-checkout'])).toEqual([null])
   })
 
+  test.each(['https://dev@github.com/acme/shop.git', 'https://dev:secret@github.com/acme/shop.git'])(
+    'a remote naming who signs in is the connected repo: %s',
+    async (remote) => {
+      at.remote(remote)
+      await at.open().setTeams([GITHUB_TEAM])
+
+      expect(await ticketsOf(['214-checkout'])).toMatchObject([{ ref: '214' }])
+    },
+  )
+
   test('before the app writes any teams, every line names no ticket', async () => {
     at.remote('https://github.com/acme/shop')
 
@@ -114,6 +124,16 @@ describe('on Jira', () => {
 
     expect(tickets).toEqual([{ tracker: 'jira', site: 'acme.atlassian.net', project: 'SHOP', ref: 'SHOP-123' }, null, null])
   })
+})
+
+test('with a Jira team listed before a GitHub team, each branch names its own tracker’s ticket', async () => {
+  at.remote('https://github.com/acme/shop.git')
+  await at.open().setTeams([JIRA_TEAM, GITHUB_TEAM])
+
+  expect(await ticketsOf(['214-checkout', 'SHOP-3-pay'])).toMatchObject([
+    { tracker: 'github', ref: '214' },
+    { tracker: 'jira', ref: 'SHOP-3' },
+  ])
 })
 
 describe('never on a line', () => {

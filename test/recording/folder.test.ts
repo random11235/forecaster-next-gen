@@ -1,6 +1,8 @@
-import { readdirSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { assistantLine, GITHUB_TEAM, NOW, recordingForTest, SESSION } from './recordingForTest.ts'
 
 // The recording folder (spec #489, "What the folder holds"), on a real temp folder: the ledger appended to, never
@@ -116,6 +118,48 @@ describe('turns at the folder', () => {
 
     expect(all.map((recorded) => (recorded.status === 'recorded' ? recorded.written : -1)).sort()).toEqual([0, 0, 0, 0, 3])
     expect(await at.open().lines()).toHaveLength(3)
+  })
+
+  /** A session whose read holds its turn until `release`: its transcript is a named pipe, which nothing is written to till then. */
+  function heldRead(name: string) {
+    const path = join(at.repo, `${name}.jsonl`)
+    execFileSync('mkfifo', [path])
+    const done = at.open().record(at.session(path, name))
+    return { done, release: () => writeFile(path, `${assistantLine()}\n`) }
+  }
+  const read = (name: string) => at.open().record(at.session(at.transcript(name, [assistantLine()]), name))
+  const isRead = (name: string) => existsSync(join(at.folder, 'sessions', `${name}.json`))
+  const lockText = () => (existsSync(join(at.folder, 'lock')) ? at.read('lock') : '')
+  const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300))
+
+  test('a read waits while another’s, begun less than 10 s before, still holds its turn', async () => {
+    const first = heldRead('first')
+    await vi.waitFor(() => expect(lockText()).not.toBe(''))
+    const second = read('second')
+    await aWhile()
+    const early = isRead('second')
+    await first.release()
+
+    expect(await Promise.all([first.done, second])).toMatchObject([{ written: 1 }, { written: 0 }])
+    expect(early).toBe(false)
+  })
+
+  test('a read that outlasts its turn leaves the turn of the one that took over, which a third waits for', async () => {
+    const first = heldRead('first')
+    await vi.waitFor(() => expect(lockText()).toContain(NOW))
+    at.setNow('2026-12-20T09:00:11.000Z')
+    const second = heldRead('second')
+    await vi.waitFor(() => expect(lockText()).toContain(at.now))
+    await first.release()
+    await vi.waitFor(() => expect(isRead('first')).toBe(true))
+    await aWhile()
+    const third = read('third')
+    await aWhile()
+    const early = isRead('third')
+    await second.release()
+
+    expect(await Promise.all([first.done, second.done, third])).toMatchObject([{ status: 'recorded' }, { status: 'recorded' }, { status: 'recorded' }])
+    expect(early).toBe(false)
   })
 
   test('a session id that can’t name a file is refused', async () => {
