@@ -10,7 +10,7 @@ Four recorders can see the same Claude Code run. The command-line recorder posts
 
 ## The rule
 
-No code does this yet. The build implements it and writes it into [`cost-usage-records.md`](../design/cost-usage-records.md), with ADR 0009's and [ADR 0010](0010-a-turn-finds-its-ticket-from-what-is-on-disk.md)'s rules.
+Built by spec [#489](https://github.com/random11235/forecaster-next-gen/issues/489), and written into [`cost-usage-records.md`](../design/cost-usage-records.md), with ADR 0009's and [ADR 0010](0010-a-turn-finds-its-ticket-from-what-is-on-disk.md)'s rules.
 
 - **A response is keyed by its `message.id`.** A ledger line's id is `claudeCode:` and the sha256 hex of the response's `message.id`. `requestId` is still read (ADR 0009), but isn't the key: ccusage found `/btw` files that replay a response with the same `message.id` under a new `requestId`, which a key of `requestId`, or of the two together, would count twice. Claude Code 2.1.331 writes no such file, and on every line #596 saw the two pair one to one, so keying by `message.id` loses nothing.
 - **Writing: the ledger is the memory.** The hook, the sweep and the CI step write a response once, by its id, across every session and every month's file, not only within one transcript. A writer skips a response whose id is already in the ledger, and never rewrites one there, so a fork's copied turns aren't counted again. This replaces the outbox's set of `requestId`s. The hook and the sweep take turns at the folder, so two reads of one session at once don't both write a turn. The sweep reads sessions in the order they began. The CI step keeps a temporary ledger for its job.

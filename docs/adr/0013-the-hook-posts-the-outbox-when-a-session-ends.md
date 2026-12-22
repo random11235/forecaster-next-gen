@@ -10,7 +10,7 @@ status: accepted
 
 ## The rule
 
-No code does this yet. The build implements it and writes it into [`cost-usage-records.md`](../design/cost-usage-records.md), with the rules of ADRs [0009](0009-transcripts-are-read-strictly-and-held-not-guessed.md) to [0012](0012-shared-usage-is-spread-over-its-parents-finished-leaves.md).
+Built by spec [#489](https://github.com/random11235/forecaster-next-gen/issues/489), and written into [`cost-usage-records.md`](../design/cost-usage-records.md), with the rules of ADRs [0009](0009-transcripts-are-read-strictly-and-held-not-guessed.md) to [0012](0012-shared-usage-is-spread-over-its-parents-finished-leaves.md).
 
 - **The hook writes the ledger, then posts the export queue.** When a session ends, the hook writes its responses past the cursor into the ledger, as ADRs 0009 to 0011 say. For each ticket among its new lines it queues one `v2` usage comment, summing that session's new lines of that ticket. Lines with no ticket are never queued. Then it posts every comment waiting in the queue, oldest first, not only its own. A comment leaves the queue once its tracker has accepted it, and the export log beside its month's ledger file keeps its run id and the ledger ids it summed. The lines stay in the ledger whichever way the comment leaves, so no later read records those turns again. The hook is no longer offline: it uses the network, but needs none, as a post that fails leaves its comment waiting.
 - **What the outbox holds.** The export queue (one file per comment waiting), the export log, and `problems.json` (what went wrong at each poster's last try, and each ticket that refused a comment, with the tracker's answer, for the page).

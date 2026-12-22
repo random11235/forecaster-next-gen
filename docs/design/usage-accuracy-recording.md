@@ -131,7 +131,7 @@ Part of the [usage accuracy register](usage-accuracy.md), which says how to read
 - **Error:** wrong ticket: none.
 - **When:** `teams.json` is written from the app's GitHub connections only, as Jira's connection has no cloud id yet.
 - **Size:** every Jira team's turns, until a ticket writes Jira's entries.
-- **Today:** accepted, as built by [#603][603]. No ticket of #489 clearly owns it ([#601's review][601log]).
+- **Today:** accepted for this release, as built by [#603][603]. Recording for Jira teams needs a ticket of its own, not yet written; none of #489's covers it ([#601's review][601log]).
 - **Source:** [#603's decision log][603log].
 
 ### T7. A fork's copy keeps the ticket of whichever read came first

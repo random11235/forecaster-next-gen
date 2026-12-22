@@ -12,7 +12,7 @@ The recording hook runs at the end of every Claude Code session on the machine, 
 
 ## The rule
 
-No code does this yet. The build implements it and writes it into [`architecture-security.md`](../design/architecture-security.md) and [`cost-usage-records.md`](../design/cost-usage-records.md).
+Built by spec [#489](https://github.com/random11235/forecaster-next-gen/issues/489), and written into [`architecture-security.md`](../design/architecture-security.md) and [`cost-usage-records.md`](../design/cost-usage-records.md).
 
 - **Two tokens, each with one job.** The connection's token stays read-only, as `architecture-security.md` and the Connect step have it: it never posts, even where it could. Posting uses the recording token alone, which the page asks for only for a team connected to a tracker. A team that forecasts by hand has no tickets, so the page never asks it for a token. The page refuses a recording token that is the connection's own token. Each developer who records makes their own recording token, so each usage comment is posted as the developer whose session it counts, and no token is handed round the team. If the connection's token were used to post, it would have to be able to write, and the connection's read-only promise would end.
 - **What the recording token may be.** It needs the narrowest grant the tracker offers that lets it comment on tickets. The page asks for that grant and says what it allows:
