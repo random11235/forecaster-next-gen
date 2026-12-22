@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { exportUsageComment, isUsageTicket, writeUsageComment, type UsageRecord, type UsageTicket } from '../../cost/usageRecord.js'
 import { readIfThere, readWhole, writeWhole, FILE_VERSION } from './folder.js'
 import { readLedger } from './ledgerFiles.js'
+import { withPostedModel } from './postedModel.js'
 import { readTeams, type RecordingTeam } from './teams.js'
 
 // The export queue and the export log (spec #489, "Exporting to tickets"; ADR 0013). Each ticket's lines not yet
@@ -91,7 +92,7 @@ export async function exportLines(folder: string, now: string): Promise<{ status
   let queued = 0
   for (const { team, month, lines } of groups.values()) {
     const uuid = randomUUID()
-    const exported = exportUsageComment(lines, uuid)
+    const exported = exportUsageComment(lines.map(withPostedModel), uuid)
     if (!exported.ok) continue
     const { comment } = exported
     await writeWhole(join(queueFolder(folder), `${uuid}.json`), {
