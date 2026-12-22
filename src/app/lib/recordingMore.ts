@@ -21,7 +21,7 @@ export function howSaid(recording: RecordingState): string {
         <p>The ledger never keeps what you typed, what Claude wrote or your branch’s name. A file beside it keeps each transcript’s path and how far the hook has read. That path includes the name of the folder you worked in, which may contain the branch’s name.</p>
         <p>Nothing is posted until you save a recording token. Then each ticket gets a comment with its token counts, the model, Claude Code’s version, the effort, a time and a run id. The comment has no path, branch name or session id.</p>
         ${kept}
-        <p>Stop recording removes the hook’s entry from ${code(recording.settings)} and leaves your other settings as they are. What’s already recorded stays in the ledger. If you saved a recording token, it stays saved. Forecaster still tries to post the usage already recorded each time it starts.</p>
+        <p>Stop recording removes the hook’s entry from ${code(recording.settings)} and leaves your other settings as they are. What’s already recorded stays in the ledger. If you saved a recording token, it stays saved, and Forecaster tries to post the usage already recorded each time it starts.</p>
         ${nothingMissed}${counts ? noTicketSaid(counts) : ''}`,
   )
 }

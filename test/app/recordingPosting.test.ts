@@ -219,6 +219,22 @@ describe('a ticket refusing its usage comment', () => {
     expect(text(postStep(await page.get()))).toContain('Every ticket’s usage is posted.')
   })
 
+  test.each([
+    [401, 'GitHub refused the recording token on 20 Dec 2026, 09:00 UTC. Save a new token below to start posting again.', true],
+    [503, 'GitHub couldn’t be reached on 20 Dec 2026, 09:00 UTC. Try again later.', false],
+    [429, 'GitHub was limiting requests on 20 Dec 2026, 09:00 UTC. Try again later.', false],
+  ])('Post again answered %s says so: “%s”', async (status, said, asksForToken) => {
+    const page = await refused()
+    page.tracker.status = status
+
+    await page.post('post-again', { runId: page.runIdOf(0) })
+
+    const step = postStep(await page.get())
+    expect(allByRole(step, 'alert').map(text)).toContain(said)
+    expect(hasRole(step, 'button', { name: 'Save' })).toBe(asksForToken)
+    expect(hasRole(step, 'alert', { name: 'Usage comments refused' })).toBe(true)
+  })
+
   test('a refusal with no message from the tracker gives its status alone', async () => {
     const page = await launched()
     await recordOn214()

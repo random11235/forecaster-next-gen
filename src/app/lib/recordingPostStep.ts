@@ -68,13 +68,13 @@ const inUse = ({ token, waiting, refused }: TeamPosting): boolean => token !== '
 
 /** One repo's posting: its line and what went wrong, then its token's field, closed where a saved one works. */
 function teamPosting(posting: RepoPosting, named: boolean, refused: string | undefined): string {
-  const { team, token, hookUnread, lastTry, waiting } = posting
+  const { team, token, hookUnread, lastTry } = posting
   const failed =
     typeof token === 'object'
       ? `<p role="alert">Forecaster couldn’t read the recording token from this computer’s keychain. ${escapeHtml(token.failed)}</p>`
       : ''
   const unread = hookUnread ? `<p role="alert">${unreadSaid(posting, hookUnread)}</p>` : ''
-  const works = token === 'saved' && refused === undefined && !hookUnread && !(waiting > 0 && lastTry?.outcome === 'tokenRefused')
+  const works = token === 'saved' && refused === undefined && !hookUnread && lastTry?.outcome !== 'tokenRefused'
   const form = tokenForm(team, refused)
   return `        <div class="recording-team">
         ${named ? `<h3>${escapeHtml(team.repo)}</h3>` : ''}
@@ -113,24 +113,35 @@ function tokenForm(team: RepoPosting['team'], refused: string | undefined): stri
 /** Whether a token is saved, and ADR 0013's one line on the team's usage comments: nothing of them before any is queued or posted, or where only refused ones wait. */
 function postingLine({ team, token, waiting, refused, lastTry, hookUnread }: RepoPosting): string {
   const saved = token === 'saved' ? `A recording token for ${code(team.repo)} is saved.` : ''
+  const savedFirst = saved && `<p>${saved}</p>\n        `
+  const failed = failedSaid(lastTry)
   if (waiting === 0) {
-    // a refused comment says itself, below: its ticket's lines aren't posted
+    // a refused comment says itself, below, but not why its last Post again failed; nor does anything else a token refused
+    if (failed && lastTry?.outcome === 'tokenRefused') return `${savedFirst}<p role="alert" data-posting="token-refused">${failed} ${NEW_TOKEN}</p>`
+    if (failed && refused.length > 0) return `${savedFirst}<p role="alert" data-posting="unreachable">${failed} Try again later.</p>`
     if (refused.length > 0 || lastTry?.outcome !== 'posted') return saved && `<p>${saved}</p>`
     return `<p data-posting="posted">${saved} <span class="recording-on">Every ticket’s usage is posted.</span> Last posted ${escapeHtml(shownAt(lastTry.at))}.</p>`
   }
   const count = comments(waiting)
-  const savedFirst = saved && `<p>${saved}</p>\n        `
   const postNow = `<form method="post" action="${POSTING_FORMS.postNow}"><button type="submit">Post now</button></form>`
-  if (lastTry?.outcome === 'tokenRefused') {
-    return `${savedFirst}<p role="alert" data-posting="token-refused">${count} on this computer only, because GitHub refused the recording token on ${escapeHtml(shownAt(lastTry.at))}. Save a new token below to start posting again.</p>`
+  if (failed && lastTry?.outcome === 'tokenRefused') {
+    return `${savedFirst}<p role="alert" data-posting="token-refused">${count} on this computer only, because ${failed} ${NEW_TOKEN}</p>`
   }
-  if (lastTry?.outcome === 'unreachable' || lastTry?.outcome === 'rateLimited') {
-    const why = lastTry.outcome === 'unreachable' ? 'couldn’t be reached' : 'was limiting requests'
-    return `${savedFirst}<p role="alert" data-posting="unreachable">${count} on this computer only, because GitHub ${why} on ${escapeHtml(shownAt(lastTry.at))}. Forecaster tries again when a session ends or when it starts.</p>
+  if (failed) {
+    return `${savedFirst}<p role="alert" data-posting="unreachable">${count} on this computer only, because ${failed} Forecaster tries again when a session ends or when it starts.</p>
         ${postNow}`
   }
   if (token !== 'saved') return `<p data-posting="waiting">${count} waiting to post. Save a recording token below to start posting.</p>`
   return `${savedFirst}<p data-posting="waiting">${count} waiting to post.</p>${hookUnread ? `\n        ${postNow}` : ''}`
+}
+
+const NEW_TOKEN = 'Save a new token below to start posting again.'
+
+/** What went wrong at the last try, and when; none where it reached GitHub with a token GitHub took. */
+function failedSaid(lastTry: RepoPosting['lastTry']): string | undefined {
+  if (lastTry === undefined || lastTry.outcome === 'posted') return undefined
+  const why = { tokenRefused: 'refused the recording token', unreachable: 'couldn’t be reached', rateLimited: 'was limiting requests' }[lastTry.outcome]
+  return `GitHub ${why} on ${escapeHtml(shownAt(lastTry.at))}.`
 }
 
 /** Each usage comment a ticket refused, with GitHub's answer, Post again, and Remove, which asks first. */
