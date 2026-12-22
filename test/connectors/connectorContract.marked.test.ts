@@ -126,6 +126,19 @@ describe.each(reading)('%s connector, a read of tickets by ref', (_, marked) => 
     expect(result).toEqual({ ok: true, tickets: marked.byRef.tickets })
   })
 
+  test('gives a parent, finished or open, its leaves beneath it, as the read of marked comments does', async () => {
+    const { closedParent, openParent } = marked
+    const result = await ticketsByRef(marked.synthetic(), [closedParent.ref, openParent.ref])
+
+    if (!result.ok) throw new Error(`read failed: ${result.failure}`)
+    const read = result.tickets.map(({ id, leaves }) => ({ id, leaves: leaves?.sort((a, b) => a.id.localeCompare(b.id)) }))
+    expect(read).toEqual([closedParent, openParent].map(({ id, leaves }) => ({ id, leaves })))
+  })
+
+  test("fails when a parent's leaves can't be read", async () => {
+    expect(await ticketsByRef(marked.parentStepUnavailable('leaves'), [marked.openParent.ref])).toEqual({ ok: false, failure: 'unavailable' })
+  })
+
   test('reads nothing for no refs', async () => {
     expect(await ticketsByRef(marked.unreachable(), [])).toEqual({ ok: true, tickets: [] })
   })

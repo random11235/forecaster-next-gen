@@ -2,8 +2,8 @@ import type { AgentSetupsView, RecordsShown, UnmatchedSetup } from '../../foreca
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate } from '../html.js'
 
 // Behind agentSetupsScreen.ts: the usage records read from the tracker (ticket #461), above the list: when they were
-// last read, "Read records again", the records matching no setup, the tickets worked with mixed setups (#599), and the
-// records that couldn't be read, linking their tickets.
+// last read, "Read records again", the records matching no setup, the tickets worked with mixed setups (#599), the
+// runs left unspread (ADR 0012), and the records that couldn't be read, linking their tickets.
 // Reached only through agentSetupsScreen.ts, which a build without cost swaps for a stub, so it holds none of this.
 
 /** Where "Read records again" posts. */
@@ -19,13 +19,18 @@ const day = (instant: string): string => formatDate(instant.slice(0, 10))
 const records = (count: number, one: string, many: string): string => `${count} ${count === 1 ? `record ${one}` : `records ${many}`}`
 
 /**
- * The notes on the records read: those matching no setup, the tickets worked with mixed setups, this computer's
- * ledger's responses naming no ticket, and those that couldn't be read, linking their tickets.
+ * The notes on the records read: those matching no setup, the tickets worked with mixed setups, the runs left
+ * unspread on a parent with no finished leaf, this computer's ledger's responses naming no ticket, and those that couldn't be read, linking their tickets.
  */
-function notes({ unmatched, unmatchedSetups, mixed, unreadable, noTicket = 0 }: RecordsShown): string {
+function notes({ unmatched, unmatchedSetups, mixed, unspread, unreadable, noTicket = 0 }: RecordsShown): string {
   const lines: string[] = []
   if (unmatched > 0) lines.push(`${records(unmatched, 'matches', 'match')} no setup.${unmatchedSetups.map(offered).join('')}`)
   if (mixed > 0) lines.push(`${mixed === 1 ? '1 ticket was' : `${mixed} tickets were`} worked with mixed setups and not counted for any.`)
+  if (unspread > 0) {
+    lines.push(
+      `${unspread === 1 ? '1 run' : `${unspread} runs`} on a parent ticket, such as a spec, ${unspread === 1 ? 'counts' : 'count'} for no setup until one of its tickets finishes.`,
+    )
+  }
   if (noTicket > 0) {
     lines.push(
       `${noTicket === 1 ? '1 response' : `${noTicket} responses`} in this computer’s ledger ${noTicket === 1 ? 'names' : 'name'} no ticket: counted in no ticket’s usage.`,

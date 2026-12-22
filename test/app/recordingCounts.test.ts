@@ -13,9 +13,8 @@ import { assistantLine } from '../recording/recordingForTest.js'
 import { byRole, render, text } from './dom.js'
 
 // What Record on this computer counts once on (spec #489, story 36; #608), through the routes: what wasn't recorded,
-// the turns held by Claude Code version, the lines lost and the tickets worked with mixed setups, as the costing counts
-// them; and apart from those, the lines recorded with no ticket. How recording/ counts them is test/recording/'s
-// (counts.test.ts), and the mixed setups cost/'s (test/cost/countedOnce.test.ts): here, only that the page shows them.
+// the turns held by Claude Code version and the lines lost; and apart from those, the lines recorded with no ticket. How recording/ counts them is test/recording/'s
+// (counts.test.ts): here, only that the page shows them. Mixed setups are recorded, so Agent setups counts them, not it.
 
 const PAGE = '/agent-setups/recording-usage'
 const NOW = '2026-12-20T09:00:00.000Z'
@@ -34,9 +33,9 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 /**
  * Recording turned on over Claude Code's sessions, each a transcript's lines, which turning it on sweeps into the
- * ledger; and the page's step, with `mixed` tickets as the costing counts them.
+ * ledger; and the page's step.
  */
-async function recordStep(sessions: string[][], mixed = 0) {
+async function recordStep(sessions: string[][]) {
   mkdirSync(join(dir, 'claude', 'projects', 'repo'), { recursive: true })
   for (const [i, lines] of sessions.entries()) {
     const path = join(dir, 'claude', 'projects', 'repo', `00000000-0000-4000-8000-00000000000${i + 1}.jsonl`)
@@ -56,9 +55,7 @@ async function recordStep(sessions: string[][], mixed = 0) {
   })
   const costing = openAppCosting(openSqliteStorage(':memory:'), () => Promise.reject(new Error('Nothing is fetched.')), { now: () => NOW, timeZone: 'UTC' })
   if (!costing) throw new Error('no costing')
-  const team = await forecastingForTest({
-    costingPort: { ...costing, recordingUsageView: async (context) => ({ ...(await costing.recordingUsageView(context)), mixed }) },
-  })
+  const team = await forecastingForTest({ costingPort: costing })
   await route({ method: 'POST', path: `${PAGE}/turn-on`, form: new URLSearchParams() }, team, undefined, recording)
   const reply = await route({ method: 'GET', path: PAGE }, team, undefined, recording)
   if (reply.kind !== 'html') throw new Error(`no page: ${reply.kind}`)
@@ -78,18 +75,14 @@ test('with nothing missed, the page says nothing went unrecorded', async () => {
   expect(step).toContain('Not recorded: nothing, in the sessions read so far.')
 })
 
-test('held turns are said by the Claude Code version that wrote them, with the lines lost and the tickets worked with mixed setups', async () => {
-  const step = await recordStep(
-    [
-      [response(1, { requestId: undefined, version: '2.2.0' }), response(2, { version: '2.2.0' })],
-      ['not json', response(3, { version: undefined })],
-    ],
-    2,
-  )
+test('held turns are said by the Claude Code version that wrote them, with the lines lost', async () => {
+  const step = await recordStep([
+    [response(1, { requestId: undefined, version: '2.2.0' }), response(2, { version: '2.2.0' })],
+    ['not json', response(3, { version: undefined })],
+  ])
 
   expect(step).toContain('3 turns held, waiting behind turns this app can’t read yet, written by Claude Code 2.2.0 (2), by a version it doesn’t name (1).')
   expect(step).toContain('1 line lost: a transcript line that wasn’t JSON, skipped for good.')
-  expect(step).toContain('2 tickets worked with mixed setups and not counted for any.')
 })
 
 test('lines with no ticket are said apart, as recorded and kept here, those from repos no team connects among them', async () => {

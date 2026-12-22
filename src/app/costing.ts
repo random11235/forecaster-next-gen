@@ -29,7 +29,6 @@ export function openAppCosting(
   return {
     ...costing,
     agentSetupsView: (context, opening) => costing.agentSetupsView(withLedger(context), opening),
-    recordingUsageView: (context) => costing.recordingUsageView(withLedger(context)),
     submit: (context, edit) => costing.submit(withLedger(context), edit),
     readRecords: (context) => costing.readRecords(withLedger(context)),
     costForecast: (input) => costing.costForecast({ ...input, context: withLedger(input.context) }),

@@ -71,7 +71,7 @@ export function renderRecordingUsageScreen({
   address,
 }: RecordingUsageScreen): string {
   const steps = [
-    step('record', 'Record on this computer', recordStep(recording, view.mixed)),
+    step('record', 'Record on this computer', recordStep(recording)),
     step('post', 'Post to your tickets', postStep(posting, tokenRefused)),
     step(
       'ci',
@@ -108,10 +108,9 @@ function step(id: string, heading: string, body: string): string {
 /**
  * Record on this computer: Turn on recording where it is off; the last run, what recording counts, and Stop recording
  * where it is on; and where it broke, why, with the lines putting it back. Above each, a file newer than this app
- * reads, and what the app found of the hook's files. `mixed`: the tickets worked with mixed setups, as Agent setups
- * counts them.
+ * reads, and what the app found of the hook's files.
  */
-function recordStep(recording: RecordingState | undefined, mixed: number | undefined): string {
+function recordStep(recording: RecordingState | undefined): string {
   if (recording === undefined) {
     return '<p>Recording needs the Forecaster app on your computer: the browser build can’t add the hook to your Claude Code settings.</p>'
   }
@@ -123,7 +122,7 @@ function recordStep(recording: RecordingState | undefined, mixed: number | undef
       : '<p>No run recorded yet.</p>'
     return `${above}<p class="recording-on">On: each Claude Code session you end is recorded in this computer’s ledger.</p>
         ${ran}
-        ${recording.counts ? countsSaid(recording.counts, mixed) : ''}
+        ${recording.counts ? countsSaid(recording.counts) : ''}
         ${keptSaid(recording.keptMonths)}
         <form method="post" action="${RECORDING_FORMS.stop}"><button type="submit">Stop recording</button></form>
         <p class="hint">Stopping removes the hook’s entry from ${code(recording.settings)} and nothing else. What’s recorded stays in the ledger.</p>`

@@ -71,7 +71,10 @@ export function cannedConnector(fixture: CannedFixture): Required<Connector> {
       const canned = fixture.commented ?? []
       if (!Array.isArray(canned)) return { ok: false, ...canned }
       const tickets = refs.flatMap((ref) => canned.filter(({ url }) => url.endsWith(`/${ref}`)))
-      return { ok: true, tickets: tickets.map(({ id, url, finishedAt }) => ({ id, url, ...(finishedAt !== undefined && { finishedAt }) })) }
+      return {
+        ok: true,
+        tickets: tickets.map(({ id, url, finishedAt, leaves }) => ({ id, url, ...(finishedAt !== undefined && { finishedAt }), ...(leaves && { leaves }) })),
+      }
     },
   }
 }

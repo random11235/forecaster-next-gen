@@ -1,6 +1,6 @@
 import type { StoredRecordedTicket, StoredUsageRecords, UsageCommentV2 } from '../costStorage.js'
-import { exportUsageComment, type UsageCommentExport } from './commentExport.js'
-import { orderedTicket, readUsageRecords } from './ledgerLine.js'
+import { exportUsageComment, usageCommentKey, type UsageCommentExport } from './commentExport.js'
+import { readUsageRecords } from './ledgerLine.js'
 import { sha256Hex } from './sha256.js'
 import { isTicketAt } from './usageComment.js'
 
@@ -30,17 +30,11 @@ export function ledgerUsage(lines: readonly string[], exported: readonly string[
     // each response once, by its id, as its first line has it: a writer never writes one twice, but a copied file might
     if (ids.has(record['forecaster.record.id'])) continue
     ids.add(record['forecaster.record.id'])
-    const ticket = record['forecaster.ticket']
-    if (!ticket) {
+    if (!record['forecaster.ticket']) {
       noTicket += 1
       continue
     }
-    const key = JSON.stringify([
-      orderedTicket(ticket),
-      record['gen_ai.conversation.id'],
-      record['forecaster.harness.name'],
-      record['gen_ai.request.reasoning.level'],
-    ])
+    const key = usageCommentKey(record)
     groups.set(key, [...(groups.get(key) ?? []), record])
   }
   // each group's run id is the session's hash and a uuid made from the group, so the same lines always make the same run

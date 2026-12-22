@@ -71,6 +71,23 @@ test('Agent setups says how many tickets were worked with mixed setups and not c
   expect(text(await screenOf(forecasting))).toContain('2 tickets were worked with mixed setups and not counted for any.')
 })
 
+test('Agent setups says how many runs are left unspread, on a parent with no finished leaf', async () => {
+  const parent = (number: number, comments: string[]) => {
+    const { finishedAt: _, ...open } = ticket(number, comments)
+    return { ...open, leaves: [{ id: `I_${number}1` }] }
+  }
+  const said = async (commented: MarkedTicket[]) => {
+    const forecasting = await forecastingForTest({ costing: true, connected: true, fixture: { ...checkoutFixture(), commented } })
+    await route({ method: 'POST', path: '/agent-setups/read-records', form: new URLSearchParams() }, forecasting)
+    return text(await screenOf(forecasting))
+  }
+
+  expect(await said([parent(5, [record('run-1'), record('run-2')])])).toContain(
+    '2 runs on a parent ticket, such as a spec, count for no setup until one of its tickets finishes.',
+  )
+  expect(await said([ticket(3, [record('run-1')])])).not.toContain('on a parent ticket')
+})
+
 test('the web build, which reads no tracker, says nothing of records', async () => {
   const team = await forecastingForTest({ costing: true, browser: true })
 

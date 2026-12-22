@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { appendFile, mkdir, readdir, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
-import { exportUsageComment, isUsageTicket, writeUsageComment, type UsageRecord, type UsageTicket } from '../../cost/usageRecord.js'
+import { exportUsageComment, isUsageTicket, usageCommentKey, writeUsageComment, type UsageRecord, type UsageTicket } from '../../cost/usageRecord.js'
 import { readIfThere, readWhole, writeWhole, FILE_VERSION } from './folder.js'
 import { readLedger } from './ledgerFiles.js'
 import { readTeams, type RecordingTeam } from './teams.js'
@@ -78,7 +78,7 @@ export async function exportLines(folder: string, now: string): Promise<{ status
     if (done.has(id) || !team) continue
     done.add(id)
     const month = line.time.slice(0, 7)
-    const key = JSON.stringify([month, line['gen_ai.conversation.id'], ticket, line['forecaster.harness.name'], line['gen_ai.request.reasoning.level']])
+    const key = JSON.stringify([month, usageCommentKey(line)])
     const group = groups.get(key) ?? { team, month, lines: [] }
     group.lines.push(line)
     groups.set(key, group)

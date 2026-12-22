@@ -25,7 +25,7 @@ export interface MarkedTicket {
   comments: string[]
 }
 
-/** A leaf beneath a marked parent: its id, as `Ticket.id`, and when it finished, none while it is open. */
+/** A leaf beneath a parent: its id, as `Ticket.id`, and when it finished, none while it is open. */
 export interface MarkedLeaf {
   id: string
   finishedAt?: string
@@ -33,10 +33,13 @@ export interface MarkedLeaf {
 
 /**
  * A ticket read by its ref, a GitHub issue's number or a Jira issue's key (spec #489, "Counted at once"): its id, as
- * `Ticket.id`, where the tracker shows it, and when it finished, none while it is open; whatever its comments.
+ * `Ticket.id`, where the tracker shows it, when it finished, none while it is open, and a parent's leaves; whatever its
+ * comments.
  */
 export interface TicketByRef {
   id: string
   url: string
   finishedAt?: string
+  /** A parent's leaves, as `MarkedTicket.leaves`; none on a ticket with no children. */
+  leaves?: MarkedLeaf[]
 }

@@ -68,8 +68,8 @@ export interface Connector {
   markedTickets?(marker: string, cap: number): Promise<MarkedRead>
   /**
    * The connection's tickets `refs` name (a GitHub issue's number, a Jira issue's key), in their order, open or
-   * finished, with or without marked comments; a ref naming none of the connection's tickets is left out. Optional,
-   * as `markedTickets` is; GitHub's and Jira's read them.
+   * finished, with or without marked comments, a parent with its leaves as `markedTickets` gives them; a ref naming
+   * none of the connection's tickets is left out. Optional, as `markedTickets` is; GitHub's and Jira's read them.
    */
   ticketsByRef?(refs: readonly string[]): Promise<RefRead>
 }

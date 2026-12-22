@@ -87,10 +87,10 @@ export interface MarkedSubject {
   mentionedOnly: string
   /** An open ticket with a comment opening with the marker, and no children. */
   open: string
-  /** A finished ticket among `newestFirst` with children, and its leaves beneath a sub-parent, unmarked. */
-  closedParent: { id: string; leaves: MarkedLeaf[] }
+  /** A finished ticket among `newestFirst` with children, by its id and its ref, and its leaves beneath a sub-parent, unmarked. */
+  closedParent: { id: string; ref: string; leaves: MarkedLeaf[] }
   /** An open ticket with children and a comment opening with the marker, and its leaves; its comments are in `comments`. */
-  openParent: { id: string; leaves: MarkedLeaf[] }
+  openParent: { id: string; ref: string; leaves: MarkedLeaf[] }
   /** A finished ticket among `newestFirst` with no children. */
   childless: string
   /** A finished ticket with one, deleted since the tracker's search indexed it. */

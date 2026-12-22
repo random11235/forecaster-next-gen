@@ -5,7 +5,7 @@ import { isTicketAt } from './usageComment.js'
 import { readUsageComment, USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2 } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
 import { countedOnce, mainModel } from './countedComments.js'
-import { mixedTickets, recordMatches } from './measuredUsage.js'
+import { mixedTickets, recordMatches, unspreadUsage } from './measuredUsage.js'
 
 // Usage comments read from the tracker (spec #451, "Reading records"; spec #489, "Run ids and reading records"):
 // through the context's reader, under both markers cost/ names, so the command-line recorder's comments and those
@@ -54,9 +54,9 @@ export async function readRecords(storage: CostStorage, context: CostContext, no
 const MARKERS = [USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2] as const
 
 /**
- * The finished tickets this computer's ledger names that the marked read didn't give, read by ref and kept with no
- * comments, so a ticket whose only usage is in the ledger counts (#604); none without a ledger or a read by ref. An
- * open one counts once it finishes and is read again. A read by ref that fails keeps those it read `before`, saying
+ * The finished tickets, and the parents finished or not, this computer's ledger names that the marked read didn't give,
+ * read by ref and kept with no comments, a parent with its leaves (ADR 0012), so a ticket whose only usage is in the
+ * ledger counts (#604); none without a ledger or a read by ref. An open leaf counts once it finishes and is read again. A read by ref that fails keeps those it read `before`, saying
  * why, and never the marked read's tickets from being kept.
  */
 async function ledgerTickets(
@@ -71,11 +71,11 @@ async function ledgerTickets(
   if (refs.length === 0) return { tickets: [] }
   const found = await context.readTickets(refs)
   if (!found.ok) {
-    const kept = before.filter(({ id, records, leaves }) => records.length === 0 && !leaves && !known.has(id))
+    const kept = before.filter(({ id, records, unreadable }) => records.length === 0 && unreadable === 0 && !known.has(id))
     return { tickets: kept, failure: found.failure }
   }
-  const finished = found.tickets.filter(({ id, finishedAt }) => finishedAt !== undefined && !known.has(id))
-  return { tickets: finished.map(({ id, url, finishedAt }) => ({ id, url, ...(finishedAt !== undefined && { finishedAt }), records: [], unreadable: 0 })) }
+  const counted = found.tickets.filter(({ id, finishedAt, leaves }) => (finishedAt !== undefined || leaves) && !known.has(id))
+  return { tickets: counted.map((ticket) => recordedTicket({ ...ticket, comments: [] })) }
 }
 
 /**
@@ -132,6 +132,7 @@ export function recordsShown(
     ...(stored?.failed && { failed: stored.failed }),
     unmatched: unmatched.length,
     mixed: mixedTickets(stored),
+    unspread: unspreadUsage(stored).reduce((sum, { runs }) => sum + runs, 0),
     ...(ledger && { noTicket: ledger.noTicket }),
     unmatchedSetups: unmatchedSetups(unmatched),
     unreadable: {

@@ -181,6 +181,12 @@ describe('a canned read of tickets by ref', () => {
     })
   })
 
+  test('gives a parent its leaves', async () => {
+    const parent = { id: 'P1', url: 'https://tracker.example/P1', leaves: [{ id: 'T4' }] }
+
+    expect(await cannedConnector({ ...FIXTURE, commented: [{ ...parent, comments: [] }] }).ticketsByRef(['P1'])).toEqual({ ok: true, tickets: [parent] })
+  })
+
   test.each(FAILURES)('returns $failure on cue', async (failure) => {
     expect(await cannedConnector({ ...FIXTURE, commented: failure }).ticketsByRef(['T1'])).toEqual({ ok: false, ...failure })
   })
