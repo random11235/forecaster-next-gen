@@ -109,7 +109,14 @@ function sections(screen: RecordingUsageScreen, recording: RecordingState): stri
       : section(
           'post',
           'Post to your tickets',
-          postStep({ posting, disconnected, on: recording.kind === 'on', jira, ...(tokenRefused && { refused: tokenRefused }) }),
+          postStep({
+            posting,
+            disconnected,
+            on: recording.kind === 'on',
+            hookRuns: recording.kind === 'on' && !recording.hooksOff,
+            jira,
+            ...(tokenRefused && { refused: tokenRefused }),
+          }),
           focused === 'posting',
         )
   return `${section('record', 'Record on this computer', recordStep(recording, dialogOpen, focused === 'status'))}

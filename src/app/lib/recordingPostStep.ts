@@ -35,13 +35,15 @@ export interface TokenRefused {
 /** A team's posting whose team is a GitHub repo, the one tracker recording posts to in this release. */
 type RepoPosting = TeamPosting & { team: { tracker: 'github' } }
 
-/** What the section shows: each connected team's posting, a token refused, whether recording is on, and whether a team is connected to Jira. */
+/** What the section shows: each connected team's posting, a token refused, whether recording is on and its hook runs, and whether a team is connected to Jira. */
 export interface Posting {
   posting: readonly TeamPosting[]
   refused?: TokenRefused
   /** What repos no longer connected leave behind. */
   disconnected: Disconnected | undefined
   on: boolean
+  /** Whether the hook posts as a session ends: recording is on, and no setting turns hooks off. */
+  hookRuns: boolean
   jira: boolean
 }
 
@@ -49,7 +51,7 @@ export interface Posting {
 export const postStep = (shown: Posting): string => `${connectedSaid(shown)}${leftBehind(shown.disconnected)}`
 
 /** Each connected repo's posting; or what to do first, where there is none to show. */
-function connectedSaid({ posting, refused, on, jira }: Posting): string {
+function connectedSaid({ posting, refused, on, hookRuns, jira }: Posting): string {
   const repos = posting.filter((one): one is RepoPosting => one.team.tracker === 'github')
   const noJira = jira ? '<p>Forecaster can’t record against Jira tickets yet. It still records their usage on this computer, with no ticket.</p>' : ''
   if (repos.length === 0) {
@@ -58,7 +60,7 @@ function connectedSaid({ posting, refused, on, jira }: Posting): string {
   // with recording off, only a team already posting has anything to show
   const shown = repos.filter((one) => on || inUse(one) || refused?.team === one.team.id)
   if (shown.length === 0) return `<p>Once recording is on, you can also post each ticket’s usage to the ticket, so your whole team can count it.</p>${noJira}`
-  const teams = shown.map((one) => teamPosting(one, repos.length > 1, refused?.team === one.team.id ? refused.why : undefined))
+  const teams = shown.map((one) => teamPosting(one, repos.length > 1, hookRuns, refused?.team === one.team.id ? refused.why : undefined))
   return `<p>Forecaster posts each ticket’s usage as a comment on the ticket, so your whole team’s Forecaster counts it.</p>
 ${teams.join('\n')}
         ${noJira}`
@@ -67,7 +69,7 @@ ${teams.join('\n')}
 const inUse = ({ token, waiting, refused }: TeamPosting): boolean => token !== 'none' || waiting > 0 || refused.length > 0
 
 /** One repo's posting: its line and what went wrong, then its token's field, closed where a saved one works. */
-function teamPosting(posting: RepoPosting, named: boolean, refused: string | undefined): string {
+function teamPosting(posting: RepoPosting, named: boolean, hookRuns: boolean, refused: string | undefined): string {
   const { team, token, hookUnread, lastTry } = posting
   const failed =
     typeof token === 'object'
@@ -78,7 +80,7 @@ function teamPosting(posting: RepoPosting, named: boolean, refused: string | und
   const form = tokenForm(team, refused)
   return `        <div class="recording-team">
         ${named ? `<h3>${escapeHtml(team.repo)}</h3>` : ''}
-        ${postingLine(posting)}${refusals(posting)}${failed}${unread}
+        ${postingLine(posting, hookRuns)}${refusals(posting)}${failed}${unread}
         ${works ? `<details><summary>Replace the token</summary><div>${form}</div></details>` : form}
         </div>`
 }
@@ -111,7 +113,7 @@ function tokenForm(team: RepoPosting['team'], refused: string | undefined): stri
 }
 
 /** Whether a token is saved, and ADR 0013's one line on the team's usage comments: nothing of them before any is queued or posted, or where only refused ones wait. */
-function postingLine({ team, token, waiting, refused, lastTry, hookUnread }: RepoPosting): string {
+function postingLine({ team, token, waiting, refused, lastTry, hookUnread }: RepoPosting, hookRuns: boolean): string {
   const saved = token === 'saved' ? `A recording token for ${code(team.repo)} is saved.` : ''
   const savedFirst = saved && `<p>${saved}</p>\n        `
   const failed = failedSaid(lastTry)
@@ -128,7 +130,7 @@ function postingLine({ team, token, waiting, refused, lastTry, hookUnread }: Rep
     return `${savedFirst}<p role="alert" data-posting="token-refused">${count} on this computer only, because ${failed} ${NEW_TOKEN}</p>`
   }
   if (failed) {
-    return `${savedFirst}<p role="alert" data-posting="unreachable">${count} on this computer only, because ${failed} Forecaster tries again when a session ends or when it starts.</p>
+    return `${savedFirst}<p role="alert" data-posting="unreachable">${count} on this computer only, because ${failed} Forecaster tries again ${hookRuns ? 'when a session ends or when it starts' : 'each time it starts'}.</p>
         ${postNow}`
   }
   if (token !== 'saved') return `<p data-posting="waiting">${count} waiting to post. Save a recording token below to start posting.</p>`

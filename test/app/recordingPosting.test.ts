@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -73,6 +73,14 @@ async function launched({ tokenSaved = true } = {}) {
   }
 }
 
+type Launched = Awaited<ReturnType<typeof launched>>
+
+/** Claude Code's settings turning every hook off, the rest as they were. */
+function hooksOff(): void {
+  const settings = join(dir, 'claude', 'settings.json')
+  writeFileSync(settings, JSON.stringify({ ...(JSON.parse(readFileSync(settings, 'utf8')) as object), disableAllHooks: true }))
+}
+
 /** Records one response on acme/shop#214 into the switch's ledger, as the hook writes it, posting nothing. */
 async function recordOn214(branch = '214-checkout', id = 'msg_1'): Promise<void> {
   const repo = join(dir, 'repo')
@@ -123,6 +131,20 @@ describe('the posting line', () => {
     expect(hasRole(step, 'button', { name: 'Post now' })).toBe(postNow)
     // the field for a new token: at hand where GitHub refused this one, else closed
     expect(hasRole(step, 'button', { name: 'Save' })).toBe(status === 401)
+  })
+
+  test.each([
+    ['recording is off', (page: Launched) => page.post('stop')],
+    ['every hook is off', async () => hooksOff()],
+  ])('once %s, posting is tried again only when Forecaster starts', async (_, off) => {
+    const page = await launched()
+    await recordOn214()
+    page.tracker.status = 503
+    await page.post('post-now')
+
+    await off(page)
+
+    expect(text(postStep(await page.get()))).toContain('on 20 Dec 2026, 09:00 UTC. Forecaster tries again each time it starts.')
   })
 
   test('usage comments waiting with no token saved say so; lines with no ticket never wait', async () => {
