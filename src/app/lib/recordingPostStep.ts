@@ -113,7 +113,7 @@ function tokenForm(team: RepoPosting['team'], refused: string | undefined): stri
 }
 
 /** Whether a token is saved, and ADR 0013's one line on the team's usage comments: nothing of them before any is queued or posted, or where only refused ones wait. */
-function postingLine({ team, token, waiting, refused, lastTry, hookUnread }: RepoPosting, hookRuns: boolean): string {
+function postingLine({ team, token, waiting, refused, lastTry }: RepoPosting, hookRuns: boolean): string {
   const saved = token === 'saved' ? `A recording token for ${code(team.repo)} is saved.` : ''
   const savedFirst = saved && `<p>${saved}</p>\n        `
   const failed = failedSaid(lastTry)
@@ -134,7 +134,7 @@ function postingLine({ team, token, waiting, refused, lastTry, hookUnread }: Rep
         ${postNow}`
   }
   if (token !== 'saved') return `<p data-posting="waiting">${count} waiting to post. Save a recording token below to start posting.</p>`
-  return `${savedFirst}<p data-posting="waiting">${count} waiting to post.</p>${hookUnread ? `\n        ${postNow}` : ''}`
+  return `${savedFirst}<p data-posting="waiting">${count} waiting to post.</p>\n        ${postNow}`
 }
 
 const NEW_TOKEN = 'Save a new token below to start posting again.'

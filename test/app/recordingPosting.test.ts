@@ -147,6 +147,16 @@ describe('the posting line', () => {
     expect(text(postStep(await page.get()))).toContain('on 20 Dec 2026, 09:00 UTC. Forecaster tries again each time it starts.')
   })
 
+  test('usage comments waiting beside a saved token offer Post now, though nothing went wrong', async () => {
+    const page = await launched()
+    await recordOn214()
+
+    const step = postStep(await page.get())
+
+    expect(text(step)).toContain('1 usage comment is waiting to post.')
+    expect(hasRole(step, 'button', { name: 'Post now' })).toBe(true)
+  })
+
   test('usage comments waiting with no token saved say so; lines with no ticket never wait', async () => {
     const page = await launched({ tokenSaved: false })
     await recordOn214()
