@@ -89,7 +89,11 @@ describe('the hook’s entry', () => {
   test.each([
     ['without its timeout', () => ours({}), 'has lost its "timeout"'],
     ['with a lower timeout', () => ours({ timeout: 5 }), 'only gives it "timeout": 5.'],
-    ['naming a Node that’s gone', () => ours({ timeout: 10 }, join(dir, 'gone', 'node')), 'isn’t there any more'],
+    [
+      'naming a Node that’s gone',
+      () => ours({ timeout: 10 }, join(dir, 'gone', 'node')),
+      'they’re only recorded when Forecaster starts, if Claude Code still keeps them.',
+    ],
   ])('%s: broken, the install step open again with the corrected lines', async (_, entry, said) => {
     write(theirs(entry()))
     const { get } = await launched()

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, readdirSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { chmodSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -12,7 +12,7 @@ import { byRole, render, text } from './dom.js'
 
 // The app's wiring of past sessions (spec #489, "Past sessions" and "The app"; #604): the Turn on recording dialog shows
 // recording/'s count of the sessions Claude Code still keeps, confirming records them and cancelling nothing, and each
-// launch with recording on sweeps the sessions the hook missed. Claude Code's folder is `CLAUDE_CONFIG_DIR`'s where set,
+// launch with recording on, or the hook's Node gone, sweeps the sessions the hook missed. Claude Code's folder is `CLAUDE_CONFIG_DIR`'s where set,
 // else `~/.claude`, for `settings.json` and `projects/` both. How the count is made is test/recording/'s.
 
 const PAGE = '/agent-setups/recording-usage'
@@ -165,6 +165,46 @@ describe('the sweep at launch', () => {
 
     expect(await recording.swept).toEqual({ status: 'swept', sessions: 1, written: 1 })
     expect((await recording.lines()).map((line) => line['gen_ai.conversation.id'])).toEqual([S1, S2])
+  })
+
+  /** Recording turned on with one session recorded, then one missed, with the entry changed in `settings.json` by `change`. */
+  async function missed(change: (settings: string) => string) {
+    session(S1, '214-checkout', '2026-12-10T09:00:00.000Z')
+    const first = await launched()
+    await first.post(`${PAGE}/turn-on`)
+    session(S2, '215-cart', '2026-12-12T09:00:00.000Z')
+    const file = join(claude(), 'settings.json')
+    writeFileSync(file, change(readFileSync(file, 'utf8')))
+  }
+  const nodeGone = (settings: string) => settings.replace('/opt/node/bin/node', join(dir, 'gone', 'node'))
+  const ledger = () => join(dir, 'data', 'recording', 'ledger')
+
+  test('with the hook’s Node gone, records and exports the missed sessions, once, and still says the hook is broken', async () => {
+    await missed(nodeGone)
+
+    const { recording, post } = await launched()
+
+    expect(await recording.swept).toEqual({ status: 'swept', sessions: 1, written: 1 })
+    await recording.posted
+    expect(await recording.exported()).toHaveLength(2)
+    expect(await recording.state()).toMatchObject({ kind: 'broken', why: 'nodeGone' })
+
+    await post(`${PAGE}/turn-on`)
+    expect(await recording.state()).toMatchObject({ kind: 'on' })
+    expect((await recording.lines()).map((line) => line['gen_ai.conversation.id'])).toEqual([S1, S2])
+  })
+
+  test.each([
+    ['its entry records into another folder', (settings: string) => nodeGone(settings).replace(ledger(), join(dir, 'another-ledger'))],
+    ['its entry was removed', () => '{}'],
+    ['the settings can’t be read', (settings: string) => `${nodeGone(settings)}{`],
+  ])('with the hook’s Node gone, sweeps nothing where %s', async (_, change) => {
+    await missed(change)
+
+    const { recording } = await launched()
+
+    expect(await recording.swept).toBeUndefined()
+    expect((await recording.lines()).map((line) => line['gen_ai.conversation.id'])).toEqual([S1])
   })
 
   test('a sweep that fails leaves the sessions to the next launch, and the app starts', async () => {
