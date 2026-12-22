@@ -46,7 +46,7 @@ export const RECORDING_USAGE_SCRIPT = recordingUsageScript(RECORDING_USAGE_PATH)
 const HEADER: PageHeader = {
   context: 'Agent setups',
   heading: 'Recording usage',
-  lede: 'See how many tokens each ticket really took, from the Claude Code sessions you run on its branch.',
+  lede: 'See how many tokens each ticket really took, from the Claude Code sessions on its branch.',
 }
 
 /** What the page shows: the record and harness the recorder writes, recording's state where the app can switch it, and whether the dialog is open. */

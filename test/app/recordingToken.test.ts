@@ -64,7 +64,7 @@ test('Post to your tickets says which token to make, with the field and Save; wh
   const step = postStep(reply)
   const more = reply.kind === 'html' ? render(reply.html).querySelector('.recording-more')?.textContent : ''
 
-  expect(text(step)).toContain('Make a fine-grained token for acme/shop only. Give it Issues: Read and write and an expiry date, then paste it here.')
+  expect(text(step)).toContain('Make a fine-grained token for acme/shop only. Give it Issues: Read and write and an expiry, then paste it here.')
   expect(more).toContain('Your connection’s token stays read-only and never posts. Forecaster and its hook never use your gh sign-in')
   expect(more).toContain('It can also edit, label and close the repo’s issues')
   expect(step.querySelector('input[name="token"]')?.getAttribute('type')).toBe('password')

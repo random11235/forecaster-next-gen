@@ -89,7 +89,7 @@ function teamPosting(posting: RepoPosting, named: boolean, refused: string | und
 function tokenForm(team: RepoPosting['team'], refused: string | undefined): string {
   const why = `token-refused-${escapeHtml(team.id)}`
   const invalid = refused === undefined ? '' : ` aria-invalid="true" aria-describedby="${why}" autofocus`
-  return `<p>Make a <a href="${MAKE_TOKEN}" target="_blank" rel="noopener">fine-grained token</a> for ${code(team.repo)} only. Give it Issues: Read and write and an expiry date, then paste it here.</p>
+  return `<p>Make a <a href="${MAKE_TOKEN}" target="_blank" rel="noopener">fine-grained token</a> for ${code(team.repo)} only. Give it Issues: Read and write and an expiry, then paste it here.</p>
         <form method="post" action="${TOKEN_FORM_PATH}" class="recording-token">
           <input type="hidden" name="team" value="${escapeHtml(team.id)}">
           <label>Recording token <input type="password" name="token" autocomplete="off" spellcheck="false"${invalid}></label>
