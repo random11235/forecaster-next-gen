@@ -49,6 +49,12 @@ export interface Problems {
   refused: TicketRefusal[]
 }
 
+/**
+ * The one refusal that may be the token's fault, not the ticket's: GitHub and Jira both answer 404 for what a token can't
+ * see, as for what isn't there. A 401 or a 403 already counts as the token refused; any other is of the ticket or the comment.
+ */
+const MAYBE_THE_TOKENS = 404
+
 const problemsFile = (folder: string) => join(folder, 'problems.json')
 
 export function readProblems(folder: string): Promise<FileRead<Problems>> {
@@ -63,7 +69,10 @@ export function readProblems(folder: string): Promise<FileRead<Problems>> {
 
 const writeProblems = (folder: string, problems: Problems): Promise<void> => writeWhole(problemsFile(folder), { ...problems })
 
-/** A poster's try at a team's token: `unread` where it failed. With no poster, the token was saved anew or deleted, clearing every poster's note of the team. */
+/**
+ * A poster's try at a team's token: `unread` where it failed. With no poster, the token was saved anew or deleted, clearing
+ * every poster's note of the team, and each refusal the old token may have caused, so its comment is tried once more.
+ */
 export interface TokenTry {
   team: string
   poster?: Poster
@@ -96,11 +105,12 @@ export async function noteProblems(folder: string, notes: ProblemNotes): Promise
   const replaced = (entry: TokenUnread) => tokens.some(({ team, poster }) => team === entry.team && (poster === undefined || poster === entry.poster))
   const tokenUnread = [...last.tokenUnread.filter((entry) => !replaced(entry)), ...tokens.flatMap(({ unread }) => (unread ? [unread] : []))]
   // a token saved anew or deleted (a token try with no poster) clears the team's tries too: the next try says how it goes
-  const savedAnew = (entry: PostTry) => tokens.some(({ team, poster }) => team === entry.team && poster === undefined)
+  const savedAnew = (entry: { team: string }) => tokens.some(({ team, poster }) => team === entry.team && poster === undefined)
   const triedAgain = (entry: PostTry) => tries.some(({ team, poster }) => team === entry.team && poster === entry.poster)
   const triesKept = [...last.tries.filter((entry) => !triedAgain(entry) && !savedAnew(entry) && !moved.includes(entry.team)), ...tries]
   const leaves = new Set([...gone, ...refused.map(({ runId }) => runId)])
-  const refusedKept = [...last.refused.filter(({ runId }) => !leaves.has(runId)), ...refused]
+  const oldTokens = (entry: TicketRefusal) => entry.status === MAYBE_THE_TOKENS && savedAnew(entry)
+  const refusedKept = [...last.refused.filter((entry) => !leaves.has(entry.runId) && !oldTokens(entry)), ...refused]
   if (read.status === 'none' && tokenUnread.length === 0 && triesKept.length === 0 && refusedKept.length === 0) return
   await writeProblems(folder, { tokenUnread, tries: triesKept, refused: refusedKept })
 }

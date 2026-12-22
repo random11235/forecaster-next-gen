@@ -217,6 +217,20 @@ describe('the tracker’s answer', () => {
     expect(await waiting()).toMatchObject({ waiting: 0, refused: [] })
   })
 
+  test.each([
+    ['a 404, which a token that can’t see the repo gets too, posts', 404, { waiting: 0, refused: [] }],
+    ['a 410, the ticket’s own, waits for Post again', 410, { refused: [{ status: 410 }] }],
+  ])('after a token is saved, a usage comment refused with %s', async (_, status, after) => {
+    await connected()
+    at.answer(answering(status))
+    await end('one', [line('1')])
+
+    await at.open().saveToken({ team: GITHUB_TEAM.id, token: `${PAT}2` })
+    await at.open().post()
+
+    expect(await waiting()).toMatchObject(after)
+  })
+
   test('Remove takes a refused usage comment out of the queue unposted, its lines kept in the ledger and never queued again', async () => {
     await connected()
     at.answer(answering(404))
