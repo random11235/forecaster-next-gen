@@ -41,7 +41,7 @@ Parts marked **Synthesis** are my reasoning, not a source's claim.
 - **Data needed:** usage tied to a ticket at the time of the work, including retries and abandoned attempts.
 - **For:** the webinar divides "overall team spend" by merged pull requests (PRs), counting "retries and abandoned work" [1, R]. The FinOps Foundation agrees: "Failed and discarded runs are still cost" [11, R]. The JetBrains and Carnegie Mellon study recommends recording "which issue or task each session served" [4, R].
 - **Against:** the ratio is easy to get wrong. One production pipeline cost $12.30–13.13 per merged agent PR by plain division, and $7.54–9.18 once reviews of human work were taken out [5, R].
-- **Forecaster:** prices finished tickets from their usage records. Recording is a script the developer sets up; one-click recording is [#489](https://github.com/random11235/ProjectForecaster/issues/489), still open. A ticket closed without being built counts as finished, so abandoned work isn't shown apart [O].
+- **Forecaster:** prices finished tickets from their usage records. Recording is a script the developer sets up; one-click recording is [#489](https://github.com/random11235/forecaster-next-gen/issues/489), still open. A ticket closed without being built counts as finished, so abandoned work isn't shown apart [O].
 
 ### 3. Choose the agent setup that costs less in total
 
@@ -90,7 +90,7 @@ quadrantChart
 **What follows for Forecaster (Synthesis):**
 
 1. Use case 1 is the distinctive one, and the least proven as a demand. Ask EMs before building further on it.
-2. Use case 2 feeds 1, 3 and 4 with measured usage, so easier recording ([#489](https://github.com/random11235/ProjectForecaster/issues/489)) helps four of the five.
+2. Use case 2 feeds 1, 3 and 4 with measured usage, so easier recording ([#489](https://github.com/random11235/forecaster-next-gen/issues/489)) helps four of the five.
 3. The smallest gap is in use case 4: an agreed amount to compare with spent so far plus the forecast.
 
 ### Also considered
