@@ -146,6 +146,16 @@ describe('the hook’s entry', () => {
     expect(settings()).toEqual(theirs(ours()))
   })
 
+  test.each([
+    ['without its timeout', {}],
+    ['with a lower timeout', { timeout: 5 }],
+  ])('%s: past sessions aren’t swept at launch, before the page puts it back', async (_, fields) => {
+    write(theirs(ours(fields)))
+    const { recording } = await launched()
+
+    expect(await recording.swept).toBeUndefined()
+  })
+
   test('as one quoted command on Windows, which PowerShell wouldn’t run: broken, and put back as a program and its arguments', async () => {
     write(theirs(quoted()))
     const { get, post } = await launched(NOW, 'win32')
@@ -226,6 +236,18 @@ describe('the hook’s files', () => {
     const { get } = await launched()
 
     expect(alerts(await get())).toEqual([])
+  })
+
+  test('made where new folders are open to other users: the user’s alone from the start, so no warning', async () => {
+    const umask = process.umask(0)
+    try {
+      const { get } = await launched()
+
+      expect(text(await get())).not.toContain('Other users of this computer')
+      expect([base(), hookFolder()].map((folder) => statSync(folder).mode & 0o777)).toEqual([0o700, 0o700])
+    } finally {
+      process.umask(umask)
+    }
   })
 
   test('a folder, script or addon others can write is tightened, and the page says so', async () => {
