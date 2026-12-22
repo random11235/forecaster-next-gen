@@ -116,7 +116,7 @@ describe('the posting line', () => {
     await recordOn214()
     page.tracker.status = status
 
-    expect(await page.post('post-now')).toEqual({ kind: 'redirect', location: PAGE })
+    expect(await page.post('post-now')).toEqual({ kind: 'redirect', location: `${PAGE}?focus=posting` })
 
     const step = postStep(await page.get())
     expect(text(step)).toContain(said)
@@ -257,7 +257,7 @@ describe('a ticket refusing its usage comment', () => {
     const unknown = await page.get('?remove=unknown')
     expect(unknown.kind === 'html' && hasRole(render(unknown.html), 'dialog')).toBe(false)
 
-    expect(await page.post('remove', { runId })).toEqual({ kind: 'redirect', location: PAGE })
+    expect(await page.post('remove', { runId })).toEqual({ kind: 'redirect', location: `${PAGE}?focus=posting` })
 
     expect(hasRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })).toBe(false)
     expect(await page.recording.lines()).toHaveLength(1)

@@ -85,7 +85,7 @@ test('the connection’s own token, as the app’s keychain holds it, is refused
 test('a fine-grained token is saved, back on the page, which says so and never shows it', async () => {
   const { save, get } = await launched()
 
-  expect(await save({ team: TEAM.id, token: PAT })).toEqual({ kind: 'redirect', location: PAGE })
+  expect(await save({ team: TEAM.id, token: PAT })).toEqual({ kind: 'redirect', location: `${PAGE}?focus=posting` })
   const reply = await get()
   expect(text(postStep(reply))).toContain('A recording token for acme/shop is saved.')
   expect(JSON.stringify(reply)).not.toContain(PAT)
@@ -94,7 +94,7 @@ test('a fine-grained token is saved, back on the page, which says so and never s
 test('a connection token the app’s keychain can’t read leaves nothing to compare with: a fine-grained token is saved', async () => {
   const { save } = await launched([TEAM], () => Promise.reject(new Error('locked')))
 
-  expect(await save({ team: TEAM.id, token: PAT })).toEqual({ kind: 'redirect', location: PAGE })
+  expect(await save({ team: TEAM.id, token: PAT })).toEqual({ kind: 'redirect', location: `${PAGE}?focus=posting` })
 })
 
 test('with no team connected, the step says to connect one first, with no field', async () => {

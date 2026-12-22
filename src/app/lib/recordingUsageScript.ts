@@ -1,10 +1,13 @@
 // The Recording usage page's script (spec #489). The page works without it: a dialog the server rendered open stays
 // open, its Cancel a link. With it, the dialog is modal, so focus stays in it and Escape closes it; the address goes
 // back to the page's own as it opens, so Back and Reload never open it again; and each text to copy has a Copy button.
-// After recording is turned on or off, the line saying which is focused, and its query goes from the address.
+// After one of the page's forms, the part it changed is focused, and its query goes from the address.
 
-/** The page's query, after turning recording on or off, that focuses the line saying whether it is on. */
+/** The page's query that focuses the line saying whether recording is on. */
 export const STATUS_FOCUS = 'focus=status'
+
+/** The page's query that focuses Post to your tickets. */
+export const POSTING_FOCUS = 'focus=posting'
 
 /** The page's script, for the page at `page`. */
 export const recordingUsageScript = (page: string): string => `
@@ -30,7 +33,7 @@ export const recordingUsageScript = (page: string): string => `
     }
   }
 
-  if (location.search === '?${STATUS_FOCUS}') history.replaceState(null, '', '${page}')
+  if (['?${STATUS_FOCUS}', '?${POSTING_FOCUS}'].includes(location.search)) history.replaceState(null, '', '${page}')
 
   const dialog = document.querySelector('dialog.recording-dialog')
   if (!dialog) return

@@ -10,6 +10,7 @@ import {
   RECORDING_USAGE_PATH,
   renderAgentSetupsScreen,
   renderRecordingUsageScreen,
+  POSTING_PATH,
   REMOVE_DIALOG,
   STATUS_PATH,
   TURN_ON_DIALOG,
@@ -88,9 +89,9 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
 /**
  * The Recording usage page, its Turn on recording dialog open where the URL asks; or its forms, posted. A GET only ever
  * shows the page: only the page's own POST turns recording on, posts or removes a usage comment
- * (architecture-security.md); Remove's GET only asks. Turned on, stopped, a recording token saved, which posts what
- * waits, or posted, it goes back to the page, focusing its status after the first two; a settings file or folder it couldn't write, or a token refused, answers
- * with the page saying why. None for any other request.
+ * (architecture-security.md); Remove's GET only asks. Each then goes back to the page, focused where its outcome shows;
+ * saving a recording token also posts what waits. A settings file or folder it couldn't write, or a token refused,
+ * answers with the page saying why. None for any other request.
  */
 async function recordingUsageReply(
   { method, form, address }: Pick<Request, 'method' | 'address'> & { form: URLSearchParams },
@@ -102,7 +103,7 @@ async function recordingUsageReply(
   const page = async (
     state: RecordingState | undefined,
     dialogOpen: boolean,
-    { tokenRefused, removing, statusFocused = false }: { tokenRefused?: TokenRefused; removing?: string; statusFocused?: boolean } = {},
+    { tokenRefused, removing, focused }: { tokenRefused?: TokenRefused; removing?: string; focused?: 'status' | 'posting' } = {},
   ): Promise<string> => {
     // the dialog counts the past sessions turning recording on would record, as it opens
     const past = dialogOpen && state?.kind === 'off' ? await recording?.pastSessions() : undefined
@@ -116,7 +117,7 @@ async function recordingUsageReply(
       ...(state && { recording: state }),
       ...(past && { past }),
       dialogOpen,
-      statusFocused,
+      ...(focused && { focused }),
       ...(posting && { posting }),
       ...(disconnected && { disconnected }),
       jira,
@@ -128,13 +129,14 @@ async function recordingUsageReply(
   }
   if (method === 'GET' && pathname === RECORDING_USAGE_PATH) {
     const removing = searchParams.get(REMOVE_DIALOG) ?? undefined
-    const statusFocused = `${pathname}?${searchParams.toString()}` === STATUS_PATH
+    const asked = `${pathname}?${searchParams.toString()}`
+    const focused = asked === STATUS_PATH ? 'status' : asked === POSTING_PATH ? 'posting' : undefined
     return {
       kind: 'html',
       status: 200,
       html: await page(await recording?.state(), searchParams.get(TURN_ON_DIALOG.name) === TURN_ON_DIALOG.value, {
         ...(removing !== undefined && { removing }),
-        statusFocused,
+        ...(focused && { focused }),
       }),
     }
   }
@@ -155,8 +157,10 @@ async function recordingUsageReply(
     const state = await recording.stop()
     if (state.notStopped !== undefined) return { kind: 'html', status: 400, html: await page(state, false), path: RECORDING_USAGE_PATH }
     return { kind: 'redirect', location: STATUS_PATH }
-  } else if (pathname === RECORDING_FORMS.dismiss) await recording.dismiss()
-  else if (pathname === RECORDING_FORMS.postNow) await recording.postNow()
+  } else if (pathname === RECORDING_FORMS.dismiss) {
+    await recording.dismiss()
+    return { kind: 'redirect', location: STATUS_PATH }
+  } else if (pathname === RECORDING_FORMS.postNow) await recording.postNow()
   else if (pathname === RECORDING_FORMS.postAgain) await recording.postAgain(form.get('runId') ?? '')
   else if (pathname === RECORDING_FORMS.remove) await recording.remove(form.get('runId') ?? '')
   else if (pathname === RECORDING_FORMS.turnOn) {
@@ -165,7 +169,7 @@ async function recordingUsageReply(
       return { kind: 'html', status: 400, html: await page(state, true), path: RECORDING_USAGE_PATH }
     return { kind: 'redirect', location: STATUS_PATH }
   } else return undefined
-  return { kind: 'redirect', location: RECORDING_USAGE_PATH }
+  return { kind: 'redirect', location: POSTING_PATH }
 }
 
 /** What every screen is shown with: the sidebar, and on the Inputs screen whether the EM is signed in, where it can be. */

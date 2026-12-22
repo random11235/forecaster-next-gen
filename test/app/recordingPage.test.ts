@@ -146,10 +146,15 @@ describe('the Turn on recording dialog, by keyboard', () => {
   test.each([
     ['turn-on', 'Recording is on.'],
     ['stop', 'Recording is off.'],
-  ])('after %s, the line saying so is focused, and the address is the page’s own', async (path, said) => {
+    ['dismiss', 'Recording is on.'],
+    ['token', 'Post to your tickets'],
+    ['post-now', 'Post to your tickets'],
+    ['post-again', 'Post to your tickets'],
+    ['remove', 'Post to your tickets'],
+  ])('after %s, “%s” is focused, where its outcome shows, and the address is the page’s own', async (path, said) => {
     const app = await launched()
     await app.post('turn-on')
-    const reply = await app.post(path)
+    const reply = await app.post(path, { team: TEAM.id, token: PAT })
     if (reply.kind !== 'redirect') throw new Error('no redirect')
     const page = await app.open(reply.location)
 
@@ -202,7 +207,7 @@ describe('the recording token', () => {
     renameSync(queue, `${queue}-kept`)
     writeFileSync(queue, 'a file, not a folder')
 
-    expect(await post('token', { team: TEAM.id, token: PAT })).toEqual({ kind: 'redirect', location: PAGE })
+    expect(await post('token', { team: TEAM.id, token: PAT })).toEqual({ kind: 'redirect', location: `${PAGE}?focus=posting` })
     expect(sent).toEqual([])
     rmSync(queue)
     renameSync(`${queue}-kept`, queue)

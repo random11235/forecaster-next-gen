@@ -7,7 +7,7 @@ import { code, plural, shownAt } from './recordingParts.js'
 import { skillSaid } from './recordingSkill.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { damagedSaid, hooksOffSaid, notStoppedSaid, quotedSaid, scriptGoneSaid, unusableSaid } from './recordingTrouble.js'
-import { recordingUsageScript, STATUS_FOCUS } from './recordingUsageScript.js'
+import { POSTING_FOCUS, recordingUsageScript, STATUS_FOCUS } from './recordingUsageScript.js'
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate, htmlPage, type PageHeader } from '../html.js'
 
 // The Recording usage page (specs #451 and #489), short enough for one screen: what recording is for; whether it is on,
@@ -28,8 +28,11 @@ export const TURN_ON_DIALOG = { name: 'dialog', value: 'turn-on' } as const
 /** The page with its Turn on recording dialog open: what Turn on recording links to, and the Forecaster skill opens. */
 const TURN_ON_PATH = `${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}`
 
-/** The page with the line saying whether recording is on focused: where turning it on or off goes back to. */
+/** The page with the line saying whether recording is on focused: where turning it on or off, and Dismiss, go back to. */
 export const STATUS_PATH = `${RECORDING_USAGE_PATH}?${STATUS_FOCUS}`
+
+/** The page with Post to your tickets focused: where saving a token, posting and removing a usage comment go back to. */
+export const POSTING_PATH = `${RECORDING_USAGE_PATH}?${POSTING_FOCUS}`
 
 /** Where the page's own forms post: turning recording on, stopping it, and saving a recording token. */
 export const RECORDING_FORMS = {
@@ -57,8 +60,8 @@ export interface RecordingUsageScreen {
   /** The past sessions turning recording on would record, counted as the dialog opens. */
   past?: PastSessions
   dialogOpen: boolean
-  /** Whether the line saying recording is on or off is focused, as after turning it on or off. */
-  statusFocused?: boolean
+  /** The part a form of the page's just changed, which is focused: the line saying whether recording is on, or Post to your tickets. */
+  focused?: 'status' | 'posting'
   /** Each connected team's posting, where the app can keep recording tokens. */
   posting?: readonly TeamPosting[]
   /** What repos no longer connected leave behind, where the app keeps recording tokens. */
@@ -92,7 +95,7 @@ const NEEDS_APP =
 
 /** The two sections always open, and the dialog the URL asks for. */
 function sections(screen: RecordingUsageScreen, recording: RecordingState): string {
-  const { past, dialogOpen, statusFocused = false, posting = [], disconnected, jira = false, tokenRefused, removing } = screen
+  const { past, dialogOpen, focused, posting = [], disconnected, jira = false, tokenRefused, removing } = screen
   const dialog =
     dialogOpen && (recording.kind === 'off' || recording.kind === 'broken')
       ? turnOnDialog(recording, past)
@@ -107,8 +110,9 @@ function sections(screen: RecordingUsageScreen, recording: RecordingState): stri
           'post',
           'Post to your tickets',
           postStep({ posting, disconnected, on: recording.kind === 'on', jira, ...(tokenRefused && { refused: tokenRefused }) }),
+          focused === 'posting',
         )
-  return `${section('record', 'Record on this computer', recordStep(recording, dialogOpen, statusFocused))}
+  return `${section('record', 'Record on this computer', recordStep(recording, dialogOpen, focused === 'status'))}
 ${post}
 ${dialog}`
 }
@@ -123,10 +127,10 @@ function more({ view, posting = [], ciStep, address }: RecordingUsageScreen, rec
   ]
 }
 
-/** One section, named by its heading. */
-function section(id: string, heading: string, body: string): string {
+/** One section, named by its heading, which is focused where `focused`. */
+function section(id: string, heading: string, body: string, focused = false): string {
   return `    <section class="recording" aria-labelledby="recording-${id}">
-        <h2 id="recording-${id}">${heading}</h2>
+        <h2 id="recording-${id}"${focused ? ' tabindex="-1" autofocus' : ''}>${heading}</h2>
         ${body}
     </section>`
 }
