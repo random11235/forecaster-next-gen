@@ -2,7 +2,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { readIfThere } from './folder.js'
 import { readLedger } from './ledgerFiles.js'
-import { startOf } from './pastSessions.js'
+import { startOf, unreadSessions } from './pastSessions.js'
 import { heldPastCursor, type HeldTurns, type Recorded } from './recordSession.js'
 import { ownTranscript, readSession, sessionIds, type SessionCursor } from './sessions.js'
 import { readTeams, type RecordingTeam } from './teams.js'
@@ -11,7 +11,8 @@ import { newerIn } from './versions.js'
 
 // What the page counts (spec #489, story 36; #608). What wasn't recorded: the responses held past each session's
 // cursor, by the Claude Code version of the turn each read stopped at, and the lines skipped as lost, both read from
-// the sessions whose files the folder keeps, which go once their transcripts do. Apart from those, the ledger's lines
+// the sessions whose files the folder keeps, which go once their transcripts do; and the sessions Claude Code keeps
+// whose transcripts can't be read. Apart from those, the ledger's lines
 // naming no ticket, recorded and kept on this computer, never posted; among them, those from a checkout whose `origin`
 // no GitHub team connects, as the checkout's `origin` is now. A line whose session's transcript is gone, or whose
 // checkout is (but a worktree of Claude Code's own), can't say its repo, and is counted with no ticket alone.
@@ -24,6 +25,8 @@ export interface Counted {
   /** By version, the most turns first; a version named before none. */
   held: HeldTurns[]
   lost: number
+  /** Where there are any: the sessions in the projects folder given whose transcripts, or folders, can't be read. */
+  unread?: number
   noTicket: { lines: number; unconnected: number }
 }
 
@@ -41,8 +44,8 @@ export interface CountsKept {
 
 export const countsKept = (): CountsKept => ({ held: new Map(), cwd: new Map() })
 
-/** Counts what wasn't recorded and the ledger's lines naming no ticket, at `now`, writing nothing. */
-export async function countRecording(folder: string, now: string, kept: CountsKept): Promise<Counts> {
+/** Counts what wasn't recorded, and in `projects`, where given, not read, and the ledger's lines naming no ticket, at `now`, writing nothing. */
+export async function countRecording(folder: string, now: string, kept: CountsKept, projects?: string): Promise<Counts> {
   const newer = await newerIn(folder)
   if (newer !== undefined) return { status: 'stopped', why: 'newer', file: newer }
   const teams = await readTeams(folder)
@@ -64,7 +67,8 @@ export async function countRecording(folder: string, now: string, kept: CountsKe
   const connected = connectedBySession(folder, teams.status === 'read' ? teams.value : [], cursors, kept)
   let unconnected = 0
   for (const line of noTicket) if ((await connected(line['gen_ai.conversation.id'])) === false) unconnected += 1
-  return { status: 'counted', held, lost, noTicket: { lines: noTicket.length, unconnected } }
+  const unread = projects === undefined ? 0 : await unreadSessions(projects)
+  return { status: 'counted', held, lost, ...(unread > 0 && { unread }), noTicket: { lines: noTicket.length, unconnected } }
 }
 
 /** The most turns first, then by version, a version naming none last. */

@@ -1,7 +1,8 @@
-import { readdir } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { access, readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { UsageRecord, UsageRecorder, UsageTicket } from '../../cost/usageRecord.js'
-import { readTranscript, subagentsOf } from './claudeCodeSubagents.js'
+import { readTranscript, subagentPaths, subagentsOf } from './claudeCodeSubagents.js'
 import { inTurn } from './folder.js'
 import { linesOf, readSessionPast, recordSession, type Recorded, type SessionEnd } from './recordSession.js'
 import { isSessionId, readSession } from './sessions.js'
@@ -99,6 +100,37 @@ async function waiting(folder: string, projects: string): Promise<{ sessions: Se
   }
   found.sort((a, b) => a.first.localeCompare(b.first) || a.path.localeCompare(b.path))
   return { sessions: found.map(({ sessionId, path, cwd }) => ({ sessionId, path, cwd })), unread }
+}
+
+/**
+ * How many of the sessions in `projects` have a transcript, their own or a subagent's, that is there but can't be read,
+ * with each folder of them that can't be listed. It opens no transcript, so a page can ask each time it is shown.
+ */
+export async function unreadSessions(projects: string): Promise<number> {
+  const found = await names(projects).catch(() => undefined)
+  if (found === undefined) return 1
+  let unread = 0
+  for (const project of found) {
+    const inProject = await names(join(projects, project)).catch(() => undefined)
+    if (inProject === undefined) unread += 1
+    for (const name of inProject ?? []) {
+      if (!name.endsWith('.jsonl') || !isSessionId(basename(name, '.jsonl'))) continue
+      const path = join(projects, project, name)
+      const transcripts = [path, ...(await subagentPaths(path))]
+      if ((await Promise.all(transcripts.map(unreadable))).includes(true)) unread += 1
+    }
+  }
+  return unread
+}
+
+/** Whether `path` is there but isn't a file this user can read. */
+async function unreadable(path: string): Promise<boolean> {
+  try {
+    await access(path, constants.R_OK)
+    return !(await stat(path)).isFile()
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ENOENT'
+  }
 }
 
 /** Whether any of the session's transcripts has more lines than its cursor read, or can't be read; a cursor that can't be read is left to the read to say. */

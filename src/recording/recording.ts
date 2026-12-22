@@ -13,9 +13,10 @@ import { countPastSessions, sweepPastSessions, type PastSessions, type Swept } f
 import type { Transport } from '../connectors/postComment.js'
 import { readExportLogs } from './lib/exportQueue.js'
 import { postQueue, removeQueued, waitingComments, type Posted } from './lib/posting.js'
-import { deleteToken, saveToken, teamPostings, type TeamPosting, type TokenDeleted, type TokenGiven, type TokenSaved } from './lib/postingTokens.js'
+import { deleteRemovedTokens, disconnected, setTeams, type Disconnected } from './lib/disconnected.js'
+import { saveToken, teamPostings, type TeamPosting, type TokenGiven, type TokenSaved } from './lib/postingTokens.js'
 import { recordSession, type Recorded, type SessionEnd } from './lib/recordSession.js'
-import { readTeams, writeTeams, type RecordingTeam } from './lib/teams.js'
+import type { RecordingTeam } from './lib/teams.js'
 import { keptMonths, LEDGER_MONTHS, prune, type Pruned } from './lib/retention.js'
 import { newerIn } from './lib/versions.js'
 import { recordCiJob, type CiJob, type CiRecorded } from './lib/ci.js'
@@ -25,6 +26,7 @@ export type {
   CiRecorded,
   Counted,
   Counts,
+  Disconnected,
   HeldTurns,
   Keychain,
   Pruned,
@@ -36,7 +38,6 @@ export type {
   SessionEnd,
   Swept,
   TeamPosting,
-  TokenDeleted,
   TokenGiven,
   TokenSaved,
   UsageRecord,
@@ -89,13 +90,17 @@ export interface Recording {
   sweep(from: { projects: string }): Promise<Swept>
   /**
    * What wasn't recorded: the responses held past each session's cursor, by the Claude Code version of the turn each
-   * read stopped at, the most first, and the lines skipped as lost, in the sessions whose transcripts are still on disk. Apart from those,
+   * read stopped at, the most first, and the lines skipped as lost, in the sessions whose transcripts are still on disk;
+   * and the sessions in Claude Code's `projects` folder, where given, whose transcripts can't be read. Apart from those,
    * the ledger's lines naming no ticket, and among them those from a checkout no GitHub team connects. Writes nothing.
    */
-  counts(): Promise<Counts>
+  counts(from?: { projects?: string }): Promise<Counts>
   /** Every line of the ledger that this version reads, by month, then as written. */
   lines(): Promise<UsageRecord[]>
-  /** Writes the teams whose tickets sessions are recorded on, as the app's connections name them, over those before. */
+  /**
+   * Writes the teams whose tickets sessions are recorded on, as the app's connections name them, over those before. The
+   * recording token of each no longer among them is to be deleted, by `deleteRemovedTokens`.
+   */
   setTeams(teams: readonly RecordingTeam[]): Promise<void>
   /** The first file in the folder holding a line or a version newer than this app reads, which stops every reader; none where nothing does. */
   newer(): Promise<string | undefined>
@@ -110,10 +115,12 @@ export interface Recording {
   /** Saves a team's recording token in the keychain, or refuses it, saying why: one that isn't the kind its tracker takes, or is its connection's own. */
   saveToken(given: TokenGiven): Promise<TokenSaved>
   /**
-   * Deletes a team's recording token from the keychain, by the team's id, connected or not: deleted too where it had
-   * none. Its comments waiting stay, posting nothing.
+   * Deletes the recording token of each team no longer connected from the keychain: why each it wouldn't delete wasn't,
+   * for the next call to try again, by any app opened on the folder. Their comments waiting stay, posting nothing.
    */
-  deleteToken(team: string): Promise<TokenDeleted>
+  deleteRemovedTokens(): Promise<string[]>
+  /** What repos no longer connected leave behind: tokens the keychain wouldn't delete, and comments waiting that no team posts. */
+  disconnected(): Promise<Disconnected>
   /** Each team written, with whether its recording token is saved, the hook's last failed read of it, and its comments waiting. */
   posting(): Promise<TeamPosting[]>
 }
@@ -173,13 +180,12 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
       const newer = await newerIn(folder)
       return newer === undefined ? sweepPastSessions({ folder, now }, projects) : { status: 'stopped', why: 'newer', file: newer }
     },
-    counts: () => countRecording(folder, now(), counted),
+    counts: ({ projects } = {}) => countRecording(folder, now(), counted, projects),
     async lines() {
       return (await readLedger(folder)).records
     },
     async setTeams(teams) {
-      // teams.json newer than this app knows is a newer app's: it is left as it is
-      await turn(async () => ((await readTeams(folder)).status === 'newer' ? undefined : writeTeams(folder, teams)))
+      await turn(() => setTeams(folder, teams))
     },
     newer: () => newerIn(folder),
     prune: () => turn(() => prune(folder, now())),
@@ -188,7 +194,8 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
       return kept.status === 'read' ? kept.months : LEDGER_MONTHS
     },
     saveToken: (given) => saveToken({ folder, now, tokens }, given),
-    deleteToken: (team) => deleteToken({ folder, now, tokens }, team),
+    deleteRemovedTokens: () => deleteRemovedTokens({ folder, now, tokens }),
+    disconnected: async () => disconnected({ folder, tokens }, await waitingComments(folder, now)),
     posting: async () => teamPostings({ folder, tokens }, await waitingComments(folder, now)),
   }
 }

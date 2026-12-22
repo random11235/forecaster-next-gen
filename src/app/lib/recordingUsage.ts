@@ -1,5 +1,5 @@
 import type { RecordingUsageView } from '../../forecast/index.js'
-import type { CiStep, HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
+import type { CiStep, Disconnected, HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
 import { ciStepSaid } from './recordingCiStep.js'
 import { missedSaid } from './recordingCounts.js'
 import { howSaid, otherWaysSaid, tokenSaid } from './recordingMore.js'
@@ -7,7 +7,7 @@ import { code, plural, shownAt } from './recordingParts.js'
 import { skillSaid } from './recordingSkill.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { damagedSaid, hooksOffSaid, notStoppedSaid, quotedSaid, scriptGoneSaid, unusableSaid } from './recordingTrouble.js'
-import { recordingUsageScript } from './recordingUsageScript.js'
+import { recordingUsageScript, STATUS_FOCUS } from './recordingUsageScript.js'
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate, htmlPage, type PageHeader } from '../html.js'
 
 // The Recording usage page (specs #451 and #489), short enough for one screen: what recording is for; whether it is on,
@@ -27,6 +27,9 @@ export const TURN_ON_DIALOG = { name: 'dialog', value: 'turn-on' } as const
 
 /** The page with its Turn on recording dialog open: what Turn on recording links to, and the Forecaster skill opens. */
 const TURN_ON_PATH = `${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}`
+
+/** The page with the line saying whether recording is on focused: where turning it on or off goes back to. */
+export const STATUS_PATH = `${RECORDING_USAGE_PATH}?${STATUS_FOCUS}`
 
 /** Where the page's own forms post: turning recording on, stopping it, and saving a recording token. */
 export const RECORDING_FORMS = {
@@ -54,8 +57,12 @@ export interface RecordingUsageScreen {
   /** The past sessions turning recording on would record, counted as the dialog opens. */
   past?: PastSessions
   dialogOpen: boolean
+  /** Whether the line saying recording is on or off is focused, as after turning it on or off. */
+  statusFocused?: boolean
   /** Each connected team's posting, where the app can keep recording tokens. */
   posting?: readonly TeamPosting[]
+  /** What repos no longer connected leave behind, where the app keeps recording tokens. */
+  disconnected?: Disconnected
   /** Whether a team is connected to Jira, whose tickets recording can't name yet. */
   jira?: boolean
   /** A recording token the page's form gave that wasn't saved, and why. */
@@ -84,19 +91,24 @@ const NEEDS_APP =
   '    <section class="recording"><p>Recording, posting to tickets and the CI step need the Forecaster app on your computer. The browser build can’t change your Claude Code settings.</p></section>'
 
 /** The two sections always open, and the dialog the URL asks for. */
-function sections({ past, dialogOpen, posting = [], jira = false, tokenRefused, removing }: RecordingUsageScreen, recording: RecordingState): string {
+function sections(screen: RecordingUsageScreen, recording: RecordingState): string {
+  const { past, dialogOpen, statusFocused = false, posting = [], disconnected, jira = false, tokenRefused, removing } = screen
   const dialog =
     dialogOpen && (recording.kind === 'off' || recording.kind === 'broken')
       ? turnOnDialog(recording, past)
       : removing !== undefined
-        ? removeDialog(posting, removing)
+        ? removeDialog(posting, disconnected, removing)
         : ''
   // nothing posts from a folder the app can't write, which the first section says
   const post =
     recording.kind === 'unusable'
       ? ''
-      : section('post', 'Post to your tickets', postStep({ posting, on: recording.kind === 'on', jira, ...(tokenRefused && { refused: tokenRefused }) }))
-  return `${section('record', 'Record on this computer', recordStep(recording, dialogOpen))}
+      : section(
+          'post',
+          'Post to your tickets',
+          postStep({ posting, disconnected, on: recording.kind === 'on', jira, ...(tokenRefused && { refused: tokenRefused }) }),
+        )
+  return `${section('record', 'Record on this computer', recordStep(recording, dialogOpen, statusFocused))}
 ${post}
 ${dialog}`
 }
@@ -122,9 +134,11 @@ function section(id: string, heading: string, body: string): string {
 /**
  * Record on this computer: whether recording is on, with Turn on recording or the last run and Stop recording; or,
  * where it broke, why, with the lines putting it back. Above each, a file newer than this app reads, and what the app
- * found of the hook's files. `asked`: turning it on was, so why it can't be is focused.
+ * found of the hook's files. `asked`: turning it on was, so why it can't be is focused;
+ * `focused`: whether it is on is, as it was just turned on or off.
  */
-function recordStep(recording: RecordingState, asked: boolean): string {
+function recordStep(recording: RecordingState, asked: boolean, focused: boolean): string {
+  const focus = focused ? ' tabindex="-1" autofocus' : ''
   if (recording.kind === 'unusable') return unusableSaid(recording, asked)
   const above = `${notStoppedSaid(recording.notStopped)}${newerSaid(recording.newer)}${foundSaid(recording.found)}`
   switch (recording.kind) {
@@ -132,28 +146,35 @@ function recordStep(recording: RecordingState, asked: boolean): string {
       const { last, counts } = recording
       const ran = last ? `Last run: ${escapeHtml(shownAt(last.at))}, on ${last.ticket ? escapeHtml(last.ticket) : 'no ticket'}.` : 'No run recorded yet.'
       const said = recording.hooksOff
-        ? `${hooksOffSaid(recording.settings)}<p>${ran}</p>`
-        : `<p><strong class="recording-on">Recording is on.</strong> ${ran}</p>`
+        ? `${hooksOffSaid(recording.settings, focus)}<p>${ran}</p>`
+        : `<p${focus}><strong class="recording-on">Recording is on.</strong> ${ran}</p>`
       return `${above}${said}
         ${counts ? missedSaid(counts) : ''}
         <form method="post" action="${RECORDING_FORMS.stop}"><button type="submit">Stop recording</button></form>`
     }
     case 'broken':
-      return `${above}<p role="alert">${brokenSaid(recording)}</p>
-        <p>Putting it back writes these lines to the ${code('hooks.SessionEnd')} of ${code(recording.settings)}, in place of the hook’s entry there, keeping everything else:</p>
-        ${lines('The corrected lines', recording.adds)}
+      return `${above}<p role="alert"${focus}>${brokenSaid(recording)}</p>
+        ${putBackSaid(recording)}
         <form method="post" action="${RECORDING_FORMS.turnOn}"><button type="submit">Put the hook back</button></form>`
     case 'unreadable':
       return `${above}<p role="alert"${asked ? ' tabindex="-1" autofocus' : ''}>Your Claude Code settings, ${code(recording.settings)}, were left alone. ${escapeHtml(recording.why)} Fix the file, then turn recording on.</p>
         <a class="recording-button" href="${TURN_ON_PATH}">Turn on recording</a>`
     case 'off':
-      return `${above}<p><strong>Recording is off.</strong> Turning it on adds one hook to your Claude Code settings. You see the change before you confirm.</p>
+      return `${above}<p${focus}><strong>Recording is off.</strong> Turning it on adds one hook to your Claude Code settings. You see the change before you confirm.</p>
         <a class="recording-button" href="${TURN_ON_PATH}">Turn on recording</a>`
   }
 }
 
 /** Lines of the settings file, shown as they are written. */
 const lines = (label: string, text: string): string => `<figure aria-label="${label}"><pre><code>${escapeHtml(text)}</code></pre></figure>`
+
+/** What putting the hook back writes: the entry, in place of one still there; or the script alone, where only it is gone. */
+function putBackSaid(broken: Extract<RecordingState, { kind: 'broken' }>): string {
+  if (broken.why === 'scriptGone' && broken.entryKept) return '<p>Putting it back writes the script again. Your settings stay as they are.</p>'
+  const inPlace = broken.why === 'removed' ? '' : ' in place of the hook’s entry there,'
+  return `<p>Putting it back writes these lines to the ${code('hooks.SessionEnd')} of ${code(broken.settings)},${inPlace} keeping everything else:</p>
+        ${lines('The corrected lines', broken.adds)}`
+}
 
 /** Why recording broke, as the page says it. */
 function brokenSaid(broken: Extract<RecordingState, { kind: 'broken' }>): string {
@@ -234,6 +255,7 @@ function pastSaid(past: PastSessions | undefined): string {
 
 /** The screen's style, as the page holds it; the web build's CSP hashes it (#541). */
 export const RECORDING_USAGE_STYLE = `
+    html { scrollbar-gutter: stable; }
     main { gap: 32px; }
     section.recording { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
     section.recording h2, dialog.recording-dialog h2 { margin: 0; font-size: 20px; outline: none; }
@@ -244,6 +266,8 @@ export const RECORDING_USAGE_STYLE = `
     div.recording-found, div.recording-counts, div.recording-refused { display: flex; flex-direction: column; gap: 8px; }
     div.recording-counts ul { margin: 0; padding-left: 20px; line-height: 1.5; }
     a.recording-button, section.recording button, dialog.recording-dialog button, figure.recording-copy button { align-self: flex-start; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid var(--ink); border-radius: 6px; background: var(--page); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+    /* as wide as its longest label, so it stays put as the label changes */
+    figure.recording-copy button { min-width: 8.5em; justify-content: center; }
     a.recording-button, dialog.recording-dialog button.primary { background: var(--ink); color: var(--page); }
     section.recording figure, div.recording-more figure, dialog.recording-dialog figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
     section.recording pre, div.recording-more pre, dialog.recording-dialog pre { margin: 0; padding: 12px 16px; background: var(--sidebar); border: 1px solid var(--hairline); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; }

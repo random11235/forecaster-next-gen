@@ -21,8 +21,8 @@ export const notStoppedSaid = (why: string | undefined): string =>
     : `<p role="alert" tabindex="-1" autofocus>Recording wasn’t stopped. Your Claude Code settings couldn’t be written: ${escapeHtml(why)}.</p>\n        `
 
 /** Every hook is turned off, so only the app's sweep at launch records. */
-export const hooksOffSaid = (settings: string): string =>
-  `<p role="alert">Recording is on, but Claude Code has all hooks turned off: ${code(settings)} sets ${code('"disableAllHooks": true')}. Until you remove that, sessions are recorded only when Forecaster starts.</p>`
+export const hooksOffSaid = (settings: string, focus: string): string =>
+  `<p role="alert"${focus}>Recording is on, but Claude Code has all hooks turned off: ${code(settings)} sets ${code('"disableAllHooks": true')}. Until you remove that, sessions are recorded only when Forecaster starts.</p>`
 
 /** The entry is one quoted command on Windows. */
 export const quotedSaid = (settings: string): string =>

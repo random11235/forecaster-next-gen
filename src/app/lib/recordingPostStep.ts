@@ -1,4 +1,4 @@
-import type { TeamPosting } from '../recordingSwitch.js'
+import type { Disconnected, TeamPosting } from '../recordingSwitch.js'
 import { escapeHtml } from '../html.js'
 import { code, shownAt } from './recordingParts.js'
 
@@ -6,7 +6,8 @@ import { code, shownAt } from './recordingParts.js'
 // each connected GitHub repo, which token to make and the field with Save beside it, or, once saved, one line of ADR
 // 0013's on its usage comments: all posted, waiting, the tracker unreachable (with Post now), or the token refused.
 // What went wrong shows only when it did: the keychain or the hook's read of it failing, a token not saved, said at the
-// field, and each comment a ticket refused, with Post again and Remove, which asks first. The token typed is never shown
+// field, each comment a ticket refused, with Post again and Remove, which asks first, and what a repo no longer connected
+// left behind. The token typed is never shown
 // back. Recording against Jira tickets isn't in this release, and the section says so.
 
 /** Where the step's form posts a recording token. */
@@ -38,12 +39,17 @@ type RepoPosting = TeamPosting & { team: { tracker: 'github' } }
 export interface Posting {
   posting: readonly TeamPosting[]
   refused?: TokenRefused
+  /** What repos no longer connected leave behind. */
+  disconnected: Disconnected | undefined
   on: boolean
   jira: boolean
 }
 
-/** The section's body. */
-export function postStep({ posting, refused, on, jira }: Posting): string {
+/** The section's body: the connected repos' posting, then what repos no longer connected leave behind, only where there is any. */
+export const postStep = (shown: Posting): string => `${connectedSaid(shown)}${leftBehind(shown.disconnected)}`
+
+/** Each connected repo's posting; or what to do first, where there is none to show. */
+function connectedSaid({ posting, refused, on, jira }: Posting): string {
   const repos = posting.filter((one): one is RepoPosting => one.team.tracker === 'github')
   const noJira = jira ? '<p>Recording against Jira tickets isn’t available yet. Usage on them is still recorded on this computer, with no ticket.</p>' : ''
   if (repos.length === 0) {
@@ -93,14 +99,13 @@ function tokenForm(team: RepoPosting['team'], refused: string | undefined): stri
         }`
 }
 
-/** Whether a token is saved, and ADR 0013's one line on the team's usage comments: nothing of them before any is queued or a token saved, or where only refused ones wait. */
+/** Whether a token is saved, and ADR 0013's one line on the team's usage comments: nothing of them before any is queued or posted, or where only refused ones wait. */
 function postingLine({ team, token, waiting, refused, lastTry, hookUnread }: RepoPosting): string {
   const saved = token === 'saved' ? `A recording token for ${code(team.repo)} is saved.` : ''
   if (waiting === 0) {
     // a refused comment says itself, below: its ticket's lines aren't posted
-    if (refused.length > 0 || (token !== 'saved' && lastTry === undefined)) return saved && `<p>${saved}</p>`
-    const last = lastTry?.outcome === 'posted' ? ` Last posted ${escapeHtml(shownAt(lastTry.at))}.` : ''
-    return `<p data-posting="posted">${saved} <span class="recording-on">Every ticket’s lines are posted.</span>${last}</p>`
+    if (refused.length > 0 || lastTry?.outcome !== 'posted') return saved && `<p>${saved}</p>`
+    return `<p data-posting="posted">${saved} <span class="recording-on">Every ticket’s lines are posted.</span> Last posted ${escapeHtml(shownAt(lastTry.at))}.</p>`
   }
   const count = comments(waiting)
   const savedFirst = saved && `<p>${saved}</p>\n        `
@@ -124,9 +129,9 @@ function refusals({ refused }: TeamPosting): string {
     const { runId, status, message, at } = refusal
     const id = `refused-${escapeHtml(runId)}`
     const answered = status === null ? 'couldn’t be posted to' : `answered ${status}`
-    return `          <li><span id="${id}">${escapeHtml(refusedName(refusal, refused))} ${answered} on ${escapeHtml(shownAt(at))}${message ? `: ${escapeHtml(message)}` : ''}</span>
+    return `          <li><span id="${id}">${escapeHtml(commentName(refusal, refused))} ${answered} on ${escapeHtml(shownAt(at))}${message ? `: ${escapeHtml(message)}` : ''}</span>
             <div><form method="post" action="${POSTING_FORMS.postAgain}"><input type="hidden" name="runId" value="${escapeHtml(runId)}"><button type="submit" aria-describedby="${id}">Post again</button></form>
-            <a aria-describedby="${id}" href="${RECORDING_PAGE}?${REMOVE_DIALOG}=${encodeURIComponent(runId)}">Remove</a></div></li>`
+            ${removeLink(runId, id)}</div></li>`
   })
   return `
         <div role="alert" class="recording-refused" aria-label="Usage comments refused">
@@ -137,22 +142,49 @@ ${items.join('\n')}
         </div>`
 }
 
-type Refusal = TeamPosting['refused'][number]
+/** Remove, which asks first, for the comment the element `id` describes. */
+const removeLink = (runId: string, id: string): string =>
+  `<a aria-describedby="${id}" href="${RECORDING_PAGE}?${REMOVE_DIALOG}=${encodeURIComponent(runId)}">Remove</a>`
 
-/** The refused comment's ticket, and which of the ticket's refused comments it is where it has several: `acme/shop#214 (1 of 2)`. */
-function refusedName(refusal: Refusal, refused: readonly Refusal[]): string {
-  const same = refused.filter(({ ticket }) => ticket === refusal.ticket)
-  return same.length === 1 ? refusal.ticket : `${refusal.ticket} (${same.indexOf(refusal) + 1} of ${same.length})`
+/** What repos no longer connected leave behind: a token the keychain wouldn't delete, and each comment no connected team posts, with Remove. */
+function leftBehind({ tokens, comments: waiting }: Disconnected = { tokens: 0, comments: [] }): string {
+  const kept =
+    tokens === 0
+      ? ''
+      : `
+        <p role="alert">${tokens === 1 ? 'The recording token of a repo you disconnected is' : `The recording tokens of ${tokens} repos you disconnected are`} still in this computer’s keychain, which wouldn’t delete ${tokens === 1 ? 'it' : 'them'}. Forecaster tries again each time it starts.</p>`
+  if (waiting.length === 0) return kept
+  const items = waiting.map((comment) => {
+    const id = `left-${escapeHtml(comment.runId)}`
+    return `          <li><span id="${id}">${escapeHtml(commentName(comment, waiting))}</span> ${removeLink(comment.runId, id)}</li>`
+  })
+  return `${kept}
+        <div role="alert" class="recording-refused" aria-label="Usage comments for repos no longer connected">
+          <p>${waiting.length === 1 ? '1 usage comment waits' : `${waiting.length} usage comments wait`} for a repo that’s no longer connected. Connect it again to post, or remove:</p>
+          <ul>
+${items.join('\n')}
+          </ul>
+        </div>`
 }
 
-/** Remove's dialog, asking first, for the refused comment `runId` names; none where no team holds it. */
-export function removeDialog(posting: readonly TeamPosting[], runId: string): string {
-  const refused = posting.find((one) => one.refused.some((refusal) => refusal.runId === runId))?.refused ?? []
-  const refusal = refused.find((one) => one.runId === runId)
-  if (!refusal) return ''
+/** A usage comment the page lists: its run id and its ticket. */
+type Listed = Disconnected['comments'][number]
+
+/** The comment's ticket, and which of the ticket's comments in `listed` it is where it has several: `acme/shop#214 (1 of 2)`. */
+function commentName(comment: Listed, listed: readonly Listed[]): string {
+  const same = listed.filter(({ ticket }) => ticket === comment.ticket)
+  return same.length === 1 ? comment.ticket : `${comment.ticket} (${same.indexOf(comment) + 1} of ${same.length})`
+}
+
+/** Remove's dialog, asking first, for the comment `runId` names, one refused or left behind; none where neither holds it. */
+export function removeDialog(posting: readonly TeamPosting[], left: Disconnected | undefined, runId: string): string {
+  const lists: (readonly Listed[])[] = [...posting.map(({ refused }) => refused), left?.comments ?? []]
+  const listed = lists.find((list) => list.some((one) => one.runId === runId)) ?? []
+  const comment = listed.find((one) => one.runId === runId)
+  if (!comment) return ''
   return `    <dialog open aria-labelledby="remove-heading" class="recording-dialog">
-        <h2 id="remove-heading" tabindex="-1">Remove the usage comment for ${escapeHtml(refusedName(refusal, refused))}?</h2>
-        <p>It won’t be posted to ${escapeHtml(refusal.ticket)}, so its tokens won’t count on the ticket for your team. Its lines stay in this computer’s ledger, and still count on this computer.</p>
+        <h2 id="remove-heading" tabindex="-1">Remove the usage comment for ${escapeHtml(commentName(comment, listed))}?</h2>
+        <p>It won’t be posted to ${escapeHtml(comment.ticket)}, so its tokens won’t count on the ticket for your team. Its lines stay in this computer’s ledger, and still count on this computer.</p>
         <form method="post" action="${POSTING_FORMS.remove}"><input type="hidden" name="runId" value="${escapeHtml(runId)}"><button type="submit" class="primary">Remove</button> <a class="recording-cancel" href="${RECORDING_PAGE}">Cancel</a></form>
     </dialog>
 `

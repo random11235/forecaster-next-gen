@@ -137,6 +137,9 @@ export function ownsTicket(team: RecordingTeam, ticket: UsageTicket): boolean {
   return team.tracker === 'jira' && ticket.site === team.site && team.projects.includes(ticket.project)
 }
 
+/** Whether a queued comment is `one`'s to post: queued for it, on a ticket of the repo or project it connects now. */
+export const isTeams = ({ team, ticket }: Queued, one: RecordingTeam): boolean => one.id === team && ownsTicket(one, ticket)
+
 async function appendExported(folder: string, month: string, { runId, ids }: Exported): Promise<void> {
   await mkdir(usageFolder(folder), { recursive: true })
   const file = join(usageFolder(folder), `${month}.exports.jsonl`)

@@ -34,6 +34,7 @@ async function launched({ tokenSaved = true } = {}) {
   const keychain = memoryKeychain()
   const sent: { url: string; body: string }[] = []
   const tracker = { status: 201, message: '{}' }
+  let teams: RecordingTeam[] = [TEAM]
   const recording = await launchRecording({
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
@@ -41,7 +42,7 @@ async function launched({ tokenSaved = true } = {}) {
     platform: 'linux',
     node: process.execPath,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
-    teams: () => [TEAM],
+    teams: () => teams,
     keychain,
     connectionToken: async () => undefined,
     clock: { now: () => NOW },
@@ -62,6 +63,11 @@ async function launched({ tokenSaved = true } = {}) {
     tracker,
     post,
     get: (query = '') => route({ method: 'GET', path: `${PAGE}${query}` }, forecasting, undefined, recording),
+    /** Connects the team to `repo` in its place. */
+    async connect(repo: string) {
+      teams = [{ id: TEAM.id, tracker: 'github', repo }]
+      await recording.teamsChanged()
+    },
     /** The run id a post carried. */
     runIdOf: (index: number) => /"runId": "([^"]+)"/.exec(sent[index]?.body ?? '')?.[1] ?? '',
   }
@@ -81,6 +87,9 @@ async function recordOn214(branch = '214-checkout', id = 'msg_1'): Promise<void>
     transcript: { sessionId: '00000000-0000-4000-8000-000000000001', path: transcript, cwd: repo },
   })
 }
+
+/** The name of the box listing what waits for a repo no longer connected. */
+const LEFT = 'Usage comments for repos no longer connected'
 
 /** A reply's Post to your tickets step. */
 function postStep(reply: Awaited<ReturnType<typeof route>>) {
@@ -127,10 +136,11 @@ describe('the posting line', () => {
     expect(page.sent).toEqual([])
   })
 
-  test('with a token saved and nothing yet to post, every ticket’s lines are posted', async () => {
+  test('with a token saved and nothing posted yet, never says every ticket’s lines are posted', async () => {
     const page = await launched()
 
-    expect(text(postStep(await page.get()))).toContain('Every ticket’s lines are posted.')
+    expect(text(postStep(await page.get()))).toContain('A recording token for acme/shop is saved.')
+    expect(text(postStep(await page.get()))).not.toContain('Every ticket’s lines are posted')
   })
 
   test('where the hook couldn’t read the token, the usage comments waiting offer Post now, for this app to post them', async () => {
@@ -145,6 +155,27 @@ describe('the posting line', () => {
     await page.post('post-now')
     expect(text(postStep(await page.get()))).toContain('Every ticket’s lines are posted. Last posted 20 Dec 2026, 09:00 UTC.')
   })
+})
+
+test('usage comments for a repo no longer connected are listed apart, each with a Remove that asks first', async () => {
+  const page = await launched()
+  await recordOn214()
+  page.tracker.status = 401
+  await page.post('post-now')
+  const runId = page.runIdOf(0)
+  expect(hasRole(postStep(await page.get()), 'alert', { name: LEFT })).toBe(false)
+
+  await page.connect('acme/other')
+
+  const step = postStep(await page.get())
+  expect(text(step)).not.toContain('on this computer only')
+  expect(text(byRole(step, 'alert', { name: LEFT }))).toContain('acme/shop#214')
+  const asks = byRole(byRole(step, 'alert', { name: LEFT }), 'link', { name: 'Remove' }).getAttribute('href') ?? ''
+  const asked = await page.get(asks.slice(PAGE.length))
+  expect(asked.kind === 'html' && hasRole(render(asked.html), 'dialog', { name: 'Remove the usage comment for acme/shop#214?' })).toBe(true)
+
+  await page.post('remove', { runId })
+  expect(hasRole(postStep(await page.get()), 'alert', { name: LEFT })).toBe(false)
 })
 
 describe('a ticket refusing its usage comment', () => {

@@ -77,6 +77,16 @@ test('with nothing missed, the page says nothing went unrecorded', async () => {
   expect(step).not.toContain('Not recorded')
 })
 
+test('a session whose transcript can’t be read is said, and never that nothing went unrecorded', async () => {
+  // a folder where a transcript should be fails its read as a file the app may not read does
+  mkdirSync(join(dir, 'claude', 'projects', 'repo', '00000000-0000-4000-8000-000000000009.jsonl'), { recursive: true })
+
+  const { step, how } = await recordStep([[response(1)]])
+
+  expect(step).toContain('1 session not read')
+  expect(how).not.toContain('Not recorded: nothing')
+})
+
 test('held turns are said by the Claude Code version that wrote them, with the lines lost', async () => {
   const { step } = await recordStep([
     [response(1, { requestId: undefined, version: '2.2.0' }), response(2, { version: '2.2.0' })],

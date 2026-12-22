@@ -11,6 +11,7 @@ import {
   renderAgentSetupsScreen,
   renderRecordingUsageScreen,
   REMOVE_DIALOG,
+  STATUS_PATH,
   TURN_ON_DIALOG,
   type TokenRefused,
 } from './agentSetupsScreen.js'
@@ -88,7 +89,7 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
  * The Recording usage page, its Turn on recording dialog open where the URL asks; or its forms, posted. A GET only ever
  * shows the page: only the page's own POST turns recording on, posts or removes a usage comment
  * (architecture-security.md); Remove's GET only asks. Turned on, stopped, a recording token saved, which posts what
- * waits, or posted, it goes back to the page; a settings file or folder it couldn't write, or a token refused, answers
+ * waits, or posted, it goes back to the page, focusing its status after the first two; a settings file or folder it couldn't write, or a token refused, answers
  * with the page saying why. None for any other request.
  */
 async function recordingUsageReply(
@@ -98,11 +99,16 @@ async function recordingUsageReply(
   forecasting: Forecasting,
   recording: RecordingSwitch | undefined,
 ): Promise<Reply | undefined> {
-  const page = async (state: RecordingState | undefined, dialogOpen: boolean, tokenRefused?: TokenRefused, removing?: string): Promise<string> => {
+  const page = async (
+    state: RecordingState | undefined,
+    dialogOpen: boolean,
+    { tokenRefused, removing, statusFocused = false }: { tokenRefused?: TokenRefused; removing?: string; statusFocused?: boolean } = {},
+  ): Promise<string> => {
     // the dialog counts the past sessions turning recording on would record, as it opens
     const past = dialogOpen && state?.kind === 'off' ? await recording?.pastSessions() : undefined
     // a folder the app can't write is said in place of what is waiting in it
     const posting = state?.kind === 'unusable' ? undefined : await recording?.posting()
+    const disconnected = state?.kind === 'unusable' ? undefined : await recording?.disconnected()
     const jira = recording?.jiraConnected() ?? false
     const ciStep = await recording?.ciStep()
     return renderRecordingUsageScreen({
@@ -110,7 +116,9 @@ async function recordingUsageReply(
       ...(state && { recording: state }),
       ...(past && { past }),
       dialogOpen,
+      statusFocused,
       ...(posting && { posting }),
+      ...(disconnected && { disconnected }),
       jira,
       ...(tokenRefused && { tokenRefused }),
       ...(removing !== undefined && { removing }),
@@ -120,10 +128,14 @@ async function recordingUsageReply(
   }
   if (method === 'GET' && pathname === RECORDING_USAGE_PATH) {
     const removing = searchParams.get(REMOVE_DIALOG) ?? undefined
+    const statusFocused = `${pathname}?${searchParams.toString()}` === STATUS_PATH
     return {
       kind: 'html',
       status: 200,
-      html: await page(await recording?.state(), searchParams.get(TURN_ON_DIALOG.name) === TURN_ON_DIALOG.value, undefined, removing),
+      html: await page(await recording?.state(), searchParams.get(TURN_ON_DIALOG.name) === TURN_ON_DIALOG.value, {
+        ...(removing !== undefined && { removing }),
+        statusFocused,
+      }),
     }
   }
   if (method !== 'POST' || !recording) return undefined
@@ -131,12 +143,18 @@ async function recordingUsageReply(
     const team = form.get('team') ?? ''
     const saved = await recording.saveToken({ team, token: form.get('token') ?? '' })
     if (saved.status !== 'saved')
-      return { kind: 'html', status: 400, html: await page(await recording.state(), false, { team, why: saved.why }), path: RECORDING_USAGE_PATH }
+      return {
+        kind: 'html',
+        status: 400,
+        html: await page(await recording.state(), false, { tokenRefused: { team, why: saved.why } }),
+        path: RECORDING_USAGE_PATH,
+      }
     // what waited for the token posts with it; one that fails leaves it waiting, as the page then says
     await recording.postNow().catch(() => undefined)
   } else if (pathname === RECORDING_FORMS.stop) {
     const state = await recording.stop()
     if (state.notStopped !== undefined) return { kind: 'html', status: 400, html: await page(state, false), path: RECORDING_USAGE_PATH }
+    return { kind: 'redirect', location: STATUS_PATH }
   } else if (pathname === RECORDING_FORMS.dismiss) await recording.dismiss()
   else if (pathname === RECORDING_FORMS.postNow) await recording.postNow()
   else if (pathname === RECORDING_FORMS.postAgain) await recording.postAgain(form.get('runId') ?? '')
@@ -145,6 +163,7 @@ async function recordingUsageReply(
     const state = await recording.turnOn()
     if (state.kind === 'unreadable' || state.kind === 'unusable')
       return { kind: 'html', status: 400, html: await page(state, true), path: RECORDING_USAGE_PATH }
+    return { kind: 'redirect', location: STATUS_PATH }
   } else return undefined
   return { kind: 'redirect', location: RECORDING_USAGE_PATH }
 }

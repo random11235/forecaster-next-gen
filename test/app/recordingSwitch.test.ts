@@ -116,7 +116,7 @@ describe('turning on', () => {
   test('valid settings: backed up, then the entry added beside their hooks, the rest kept', async () => {
     const { post } = await launched(THEIRS)
 
-    expect(await post(`${PAGE}/turn-on`)).toEqual({ kind: 'redirect', location: PAGE })
+    expect(await post(`${PAGE}/turn-on`)).toEqual({ kind: 'redirect', location: `${PAGE}?focus=status` })
     expect(readFileSync(`${settingsPath()}.forecaster-backup`, 'utf8')).toBe(THEIRS)
     const theirs = JSON.parse(THEIRS)
     expect(JSON.parse(settings())).toEqual({ ...theirs, hooks: { ...theirs.hooks, SessionEnd: [...theirs.hooks.SessionEnd, ours()] } })
@@ -162,7 +162,7 @@ describe('On', () => {
     await post(`${PAGE}/turn-on`)
     await record('214-checkout')
 
-    expect(await post(`${PAGE}/stop`)).toEqual({ kind: 'redirect', location: PAGE })
+    expect(await post(`${PAGE}/stop`)).toEqual({ kind: 'redirect', location: `${PAGE}?focus=status` })
     expect(settings()).toBe(tabbed)
     expect((await recording.state()).kind).toBe('off')
     expect(await openRecording({ folder: folder(), clock: { now: () => NOW }, keychain: memoryKeychain() }).lines()).toHaveLength(1)

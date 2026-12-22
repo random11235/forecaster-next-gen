@@ -131,14 +131,30 @@ describe('the Turn on recording dialog, by keyboard', () => {
     await page.close()
   })
 
-  test('Copy writes the text to the clipboard, and says so', async () => {
+  test('Copy writes the text to the clipboard, says so, then reads Copy again', async () => {
     const page = await (await launched()).open()
     const figure = page.find('figure[aria-label="The CI step"]', page.window.HTMLElement)
     figure.querySelector('button')?.click()
+    await page.until('Copied', () => figure.querySelector('button')?.textContent === 'Copied')
     await page.settled()
 
     expect(await page.window.navigator.clipboard.readText()).toBe(figure.querySelector('code')?.textContent)
-    expect(figure.querySelector('button')?.textContent).toBe('Copied')
+    expect(figure.querySelector('button')?.textContent).toBe('Copy')
+    await page.close()
+  })
+
+  test.each([
+    ['turn-on', 'Recording is on.'],
+    ['stop', 'Recording is off.'],
+  ])('after %s, the line saying so is focused, and the address is the page’s own', async (path, said) => {
+    const app = await launched()
+    await app.post('turn-on')
+    const reply = await app.post(path)
+    if (reply.kind !== 'redirect') throw new Error('no redirect')
+    const page = await app.open(reply.location)
+
+    expect(page.document.activeElement?.textContent.trim().startsWith(said)).toBe(true)
+    expect(page.window.location.search).toBe('')
     await page.close()
   })
 })

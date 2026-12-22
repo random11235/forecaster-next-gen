@@ -100,8 +100,9 @@ export async function tighten(hook: HookFolder): Promise<{ loose: string[] }> {
   const paths = [hook.base, hook.folder, hook.files.script, hook.files.addon]
   const loose = await looseOf(paths)
   if (loose.length === 0) return { loose }
-  // only others' write is taken away: what the user may do with each is left as it is
-  for (const path of loose) await chmod(path, (await stat(path)).mode & 0o755).catch(cantChange)
+  // the folders are made the user's alone; of a file, only others' write is taken away
+  const folders = [hook.base, hook.folder]
+  for (const path of loose) await chmod(path, folders.includes(path) ? 0o700 : (await stat(path)).mode & 0o755).catch(cantChange)
   const left = await looseOf(paths)
   const tightened = loose.filter((path) => !left.includes(path))
   if (tightened.length > 0) {
@@ -118,6 +119,17 @@ export async function tighten(hook: HookFolder): Promise<{ loose: string[] }> {
 export async function hookRecord(hook: HookFolder): Promise<Pick<HookRecord, 'installed' | 'found'>> {
   const { installed, found } = await readRecord(hook)
   return { installed, found }
+}
+
+/**
+ * Writes the hook's files again where the record holds no sha256 of them, as when a damaged one was just replaced: the
+ * hook loads no addon the record doesn't name. `installed` is whether the settings hold the hook's entry now.
+ */
+export async function restoreRecord(from: HookSources, hook: HookFolder, installed: boolean): Promise<void> {
+  const record = await readRecord(hook)
+  if (record.newer || Object.keys(record.written).length > 0) return
+  await writeRecord(hook, { ...record, installed })
+  await writeHookFiles(from, hook)
 }
 
 /** Notes whether the app installed the hook's entry: on turning recording on, or off. */

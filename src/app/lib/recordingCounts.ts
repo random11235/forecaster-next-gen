@@ -7,9 +7,9 @@ import { plural } from './recordingParts.js'
 
 /**
  * What wasn't recorded: the turns held, by the Claude Code version of the turn each read stopped at and the
- * lines lost. Nothing where nothing was missed.
+ * lines lost, and the sessions whose transcripts can't be read. Nothing where nothing was missed.
  */
-export function missedSaid({ held, lost }: Counted): string {
+export function missedSaid({ held, lost, unread = 0 }: Counted): string {
   const missed: string[] = []
   const turns = held.reduce((sum, { turns }) => sum + turns, 0)
   if (turns > 0) {
@@ -22,6 +22,8 @@ export function missedSaid({ held, lost }: Counted): string {
   }
   if (lost > 0)
     missed.push(`${plural(lost, 'line')} lost: ${lost === 1 ? 'a transcript line that wasn’t' : 'transcript lines that weren’t'} JSON, skipped for good.`)
+  if (unread > 0)
+    missed.push(`${plural(unread, 'session')} not read: a transcript, or the folder holding it, can’t be opened. Forecaster tries again each time it starts.`)
   if (missed.length === 0) return ''
   return `<div class="recording-counts">
           <p>Not recorded, in the sessions whose transcripts Claude Code still keeps:</p>

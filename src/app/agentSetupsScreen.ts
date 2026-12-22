@@ -12,7 +12,7 @@ import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
 // the forecast's Warnings lines about prices, and the Recording usage page: through this file, so a build without
 // cost, which swaps it, holds none
 export { costWarningLines } from './lib/agentSetupsPrices.js'
-export { RECORDING_FORMS, RECORDING_USAGE_PATH, renderRecordingUsageScreen, TURN_ON_DIALOG } from './lib/recordingUsage.js'
+export { RECORDING_FORMS, RECORDING_USAGE_PATH, renderRecordingUsageScreen, STATUS_PATH, TURN_ON_DIALOG } from './lib/recordingUsage.js'
 export { REMOVE_DIALOG } from './lib/recordingPostStep.js'
 export type { TokenRefused } from './lib/recordingPostStep.js'
 

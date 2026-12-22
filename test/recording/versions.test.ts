@@ -36,6 +36,7 @@ describe('a version newer than this reader knows', () => {
     ['an export log’s line', 'usage/2026-11.exports.jsonl', '{"version":2,"runId":"r","ids":[]}\n'],
     ['teams.json', 'teams.json', '{"version":2}'],
     ['problems.json', 'problems.json', '{"version":2}'],
+    ['removedTokens.json', 'removedTokens.json', '{"version":2}'],
     ['retention.json', 'retention.json', '{"version":2,"months":24}'],
     ['a queued comment', 'queue/00000000-0000-4000-8000-00000000000f.json', '{"version":2}'],
     ['another session’s file', 'sessions/another.json', '{"version":2}'],

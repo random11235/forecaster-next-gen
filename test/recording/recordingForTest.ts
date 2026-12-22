@@ -62,6 +62,14 @@ export function assistantLine(fields: Record<string, unknown> = {}, usage: Recor
 /** A user's entry, whose content no reader looks at. */
 export const userLine = (): string => JSON.stringify({ type: 'user', sessionId: SESSION, message: { role: 'user', content: 'the secret prompt' } })
 
+/** `keychain`, but refusing to delete anything, quoting what it holds as it does. */
+export const refusingToDelete =
+  (keychain: Keychain): Keychain =>
+  (service, account) => {
+    const item = keychain(service, account)
+    return { ...item, deletePassword: async () => Promise.reject(new Error(`denied ${await item.getPassword()}`)) }
+  }
+
 /** A post the fake tracker was sent: where, the comment's text, and the signal that aborts it. */
 export interface Post {
   url: string

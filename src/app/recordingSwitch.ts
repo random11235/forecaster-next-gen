@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import {
   openRecording,
   type Counted,
-  type Recording,
+  type Disconnected,
   type Keychain,
   type PastSessions,
   type Posted,
@@ -18,7 +18,19 @@ import {
 import { addEntry, HOOK_TIMEOUT, hookGroup, readSettings, removeEntry, settingsFile, type FoundHook, type HookPaths } from './lib/claudeSettings.js'
 import { ciStepOf, type CiRecorderSource, type CiStep } from './lib/ciRecorder.js'
 import { folderTrouble, isFileError, makeFolder } from './lib/recordingFolder.js'
-import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHookFiles, type HookFinding, type HookSources } from './lib/hookFiles.js'
+import {
+  dismissFound,
+  hookFolder,
+  hookRecord,
+  markInstalled,
+  restoreRecord,
+  tighten,
+  writeHookFiles,
+  type HookFinding,
+  type HookSources,
+} from './lib/hookFiles.js'
+import { countsShown, lastRun, type RecordingBroken, type RecordingCommon, type RecordingState } from './lib/recordingState.js'
+import { keepTeams } from './lib/recordingTeams.js'
 
 // Turning recording on and off from the Recording usage page (spec #489, #603). At each launch the app rewrites the
 // hook's script and the keychain's addon into its data folder, and writes the teams whose tickets a session's branch
@@ -34,7 +46,22 @@ import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHook
 // form posts. A folder the app can't write is said, never thrown.
 
 export { githubTeams, jiraConnected, keyringAddon } from './lib/launchSources.js'
-export type { CiRecorderSource, CiStep, Counted, HookFinding, HookSources, PastSessions, Posted, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
+export type { LastRun, RecordingBroken, RecordingCommon, RecordingState, RecordingUnusable } from './lib/recordingState.js'
+export type {
+  CiRecorderSource,
+  CiStep,
+  Counted,
+  Disconnected,
+  HookFinding,
+  HookSources,
+  PastSessions,
+  Posted,
+  RecordingTeam,
+  Swept,
+  TeamPosting,
+  TokenSaved,
+  UsageRecord,
+}
 
 /** Where the app is, and what it records with, at launch. */
 export interface RecordingLaunch {
@@ -65,60 +92,6 @@ export interface RecordingLaunch {
   ciRecorder?: CiRecorderSource
 }
 
-/** The last run recorded: when it was written, and the ticket it is on, if any. */
-export interface LastRun {
-  at: string
-  /** `owner/repo#214`, or a Jira issue's key. */
-  ticket?: string
-}
-
-/**
- * How recording broke: the entry taken out of the settings since the app added it, without its `timeout`, with a lower
- * one, naming a Node that's gone, or one quoted command on Windows, whose PowerShell runs nothing of it; the hook's script
- * gone; or the hook's files writable by others, where the app can't tighten them.
- */
-export type RecordingBroken =
-  | { why: 'removed' | 'noTimeout' | 'quoted' }
-  | { why: 'scriptGone'; script: string }
-  | { why: 'lowerTimeout'; timeout: number }
-  | { why: 'nodeGone'; node: string }
-  | { why: 'loose'; loose: string[] }
-
-/** What every state of recording shows: the settings file, how many months the ledger keeps, what the app found of the hook's files, and a file newer than it reads. */
-export interface RecordingCommon {
-  settings: string
-  keptMonths: number
-  found: HookFinding[]
-  /** A file in the recording folder newer than this app reads, which stops recording here until the app is updated. */
-  newer?: string
-  /** Why Stop recording, just asked for, couldn't take the entry out. */
-  notStopped?: string
-}
-
-/** Recording where the app can't write its own folder, and why: the page says so, and turns nothing on. `installed`: the hook's entry is in the settings, to be taken out. */
-export interface RecordingUnusable {
-  kind: 'unusable'
-  settings: string
-  folder: string
-  why: string
-  installed: boolean
-  notStopped?: string
-}
-
-/** Recording on this computer, as the page shows it. */
-export type RecordingState =
-  | RecordingUnusable
-  | (RecordingCommon &
-      (
-        | /** Off: the entry turning it on adds to its `hooks.SessionEnd`. */ { kind: 'off'; adds: string }
-        | /**
-           * On, with the last run recorded, if any, and what recording counts: what wasn't recorded, and the lines with no
-           * ticket; none where a file stops it, as `newer` says. `hooksOff`: the settings turn every hook off.
-           */ { kind: 'on'; hooksOff: boolean; last?: LastRun; counts?: Counted }
-        | /** Broken, and the entry turning it on again puts back. */ ({ kind: 'broken'; adds: string } & RecordingBroken)
-        | /** The settings file can't be changed, and why: it is left alone. */ { kind: 'unreadable'; why: string }
-      ))
-
 /** Turns recording on and off. */
 export interface RecordingSwitch {
   state(): Promise<RecordingState>
@@ -130,7 +103,8 @@ export interface RecordingSwitch {
   stop(): Promise<RecordingState>
   /**
    * Writes the teams connected now for the hook, where they changed, and deletes the recording token of each no longer
-   * connected: called after each form that may change a connection. Never fails: what it couldn't do, the next call tries again.
+   * connected: called after each form that may change a connection. Never fails: what it couldn't do, the next call, or
+   * the next launch, tries again.
    */
   teamsChanged(): Promise<void>
   /** Clears what the app found of the hook's files, once the page has shown it. */
@@ -147,6 +121,8 @@ export interface RecordingSwitch {
   remove(runId: string): Promise<boolean>
   /** Each connected team's posting: whether its recording token is saved, and the hook's last failed read of it. */
   posting(): Promise<TeamPosting[]>
+  /** What repos no longer connected leave behind: recording tokens the keychain wouldn't delete, and comments no team posts. */
+  disconnected(): Promise<Disconnected>
   /** Whether a team is connected to Jira, whose tickets recording can't name yet. */
   jiraConnected(): boolean
   /** Saves a team's recording token from the page's form, or refuses it, saying why. */
@@ -174,30 +150,14 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   // a file newer than this app reads is a newer app's: its folder, its hook
   // files and its ledger are left as they are, and the page says to update the app
   let current = false
-  /** The teams last written, as the hook reads them, and those whose recording tokens are still to be deleted. */
-  let teams: RecordingTeam[] | undefined
-  const gone = new Set<string>()
-  async function writeTeams(): Promise<void> {
-    const now = launch.teams()
-    if (JSON.stringify(now) !== JSON.stringify(teams)) {
-      await recording.setTeams(now)
-      for (const { id } of teams ?? []) gone.add(id)
-      teams = now
-    }
-    for (const { id } of now) gone.delete(id)
-    for (const id of gone) {
-      const deleted = await recording.deleteToken(id)
-      if (deleted.status === 'failed') throw new Error(deleted.why)
-      gone.delete(id)
-    }
-  }
+  const teams = keepTeams(recording, launch.teams)
   /** Why the folder couldn't be readied at launch, where it couldn't. */
   let unready: string | undefined
   try {
     await makeFolder(base, platform)
     current = (await recording.newer()) === undefined
     if (current) await writeHookFiles(launch.sources, hook)
-    await writeTeams()
+    await teams.update()
     if (current) await recording.prune().catch(failed)
   } catch (error) {
     if (!isFileError(error)) throw error
@@ -245,18 +205,22 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     const found = read.kind === 'read' ? await entry(read.ours) : 'off'
     // the hook's files others can write are tightened as the page looks, and what was is noted before the record is read
     const loose = found === 'on' ? (await tighten(hook)).loose : []
+    if (current && read.kind === 'read') await restoreRecord(launch.sources, hook, found !== 'off')
     const [record, keptMonths, newer] = await Promise.all([hookRecord(hook), recording.keptMonths(), recording.newer()])
     const common: RecordingCommon = { settings: file, keptMonths, found: record.found, ...(newer !== undefined && { newer }) }
     if (read.kind === 'unreadable') return { ...common, kind: 'unreadable', why: read.why }
     const adds = JSON.stringify(hookGroup(paths), null, 2)
     if (found === 'on') {
-      if (!(await exists(script))) return { ...common, kind: 'broken', adds, why: 'scriptGone', script }
+      if (!(await exists(script))) return { ...common, kind: 'broken', adds, why: 'scriptGone', script, entryKept: read.exact }
       if (loose.length > 0) return { ...common, kind: 'broken', adds, why: 'loose', loose }
       const last = lastRun(await recording.lines())
-      return { ...common, kind: 'on', hooksOff: read.hooksOff, ...(last && { last }), ...(await countsShown(recording)) }
+      return { ...common, kind: 'on', hooksOff: read.hooksOff, ...(last && { last }), ...(await countsShown(recording, projects)) }
     }
     if (found !== 'off') return { ...common, kind: 'broken', adds, ...found }
-    if (read.ours === undefined && record.installed) return { ...common, kind: 'broken', adds, why: 'removed' }
+    if (read.ours === undefined && record.installed) {
+      if (!stopped) return { ...common, kind: 'broken', adds, why: 'removed' }
+      await markInstalled(hook, false)
+    }
     return { ...common, kind: 'off', adds }
   }
 
@@ -273,14 +237,17 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   // sessions the hook missed (crashed, untrusted, or ended while recording was off) are swept up at each launch; one
   // that fails leaves them to the next
   const read = await readSettings(file, paths)
-  const on = current && read.kind === 'read' && (await entry(read.ours)) === 'on'
-  // an entry the app's before this one installed is the app's too
-  if (on) await markInstalled(hook, true).catch(failed)
+  const held = current && read.kind === 'read' ? await entry(read.ours) : 'off'
+  const on = held === 'on'
+  // an entry the app's before this one installed is the app's too, and so is one that has broken since
+  if (held !== 'off') await markInstalled(hook, true).catch(failed)
   const swept = on ? recording.sweep({ projects }).then(said, failed) : Promise.resolve(undefined)
   // the queue the hook left, and the sweep's lines, post as the app starts
   const posted = current ? swept.then(() => recording.post()).catch(failed) : Promise.resolve(undefined)
   // the recorder this copy ships is hashed once, the first time the page shows its step
   let ciStep: Promise<CiStep | undefined> | undefined
+  /** Whether recording was stopped where the hook's record couldn't be written to say so. */
+  let stopped = false
 
   return {
     state,
@@ -294,7 +261,11 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
       const scriptGone = current && !(await exists(script))
       if (scriptGone) await writeHookFiles(launch.sources, hook)
       if (read.kind !== 'read' || (read.exact && !scriptGone)) return state()
-      await writeTeams()
+      try {
+        await teams.update()
+      } catch (error) {
+        return unusable((error as Error).message)
+      }
       if (!read.exact) {
         try {
           await addEntry(file, read, paths)
@@ -303,23 +274,25 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
           return { settings, keptMonths, found, kind: 'unreadable', why: `It couldn’t be written: ${(error as Error).message}.` }
         }
       }
+      stopped = false
       await markInstalled(hook, true)
       await recording.sweep({ projects }).catch(failed)
       // the past sessions' lines arrive: they post as the app's
       await recording.post().catch(failed)
       return state()
     },
-    teamsChanged: () => writeTeams().catch((error: Error) => console.error(`Forecaster couldn’t bring recording’s teams up to date: ${error.message}`)),
+    teamsChanged: () => teams.update().catch((error: Error) => console.error(`Forecaster couldn’t bring recording’s teams up to date: ${error.message}`)),
     lines: () => ledgerRead(() => recording.lines()),
     exported: () => ledgerRead(() => recording.exported()),
     postNow: () => recording.post(),
     postAgain: (runId) => recording.postAgain(runId),
     remove: (runId) => recording.remove(runId),
     posting: () => recording.posting(),
+    disconnected: () => recording.disconnected(),
     jiraConnected: () => launch.jiraConnected?.() ?? false,
     async saveToken(form) {
       const connectionToken = await launch.connectionToken(form.team).catch(() => undefined)
-      return recording.saveToken({ ...form, ...(connectionToken !== undefined && { connectionToken }) })
+      return teams.saveToken({ ...form, ...(connectionToken !== undefined && { connectionToken }) })
     },
     swept,
     posted,
@@ -331,8 +304,8 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
       } catch (error) {
         return { ...(await state()), notStopped: (error as Error).message }
       }
-      // where the app can't write its folder, the state says so
-      await markInstalled(hook, false).catch(failed)
+      // where the app can't write its folder, the state says so, and it is noted once it can
+      await markInstalled(hook, false).catch(() => (stopped = true))
       return state()
     },
     dismiss: () => dismissFound(hook).catch(failed),
@@ -346,16 +319,6 @@ const exists = (path: string): Promise<boolean> =>
     () => false,
   )
 
-/** What recording counts, as the On state shows it: none where a file stops it, or the count fails, which leaves the counts out, never the page. */
-async function countsShown(recording: Recording): Promise<{ counts?: Counted }> {
-  try {
-    const counts = await recording.counts()
-    return counts.status === 'counted' ? { counts } : {}
-  } catch {
-    return {}
-  }
-}
-
 /** A sweep or a posting at launch that failed: nothing to say it came to, and the next launch tries again. */
 const failed = (): undefined => undefined
 
@@ -365,16 +328,4 @@ function said(swept: Swept): Swept {
     console.error(`Forecaster stopped sweeping past sessions: ${swept.file} is ${swept.why === 'newer' ? 'newer than this app reads' : 'unreadable'}.`)
   else if (swept.sessions > 0) console.log(`Forecaster recorded ${swept.written} responses of ${swept.sessions} sessions the hook missed.`)
   return swept
-}
-
-/** The line written last, by when it was written. */
-function lastRun(lines: readonly UsageRecord[]): LastRun | undefined {
-  const last = lines.reduce<UsageRecord | undefined>(
-    (latest, line) => (latest === undefined || line['forecaster.recorded_at'] >= latest['forecaster.recorded_at'] ? line : latest),
-    undefined,
-  )
-  if (last === undefined) return undefined
-  const ticket = last['forecaster.ticket']
-  const named = ticket && (ticket.tracker === 'github' ? `${ticket.project}#${ticket.ref}` : ticket.ref)
-  return { at: last['forecaster.recorded_at'], ...(named && { ticket: named }) }
 }

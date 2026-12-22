@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import type { Keychain } from '../../src/recording/recording.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
-import { assistantLine, GITHUB_TEAM, JIRA_TEAM, NOW, recordingForTest } from './recordingForTest.ts'
+import { assistantLine, GITHUB_TEAM, JIRA_TEAM, NOW, recordingForTest, refusingToDelete } from './recordingForTest.ts'
 
 // The recording token (spec #489, ADR 0014, #605): saved for a team teams.json names, in the keychain recording is
 // opened with, under a service of its own, keyed by team; refused where it isn't the kind the team's tracker takes, or
@@ -88,7 +88,7 @@ describe('saving a team’s recording token', () => {
 })
 
 describe('deleting a team’s recording token', () => {
-  test('takes it out of the keychain, even once the team is no longer connected, and leaves other teams’', async () => {
+  test('takes a removed team’s out of the keychain, and leaves other teams’', async () => {
     const keychain = memoryKeychain()
     at.useKeychain(keychain)
     const other = { ...GITHUB_TEAM, id: 'team-other', repo: 'acme/other' }
@@ -96,11 +96,10 @@ describe('deleting a team’s recording token', () => {
     for (const { id } of [GITHUB_TEAM, other]) await at.open().saveToken({ team: id, token: PAT })
     await at.open().setTeams([other])
 
-    expect(await at.open().deleteToken(GITHUB_TEAM.id)).toEqual({ status: 'deleted' })
+    expect(await at.open().deleteRemovedTokens()).toEqual([])
 
     expect(await keychain('forecaster-recording-token', GITHUB_TEAM.id).getPassword()).toBeNull()
     expect(await at.open().posting()).toMatchObject([{ team: other, token: 'saved' }])
-    expect(await at.open().deleteToken(GITHUB_TEAM.id)).toEqual({ status: 'deleted' })
   })
 
   test('its waiting comments stay, posting nothing, and the notes on the old token go', async () => {
@@ -109,7 +108,9 @@ describe('deleting a team’s recording token', () => {
     at.answer(async () => new Response('{}', { status: 401 }))
     await recordOnTicket()
 
-    await at.open().deleteToken(GITHUB_TEAM.id)
+    await at.open().setTeams([])
+    await at.open().deleteRemovedTokens()
+    await at.open().setTeams([GITHUB_TEAM])
 
     expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })
     expect(at.posts).toHaveLength(1)
@@ -117,11 +118,14 @@ describe('deleting a team’s recording token', () => {
   })
 
   test('a keychain that won’t delete says so, naming the team, never quoting the token', async () => {
-    at.useKeychain(() => ({ setPassword: async () => {}, getPassword: async () => null, deletePassword: () => Promise.reject(new Error(`denied ${PAT}`)) }))
+    at.useKeychain(refusingToDelete(memoryKeychain()))
+    await at.open().setTeams([GITHUB_TEAM])
+    await at.open().saveToken({ team: GITHUB_TEAM.id, token: PAT })
+    await at.open().setTeams([])
 
-    const deleted = await at.open().deleteToken(GITHUB_TEAM.id)
+    const deleted = await at.open().deleteRemovedTokens()
 
-    expect(deleted).toEqual({ status: 'failed', why: expect.stringContaining('team "team-github"') })
+    expect(deleted).toEqual([expect.stringContaining('team "team-github"')])
     expect(JSON.stringify(deleted)).not.toContain(PAT)
   })
 })

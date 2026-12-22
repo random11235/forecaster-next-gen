@@ -1,6 +1,10 @@
 // The Recording usage page's script (spec #489). The page works without it: a dialog the server rendered open stays
 // open, its Cancel a link. With it, the dialog is modal, so focus stays in it and Escape closes it; the address goes
 // back to the page's own as it opens, so Back and Reload never open it again; and each text to copy has a Copy button.
+// After recording is turned on or off, the line saying which is focused, and its query goes from the address.
+
+/** The page's query, after turning recording on or off, that focuses the line saying whether it is on. */
+export const STATUS_FOCUS = 'focus=status'
 
 /** The page's script, for the page at `page`. */
 export const recordingUsageScript = (page: string): string => `
@@ -11,6 +15,7 @@ export const recordingUsageScript = (page: string): string => `
   if (navigator.clipboard) {
     for (const figure of document.querySelectorAll('figure.recording-copy')) {
       const button = figure.querySelector('button')
+      let reset
       button.hidden = false
       button.addEventListener('click', async () => {
         try {
@@ -19,9 +24,13 @@ export const recordingUsageScript = (page: string): string => `
         } catch {
           button.textContent = 'Not copied'
         }
+        clearTimeout(reset)
+        reset = setTimeout(() => (button.textContent = 'Copy'), 1500)
       })
     }
   }
+
+  if (location.search === '?${STATUS_FOCUS}') history.replaceState(null, '', '${page}')
 
   const dialog = document.querySelector('dialog.recording-dialog')
   if (!dialog) return

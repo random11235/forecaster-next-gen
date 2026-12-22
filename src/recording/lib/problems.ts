@@ -82,6 +82,8 @@ export interface ProblemNotes {
   refused?: readonly TicketRefusal[]
   /** Run ids of comments posted or removed, whose refusals go. */
   gone?: readonly string[]
+  /** Teams whose repo or tracker changed: their last tries were at the one before. */
+  moved?: readonly string[]
 }
 
 /** Notes `notes` over the last: each poster's try at a team over its last; each refusal over the comment's last. */
@@ -90,13 +92,13 @@ export async function noteProblems(folder: string, notes: ProblemNotes): Promise
   // a file newer than this reader knows, or unreadable, is left as it is: nothing is noted over it
   if (read.status === 'newer' || read.status === 'unreadable') return
   const last: Problems = read.status === 'read' ? read.value : { tokenUnread: [], tries: [], refused: [] }
-  const { tokens = [], tries = [], refused = [], gone = [] } = notes
+  const { tokens = [], tries = [], refused = [], gone = [], moved = [] } = notes
   const replaced = (entry: TokenUnread) => tokens.some(({ team, poster }) => team === entry.team && (poster === undefined || poster === entry.poster))
   const tokenUnread = [...last.tokenUnread.filter((entry) => !replaced(entry)), ...tokens.flatMap(({ unread }) => (unread ? [unread] : []))]
   // a token saved anew or deleted (a token try with no poster) clears the team's tries too: the next try says how it goes
   const savedAnew = (entry: PostTry) => tokens.some(({ team, poster }) => team === entry.team && poster === undefined)
   const triedAgain = (entry: PostTry) => tries.some(({ team, poster }) => team === entry.team && poster === entry.poster)
-  const triesKept = [...last.tries.filter((entry) => !triedAgain(entry) && !savedAnew(entry)), ...tries]
+  const triesKept = [...last.tries.filter((entry) => !triedAgain(entry) && !savedAnew(entry) && !moved.includes(entry.team)), ...tries]
   const leaves = new Set([...gone, ...refused.map(({ runId }) => runId)])
   const refusedKept = [...last.refused.filter(({ runId }) => !leaves.has(runId)), ...refused]
   if (read.status === 'none' && tokenUnread.length === 0 && triesKept.length === 0 && refusedKept.length === 0) return

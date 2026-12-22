@@ -1,3 +1,4 @@
+import { readRemovedTokens } from './disconnected.js'
 import { readExportLogs, readQueue } from './exportQueue.js'
 import { readLedger } from './ledgerFiles.js'
 import { readProblems } from './problems.js'
@@ -11,7 +12,7 @@ import { readTeams } from './teams.js'
 
 /** The first file in the folder holding a line or a version newer than this reader knows; none where nothing does. */
 export async function newerIn(folder: string): Promise<string | undefined> {
-  for (const read of [readTeams, readProblems, readRetention]) {
+  for (const read of [readTeams, readProblems, readRemovedTokens, readRetention]) {
     const one = await read(folder)
     if (one.status === 'newer') return one.file
   }

@@ -23,26 +23,32 @@ export async function readTranscript(path: string): Promise<string | undefined> 
 }
 
 /**
- * The subagents' transcripts of the session whose transcript is `transcript`, by name; none where it has none. Where
- * their folder can't be listed it is given itself, as the one transcript, which can't be read.
+ * The paths of the subagents' transcripts of the session whose transcript is `transcript`, by name; none where it has
+ * none. Where their folder can't be listed it is given itself, as the one transcript, which can't be read.
  */
-export async function subagentsOf(transcript: string): Promise<Subagent[]> {
+export async function subagentPaths(transcript: string): Promise<string[]> {
   const folder = join(dirname(transcript), basename(transcript, '.jsonl'), 'subagents')
-  let names: string[]
   try {
-    names = await readdir(folder)
+    const names = await readdir(folder)
+    return names
+      .filter((name) => /^agent-[^/\\]+\.jsonl$/.test(name))
+      .sort()
+      .map((name) => join(folder, name))
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException
-    return code === 'ENOENT' || code === 'ENOTDIR' ? [] : [{ path: folder, worktree: 'held' }]
+    return code === 'ENOENT' || code === 'ENOTDIR' ? [] : [folder]
   }
-  const files = names.filter((name) => /^agent-[^/\\]+\.jsonl$/.test(name)).sort()
-  return Promise.all(
-    files.map(async (name) => {
-      const path = join(folder, name)
-      return { path, worktree: worktreeOf(await readTranscript(path.replace(/\.jsonl$/, '.meta.json'))) }
-    }),
-  )
 }
+
+/** The subagents' transcripts at `subagentPaths`, each with its worktree; a folder that can't be listed is held. */
+export async function subagentsOf(transcript: string): Promise<Subagent[]> {
+  const paths = await subagentPaths(transcript)
+  return Promise.all(paths.map(async (path) => ({ path, worktree: worktreeOf(await metaOf(path)) })))
+}
+
+/** The text of a subagent's meta file; blank where it has none. */
+const metaOf = async (path: string): Promise<string | undefined> =>
+  path.endsWith('.jsonl') ? readTranscript(path.replace(/\.jsonl$/, '.meta.json')) : undefined
 
 /** The worktree a meta file's text names: held where it is missing, can't be read, isn't a JSON object, or names a worktree but no branch. */
 function worktreeOf(text: string | undefined): Subagent['worktree'] {

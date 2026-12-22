@@ -139,6 +139,18 @@ describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
     expect(existsSync(settings())).toBe(false)
   })
 
+  test('the recording folder, as recording is stopped: once it can be written again, the page says recording is off', async () => {
+    const { get, post } = await launched()
+    await post('turn-on')
+    chmodSync(base(), 0o500)
+    await post('stop')
+    chmodSync(base(), 0o700)
+
+    const { alerts, page } = await get()
+    expect(alerts).toBe('')
+    expect(hasRole(page, 'link', { name: 'Turn on recording' })).toBe(true)
+  })
+
   test('the data folder, as the app starts: it starts, and the page says so', async () => {
     chmodSync(join(dir, 'data'), 0o500)
     const { recording, get } = await launched()

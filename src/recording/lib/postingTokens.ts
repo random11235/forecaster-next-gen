@@ -1,5 +1,5 @@
 import type { RecordingTokens } from '../../secrets/recordingToken.js'
-import type { Queued } from './exportQueue.js'
+import { isTeams, type Queued } from './exportQueue.js'
 import { inTurn } from './folder.js'
 import { noteTokenReads, readProblems, type PostTry, type TicketRefusal, type TokenUnread } from './problems.js'
 import { readTeams, type RecordingTeam } from './teams.js'
@@ -35,9 +35,6 @@ export interface TeamPosting {
   lastTry?: Omit<PostTry, 'team'>
 }
 
-/** What deleting came to: deleted, or there was none; or the keychain failed. */
-export type TokenDeleted = { status: 'deleted' } | { status: 'failed'; why: string }
-
 type Clocked = { folder: string; now: () => string; tokens: RecordingTokens }
 
 /** Saves a team's recording token, or refuses it, saying why. The token is never quoted back. */
@@ -57,20 +54,6 @@ export async function saveToken({ folder, now, tokens }: Clocked, given: TokenGi
   // saved anew, the hook's last failed read is the old token's: its next read says how this one goes
   await inTurn(folder, now, () => noteTokenReads(folder, [{ team: team.id }]))
   return { status: 'saved' }
-}
-
-/**
- * Deletes a team's recording token, whether or not teams.json still names the team, and what was noted of it. The
- * team's usage comments stay in the queue, posting nothing until a token is saved again.
- */
-export async function deleteToken({ folder, now, tokens }: Clocked, team: string): Promise<TokenDeleted> {
-  try {
-    await tokens.delete(team)
-  } catch (error) {
-    return { status: 'failed', why: (error as Error).message }
-  }
-  await inTurn(folder, now, () => noteTokenReads(folder, [{ team }]))
-  return { status: 'deleted' }
 }
 
 /** Why a token isn't kept as `team`'s recording token; none where it is. */
@@ -97,7 +80,7 @@ export async function teamPostings({ folder, tokens }: Omit<Clocked, 'now'>, que
     teams.value.map(async (team): Promise<TeamPosting> => {
       const read = await tokens.read(team.id)
       const last = tokenUnread.find((one) => one.team === team.id && one.poster === 'hook')
-      const ours = queue.filter((one) => one.team === team.id)
+      const ours = queue.filter((one) => isTeams(one, team))
       const refusals = refused.filter((one) => one.team === team.id && ours.some(({ runId }) => runId === one.runId))
       const lastTry = tries.filter((one) => one.team === team.id).sort((a, b) => b.at.localeCompare(a.at))[0]
       return {

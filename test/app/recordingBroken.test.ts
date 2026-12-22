@@ -109,6 +109,7 @@ describe('the hook’s entry', () => {
     const step = await get()
 
     expect(alerts(step).join(' ')).toContain('the hook’s entry was taken out of')
+    expect(text(step)).not.toContain('in place of')
     expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
   })
 
@@ -271,6 +272,8 @@ describe('the hook’s files', () => {
     rmSync(hookFolder(), { recursive: true })
 
     expect(alerts(await get()).join(' ')).toContain(`${script()}, isn’t there any more`)
+    // its entry is as it was, so putting it back changes no settings
+    expect(hasRole(await get(), 'figure', { name: 'The corrected lines' })).toBe(false)
     await post(`${PAGE}/turn-on`)
 
     expect(readFileSync(script(), 'utf8')).toBe('// the hook')
@@ -278,14 +281,29 @@ describe('the hook’s files', () => {
     expect(text(await get())).toContain('Recording is on.')
   })
 
+  test('its record damaged while the app runs: written whole again, so the entry taken out later is still said', async () => {
+    write(theirs())
+    const { post, get } = await launched()
+    await post(`${PAGE}/turn-on`)
+    writeFileSync(join(base(), 'hook.json'), 'not json')
+
+    await get()
+
+    const record = JSON.parse(readFileSync(join(base(), 'hook.json'), 'utf8'))
+    expect(Object.keys(record.written)).toEqual([script(), addon()])
+    write(theirs())
+    expect(alerts(await get()).join(' ')).toContain('entry was taken out')
+  })
+
   test('loosened while the app runs: tightened as the page looks', async () => {
     write(theirs())
     const { post, get } = await launched()
     await post(`${PAGE}/turn-on`)
     chmodSync(base(), 0o775)
+    chmodSync(hookFolder(), 0o777)
 
     expect(text(await get())).toContain(`Other users could write ${base()}.`)
-    expect(statSync(base()).mode & 0o022).toBe(0)
+    expect([base(), hookFolder()].map((folder) => statSync(folder).mode & 0o777)).toEqual([0o700, 0o700])
   })
 })
 
