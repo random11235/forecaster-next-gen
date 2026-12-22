@@ -104,6 +104,18 @@ describe('the hook’s entry', () => {
     expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
   })
 
+  test.each([
+    ['its Node there', () => NODE],
+    ['its Node gone', () => join(dir, 'gone', 'node')],
+  ])('recording into another folder, %s: off, with Turn on recording', async (_, node) => {
+    const [hook] = ours({ timeout: 10 }, node()).hooks
+    write(theirs({ hooks: [{ ...hook, args: [script(), join(dir, 'another-ledger')] }] }))
+    const step = await (await launched()).get()
+
+    expect(alerts(step)).toEqual([])
+    expect(hasRole(step, 'link', { name: 'Turn on recording' })).toBe(true)
+  })
+
   test('taken out of settings.json after the app added it: broken, saying so', async () => {
     write(theirs())
     const { post, get } = await launched()

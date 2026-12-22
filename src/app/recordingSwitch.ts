@@ -174,14 +174,14 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
 
   /** How the settings' hook broke, if it did; on, where it still records; off, where there is none, or it records elsewhere. */
   async function entry(ours: FoundHook | undefined): Promise<'off' | 'on' | RecordingBroken> {
-    if (ours === undefined) return 'off'
+    if (ours?.folder !== folder) return 'off'
     // the app's own Node is running it
     if (ours.node !== undefined && ours.node !== node && !(await exists(ours.node))) return { why: 'nodeGone', node: ours.node }
     // a timeout Claude Code wouldn't read as seconds is none
     if (typeof ours.timeout !== 'number') return { why: 'noTimeout' }
     if (ours.timeout < HOOK_TIMEOUT) return { why: 'lowerTimeout', timeout: ours.timeout }
     if (ours.quoted && platform === 'win32') return { why: 'quoted' }
-    return ours.folder === folder ? 'on' : 'off'
+    return 'on'
   }
 
   async function state(): Promise<RecordingState> {
@@ -238,9 +238,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   // are swept up at each launch; one that fails leaves them to the next
   const read = await readSettings(file, paths)
   const held = current && read.kind === 'read' ? await entry(read.ours) : 'off'
-  // `entry` finds the Node gone before it looks at the folder, and an entry recording elsewhere isn't swept for here
-  const recordsHere = read.kind === 'read' && read.ours?.folder === folder
-  const sweeps = held === 'on' || (held !== 'off' && held.why === 'nodeGone' && recordsHere)
+  const sweeps = held === 'on' || (held !== 'off' && held.why === 'nodeGone')
   // an entry the app's before this one installed is the app's too, and so is one that has broken since
   if (held !== 'off') await markInstalled(hook, true).catch(failed)
   const swept = sweeps ? recording.sweep({ projects }).then(said, failed) : Promise.resolve(undefined)
