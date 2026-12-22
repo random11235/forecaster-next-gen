@@ -347,6 +347,11 @@ export interface RecordingUsageView {
    * none where the context reads no tracker: the browser build.
    */
   mixed?: number
+  /**
+   * When the CI step last recorded: the latest usage comment stamped `ci` among the records read from the tracker; none
+   * where none is, or the context reads no tracker.
+   */
+  ciLast?: string
 }
 
 /** What the team's handle asks of a costing: each a call passed on to it, with the context added. */

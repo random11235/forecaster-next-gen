@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { route } from '../../src/app/routes.js'
-import { launchRecording, type RecordingSwitch } from '../../src/app/recordingSwitch.js'
+import { githubTeams, keyringAddon, launchRecording, type RecordingSwitch } from '../../src/app/recordingSwitch.js'
+import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import { openRecording } from '../../src/recording/recording.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
@@ -255,6 +256,31 @@ describe('at launch', () => {
     expect(existsSync(join(local, 'Forecaster', 'recording', 'hook', 'sessionEndHook.mjs'))).toBe(true)
     // no modes are read there, so nothing is loose, and turned on it is on
     expect((await recording.turnOn()).kind).toBe('on')
+  })
+})
+
+// What main.ts launches recording with: the teams whose GitHub repos a branch can name, and the keychain's addon.
+describe('what the app launches it with', () => {
+  test('the teams are those connected to a GitHub repo, each with its owner/repo', () => {
+    const storage = openSqliteStorage(':memory:')
+    for (const id of ['shop', 'jira', 'none']) storage.saveTeam({ id, name: id, source: 'manual', sourceRef: '', installedAt: NOW })
+    storage.saveConnection('shop', { tracker: 'github', owner: 'acme', repo: 'shop' })
+    storage.saveConnection('jira', { tracker: 'jira', site: 'acme.atlassian.net', projectKey: 'SHOP', email: 'em@acme.test' })
+
+    expect(githubTeams(storage)).toEqual([{ id: 'shop', tracker: 'github', repo: 'acme/shop' }])
+  })
+
+  test('the addon is the one @napi-rs/keyring installed for this platform', () => {
+    const addon = keyringAddon()
+
+    expect(addon).toMatch(/\.node$/)
+    expect(existsSync(addon)).toBe(true)
+  })
+
+  test('a platform with no addon installed is refused, naming it', () => {
+    const [platform, arch] = process.platform === 'darwin' ? ['linux', 'x64'] : ['darwin', 'arm64']
+
+    expect(() => keyringAddon(platform, arch)).toThrow(`no keychain addon is installed for ${platform}-${arch}`)
   })
 })
 

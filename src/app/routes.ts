@@ -100,6 +100,7 @@ async function recordingUsageReply(
     // the dialog counts the past sessions turning recording on would record, as it opens
     const past = dialogOpen && state?.kind === 'off' ? await recording?.pastSessions() : undefined
     const posting = await recording?.posting()
+    const ciStep = await recording?.ciStep()
     return renderRecordingUsageScreen({
       view: await forecasting.recordingUsageView(),
       ...(state && { recording: state }),
@@ -108,6 +109,7 @@ async function recordingUsageReply(
       ...(posting && { posting }),
       ...(tokenRefused && { tokenRefused }),
       ...(removing !== undefined && { removing }),
+      ...(ciStep && { ciStep }),
     })
   }
   if (method === 'GET' && pathname === RECORDING_USAGE_PATH) {

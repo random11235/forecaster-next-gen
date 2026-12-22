@@ -119,6 +119,8 @@ export interface UsageCommentV2 {
   effort: Effort | null
   /** At least one, each model once, in order of provider, then id. */
   models: UsageCommentModel[]
+  /** `ci` where the CI step posted it, from lines it recorded on a runner, so the page can say when CI last recorded; none otherwise. */
+  recorder?: 'ci'
 }
 
 /** A ticket a usage record names: a GitHub repo's issue by its number, or a Jira site's issue by its key. */

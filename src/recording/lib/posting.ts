@@ -13,7 +13,13 @@ import { readTeams, type RecordingTeam } from './teams.js'
 // comment out run each in one of the folder's turns; no turn is held across a post.
 
 /** The time limits: no post started after `startWithinMs` from the start, none waited on past `waitMs`. */
-export const POST_LIMITS = { startWithinMs: 5_000, waitMs: 3_000 } as const
+export interface PostLimits {
+  startWithinMs: number
+  waitMs: number
+}
+
+/** The hook's and the app's limits (ADR 0013). */
+export const POST_LIMITS: PostLimits = { startWithinMs: 5_000, waitMs: 3_000 }
 
 /** How often a post's deadline is checked against the clock. */
 const DEADLINE_CHECK_MS = 20
@@ -40,7 +46,7 @@ export interface Posting {
 export async function postQueue(
   { folder, now, tokens, transport }: Posting,
   poster: Poster,
-  { only, startedAt = now() }: { only?: string; startedAt?: string } = {},
+  { only, startedAt = now(), limits = POST_LIMITS }: { only?: string; startedAt?: string; limits?: PostLimits } = {},
 ): Promise<Posted> {
   const started = Date.parse(startedAt)
   const listed = await inTurn(folder, now, async () => {
@@ -79,11 +85,11 @@ export async function postQueue(
   const notedRefusals: TicketRefusal[] = []
   const gone: string[] = []
   for (const one of chosen) {
-    if (Date.parse(now()) - started >= POST_LIMITS.startWithinMs) break
+    if (Date.parse(now()) - started >= limits.startWithinMs) break
     const team = named.find(({ id }) => id === one.team)
     const token = tokenOf.get(one.team)
     if (!team || !token || outcomes.get(team.id)?.outcome === 'tokenRefused') continue
-    const answer = await postWithin(postOf(team, one.ticket, token), one.comment, transport, now)
+    const answer = await postWithin(postOf(team, one.ticket, token), one.comment, transport, now, limits.waitMs)
     const at = now()
     const tried = tryOf(answer, team.id, poster, at)
     if (worse(tried, outcomes.get(team.id))) outcomes.set(team.id, tried)
@@ -124,9 +130,9 @@ export async function waitingComments(folder: string, now: () => string): Promis
 }
 
 /** Posts `body` and waits for its answer until `waitMs` has passed by `now`'s clock, then aborts it: no answer. */
-async function postWithin(post: CommentPost, body: string, transport: Transport, now: () => string): Promise<PostAnswer> {
+async function postWithin(post: CommentPost, body: string, transport: Transport, now: () => string, waitMs: number): Promise<PostAnswer> {
   const controller = new AbortController()
-  const deadline = Date.parse(now()) + POST_LIMITS.waitMs
+  const deadline = Date.parse(now()) + waitMs
   const timer = setInterval(() => {
     if (Date.parse(now()) >= deadline) controller.abort()
   }, DEADLINE_CHECK_MS)

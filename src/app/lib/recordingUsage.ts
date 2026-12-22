@@ -1,5 +1,6 @@
 import type { RecordingUsageView } from '../../forecast/index.js'
-import type { HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
+import type { CiStep, HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
+import { ciStepSaid } from './recordingCiStep.js'
 import { countsSaid } from './recordingCounts.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
@@ -47,17 +48,19 @@ export interface RecordingUsageScreen {
   tokenRefused?: TokenRefused
   /** The run id of a refused usage comment whose Remove asks first. */
   removing?: string
+  /** The CI step this copy of the app gives, where it can name its release. */
+  ciStep?: CiStep
 }
 
 /** The page. */
-export function renderRecordingUsageScreen({ view, recording, past, dialogOpen, posting, tokenRefused, removing }: RecordingUsageScreen): string {
+export function renderRecordingUsageScreen({ view, recording, past, dialogOpen, posting, tokenRefused, removing, ciStep }: RecordingUsageScreen): string {
   const steps = [
     step('record', 'Record on this computer', recordStep(recording, view.mixed)),
     step('post', 'Post to your tickets', postStep(posting, tokenRefused)),
     step(
       'ci',
       'Write CI runs’ usage to their tickets <span class="optional">Optional</span>',
-      '<p>Coming next: one step to paste after your agent’s step in GitHub Actions, so CI runs record their usage too.</p>',
+      recording === undefined ? '<p>The CI step comes with the Forecaster app on your computer.</p>' : ciStepSaid(ciStep, view.ciLast),
     ),
   ]
   const dialog =

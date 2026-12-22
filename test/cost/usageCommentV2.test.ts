@@ -150,6 +150,35 @@ describe('a version 2 comment read', () => {
   })
 })
 
+describe('the CI step’s stamp (#609)', () => {
+  const ci = (change: Partial<UsageRecord> = {}) => line({ 'forecaster.recorder': 'ci', ...change })
+
+  test('lines the CI step recorded export as a comment stamped ci, written after its effort and read back the same', () => {
+    const comment = exported([ci(), ci({ 'forecaster.record.id': `claudeCode:${'b'.repeat(64)}` })])
+    const written = writeUsageComment(comment)
+
+    expect(comment.recorder).toBe('ci')
+    expect(written).toContain('  "effort": "high",\n  "recorder": "ci",\n  "models": [')
+    expect(readUsageComment(written, ON)).toEqual({ ok: true, record: comment })
+  })
+
+  test('lines of any other recorder, or of the CI step’s with another’s, export unstamped', () => {
+    expect(exported([line()])).not.toHaveProperty('recorder')
+    expect(exported([ci(), line({ 'forecaster.record.id': `claudeCode:${'b'.repeat(64)}` })])).not.toHaveProperty('recorder')
+    expect(writeUsageComment(exported([line()]))).not.toContain('recorder')
+  })
+
+  test.each([
+    ['another recorder', (written: string) => written.replace('"recorder": "ci"', '"recorder": "hook"')],
+    [
+      'a version 1 comment',
+      (written: string) => written.replace(USAGE_COMMENT_MARKER_V2, 'Forecaster usage record v1').replace('"version": 2', '"version": 1'),
+    ],
+  ])('stamped with %s, a comment is unreadable', (_, change) => {
+    expect(readUsageComment(change(writeUsageComment(exported([ci()]))), ON).ok).toBe(false)
+  })
+})
+
 describe('usage comments of both versions read from the tracker', () => {
   const ADD_OPUS_HIGH = { kind: 'addSetup', harness: 'claudeCode', effort: 'high', provider: 'anthropic', model: 'claude-opus-5-5' } as const
   const v1 = (runId: string): string =>

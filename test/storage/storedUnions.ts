@@ -1,4 +1,4 @@
-import type { CostStorage, Effort, Harness, PricingPlan, UsageSource } from '../../src/cost/costStorage.js'
+import type { CostStorage, Effort, Harness, PricingPlan, UsageCommentV2, UsageSource } from '../../src/cost/costStorage.js'
 import type { LoggedForecast } from '../../src/ledger/ledger.js'
 import type { Ambiguity } from '../../src/model/ambiguity.js'
 import type { Connection } from '../../src/model/connection.js'
@@ -113,6 +113,11 @@ export const STORED_UNIONS = {
   UsageSource: {
     values: { typed: true, measured: true } satisfies Values<UsageSource>,
     columns: [{ table: 'agent_setups', column: 'usage_source' }],
+    web: true,
+  },
+  'UsageCommentV2.recorder': {
+    values: { ci: true } satisfies Values<NonNullable<UsageCommentV2['recorder']>>,
+    columns: [{ table: 'usage_record_reads', column: 'tickets' }],
     web: true,
   },
 } as const satisfies StoredUnions

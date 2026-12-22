@@ -33,7 +33,8 @@ export function writeUsageComment(comment: UsageComment): string {
   }))
   const { version, runId, timestamp, harness, harnessVersion, effort } = comment
   const ticket = comment.version === 2 ? { ticket: orderedTicket(comment.ticket) } : {}
-  const ordered = { version, runId, ...ticket, timestamp, harness, harnessVersion, effort, models }
+  const recorder = comment.version === 2 && comment.recorder !== undefined ? { recorder: comment.recorder } : {}
+  const ordered = { version, runId, ...ticket, timestamp, harness, harnessVersion, effort, ...recorder, models }
   return `${MARKERS[version]}\n\n\`\`\`json\n${JSON.stringify(ordered, null, 2)}\n\`\`\`\n`
 }
 
@@ -63,7 +64,7 @@ export function readUsageComment(text: string, url: string): UsageCommentRead {
 
 const FIELDS = {
   1: ['version', 'runId', 'timestamp', 'harness', 'harnessVersion', 'effort', 'models'],
-  2: ['version', 'runId', 'ticket', 'timestamp', 'harness', 'harnessVersion', 'effort', 'models'],
+  2: ['version', 'runId', 'ticket', 'timestamp', 'harness', 'harnessVersion', 'effort', 'recorder', 'models'],
 } as const
 
 /** `fields` as a comment of the marker's `version`, if each is there, of its kind and in range, and there's nothing else; or the first that isn't. */
@@ -71,12 +72,13 @@ export function checked(fields: unknown, version: 1 | 2): UsageCommentRead {
   if (!isObject(fields)) return refused('its JSON isn’t an object')
   const extra = Object.keys(fields).find((key) => !(FIELDS[version] as readonly string[]).includes(key))
   if (extra !== undefined) return refused(`it has a field no comment of version ${version} has: ${extra}`)
-  const { runId, ticket, timestamp, harness, harnessVersion, effort, models } = fields
+  const { runId, ticket, timestamp, harness, harnessVersion, effort, recorder, models } = fields
   if (fields.version !== version) return refused(`its version isn’t ${version}, as its marker says`)
   if (!isText(runId)) return refused('it has no run id')
   if (version === 1 && runId.includes('/')) return refused('its run id has a /, which only an exported comment’s has')
   if (version === 2 && !V2_RUN_ID.test(runId)) return refused('its run id isn’t a sha256, a / and a uuid')
   if (version === 2 && !isUsageTicket(ticket)) return refused('it names no ticket')
+  if (recorder !== undefined && recorder !== 'ci') return refused('its recorder isn’t ci, the one recorder a comment names')
   if (!isInstant(timestamp)) return refused('its timestamp isn’t a UTC instant, such as 2026-12-06T09:00:00Z')
   if (typeof harness !== 'string' || !isHarness(harness)) return refused(`its harness isn’t one of ${Object.keys(HARNESSES).join(', ')}`)
   if (!isText(harnessVersion)) return refused('it has no harness version')
@@ -94,7 +96,8 @@ export function checked(fields: unknown, version: 1 | 2): UsageCommentRead {
   // only version 2's effort may be null, as `level` was read above
   if (version === 1) return { ok: true, record: { version, ...common, effort: level as Effort } }
   // the ticket was checked above
-  return { ok: true, record: { version, ...common, ticket: orderedTicket(ticket as UsageTicket), effort: level } satisfies UsageCommentV2 }
+  const stamp = recorder === 'ci' ? { recorder: 'ci' as const } : {}
+  return { ok: true, record: { version, ...common, ticket: orderedTicket(ticket as UsageTicket), effort: level, ...stamp } satisfies UsageCommentV2 }
 }
 
 /** `model` as a comment's model, or why it isn't one. */

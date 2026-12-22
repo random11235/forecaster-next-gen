@@ -26,6 +26,7 @@ import {
   type HookPaths,
   type SettingsRead,
 } from './lib/claudeSettings.js'
+import { ciStepOf, type CiRecorderSource, type CiStep } from './lib/ciRecorder.js'
 import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHookFiles, type HookFinding, type HookSources } from './lib/hookFiles.js'
 
 // Turning recording on and off from the Recording usage page (spec #489, #603). At each launch the app rewrites the
@@ -39,7 +40,8 @@ import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHook
 // one, naming a Node that's gone, or the hook's files writable by others where the app can't tighten them; and warns of
 // a hook file changed on disk since the app wrote it, until dismissed.
 
-export type { Counted, HookFinding, HookSources, PastSessions, Posted, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
+export { githubTeams, keyringAddon } from './lib/launchSources.js'
+export type { CiRecorderSource, CiStep, Counted, HookFinding, HookSources, PastSessions, Posted, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
 
 /** Where the app is, and what it records with, at launch. */
 export interface RecordingLaunch {
@@ -64,6 +66,8 @@ export interface RecordingLaunch {
   clock: RecordingClock
   /** What usage comments post through: `fetch` unless given. */
   transport?: Transport
+  /** The CI recorder this copy of the app ships, and the release it is in, for the page's CI step; none where it ships none. */
+  ciRecorder?: CiRecorderSource
 }
 
 /** The last run recorded: when it was written, and the ticket it is on, if any. */
@@ -130,6 +134,8 @@ export interface RecordingSwitch {
   swept: Promise<Swept | undefined>
   /** The posting started at launch, once the sweep ends; none where it failed. */
   posted: Promise<Posted | undefined>
+  /** The CI step this copy of the app gives: its release, version and the recorder's sha256; none where it can't name them. */
+  ciStep(): Promise<CiStep | undefined>
 }
 
 /**
@@ -188,6 +194,8 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   const swept = current && on.kind === 'read' && on.installed ? recording.sweep({ projects }).then(said, failed) : Promise.resolve(undefined)
   // the queue the hook left, and the sweep's lines, post as the app starts
   const posted = current ? swept.then(() => recording.post()).catch(failed) : Promise.resolve(undefined)
+  // the recorder this copy ships is hashed once, the first time the page shows its step
+  let ciStep: Promise<CiStep | undefined> | undefined
 
   return {
     state,
@@ -234,6 +242,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
       return state()
     },
     dismiss: () => dismissFound(hook),
+    ciStep: () => (ciStep ??= ciStepOf(launch.ciRecorder)),
   }
 }
 
