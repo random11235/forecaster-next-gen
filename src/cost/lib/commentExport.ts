@@ -22,6 +22,18 @@ export const recordTokens = (record: UsageRecord): Record<TokenKind, number> => 
   cacheRead: record['gen_ai.usage.cache_read.input_tokens'],
 })
 
+/**
+ * What one usage comment is of, as a key: a line's ticket, session, harness and effort. Whatever groups the ledger's
+ * lines into comments, to count them here or to post them, groups them by this, so both make the same comments.
+ */
+export const usageCommentKey = (record: UsageRecord): string =>
+  JSON.stringify([
+    record['forecaster.ticket'] && orderedTicket(record['forecaster.ticket']),
+    record['gen_ai.conversation.id'],
+    record['forecaster.harness.name'],
+    record['gen_ai.request.reasoning.level'],
+  ])
+
 /** OpenTelemetry's provider names as models.dev names the providers, where they differ, so a comment's models match setups'. */
 const MODELS_DEV: Record<string, string> = { 'aws.bedrock': 'amazon-bedrock', 'gcp.vertex_ai': 'google-vertex-anthropic' }
 

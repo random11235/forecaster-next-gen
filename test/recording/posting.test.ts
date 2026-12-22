@@ -90,6 +90,22 @@ describe('exporting', () => {
     expect(at.posts.map(({ url }) => url)).toEqual([`${ISSUES}/214/comments`, `${ISSUES}/215/comments`])
   })
 
+  test('lines are grouped as the costing groups the ledger’s: a ticket’s fields in another order are the same ticket', async () => {
+    await connected()
+    await end('one', [line('1'), line('2')])
+    // as if never exported, the second line's ticket written in another order
+    at.write('usage/2026-12.exports.jsonl', '')
+    const [first, second] = at.read('usage/2026-12.jsonl').trimEnd().split('\n')
+    const { 'forecaster.ticket': named, ...rest } = JSON.parse(second!) as { 'forecaster.ticket': object }
+    const reversed = Object.fromEntries(Object.entries(named).reverse())
+    at.write('usage/2026-12.jsonl', `${first}\n${JSON.stringify({ ...rest, 'forecaster.ticket': reversed })}\n`)
+
+    await end('two', [line('3', { branch: 'main' })], '00000000-0000-4000-8000-000000000002')
+
+    expect(at.posts).toHaveLength(2)
+    expect(commentOf(at.posts[1]).models[0]?.tokens.output).toBe(100)
+  })
+
   test('a line with no ticket is never sent to the tracker, and isn’t counted as waiting', async () => {
     await connected()
 

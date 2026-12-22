@@ -17,5 +17,5 @@ export {
   type UsageRecordsRead,
 } from './lib/ledgerLine.js'
 export { readUsageComment, USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2, writeUsageComment, type UsageCommentRead } from './lib/usageComment.js'
-export { exportUsageComment, recordTokens, type UsageCommentExport } from './lib/commentExport.js'
+export { exportUsageComment, recordTokens, usageCommentKey, type UsageCommentExport } from './lib/commentExport.js'
 export { usageCommentOfResult, type RunLabels } from './lib/resultComment.js'
