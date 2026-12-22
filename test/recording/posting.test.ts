@@ -401,12 +401,13 @@ describe('a team no longer connected', () => {
     await connected()
     at.answer(answering(503))
     await end('one', [line('1')])
-    await at.open().setTeams([])
+    const recording = at.open()
+    await recording.setTeams([])
     at.answer(answering(201))
 
-    expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })
+    expect(await recording.post()).toEqual({ posted: 0, waiting: 1 })
 
-    await at.open().setTeams([GITHUB_TEAM])
+    await recording.setTeams([GITHUB_TEAM])
     expect(await at.open().post()).toEqual({ posted: 1, waiting: 0 })
   })
 
@@ -415,6 +416,7 @@ describe('a team no longer connected', () => {
     at.answer(answering(503))
     await end('one', [line('1')])
     await at.open().setTeams([{ id: GITHUB_TEAM.id, tracker: 'github', repo: 'acme/other' }])
+    await at.open().saveToken({ team: GITHUB_TEAM.id, token: PAT })
     at.answer(answering(201))
 
     expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })

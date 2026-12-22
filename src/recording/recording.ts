@@ -99,7 +99,8 @@ export interface Recording {
   lines(): Promise<UsageRecord[]>
   /**
    * Writes the teams whose tickets sessions are recorded on, as the app's connections name them, over those before. The
-   * recording token of each no longer among them is to be deleted, by `deleteRemovedTokens`.
+   * recording token of each no longer among them, or on another repo or Jira site since, is to be deleted, by
+   * `deleteRemovedTokens`: until then the team reads as having none, and the app posts nothing with it.
    */
   setTeams(teams: readonly RecordingTeam[]): Promise<void>
   /** The first file in the folder holding a line or a version newer than this app reads, which stops every reader; none where nothing does. */
@@ -115,8 +116,8 @@ export interface Recording {
   /** Saves a team's recording token in the keychain, or refuses it, saying why: one that isn't the kind its tracker takes, or is its connection's own. */
   saveToken(given: TokenGiven): Promise<TokenSaved>
   /**
-   * Deletes the recording token of each team no longer connected from the keychain: why each it wouldn't delete wasn't,
-   * for the next call to try again, by any app opened on the folder. Their comments waiting stay, posting nothing.
+   * Deletes from the keychain each recording token `setTeams` left to delete: why each it wouldn't delete wasn't, for
+   * the next call to try again, by any app opened on the folder. The old repo's comments waiting stay, posting nothing.
    */
   deleteRemovedTokens(): Promise<string[]>
   /** What repos no longer connected leave behind: tokens the keychain wouldn't delete, and comments waiting that no team posts. */
@@ -143,6 +144,7 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
   const tokens = openRecordingTokens(keychain)
   const counted = countsKept()
   const posting = { folder, now, tokens, transport }
+  const left = new Map<string, RecordingTeam>()
   /** Runs `work` in one of the folder's turns; throws where another reader holds it throughout the wait. */
   const turn = async <T>(work: () => Promise<T>): Promise<T> => {
     const done = await inTurn(folder, now, work)
@@ -185,7 +187,7 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
       return (await readLedger(folder)).records
     },
     async setTeams(teams) {
-      await turn(() => setTeams(folder, teams))
+      await turn(() => setTeams(folder, teams, left))
     },
     newer: () => newerIn(folder),
     prune: () => turn(() => prune(folder, now())),

@@ -1,16 +1,15 @@
-import { join } from 'node:path'
 import type { RecordingTokens } from '../../secrets/recordingToken.js'
 import { isTeams, type Queued } from './exportQueue.js'
-import { inTurn, readWhole, writeWhole, type FileRead } from './folder.js'
+import { inTurn } from './folder.js'
 import { noteProblems, noteTokenReads } from './problems.js'
 import { shownTicket } from './posting.js'
+import { readRemovedTokens, removedIn, writeRemoved } from './removedTokens.js'
 import { readTeams, writeTeams, type RecordingTeam } from './teams.js'
 
 // What a team, or a team's repo, no longer connected leaves behind (spec #489, the outbox; ADR 0014). Its recording
-// token is deleted from the keychain; one the keychain won't delete is tried again until it does, its team's id kept
-// in `removedTokens.json` meanwhile: `{ "version": 1, "teams": [ids] }`, a file of its own, as teams.json and
-// problems.json are read strictly and take no more fields. Its usage comments wait in the queue, posting nowhere, until
-// the repo is connected again or the page removes them.
+// token is deleted from the keychain, as is that of a team connected to another repo since, the token being for the old
+// one; a token the keychain won't delete is tried again until it does (`removedTokens.ts`). Its usage comments wait in
+// the queue, posting nowhere, until the repo is connected again or the page removes them.
 
 type Clocked = { folder: string; now: () => string; tokens: RecordingTokens }
 
@@ -21,48 +20,43 @@ export interface Disconnected {
   comments: { runId: string; ticket: string }[]
 }
 
-const removedFile = (folder: string) => join(folder, 'removedTokens.json')
-
-/** The ids of the teams whose recording tokens are still to be deleted. */
-export function readRemovedTokens(folder: string): Promise<FileRead<string[]>> {
-  return readWhole(removedFile(folder), ({ teams }) => (Array.isArray(teams) && teams.every((id) => typeof id === 'string') ? teams : undefined))
-}
-
-/** The ids still to delete; none where the file can't be read. */
-async function removedIn(folder: string): Promise<string[]> {
-  const read = await readRemovedTokens(folder)
-  return read.status === 'read' ? read.value : []
-}
-
-async function writeRemoved(folder: string, before: readonly string[], ids: readonly string[]): Promise<void> {
-  if (JSON.stringify(ids) !== JSON.stringify(before)) await writeWhole(removedFile(folder), { teams: ids })
-}
-
 /**
- * Writes the teams connected now, in one of the folder's turns, after noting each no longer connected, whose recording
- * token is to go, so a stop between the two loses none. A team connected again keeps its token. The last try at posting
- * to a repo its team no longer connects is forgotten. A file a newer app wrote leaves all as it is.
+ * Writes the teams connected now, in one of the folder's turns, after noting each whose recording token is to go, being
+ * no longer connected, or connected to another repo or site: a stop between the two loses none. The last try at posting
+ * there is forgotten. One noted stays noted, so a team keeps its token only if connected again to the repo it had while
+ * `left` still holds it: the teams disconnected since recording was opened, as the file doesn't say which repo a token
+ * is for. A file a newer app wrote leaves all as it is.
  */
-export async function setTeams(folder: string, teams: readonly RecordingTeam[]): Promise<void> {
+export async function setTeams(folder: string, teams: readonly RecordingTeam[], left: Map<string, RecordingTeam>): Promise<void> {
   const [last, removed] = [await readTeams(folder), await readRemovedTokens(folder)]
   if (last.status === 'newer' || removed.status === 'newer') return
   const before = last.status === 'read' ? last.value : []
   const pending = removed.status === 'read' ? removed.value : []
-  const connected = new Set(teams.map(({ id }) => id))
-  const ids = new Set([...pending, ...before.map(({ id }) => id)].filter((id) => !connected.has(id)))
+  const gone = before.filter((one) => !teams.some((team) => sameTracker(team, one)))
+  const back = teams.filter((team) => {
+    const was = left.get(team.id)
+    return was !== undefined && sameTracker(team, was)
+  })
+  const ids = new Set([...pending, ...gone.map(({ id }) => id)])
+  for (const { id } of back) ids.delete(id)
   await writeRemoved(folder, pending, [...ids])
   await writeTeams(folder, teams)
-  const moved = before.filter((one) => !teams.some((team) => sameTracker(team, one))).map(({ id }) => id)
-  if (moved.length > 0) await noteProblems(folder, { moved })
+  // a token already to go isn't the repo's the team was on last
+  for (const one of gone) if (!pending.includes(one.id)) left.set(one.id, one)
+  for (const { id } of teams) left.delete(id)
+  if (gone.length > 0) await noteProblems(folder, { moved: gone.map(({ id }) => id) })
 }
 
-/** Whether two are one team on one repo, or one Jira site: its Jira projects may differ. */
-const sameTracker = (a: RecordingTeam, b: RecordingTeam): boolean =>
-  JSON.stringify({ ...a, projects: undefined }) === JSON.stringify({ ...b, projects: undefined })
+/** Whether two are one team on one repo, whatever its letters' case, as GitHub's are; or on one Jira site: its projects may differ. */
+function sameTracker(a: RecordingTeam, b: RecordingTeam): boolean {
+  if (a.id !== b.id) return false
+  if (a.tracker === 'github') return b.tracker === 'github' && a.repo.toLowerCase() === b.repo.toLowerCase()
+  return b.tracker === 'jira' && a.site === b.site && a.cloudId === b.cloudId
+}
 
 /**
- * Deletes the recording token of each team no longer connected, with what was noted of it: why each the keychain
- * wouldn't delete wasn't, which the next call tries again.
+ * Deletes each recording token noted to go, with what was noted of its reads and tries: why each the keychain wouldn't
+ * delete wasn't, which the next call tries again.
  */
 export async function deleteRemovedTokens({ folder, now, tokens }: Clocked): Promise<string[]> {
   const failed: string[] = []

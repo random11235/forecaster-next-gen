@@ -56,8 +56,8 @@ async function launched(connected: boolean, { keychain = memoryKeychain(), app }
   return { app, send, connect, block, token: () => keychain('forecaster-recording-token', TEAM).getPassword() }
 }
 
-test('connecting, then changing the repo, writes the hook’s teams at once, keeping the recording token', async () => {
-  const { send, connect, token } = await launched(false)
+test('connecting, then changing the repo, writes the hook’s teams at once, and asks for the new repo’s token', async () => {
+  const { app, send, connect, token } = await launched(false)
   expect(repos()).toEqual([])
 
   await connect()
@@ -66,7 +66,11 @@ test('connecting, then changing the repo, writes the hook’s teams at once, kee
   await connect({ repo: 'shop-team/other' })
 
   expect(repos()).toEqual(['shop-team/other'])
-  expect(await token()).toContain(PAT)
+  expect(app.storage.connection(TEAM)).toMatchObject({ repo: 'other' })
+  expect(await token()).toBeNull()
+  await send('POST', `${PAGE}/turn-on`)
+  expect(await pageText(send)).toContain('Make a fine-grained token for shop-team/other only.')
+  expect(await pageText(send)).not.toContain('is saved')
 })
 
 test.each([
@@ -115,6 +119,18 @@ test('a token the keychain won’t delete is said, stops no Turn on recording, a
 
   expect(await later.token()).toBeNull()
   expect(await pageText(later.send)).not.toContain('keychain wouldn’t delete the recording token')
+})
+
+test('changing the repo while the keychain won’t delete the old repo’s token asks for the new repo’s, and says so', async () => {
+  const { send, connect } = await launched(true, { keychain: refusingToDelete(memoryKeychain()) })
+  await send('POST', `${PAGE}/token`, { team: TEAM, token: PAT })
+  await send('POST', `${PAGE}/turn-on`)
+  await connect({ repo: 'shop-team/other' })
+
+  const page = await pageText(send)
+  expect(page).toContain('Make a fine-grained token for shop-team/other only.')
+  expect(page).toContain('keychain wouldn’t delete the recording token of a repo that’s no longer connected.')
+  expect(page).not.toContain('is saved')
 })
 
 /** Puts a folder where teams.json goes, so writing it fails. */

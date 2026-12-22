@@ -4,6 +4,7 @@ import type { RecordingToken, RecordingTokens } from '../../secrets/recordingTok
 import { exportLines, isTeams, readQueue, unqueue, type Queued } from './exportQueue.js'
 import { inTurn } from './folder.js'
 import { noteProblems, readProblems, type Poster, type PostTry, type TicketRefusal, type TokenTry } from './problems.js'
+import { removedIn } from './removedTokens.js'
 import { readTeams, type RecordingTeam } from './teams.js'
 
 // Posting the export queue (spec #489; ADR 0013): the ledger's lines not yet exported are queued as usage comments,
@@ -40,8 +41,9 @@ export interface Posting {
 /**
  * Exports, then posts the queue as `poster`: every comment waiting but those a ticket refused, oldest first; or, given
  * `only`, that one comment, refused or not. A team whose token can't be read posts nothing, its comments left waiting
- * and the read noted; a team whose token the tracker refuses posts nothing more this time. Each comment its ticket
- * accepts leaves the queue; whatever went wrong is noted in problems.json.
+ * and the read noted; a team whose token is still to be deleted posts nothing as the app; and one whose token the
+ * tracker refuses posts nothing more this time. Each comment its ticket accepts leaves the queue; whatever went wrong is
+ * noted in problems.json.
  */
 export async function postQueue(
   { folder, now, tokens, transport }: Posting,
@@ -64,15 +66,18 @@ export async function postQueue(
             .filter(({ outcome }) => outcome === 'tokenRefused')
             .map(({ team }) => team),
     )
-    return { queue: queue.queued, refused, stopped, teams: teams.value }
+    // a token still to be deleted is for the repo its team was on before. The hook doesn't read which are (ADR 0014), so
+    // until then it may try one on the new repo's tickets, which GitHub refuses a token made for the old repo alone
+    const old = poster === 'app' ? await removedIn(folder) : []
+    return { queue: queue.queued, refused, stopped, old, teams: teams.value }
   })
   if (!listed?.done) return { posted: 0, waiting: 0 }
-  const { queue, refused, stopped, teams } = listed.done
+  const { queue, refused, stopped, old, teams } = listed.done
   // a comment posts only while its team connects its ticket's repo or project: another repo's issue of that number isn't its ticket
   const connected = queue.filter((queued) => teams.some((one) => isTeams(queued, one)))
   const chosen = connected.filter(({ runId, team }) => (only === undefined ? !refused.has(runId) && !stopped.has(team) : runId === only))
 
-  const named = teams.filter((team) => chosen.some((one) => one.team === team.id))
+  const named = teams.filter(({ id }) => !old.includes(id) && chosen.some((one) => one.team === id))
   const tokenTries: TokenTry[] = []
   const tokenOf = new Map<string, RecordingToken>()
   await Promise.all(

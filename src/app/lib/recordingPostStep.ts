@@ -155,7 +155,7 @@ function leftBehind({ tokens, comments: waiting }: Disconnected = { tokens: 0, c
     tokens === 0
       ? ''
       : `
-        <p role="alert">This computer’s keychain wouldn’t delete the recording ${tokens === 1 ? 'token of a repo' : `tokens of ${tokens} repos`} you disconnected. Forecaster tries again each time it starts.</p>`
+        <p role="alert">This computer’s keychain wouldn’t delete the recording ${tokens === 1 ? 'token of a repo that’s' : `tokens of ${tokens} repos that are`} no longer connected. Forecaster tries again each time it starts.</p>`
   if (waiting.length === 0) return kept
   const items = waiting.map((comment) => {
     const id = `left-${escapeHtml(comment.runId)}`
