@@ -104,15 +104,15 @@ test('with no team connected, the step says to connect one first, with no field'
   expect(step.querySelector('input[name="token"]')).toBeNull()
 })
 
-test('a hook that couldn’t read the token says when, and what the keychain answered', async () => {
+test('a hook that couldn’t read the token says when and why, and nothing of usage waiting where none is', async () => {
   const { get } = await launched()
   const folder = join(dir, 'data', 'recording', 'ledger')
   writeFileSync(
     join(folder, 'problems.json'),
-    JSON.stringify({ version: 1, tokenUnread: [{ team: TEAM.id, poster: 'hook', at: NOW, why: 'The collection is locked.' }], tries: [], refused: [] }),
+    JSON.stringify({ version: 1, tokenUnread: [{ team: TEAM.id, poster: 'hook', at: NOW, why: 'The collection is locked' }], tries: [], refused: [] }),
   )
 
-  expect(text(byRole(postStep(await get()), 'alert'))).toContain(
-    'The hook couldn’t read the recording token from the keychain on 20 Dec 2026, 09:00 UTC. The keychain answered: The collection is locked.',
+  expect(text(byRole(postStep(await get()), 'alert'))).toBe(
+    'The hook couldn’t read the recording token from this computer’s keychain on 20 Dec 2026, 09:00 UTC. The collection is locked.',
   )
 })

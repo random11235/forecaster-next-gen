@@ -73,9 +73,7 @@ function teamPosting(posting: RepoPosting, named: boolean, refused: string | und
     typeof token === 'object'
       ? `<p role="alert">Forecaster couldn’t read the recording token from this computer’s keychain. ${escapeHtml(token.failed)}</p>`
       : ''
-  const unread = hookUnread
-    ? `<p role="alert">The hook couldn’t read the recording token from the keychain on ${escapeHtml(shownAt(hookUnread.at))}. The keychain answered: ${escapeHtml(hookUnread.why)} Until it can, the session’s usage waits on this computer. A locked keychain needs unlocking, a missing addon the app started again, and a token it can’t read saving again.</p>`
-    : ''
+  const unread = hookUnread ? `<p role="alert">${unreadSaid(posting, hookUnread)}</p>` : ''
   const works = token === 'saved' && refused === undefined && !hookUnread && !(waiting > 0 && lastTry?.outcome === 'tokenRefused')
   const form = tokenForm(team, refused)
   return `        <div class="recording-team">
@@ -83,6 +81,16 @@ function teamPosting(posting: RepoPosting, named: boolean, refused: string | und
         ${postingLine(posting)}${refusals(posting)}${failed}${unread}
         ${works ? `<details><summary>Replace the token</summary><div>${form}</div></details>` : form}
         </div>`
+}
+
+/**
+ * When and why the hook couldn't read the token; then what becomes of the usage waiting, where there is any and the
+ * posting line doesn't already say: GitHub refusing the token since, or not answering, or no token being saved.
+ */
+function unreadSaid({ token, waiting, lastTry }: RepoPosting, { at, why }: { at: string; why: string }): string {
+  const said = `The hook couldn’t read the recording token from this computer’s keychain on ${escapeHtml(shownAt(at))}. ${escapeHtml(/[.…]$/.test(why) ? why : `${why}.`)}`
+  const kept = waiting > 0 && token !== 'none' && (lastTry === undefined || lastTry.outcome === 'posted')
+  return kept ? `${said} The usage waiting to post is kept on this computer. Forecaster tries to post it each time it starts.` : said
 }
 
 /** Which token to make, and the field with Save beside it; a token refused is said there, with the field focused. */

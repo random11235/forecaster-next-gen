@@ -157,6 +157,22 @@ describe('the posting line', () => {
   })
 })
 
+test.each([
+  ['', undefined, ' The usage waiting to post is kept on this computer. Forecaster tries to post it each time it starts.'],
+  [', but not once GitHub has refused the token, as then it isn’t', { outcome: 'tokenRefused', status: 401 }, ''],
+])('usage waiting since the hook couldn’t read the token is said to be tried at each start%s', async (_, tried, ending) => {
+  const { get } = await launched()
+  await recordOn214()
+  const at = { team: TEAM.id, poster: 'hook', at: NOW }
+  const problems = { version: 1, tokenUnread: [{ ...at, why: 'The keychain is locked.' }], tries: tried ? [{ ...at, ...tried }] : [], refused: [] }
+  writeFileSync(join(dir, 'data', 'recording', 'ledger', 'problems.json'), JSON.stringify(problems))
+
+  const alerts = allByRole(postStep(await get()), 'alert').map(text)
+  expect(alerts.at(-1)).toBe(
+    `The hook couldn’t read the recording token from this computer’s keychain on 20 Dec 2026, 09:00 UTC. The keychain is locked.${ending}`,
+  )
+})
+
 test('usage comments for a repo no longer connected are listed apart, each with a Remove that asks first', async () => {
   const page = await launched()
   await recordOn214()
