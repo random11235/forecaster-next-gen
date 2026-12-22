@@ -4,11 +4,11 @@ import { code, shownAt } from './recordingParts.js'
 
 // The Recording usage page's Post to your tickets (spec #489, #605, #606): one line until recording is on; then, for
 // each connected GitHub repo, which token to make and the field with Save beside it, or, once saved, one line of ADR
-// 0013's on its usage comments: all posted, waiting, the tracker unreachable (with Post now), or the token refused.
-// What went wrong shows only when it did: the keychain or the hook's read of it failing, a token not saved, said at the
-// field, each comment a ticket refused, with Post again and Remove, which asks first, and what a repo no longer connected
-// left behind. The token typed is never shown
-// back. Recording against Jira tickets isn't in this release, and the section says so.
+// 0013's on its usage comments: all posted, waiting (with Post now), the tracker unreachable (with Post now), or the
+// token refused. What went wrong shows only when it did: the keychain or the hook's read of it failing, a token not
+// saved, said at the field, each comment a ticket refused, with Post again and Remove, which asks first, and what a repo
+// no longer connected left behind. The token typed is never shown back. Recording against Jira tickets isn't in this
+// release, and the section says so.
 
 /** Where the step's form posts a recording token. */
 export const TOKEN_FORM_PATH = '/agent-setups/recording-usage/token'
