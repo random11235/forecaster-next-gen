@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
 import type { CostEdit, CostTrial, MarkedTicket } from '../../src/cost/index.js'
-import { writeUsageComment, writeUsageRecord, type UsageRecord, type UsageTicket } from '../../src/cost/usageRecord.js'
+import { USAGE_COMMENT_MARKER_V1, writeUsageComment, writeUsageRecord, type UsageRecord, type UsageTicket } from '../../src/cost/usageRecord.js'
 import { costingForTest, type CostingForTest } from './costingForTest.js'
 
 // This computer's ledger, counted at once (spec #489, "Counted at once"; #604): ledger lines handed through the costing
@@ -185,6 +185,28 @@ describe('ledger lines through the costing port', () => {
 
     expect(await measured(costing)).toMatchObject({ tickets: 2, average: { input: 1000 } })
     expect((await costing.agentSetupsView(costing.context)).records?.failed?.reason).toBe('the tracker can’t be reached just now, or is limiting requests')
+  })
+
+  test.each([
+    ['a usage comment', comment('run-2', 5000), { unmatched: 0, unreadable: { count: 0 } }],
+    ['a comment that couldn’t be read', `${USAGE_COMMENT_MARKER_V1}\n\nnot a record`, { unreadable: { count: 0 } }],
+  ])('a read by ref that fails doesn’t bring back %s the marked read no longer gives', async (_, removed, records) => {
+    const costing = await withLedger([line(1, 1000, ON(1))], { marked: [ticket(2, [removed])], byRef: [ticket(1)] })
+    costing.byRefFails = 'unavailable'
+    costing.marked = { ok: true, tickets: [], incomplete: false }
+    await costing.readRecords(costing.context)
+
+    expect(await measured(costing)).toMatchObject({ tickets: 1, average: { input: 1000 } })
+    expect((await costing.agentSetupsView(costing.context)).records).toMatchObject(records)
+  })
+
+  test('a ticket read by ref before, then found by its comment, counts its lines once when the read by ref fails', async () => {
+    const costing = await withLedger([line(1, 1000, ON(1)), line(2, 1000, ON(2))], { byRef: [ticket(1), ticket(2)] })
+    costing.byRefFails = 'unavailable'
+    costing.marked = { ok: true, tickets: [ticket(1, [comment('run-1', 500)])], incomplete: false }
+    await costing.readRecords(costing.context)
+
+    expect(await measured(costing)).toMatchObject({ tickets: 2, average: { input: (1500 + 1000) / 2 } })
   })
 
   test('a usage comment named in the export log doesn’t count beside its lines; once the month’s files are gone, it counts from the tracker', async () => {

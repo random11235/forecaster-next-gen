@@ -142,10 +142,11 @@ describe('a version 2 comment read', () => {
     expect(readUsageComment(written, url).ok).toBe(false)
   })
 
-  test('naming a Jira issue reads on that issue', () => {
+  test('naming a Jira issue reads on that issue alone', () => {
     const jira = writeUsageComment(exported([line({ 'forecaster.ticket': { tracker: 'jira', site: 'acme.atlassian.net', project: 'SHOP', ref: 'SHOP-7' } })]))
 
     expect(readUsageComment(jira, 'https://acme.atlassian.net/browse/SHOP-7').ok).toBe(true)
+    expect(readUsageComment(jira, 'https://acme.atlassian.net/browse/SHOP-8').ok).toBe(false)
     expect(readUsageComment(jira, 'https://other.atlassian.net/browse/SHOP-7').ok).toBe(false)
   })
 })
