@@ -4,7 +4,7 @@ Part of the design of `cost/`'s usage records; see [`cost-usage-records.md`](cos
 
 ## Recording a session
 
-_Built (#601, #602): `recording/` records a session the hook is told of, with its subagents' transcripts, into the ledger, by [ADRs 0009 to 0011](../adr/0009-transcripts-are-read-strictly-and-held-not-guessed.md) as #596 proposes to amend them._
+_Built (#601, #602): `recording/` records a session the hook is told of, with its subagents' transcripts, into the ledger, by [ADRs 0009 to 0011](../adr/0009-transcripts-are-read-strictly-and-held-not-guessed.md) as #596 amends them._
 
 - **Read past the cursor.** A session's transcript is read from its cursor (the lines read so far, kept per transcript file in `sessions/<session id>.json`) up to its first held turn, or a last line that isn't JSON yet, a write in progress. A line before the last that isn't JSON is skipped and counted lost, once.
 - **Strictly.** From each assistant entry only the fields ADR 0009 lists. A field missing or of the wrong kind, an `iterations` item of a type ADR 0009 doesn't read, or a line that wouldn't be a readable usage record (an effort Claude Code has no level of, a `timestamp` that isn't an instant) holds the turn, and the whole response it is part of. `<synthetic>` entries and copies with their four counts 0 are dropped. Effort is `effort`; none is `null`.
