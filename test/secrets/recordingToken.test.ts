@@ -49,6 +49,51 @@ test('a delete the keychain refuses throws naming the team, never the keychainâ€
   await expect(openRecordingTokens(keychain).delete('team')).rejects.toThrow(/^The OS keychain couldn't delete the recording token for team "team"\./)
 })
 
+describe('a delete the keychain doesnâ€™t answer within its limit', () => {
+  /** A keychain whose deletes take the item only once `finish` is called, as a call already started does, abort or not. */
+  function slowToDelete() {
+    const keychain = memoryKeychain()
+    const deletes: { signal: AbortSignal | undefined; finish: () => Promise<void> }[] = []
+    const slow: Keychain = (...item) => ({
+      ...keychain(...item),
+      deletePassword: (signal) => new Promise((resolve) => deletes.push({ signal, finish: async () => resolve(await keychain(...item).deletePassword()) })),
+    })
+    return { tokens: openRecordingTokens(slow, { limitMs: 20 }), deletes }
+  }
+
+  test('fails at the limit, and is told to stop', async () => {
+    const { tokens, deletes } = slowToDelete()
+
+    await expect(tokens.delete('team')).rejects.toThrow(/^The OS keychain couldn't delete the recording token for team "team"\./)
+
+    expect(deletes).toHaveLength(1)
+    expect(deletes[0]?.signal?.aborted).toBe(true)
+  })
+
+  test('takes no token saved since: a save fails while the delete may still finish, and holds once it has', async () => {
+    const { tokens, deletes } = slowToDelete()
+    await tokens.save('team', { token: 'github_pat_old' })
+    await expect(tokens.delete('team')).rejects.toThrow()
+
+    await expect(tokens.save('team', { token: 'github_pat_new' })).rejects.toThrow(/still deleting the old recording token for team "team"/)
+    await tokens.save('other', { token: 'github_pat_other' })
+    await deletes[0]?.finish()
+    await tokens.save('team', { token: 'github_pat_new' })
+
+    expect(await tokens.read('team')).toEqual({ status: 'read', token: { token: 'github_pat_new' } })
+  })
+
+  test('is not asked again while it may still finish', async () => {
+    const { tokens, deletes } = slowToDelete()
+    await expect(tokens.delete('team')).rejects.toThrow()
+    const again = tokens.delete('team')
+    await deletes[0]?.finish()
+
+    await expect(again).resolves.toBeUndefined()
+    expect(deletes).toHaveLength(1)
+  })
+})
+
 describe('a read that fails', () => {
   test.each([
     ['the keychain refuses', () => Promise.reject(new Error('  the collection\n is locked ')), 'the collection is locked'],

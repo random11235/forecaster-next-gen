@@ -56,27 +56,33 @@ function sameTracker(a: RecordingTeam, b: RecordingTeam): boolean {
 
 /**
  * Deletes each recording token noted to go, with what was noted of its reads and tries: why each the keychain wouldn't
- * delete wasn't, which the next call tries again.
+ * delete wasn't, which the next call tries again. All are asked for at once, so a keychain that answers none costs one wait.
  */
 export async function deleteRemovedTokens({ folder, now, tokens }: Clocked): Promise<string[]> {
+  const pending = await removedIn(folder)
   const failed: string[] = []
-  for (const team of await removedIn(folder)) {
-    try {
-      await tokens.delete(team)
-    } catch (error) {
-      failed.push((error as Error).message)
-      continue
-    }
-    await inTurn(folder, now, async () => {
-      const pending = await removedIn(folder)
-      await writeRemoved(
-        folder,
-        pending,
-        pending.filter((id) => id !== team),
-      )
-      await noteTokenReads(folder, [{ team }])
-    })
-  }
+  const kept = new Set<string>()
+  const asked = pending.map((team) =>
+    tokens.delete(team).catch((error: Error) => {
+      failed.push(error.message)
+      kept.add(team)
+    }),
+  )
+  await Promise.all(asked)
+  const deleted = pending.filter((team) => !kept.has(team))
+  if (deleted.length === 0) return failed
+  await inTurn(folder, now, async () => {
+    const before = await removedIn(folder)
+    await writeRemoved(
+      folder,
+      before,
+      before.filter((id) => !deleted.includes(id)),
+    )
+    await noteTokenReads(
+      folder,
+      deleted.map((team) => ({ team })),
+    )
+  })
   return failed
 }
 

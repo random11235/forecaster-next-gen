@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import type { Keychain } from '../../src/recording/recording.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
-import { assistantLine, GITHUB_TEAM, JIRA_TEAM, NOW, recordingForTest, refusingToDelete } from './recordingForTest.ts'
+import { assistantLine, GITHUB_TEAM, JIRA_TEAM, neverDeleting, NOW, recordingForTest, refusingToDelete } from './recordingForTest.ts'
 
 // The recording token (spec #489, ADR 0014, #605): saved for a team teams.json names, in the keychain recording is
 // opened with, under a service of its own, keyed by team; refused where it isn't the kind the team's tracker takes, or
@@ -128,6 +128,21 @@ describe('deleting a team’s recording token', () => {
     expect(deleted).toEqual([expect.stringContaining('team "team-github"')])
     expect(JSON.stringify(deleted)).not.toContain(PAT)
   })
+})
+
+test('deletes a keychain never answers are given up on together, after 1 s, and are still to do', async () => {
+  const keychain = memoryKeychain()
+  const teams = ['one', 'two', 'three', 'four'].map((id) => ({ ...GITHUB_TEAM, id }))
+  at.useKeychain(neverDeleting(keychain))
+  await at.open().setTeams(teams)
+  for (const { id } of teams) await at.open().saveToken({ team: id, token: PAT })
+  await at.open().setTeams([])
+  const started = Date.now()
+
+  expect(await at.open().deleteRemovedTokens()).toHaveLength(4)
+
+  expect(Date.now() - started).toBeLessThan(3000)
+  expect(await at.open().disconnected()).toMatchObject({ tokens: 4 })
 })
 
 describe('the hook’s read, once a team has usage comments waiting', () => {

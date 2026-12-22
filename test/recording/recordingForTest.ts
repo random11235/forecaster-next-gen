@@ -70,6 +70,11 @@ export const refusingToDelete =
     return { ...item, deletePassword: async () => Promise.reject(new Error(`denied ${await item.getPassword()}`)) }
   }
 
+/** `keychain`, but answering no delete, as one waiting for its owner to unlock it. */
+export const neverDeleting =
+  (keychain: Keychain): Keychain =>
+  (service, account) => ({ ...keychain(service, account), deletePassword: () => new Promise(() => {}) })
+
 /** A post the fake tracker was sent: where, the comment's text, and the signal that aborts it. */
 export interface Post {
   url: string

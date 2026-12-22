@@ -6,7 +6,7 @@ import { githubTeams, launchRecording } from '../../src/app/recordingSwitch.js'
 import { route } from '../../src/app/routes.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { CONNECTIONS, forecastingForTest, TEAM } from '../forecast/forecastingForTest.js'
-import { refusingToDelete } from '../recording/recordingForTest.js'
+import { neverDeleting, refusingToDelete } from '../recording/recordingForTest.js'
 import { render, text } from './dom.js'
 
 // The teams the recording hook reads (spec #489), kept to the app's connections as the Connect step's forms change
@@ -119,6 +119,19 @@ test('a token the keychain won’t delete is said, stops no Turn on recording, a
 
   expect(await later.token()).toBeNull()
   expect(await pageText(later.send)).not.toContain('keychain wouldn’t delete the recording token')
+})
+
+test('a keychain that never answers a delete holds up neither a launch nor Turn on recording', async () => {
+  const keychain = memoryKeychain()
+  const { app, send } = await launched(true, { keychain: refusingToDelete(keychain) })
+  await send('POST', `${PAGE}/token`, { team: TEAM, token: PAT })
+  await send('POST', '/inputs/connect/disconnect')
+
+  const later = await launched(true, { keychain: neverDeleting(keychain), app })
+  await later.send('POST', `${PAGE}/turn-on`)
+
+  expect(turnedOn()).toBe(true)
+  expect(await pageText(later.send)).toContain('keychain wouldn’t delete the recording token')
 })
 
 test('changing the repo while the keychain won’t delete the old repo’s token asks for the new repo’s, and says so', async () => {
