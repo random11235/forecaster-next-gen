@@ -64,7 +64,7 @@ export async function readSessionPast(folder: string, session: SessionEnd, recor
   if (kept.status === 'stopped') return kept
 
   const known = teams.status === 'read' ? teams.value : []
-  const ticketOf = ticketRule(known, known.some((team) => team.tracker === 'github') && session.cwd !== '' ? await originOf(session.cwd) : undefined)
+  const ticketOf = ticketRule(known, known.some((team) => team.tracker === 'github') ? await originOf(folder, session.cwd) : undefined)
   const cursor = stored.status === 'read' ? stored.value : { transcripts: [], lost: 0 }
   const ids = new Set(ledger.records.map((record) => record['forecaster.record.id']))
   const fresh: UsageRecord[] = []

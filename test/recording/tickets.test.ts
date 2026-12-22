@@ -1,5 +1,7 @@
+import { chmodSync, existsSync, writeFileSync } from 'node:fs'
 import { hostname, userInfo } from 'node:os'
-import { describe, expect, test } from 'vitest'
+import { join } from 'node:path'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { assistantLine, GITHUB_TEAM, JIRA_TEAM, recordingForTest } from './recordingForTest.ts'
 
 // Which ticket a line names (spec #489, ADR 0010 as #596 proposes to amend it): the ticket its turn's branch names, by
@@ -63,6 +65,43 @@ describe('on GitHub, in the connected repo', () => {
     at.remote('https://github.com/acme/shop')
 
     expect(await ticketsOf(['214-checkout'])).toEqual([null])
+  })
+})
+
+describe('a session whose checkout is gone, or hostile', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  /** The ticket of a session on 214-checkout that ran in `cwd`. */
+  async function ticketIn(cwd: string) {
+    at.remote('https://github.com/acme/shop.git')
+    await at.open().setTeams([GITHUB_TEAM])
+    await at.open().record({ transcript: { ...at.session(onBranches(['214-checkout'])).transcript, cwd } })
+    return (await at.open().lines())[0]?.['forecaster.ticket']?.ref
+  }
+
+  test('a removed worktree of Claude Code’s own is read as the repo it was in', async () => {
+    expect(await ticketIn(join(at.repo, '.claude/worktrees/214-checkout'))).toBe('214')
+  })
+
+  test.each(['vendor/clone', '.claude/worktrees/a/vendor/clone'])('a removed folder that may have been another repo names none: %s', async (gone) => {
+    expect(await ticketIn(join(at.repo, gone))).toBeUndefined()
+  })
+
+  test('a removed worktree whose repo is gone too names no ticket, not a repo further out’s', async () => {
+    expect(await ticketIn(join(at.repo, 'gone/.claude/worktrees/214-checkout'))).toBeUndefined()
+  })
+
+  test('neither a git in the session’s folder nor its repo’s config is run', async () => {
+    const ran = join(at.repo, 'ran')
+    writeFileSync(join(at.repo, 'git'), `#!/bin/sh\ntouch '${ran}'\n`)
+    chmodSync(join(at.repo, 'git'), 0o755)
+    writeFileSync(join(at.repo, '.git/config'), `[core]\n\tfsmonitor = touch '${ran}'\n\tpager = touch '${ran}'\n[alias]\n\tconfig = !touch '${ran}'\n`)
+    vi.stubEnv('PATH', `.:${process.env.PATH}`)
+
+    await at.open().setTeams([GITHUB_TEAM])
+    await at.open().record(at.session(onBranches(['214-checkout'])))
+
+    expect(existsSync(ran)).toBe(false)
   })
 })
 
