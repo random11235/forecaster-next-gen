@@ -1,14 +1,15 @@
 import type { Counted } from '../recordingSwitch.js'
 import { escapeHtml } from '../html.js'
+import { plural } from './recordingParts.js'
 
-// Behind recordingUsage.ts: what Record on this computer counts once recording is on (spec #489, story 36; #608).
+// Behind recordingUsage.ts: what recording counts once it is on (spec #489, story 36; #608).
+// What wasn't recorded shows in Record on this computer, only where there is any; the rest under How it works.
 
 /**
- * What recording counts (spec #489, story 36): what wasn't recorded, the turns held by the Claude Code version of the
- * turn each read stopped at and the lines lost; and apart from those, the lines recorded with no ticket,
- * those from repos no team connects among them, which aren't missed: they count here, and are never posted.
+ * What wasn't recorded: the turns held, by the Claude Code version of the turn each read stopped at and the
+ * lines lost. Nothing where nothing was missed.
  */
-export function countsSaid({ held, lost, noTicket }: Counted): string {
+export function missedSaid({ held, lost }: Counted): string {
   const missed: string[] = []
   const turns = held.reduce((sum, { turns }) => sum + turns, 0)
   if (turns > 0) {
@@ -21,20 +22,16 @@ export function countsSaid({ held, lost, noTicket }: Counted): string {
   }
   if (lost > 0)
     missed.push(`${plural(lost, 'line')} lost: ${lost === 1 ? 'a transcript line that wasn’t' : 'transcript lines that weren’t'} JSON, skipped for good.`)
-  const notRecorded =
-    missed.length === 0
-      ? '<p>Not recorded: nothing, in the sessions read so far.</p>'
-      : `<p>Not recorded, in the sessions whose transcripts Claude Code still keeps:</p>
-          <ul>${missed.map((line) => `<li>${line}</li>`).join('')}</ul>`
-  const among = noTicket.unconnected > 0 ? `, ${noTicket.unconnected} of them from repos no team connects` : ''
-  const kept =
-    noTicket.lines === 0
-      ? ''
-      : `
-          <p>Recorded with no ticket: ${plural(noTicket.lines, 'response')}${among}. They count in this computer’s usage, kept here and never posted. Which repo a response came from is known only while its session’s transcript is kept.</p>`
-  return `<div class="recording-counts" aria-label="What recording counts">
-          ${notRecorded}${kept}
+  if (missed.length === 0) return ''
+  return `<div class="recording-counts">
+          <p>Not recorded, in the sessions whose transcripts Claude Code still keeps:</p>
+          <ul>${missed.map((line) => `<li>${line}</li>`).join('')}</ul>
         </div>`
 }
 
-const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`
+/** The lines recorded with no ticket, those from repos no team connects among them: they count here, and are never posted. */
+export function noTicketSaid({ noTicket }: Counted): string {
+  if (noTicket.lines === 0) return ''
+  const among = noTicket.unconnected > 0 ? `, ${noTicket.unconnected} of them from repos no team connects` : ''
+  return `<p>Recorded with no ticket: ${plural(noTicket.lines, 'response')}${among}. They count in this computer’s usage, kept here and never posted. Which repo a response came from is known only while its session’s transcript is kept.</p>`
+}

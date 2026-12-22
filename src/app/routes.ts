@@ -87,9 +87,9 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
 /**
  * The Recording usage page, its Turn on recording dialog open where the URL asks; or its forms, posted. A GET only ever
  * shows the page: only the page's own POST turns recording on, posts or removes a usage comment
- * (architecture-security.md); Remove's GET only asks. Turned on, stopped, a recording token saved, or posted, it goes
- * back to the page; a settings file left alone, or a token refused, answers with the
- * page saying why. None for any other request.
+ * (architecture-security.md); Remove's GET only asks. Turned on, stopped, a recording token saved, which posts what
+ * waits, or posted, it goes back to the page; a settings file or folder it couldn't write, or a token refused, answers
+ * with the page saying why. None for any other request.
  */
 async function recordingUsageReply(
   { method, form, address }: Pick<Request, 'method' | 'address'> & { form: URLSearchParams },
@@ -103,6 +103,7 @@ async function recordingUsageReply(
     const past = dialogOpen && state?.kind === 'off' ? await recording?.pastSessions() : undefined
     // a folder the app can't write is said in place of what is waiting in it
     const posting = state?.kind === 'unusable' ? undefined : await recording?.posting()
+    const jira = recording?.jiraConnected() ?? false
     const ciStep = await recording?.ciStep()
     return renderRecordingUsageScreen({
       view: await forecasting.recordingUsageView(),
@@ -110,6 +111,7 @@ async function recordingUsageReply(
       ...(past && { past }),
       dialogOpen,
       ...(posting && { posting }),
+      jira,
       ...(tokenRefused && { tokenRefused }),
       ...(removing !== undefined && { removing }),
       ...(ciStep && { ciStep }),
@@ -127,10 +129,11 @@ async function recordingUsageReply(
   if (method !== 'POST' || !recording) return undefined
   if (pathname === RECORDING_FORMS.token) {
     const team = form.get('team') ?? ''
-    const email = form.get('email')
-    const saved = await recording.saveToken({ team, token: form.get('token') ?? '', ...(email !== null && { email }) })
+    const saved = await recording.saveToken({ team, token: form.get('token') ?? '' })
     if (saved.status !== 'saved')
       return { kind: 'html', status: 400, html: await page(await recording.state(), false, { team, why: saved.why }), path: RECORDING_USAGE_PATH }
+    // what waited for the token posts with it; one that fails leaves it waiting, as the page then says
+    await recording.postNow().catch(() => undefined)
   } else if (pathname === RECORDING_FORMS.stop) {
     const state = await recording.stop()
     if (state.notStopped !== undefined) return { kind: 'html', status: 400, html: await page(state, false), path: RECORDING_USAGE_PATH }

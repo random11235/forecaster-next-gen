@@ -1,6 +1,6 @@
-import { escapeHtml } from '../html.js'
 import type { CiStep } from './ciRecorder.js'
 import { ciStepYaml } from './recordingCiStep.js'
+import { closed, code, copyable } from './recordingParts.js'
 
 // The Forecaster skill (spec #489, "The Recording usage page"; #610): a Claude Code skill the Off page offers to copy
 // into `~/.claude/skills/`, written by this copy of the app with its own address and its CI step. Asked to turn on
@@ -57,18 +57,14 @@ Change nothing else. Don’t commit, push or open a pull request: tell the devel
 }
 
 /**
- * The page's block, after the steps and as wide as them: where to copy the skill, what it does, and the skill, for the
- * app served at `address`, whose page is at `paths.page` and its dialog at `paths.dialog`.
+ * The page's section, closed: where to copy the skill, what it does, and the skill, for the app served at `address`,
+ * whose page is at `paths.page` and its dialog at `paths.dialog`.
  */
-export function skillSection(address: string, paths: { page: string; dialog: string }, step: CiStep | undefined): string {
-  const skill = forecasterSkill(address, paths, step)
-  return `    <section class="recording-step recording-skill" aria-labelledby="recording-skill">
-        <h2 id="recording-skill">The Forecaster skill</h2>
-        <p>Or let Claude Code turn it on. Save this skill as ${code(SKILL_FILE)}, then ask Claude to turn on Forecaster’s recording. It opens this page’s Turn on recording dialog for you to confirm, and adds the CI step to your team’s workflow for you to commit. It installs nothing and posts nothing.</p>
-        <figure aria-label="The Forecaster skill"><pre><code>${escapeHtml(skill)}</code></pre></figure>
-        <p class="hint">It names this app’s address, ${code(address)}. Started on another port, copy it again.</p>
-    </section>
-`
+export function skillSaid(address: string, paths: { page: string; dialog: string }, step: CiStep | undefined): string {
+  return closed(
+    'Set it up from Claude Code with the Forecaster skill',
+    `<p>Save this skill as ${code(SKILL_FILE)}, then ask Claude to turn on Forecaster’s recording. It opens this page’s Turn on recording dialog for you to confirm, and adds the CI step to your team’s workflow for you to commit. It installs nothing and posts nothing.</p>
+        ${copyable('The Forecaster skill', forecasterSkill(address, paths, step))}
+        <p>It names this app’s address, ${code(address)}. Started on another port, copy it again.</p>`,
+  )
 }
-
-const code = (text: string): string => `<code>${escapeHtml(text)}</code>`

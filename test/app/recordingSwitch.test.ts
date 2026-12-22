@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { route } from '../../src/app/routes.js'
-import { githubTeams, keyringAddon, launchRecording, type RecordingSwitch } from '../../src/app/recordingSwitch.js'
+import { githubTeams, jiraConnected, keyringAddon, launchRecording, type RecordingSwitch } from '../../src/app/recordingSwitch.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import { openRecording } from '../../src/recording/recording.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
@@ -131,7 +131,7 @@ describe('turning on', () => {
     expect(reply).toMatchObject({ kind: 'html', status: 400 })
     expect(settings()).toBe(broken)
     expect(existsSync(`${settingsPath()}.forecaster-backup`)).toBe(false)
-    expect(text(byRole(byRole(shown(reply), 'dialog'), 'alert'))).toMatch(/was left alone\. It isn’t valid JSON: .*position/)
+    expect(text(byRole(shown(reply), 'alert'))).toMatch(/were left alone\. It isn’t valid JSON: .*position/)
   })
 
   test('already on: turning on again changes nothing', async () => {
@@ -197,8 +197,8 @@ describe('On', () => {
   })
 
   test.each([
-    ['a ticket’s branch', '214-checkout', 'Last run recorded 2026-12-20 09:00 UTC, on acme/shop#214.'],
-    ['main', 'main', 'Last run recorded 2026-12-20 09:00 UTC, on no ticket.'],
+    ['a ticket’s branch', '214-checkout', 'Last run: 20 Dec 2026, 09:00 UTC, on acme/shop#214.'],
+    ['main', 'main', 'Last run: 20 Dec 2026, 09:00 UTC, on no ticket.'],
   ])('a run on %s: the page says when it was recorded, and on which ticket', async (_, branch, said) => {
     const { post, get } = await launched()
     await post(`${PAGE}/turn-on`)
@@ -252,13 +252,15 @@ describe('at launch', () => {
 
 // What main.ts launches recording with: the teams whose GitHub repos a branch can name, and the keychain's addon.
 describe('what the app launches it with', () => {
-  test('the teams are those connected to a GitHub repo, each with its owner/repo', () => {
+  test('the teams are those connected to a GitHub repo, each with its owner/repo; a Jira one is told apart', () => {
     const storage = openSqliteStorage(':memory:')
     for (const id of ['shop', 'jira', 'none']) storage.saveTeam({ id, name: id, source: 'manual', sourceRef: '', installedAt: NOW })
     storage.saveConnection('shop', { tracker: 'github', owner: 'acme', repo: 'shop' })
+    expect(jiraConnected(storage)).toBe(false)
     storage.saveConnection('jira', { tracker: 'jira', site: 'acme.atlassian.net', projectKey: 'SHOP', email: 'em@acme.test' })
 
     expect(githubTeams(storage)).toEqual([{ id: 'shop', tracker: 'github', repo: 'acme/shop' }])
+    expect(jiraConnected(storage)).toBe(true)
   })
 
   test('the addon is the one @napi-rs/keyring installed for this platform', () => {

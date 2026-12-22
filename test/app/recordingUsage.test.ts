@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { route } from '../../src/app/routes.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
-import { all, byRole, hasRole, render, text } from './dom.js'
+import { byRole, hasRole, render, text } from './dom.js'
 
 // The Recording usage page (specs #451 and #489): reached from Agent setups' Usage per ticket section, not the sidebar,
 // and only where the team's handle costs. Turning recording on and off: recordingSwitch.test.ts.
@@ -28,23 +28,12 @@ describe('where the handle costs', () => {
     expect(byRole(usage, 'link', { name: 'Recording usage' }).getAttribute('href')).toBe(PAGE)
   })
 
-  test('the page opens with why, then the three steps, in order', async () => {
+  test('without the app to switch it, the page says recording needs the app, with no button', async () => {
     const shown = await page(PAGE)
 
-    expect(text(byRole(shown, 'heading', { name: 'Recording usage' }))).toBe('Recording usage')
-    expect(all(byRole(shown, 'list'), 'h2').map(text)).toEqual([
-      'Record on this computer',
-      'Post to your tickets',
-      'Write CI runs’ usage to their tickets Optional',
-    ])
+    expect(text(byRole(shown, 'main'))).toContain('Recording, posting to tickets and the CI step need the Forecaster app on your computer.')
+    expect(hasRole(shown, 'link', { name: 'Turn on recording' })).toBe(false)
     expect(text(byRole(shown, 'navigation'))).not.toContain('Recording usage')
-  })
-
-  test('without the app to switch it, Record on this computer says recording needs the app, with no button', async () => {
-    const step = byRole(await page(PAGE), 'region', { name: 'Record on this computer' })
-
-    expect(text(step)).toContain('Recording needs the Forecaster app on your computer')
-    expect(hasRole(step, 'link', { name: 'Turn on recording' })).toBe(false)
   })
 
   test('Other ways to record, collapsed, says how to run the command-line recorder, with each argument and an example', async () => {

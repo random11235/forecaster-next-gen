@@ -12,7 +12,7 @@ import { openSqliteStorage, type SqliteStorage } from '../storage/sqliteStorage.
 import { systemClock } from './appContext.js'
 import { openAppCosting } from './costing.js'
 import { browserOpener, portFromEnv, startAppAndOpenBrowser } from './launch.js'
-import { githubTeams, keyringAddon, launchRecording, type RecordingSwitch } from './recordingSwitch.js'
+import { githubTeams, jiraConnected, keyringAddon, launchRecording, type RecordingSwitch } from './recordingSwitch.js'
 import { FEEDBACK_REPO } from './feedbackRepo.js'
 
 /** The one local SQLite file, in `data/` at the repo root (beside `dist/`). */
@@ -82,6 +82,7 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
       node: process.execPath,
       sources: { script: fileURLToPath(new URL('../sessionEndHook.js', import.meta.url)), addon: keyringAddon() },
       teams: () => githubTeams(storage),
+      jiraConnected: () => jiraConnected(storage),
       // demo mode keeps recording tokens in memory, as it does the connection's
       keychain: demo ? memoryKeychain() : osKeychain,
       connectionToken: (teamId) => connecting.secrets.token(teamId),

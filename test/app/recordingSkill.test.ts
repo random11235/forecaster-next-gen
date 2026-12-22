@@ -10,7 +10,7 @@ import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import { costingForTest } from '../cost/costingForTest.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
-import { byRole, hasRole, render, text } from './dom.js'
+import { byRole, hasRole, render } from './dom.js'
 
 // The Forecaster skill (spec #489, "The Recording usage page"; #610): on the Off page, a Claude Code skill to copy into
 // `~/.claude/skills/`, written by this copy of the app with its own address and the CI step's release, version and
@@ -56,8 +56,7 @@ async function page(recording: RecordingSwitch, path = PAGE) {
   return render(reply.html)
 }
 
-const skillOf = (screen: ReturnType<typeof render>) =>
-  byRole(byRole(screen, 'region', { name: 'The Forecaster skill' }), 'figure', { name: 'The Forecaster skill' }).textContent ?? ''
+const skillOf = (screen: ReturnType<typeof render>) => screen.querySelector('figure[aria-label="The Forecaster skill"] code')?.textContent ?? ''
 
 describe('on the Off page', () => {
   test('the skill carries this app’s address and the CI step’s release, version and sha256', async () => {
@@ -78,9 +77,9 @@ describe('on the Off page', () => {
   })
 
   test('the block says where to copy the skill', async () => {
-    const region = byRole(await page(await launch()), 'region', { name: 'The Forecaster skill' })
+    const screen = await page(await launch())
 
-    expect(text(region)).toContain('~/.claude/skills/forecaster/SKILL.md')
+    expect(screen.querySelector('details:has([aria-label="The Forecaster skill"])')?.textContent).toContain('~/.claude/skills/forecaster/SKILL.md')
   })
 
   test('a copy that can’t name its release gives a skill that only opens the dialog', async () => {
@@ -95,7 +94,7 @@ test('once recording is on, the page offers no skill', async () => {
   const recording = await launch()
   await recording.turnOn()
 
-  expect(hasRole(await page(recording), 'region', { name: 'The Forecaster skill' })).toBe(false)
+  expect(skillOf(await page(recording))).toBe('')
 })
 
 describe('served by the app', () => {

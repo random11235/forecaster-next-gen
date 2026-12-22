@@ -5,7 +5,8 @@ import type { ConnectionStorage, Storage } from '../../storage/storage.js'
 import type { RecordingTeam } from '../../recording/recording.js'
 
 // What main.ts readies recording with, read from this machine and the app's storage: the keychain's native addon the
-// hook's script needs beside it, and the teams whose GitHub repos a session's branch can name.
+// hook's script needs beside it, the teams whose GitHub repos a session's branch can name, and
+// whether any is connected to Jira, whose tickets one can't.
 
 /**
  * The keychain's native addon for `platform` and `arch`, which `@napi-rs/keyring` loads from the one of its optional
@@ -34,4 +35,9 @@ export function githubTeams(storage: Pick<Storage, 'teams'> & Pick<ConnectionSto
     const connection = storage.connection(id)
     return connection?.tracker === 'github' ? [{ id, tracker: 'github' as const, repo: `${connection.owner}/${connection.repo}` }] : []
   })
+}
+
+/** Whether a team is connected to Jira, whose tickets a session's branch can't name yet. */
+export function jiraConnected(storage: Pick<Storage, 'teams'> & Pick<ConnectionStorage, 'connection'>): boolean {
+  return storage.teams().some(({ id }) => storage.connection(id)?.tracker === 'jira')
 }

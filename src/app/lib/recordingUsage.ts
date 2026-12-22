@@ -1,21 +1,25 @@
 import type { RecordingUsageView } from '../../forecast/index.js'
 import type { CiStep, HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
 import { ciStepSaid } from './recordingCiStep.js'
-import { countsSaid } from './recordingCounts.js'
-import { skillSection } from './recordingSkill.js'
+import { missedSaid } from './recordingCounts.js'
+import { howSaid, otherWaysSaid, tokenSaid } from './recordingMore.js'
+import { code, plural, shownAt } from './recordingParts.js'
+import { skillSaid } from './recordingSkill.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { damagedSaid, hooksOffSaid, notStoppedSaid, quotedSaid, scriptGoneSaid, unusableSaid } from './recordingTrouble.js'
-import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
+import { recordingUsageScript } from './recordingUsageScript.js'
+import { AGENT_SETUPS_PATH, escapeHtml, formatDate, htmlPage, type PageHeader } from '../html.js'
 
-// The Recording usage page (specs #451 and #489, #494's layout): what recording is for, then a checklist of three
-// steps, Record on this computer, Post to your tickets and, optional, Write CI runs' usage to their tickets, each
-// showing what's left to do. Record on this computer turns recording on through a dialog previewing the lines added to
-// the user's Claude Code settings: a GET opens it, and only the page's own POST turns recording on
-// (architecture-security.md). The command-line recorder's instructions are kept, collapsed, under Other ways to
-// record. Reached from Agent setups' Usage per ticket section, not the sidebar. A build without cost holds none of it:
-// it is reached through agentSetupsScreen.ts, which that build swaps.
+// The Recording usage page (specs #451 and #489), short enough for one screen: what recording is for; whether it is on,
+// with one button; posting to tickets, which asks for a token only once recording is on; then, each closed until opened
+// and all below the rest, so opening one moves nothing above it, how it works and what it keeps, what the recording
+// token can do, the CI step, the Forecaster skill, and the command-line recorder. A problem shows only when there is
+// one, beside what it concerns. Turn on recording opens a dialog previewing the lines added to the user's Claude Code
+// settings: a GET opens it, and only the page's own POST turns recording on (architecture-security.md). Reached from
+// Agent setups, not the sidebar. A build without cost holds none of it: it is reached through agentSetupsScreen.ts,
+// which that build swaps.
 
-/** Where the page is served, linked from Agent setups' Usage per ticket section. */
+/** Where the page is served, linked from the top of Agent setups and its Usage per ticket section. */
 export const RECORDING_USAGE_PATH = `${AGENT_SETUPS_PATH}/recording-usage`
 
 /** The page with its Turn on recording dialog open, as a GET reaches it. */
@@ -33,10 +37,13 @@ export const RECORDING_FORMS = {
   ...POSTING_FORMS,
 } as const
 
+/** The page's script; the web build's CSP hashes it, with the style (#541). */
+export const RECORDING_USAGE_SCRIPT = recordingUsageScript(RECORDING_USAGE_PATH)
+
 const HEADER: PageHeader = {
   context: 'Agent setups',
   heading: 'Recording usage',
-  lede: 'Recording measures what each ticket really took: every Claude Code session you end on a ticket’s branch counts on that ticket, so usage per ticket comes from your own work, not typed guesses.',
+  lede: 'Measures what each ticket really took, from the Claude Code sessions you run on its branch.',
 }
 
 /** What the page shows: the record and harness the recorder writes, recording's state where the app can switch it, and whether the dialog is open. */
@@ -49,6 +56,8 @@ export interface RecordingUsageScreen {
   dialogOpen: boolean
   /** Each connected team's posting, where the app can keep recording tokens. */
   posting?: readonly TeamPosting[]
+  /** Whether a team is connected to Jira, whose tickets recording can't name yet. */
+  jira?: boolean
   /** A recording token the page's form gave that wasn't saved, and why. */
   tokenRefused?: TokenRefused
   /** The run id of a refused usage comment whose Remove asks first. */
@@ -60,94 +69,91 @@ export interface RecordingUsageScreen {
 }
 
 /** The page. */
-export function renderRecordingUsageScreen({
-  view,
-  recording,
-  past,
-  dialogOpen,
-  posting,
-  tokenRefused,
-  removing,
-  ciStep,
-  address,
-}: RecordingUsageScreen): string {
-  const steps = [
-    step('record', 'Record on this computer', recordStep(recording)),
-    step('post', 'Post to your tickets', postStep(posting, tokenRefused)),
-    step(
-      'ci',
-      'Write CI runs’ usage to their tickets <span class="optional">Optional</span>',
-      recording === undefined ? '<p>The CI step comes with the Forecaster app on your computer.</p>' : ciStepSaid(ciStep, view.ciLast),
-    ),
-  ]
+export function renderRecordingUsageScreen(screen: RecordingUsageScreen): string {
+  const { view, recording } = screen
+  const main = `${recording === undefined ? NEEDS_APP : sections(screen, recording)}
+    <div class="recording-more">
+${[...(recording === undefined ? [] : more(screen, recording)), otherWaysSaid(view)].join('\n')}
+    </div>
+    <style>${RECORDING_USAGE_STYLE}</style>`
+  return htmlPage(AGENT_SETUPS_PATH, HEADER, main, { sidebar: { agentSetups: true }, script: RECORDING_USAGE_SCRIPT, title: 'Recording usage' })
+}
+
+/** A build that can't change Claude Code's settings: the browser build. */
+const NEEDS_APP =
+  '    <section class="recording"><p>Recording, posting to tickets and the CI step need the Forecaster app on your computer. The browser build can’t change your Claude Code settings.</p></section>'
+
+/** The two sections always open, and the dialog the URL asks for. */
+function sections({ past, dialogOpen, posting = [], jira = false, tokenRefused, removing }: RecordingUsageScreen, recording: RecordingState): string {
   const dialog =
-    dialogOpen && recording && recording.kind !== 'on' && recording.kind !== 'unusable'
+    dialogOpen && (recording.kind === 'off' || recording.kind === 'broken')
       ? turnOnDialog(recording, past)
       : removing !== undefined
         ? removeDialog(posting, removing)
         : ''
-  const main = `    <section class="recording" aria-labelledby="recording-how">
-      <h2 id="recording-how">How it works</h2>
-      <p>When a Claude Code session ends, a hook writes each response’s tokens into a ledger on this computer, labelled with the ticket its branch names, or none. It reads only token counts, never what you typed or what Claude wrote, and keeps neither your branch nor your paths.</p>
-    </section>
-    <ol class="recording-steps">
-${steps.join('\n')}
-    </ol>
-${recording?.kind === 'off' && address !== undefined ? skillSection(address, { page: RECORDING_USAGE_PATH, dialog: TURN_ON_PATH }, ciStep) : ''}${dialog}    <details class="recording">
-      <summary>Other ways to record</summary>
-${otherWays(view)}
-    </details>
-    <p><a href="${AGENT_SETUPS_PATH}">Back to Agent setups</a></p>
-    <style>${RECORDING_USAGE_STYLE}</style>`
-  return htmlPage(AGENT_SETUPS_PATH, HEADER, main, { sidebar: { agentSetups: true }, title: 'Recording usage' })
+  // nothing posts from a folder the app can't write, which the first section says
+  const post =
+    recording.kind === 'unusable'
+      ? ''
+      : section('post', 'Post to your tickets', postStep({ posting, on: recording.kind === 'on', jira, ...(tokenRefused && { refused: tokenRefused }) }))
+  return `${section('record', 'Record on this computer', recordStep(recording, dialogOpen))}
+${post}
+${dialog}`
 }
 
-/** One step of the checklist, named by its heading. */
-function step(id: string, heading: string, body: string): string {
-  return `      <li><section class="recording-step" aria-labelledby="step-${id}">
-        <h2 id="step-${id}">${heading}</h2>
+/** What's closed until opened, before Other ways to record. */
+function more({ view, posting = [], ciStep, address }: RecordingUsageScreen, recording: RecordingState): string[] {
+  return [
+    howSaid(recording),
+    ...(posting.some(({ team }) => team.tracker === 'github') ? [tokenSaid()] : []),
+    ciStepSaid(ciStep, view.ciLast),
+    ...(recording.kind === 'off' && address !== undefined ? [skillSaid(address, { page: RECORDING_USAGE_PATH, dialog: TURN_ON_PATH }, ciStep)] : []),
+  ]
+}
+
+/** One section, named by its heading. */
+function section(id: string, heading: string, body: string): string {
+  return `    <section class="recording" aria-labelledby="recording-${id}">
+        <h2 id="recording-${id}">${heading}</h2>
         ${body}
-      </section></li>`
+    </section>`
 }
 
 /**
- * Record on this computer: Turn on recording where it is off; the last run, what recording counts, and Stop recording
- * where it is on; and where it broke, why, with the lines putting it back. Above each, a file newer than this app
- * reads, and what the app found of the hook's files.
+ * Record on this computer: whether recording is on, with Turn on recording or the last run and Stop recording; or,
+ * where it broke, why, with the lines putting it back. Above each, a file newer than this app reads, and what the app
+ * found of the hook's files. `asked`: turning it on was, so why it can't be is focused.
  */
-function recordStep(recording: RecordingState | undefined): string {
-  if (recording === undefined) {
-    return '<p>Recording needs the Forecaster app on your computer: the browser build can’t add the hook to your Claude Code settings.</p>'
-  }
-  if (recording.kind === 'unusable') return unusableSaid(recording)
+function recordStep(recording: RecordingState, asked: boolean): string {
+  if (recording.kind === 'unusable') return unusableSaid(recording, asked)
   const above = `${notStoppedSaid(recording.notStopped)}${newerSaid(recording.newer)}${foundSaid(recording.found)}`
-  if (recording.kind === 'on') {
-    const { last } = recording
-    const ran = last
-      ? `<p>Last run recorded ${escapeHtml(shownAt(last.at))}, ${last.ticket ? `on ${escapeHtml(last.ticket)}` : 'on no ticket'}.</p>`
-      : '<p>No run recorded yet.</p>'
-    return `${above}${recording.hooksOff ? hooksOffSaid(recording.settings) : '<p class="recording-on">On: each Claude Code session you end is recorded in this computer’s ledger.</p>'}
-        ${ran}
-        ${recording.counts ? countsSaid(recording.counts) : ''}
-        ${keptSaid(recording.keptMonths)}
-        <form method="post" action="${RECORDING_FORMS.stop}"><button type="submit">Stop recording</button></form>
-        <p class="hint">Stopping removes the hook’s entry from ${code(recording.settings)} and nothing else. What’s recorded stays in the ledger.</p>`
-  }
-  if (recording.kind === 'broken') {
-    return `${above}<p role="alert">${brokenSaid(recording)}</p>
+  switch (recording.kind) {
+    case 'on': {
+      const { last, counts } = recording
+      const ran = last ? `Last run: ${escapeHtml(shownAt(last.at))}, on ${last.ticket ? escapeHtml(last.ticket) : 'no ticket'}.` : 'No run recorded yet.'
+      const said = recording.hooksOff
+        ? `${hooksOffSaid(recording.settings)}<p>${ran}</p>`
+        : `<p><strong class="recording-on">Recording is on.</strong> ${ran}</p>`
+      return `${above}${said}
+        ${counts ? missedSaid(counts) : ''}
+        <form method="post" action="${RECORDING_FORMS.stop}"><button type="submit">Stop recording</button></form>`
+    }
+    case 'broken':
+      return `${above}<p role="alert">${brokenSaid(recording)}</p>
         <p>Putting it back writes these lines to the ${code('hooks.SessionEnd')} of ${code(recording.settings)}, in place of the hook’s entry there, keeping everything else:</p>
-        <figure aria-label="The corrected lines"><pre><code>${escapeHtml(recording.adds)}</code></pre></figure>
-        <form method="post" action="${RECORDING_FORMS.turnOn}"><button type="submit">Put the hook back</button></form>
-        ${keptSaid(recording.keptMonths)}`
+        ${lines('The corrected lines', recording.adds)}
+        <form method="post" action="${RECORDING_FORMS.turnOn}"><button type="submit">Put the hook back</button></form>`
+    case 'unreadable':
+      return `${above}<p role="alert"${asked ? ' tabindex="-1" autofocus' : ''}>Your Claude Code settings, ${code(recording.settings)}, were left alone. ${escapeHtml(recording.why)} Fix the file, then turn recording on.</p>
+        <a class="recording-button" href="${TURN_ON_PATH}">Turn on recording</a>`
+    case 'off':
+      return `${above}<p><strong>Recording is off.</strong> Turning it on adds one hook to your Claude Code settings. You see the change before you confirm.</p>
+        <a class="recording-button" href="${TURN_ON_PATH}">Turn on recording</a>`
   }
-  const unreadable =
-    recording.kind === 'unreadable'
-      ? `<p role="alert">Your Claude Code settings, ${code(recording.settings)}, were left alone. ${escapeHtml(recording.why)} Fix the file, then turn recording on.</p>\n        `
-      : ''
-  return `${above}${unreadable}<p>Adds one hook to your own Claude Code settings, never a repo’s, that records each session when it ends.</p>
-        <a class="recording-button" href="${TURN_ON_PATH}">Turn on recording</a>
-        ${keptSaid(recording.keptMonths)}`
 }
+
+/** Lines of the settings file, shown as they are written. */
+const lines = (label: string, text: string): string => `<figure aria-label="${label}"><pre><code>${escapeHtml(text)}</code></pre></figure>`
 
 /** Why recording broke, as the page says it. */
 function brokenSaid(broken: Extract<RecordingState, { kind: 'broken' }>): string {
@@ -194,25 +200,15 @@ function foundSaid(found: readonly HookFinding[]): string {
         `
 }
 
-/** How long the ledger is kept, beside how long Claude Code keeps its own transcripts. */
-function keptSaid(months: number): string {
-  return `<p class="hint">The ledger keeps ${plural(months, 'month')} of usage, by whole months. Claude Code keeps its own transcripts 30 days by default, so the ledger is the only long-term history of your usage on this computer.</p>`
-}
-
-/** The Turn on recording dialog: the lines added and the past sessions recorded, with Turn on recording and Cancel; or why the settings are left alone. */
-function turnOnDialog(recording: Exclude<RecordingState, { kind: 'on' | 'unusable' }>, past: PastSessions | undefined): string {
-  const body =
-    recording.kind === 'off' || recording.kind === 'broken'
-      ? `<p>Forecaster backs up ${code(recording.settings)} as ${code('settings.json.forecaster-backup')}, then adds these lines to its ${code('hooks.SessionEnd')}, keeping everything else:</p>
-        <figure aria-label="The lines added"><pre><code>${escapeHtml(recording.adds)}</code></pre></figure>
+/** The Turn on recording dialog: the lines added and the past sessions recorded, with Turn on recording and Cancel. */
+function turnOnDialog(recording: Extract<RecordingState, { kind: 'off' | 'broken' }>, past: PastSessions | undefined): string {
+  return `    <dialog open aria-labelledby="turn-on-heading" class="recording-dialog">
+        <h2 id="turn-on-heading" tabindex="-1">Turn on recording</h2>
+        <p>Forecaster backs up ${code(recording.settings)} as ${code('settings.json.forecaster-backup')}, then adds these lines to its ${code('hooks.SessionEnd')}, keeping everything else:</p>
+        ${lines('The lines added', recording.adds)}
         <p>It runs this app’s Node and the hook’s script by their paths, and stops after 10 seconds, so a session’s end is never held up for long.</p>
         ${pastSaid(past)}
-        <form method="post" action="${RECORDING_FORMS.turnOn}"><button type="submit" class="primary">Turn on recording</button> <a href="${RECORDING_USAGE_PATH}">Cancel</a></form>`
-      : `<p role="alert">${code(recording.settings)} was left alone. ${escapeHtml(recording.why)}</p>
-        <p><a href="${RECORDING_USAGE_PATH}">Cancel</a></p>`
-  return `    <dialog open aria-labelledby="turn-on-heading" class="recording-dialog">
-        <h2 id="turn-on-heading">Turn on recording</h2>
-        ${body}
+        <form method="post" action="${RECORDING_FORMS.turnOn}"><button type="submit" class="primary">Turn on recording</button> <a class="recording-cancel" href="${RECORDING_USAGE_PATH}">Cancel</a></form>
     </dialog>
 `
 }
@@ -223,70 +219,44 @@ function pastSaid(past: PastSessions | undefined): string {
   if (past.status === 'stopped') {
     return `<p role="alert">Past sessions can’t be counted: ${code(past.file)} ${past.why === 'newer' ? 'is newer than this app reads. Update the app' : 'can’t be read'}.</p>`
   }
-  if (past.sessions === 0) return '<p>Claude Code keeps no past sessions to record.</p>'
   const { sessions, tickets, noTicket, oldest } = past
-  const back = oldest === undefined ? '' : `, back to ${oldest.slice(0, 10)}`
-  return `<p>It also records the sessions Claude Code still keeps: ${plural(sessions, 'session')} on ${plural(tickets, 'ticket')}, ${noTicket} of them on no ticket${back}.</p>`
-}
-
-const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`
-
-/** An instant as the page shows it: `2026-12-20 09:00 UTC`. */
-const shownAt = (at: string): string => `${at.slice(0, 10)} ${at.slice(11, 16)} UTC`
-
-const code = (text: string): string => `<code>${escapeHtml(text)}</code>`
-
-/** The command-line recorder, for headless runs scripted outside Claude Code's transcripts (spec #451). */
-function otherWays({ marker, harness, example }: RecordingUsageView): string {
-  const efforts = harness.efforts.map(code).join(', ')
-  const command = `claude -p "Build ticket 123" --output-format json \\
-  | node dist/recordUsage.js --ticket 123 --harness ${harness.harness} \\
-      --harness-version "$(claude --version | cut -d' ' -f1)" --effort high`
-  const args: [string, string][] = [
-    [
-      '--ticket',
-      'The run’s ticket: on GitHub its number (<code>123</code>, the repo you run it in), <code>owner/repo#123</code> or its URL; on Jira its key (<code>SHOP-123</code>).',
-    ],
-    ['--harness', `${code(harness.harness)}, for ${escapeHtml(harness.name)}, the one harness it records.`],
-    ['--harness-version', `The version of ${escapeHtml(harness.name)} the run used, as <code>claude --version</code> gives it.`],
-    ['--effort', `The effort the run used, one of ${efforts}.`],
-    ['--timestamp', 'Optional: when the run was recorded, a UTC instant such as <code>2026-12-06T09:00:00Z</code>; now, unless given.'],
-    ['--print', 'Optional: print the record without posting it.'],
-  ]
-  const rows = args.map(([name, said]) => `            <tr><th scope="row">${code(name)}</th><td>${said}</td></tr>`).join('\n')
-  return `      <p>A headless run scripted outside Claude Code’s transcripts can pipe its output to the command-line recorder, run with Node from the folder Forecaster is built in. It reads the run’s <code>result</code> event on stdin and posts a comment opening with ${code(marker)}: on GitHub through <code>gh issue comment</code>; on Jira as the account and token in <code>FORECASTER_JIRA_SITE</code>, <code>FORECASTER_JIRA_EMAIL</code> and <code>FORECASTER_JIRA_TOKEN</code>.</p>
-      <pre><code>${escapeHtml(command)}</code></pre>
-      <table class="recording-args" aria-label="The recorder’s arguments">
-        <tbody>
-${rows}
-        </tbody>
-      </table>
-      <pre aria-label="An example record"><code>${escapeHtml(example)}</code></pre>`
+  if (sessions === 0) return '<p>Claude Code keeps no past sessions to record.</p>'
+  const onTickets = sessions - noTicket
+  const split =
+    noTicket === 0
+      ? ` on ${plural(tickets, 'ticket')}`
+      : onTickets === 0
+        ? ' on no ticket'
+        : `: ${onTickets} on ${plural(tickets, 'ticket')}, ${noTicket} on no ticket`
+  const back = oldest === undefined ? '' : `, back to ${formatDate(oldest.slice(0, 10))}`
+  return `<p>It also records the sessions Claude Code still keeps: ${plural(sessions, 'session')}${split}${back}.</p>`
 }
 
 /** The screen's style, as the page holds it; the web build's CSP hashes it (#541). */
 export const RECORDING_USAGE_STYLE = `
-    section.recording, details.recording, section.recording-step { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
-    section.recording h2, section.recording-step h2, dialog.recording-dialog h2 { margin: 0; font-size: 20px; }
-    section.recording p, section.recording-step p, details.recording p, dialog.recording-dialog p { margin: 0; line-height: 1.5; }
-    section.recording-skill { margin-left: 24px; }
-    ol.recording-steps { display: flex; flex-direction: column; gap: 24px; margin: 0; padding-left: 24px; }
-    section.recording-step .optional { font-size: 13px; font-weight: 400; color: var(--muted); }
-    section.recording-step .hint { font-size: 13px; color: var(--muted); }
-    section.recording-step [role='alert'] { padding: 12px 16px; border: 1px solid var(--hairline); border-left: 4px solid var(--ink); border-radius: 6px; }
-    section.recording-step div.recording-found, section.recording-step div.recording-counts { display: flex; flex-direction: column; gap: 8px; }
-    section.recording-step div.recording-counts ul { margin: 0; padding-left: 20px; line-height: 1.5; }
-    section.recording-step figure { margin: 0; }
-    section.recording-step pre { margin: 0; padding: 12px 16px; background: var(--sidebar); border: 1px solid var(--hairline); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; }
-    section.recording-step code { overflow-wrap: anywhere; }
-    details.recording summary { cursor: pointer; font-weight: 600; }
-    a.recording-button, section.recording-step button, dialog.recording-dialog button { align-self: flex-start; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid var(--ink); border-radius: 6px; background: var(--page); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+    main { gap: 32px; }
+    section.recording { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+    section.recording h2, dialog.recording-dialog h2 { margin: 0; font-size: 20px; outline: none; }
+    section.recording p, div.recording-more p, dialog.recording-dialog p { margin: 0; line-height: 1.5; }
+    section.recording code, div.recording-more code, dialog.recording-dialog code { overflow-wrap: anywhere; }
+    section.recording [role='alert'] { padding: 12px 16px; border: 1px solid var(--hairline); border-left: 4px solid var(--risk); border-radius: 6px; }
+    .recording-on { color: var(--good); }
+    div.recording-found, div.recording-counts, div.recording-refused { display: flex; flex-direction: column; gap: 8px; }
+    div.recording-counts ul { margin: 0; padding-left: 20px; line-height: 1.5; }
+    a.recording-button, section.recording button, dialog.recording-dialog button, figure.recording-copy button { align-self: flex-start; display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border: 1px solid var(--ink); border-radius: 6px; background: var(--page); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
     a.recording-button, dialog.recording-dialog button.primary { background: var(--ink); color: var(--page); }
-    dialog.recording-dialog { position: fixed; inset: 0; margin: auto; display: flex; flex-direction: column; gap: 12px; max-width: 640px; padding: 24px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--page); color: var(--ink); box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35); }
-    dialog.recording-dialog figure { margin: 0; }
-    dialog.recording-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    section.recording figure, div.recording-more figure, dialog.recording-dialog figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    section.recording pre, div.recording-more pre, dialog.recording-dialog pre { margin: 0; padding: 12px 16px; background: var(--sidebar); border: 1px solid var(--hairline); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; }
+    div.recording-more pre { max-height: 320px; overflow-y: auto; }
+    div.recording-more { max-width: 760px; border-top: 1px solid var(--hairline); }
+    div.recording-more > * { border-bottom: 1px solid var(--hairline); }
+    div.recording-more p.recording-line, div.recording-more summary { padding: 8px 0; font-size: 14px; }
+    section.recording summary, div.recording-more summary { cursor: pointer; }
+    section.recording details > div, div.recording-more details > div { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 16px; }
+    dialog.recording-dialog { position: fixed; inset: 0; margin: auto; max-width: 640px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 24px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--page); color: var(--ink); box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35); }
+    dialog.recording-dialog[open] { display: flex; flex-direction: column; gap: 12px; }
+    dialog.recording-dialog::backdrop { background: none; }
     dialog.recording-dialog form { display: flex; align-items: center; gap: 16px; }
-    section.recording pre, details.recording pre, dialog.recording-dialog pre { margin: 0; padding: 12px 16px; background: var(--sidebar); border: 1px solid var(--hairline); border-radius: 6px; overflow-x: auto; font-family: var(--mono); font-size: 12px; }
     table.recording-args { border-collapse: collapse; }
     table.recording-args th { text-align: left; vertical-align: top; padding: 6px 16px 6px 0; white-space: nowrap; font-weight: 400; }
     table.recording-args td { padding: 6px 0; line-height: 1.5; }

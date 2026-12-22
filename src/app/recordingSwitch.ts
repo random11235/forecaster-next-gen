@@ -33,7 +33,7 @@ import { dismissFound, hookFolder, hookRecord, markInstalled, tighten, writeHook
 // dismissed. An entry that differs from the app's but still records is on, and is written again only when the page's
 // form posts. A folder the app can't write is said, never thrown.
 
-export { githubTeams, keyringAddon } from './lib/launchSources.js'
+export { githubTeams, jiraConnected, keyringAddon } from './lib/launchSources.js'
 export type { CiRecorderSource, CiStep, Counted, HookFinding, HookSources, PastSessions, Posted, RecordingTeam, Swept, TeamPosting, TokenSaved, UsageRecord }
 
 /** Where the app is, and what it records with, at launch. */
@@ -52,6 +52,8 @@ export interface RecordingLaunch {
   sources: HookSources
   /** The teams whose tickets a session's branch can name, from the app's connections. */
   teams: () => RecordingTeam[]
+  /** Whether a team is connected to Jira, whose tickets recording can't name yet, for the page to say so; none is unless given. */
+  jiraConnected?: () => boolean
   /** The keychain recording tokens are kept in: the OS keychain, or demo mode's in memory. */
   keychain: Keychain
   /** A team's connection's own token, which is never kept as its recording token; none where it has none or it can't be read. */
@@ -145,8 +147,10 @@ export interface RecordingSwitch {
   remove(runId: string): Promise<boolean>
   /** Each connected team's posting: whether its recording token is saved, and the hook's last failed read of it. */
   posting(): Promise<TeamPosting[]>
+  /** Whether a team is connected to Jira, whose tickets recording can't name yet. */
+  jiraConnected(): boolean
   /** Saves a team's recording token from the page's form, or refuses it, saying why. */
-  saveToken(form: { team: string; token: string; email?: string }): Promise<TokenSaved>
+  saveToken(form: { team: string; token: string }): Promise<TokenSaved>
   /** The sweep started at launch where recording is on, once it ends, for the app to say what it recorded; none where recording is off, or it failed. */
   swept: Promise<Swept | undefined>
   /** The posting started at launch, once the sweep ends; none where it failed. */
@@ -312,6 +316,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     postAgain: (runId) => recording.postAgain(runId),
     remove: (runId) => recording.remove(runId),
     posting: () => recording.posting(),
+    jiraConnected: () => launch.jiraConnected?.() ?? false,
     async saveToken(form) {
       const connectionToken = await launch.connectionToken(form.team).catch(() => undefined)
       return recording.saveToken({ ...form, ...(connectionToken !== undefined && { connectionToken }) })

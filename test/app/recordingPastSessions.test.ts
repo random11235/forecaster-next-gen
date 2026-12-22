@@ -94,7 +94,7 @@ describe('the Turn on recording dialog', () => {
 
     const dialog = byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog', { name: 'Turn on recording' })
 
-    expect(text(dialog)).toContain('It also records the sessions Claude Code still keeps: 3 sessions on 2 tickets, 1 of them on no ticket, back to 2026-12-02.')
+    expect(text(dialog)).toContain('It also records the sessions Claude Code still keeps: 3 sessions: 2 on 2 tickets, 1 on no ticket, back to 2 Dec 2026.')
   })
 
   test('counts tickets on the teams connected now, not only at launch', async () => {
@@ -104,7 +104,7 @@ describe('the Turn on recording dialog', () => {
     teams = [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }]
     await post('/inputs/milestone')
 
-    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('3 sessions on 2 tickets')
+    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('3 sessions: 2 on 2 tickets')
   })
 
   test('with no past sessions, it says there are none to record', async () => {
@@ -135,7 +135,7 @@ describe('the Turn on recording dialog', () => {
     session(S1, '214-checkout', '2026-12-10T09:00:00.000Z')
     const { get } = await launched()
 
-    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('1 session on 1 ticket, 0 of them on no ticket, back to 2026-12-10.')
+    expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('1 session on 1 ticket, back to 10 Dec 2026.')
   })
 
   test('confirming records them; cancelling records nothing', async () => {
@@ -207,7 +207,7 @@ test('without CLAUDE_CONFIG_DIR, settings.json and projects/ are both in ~/.clau
   threeSessions(false)
   const { get, post, recording } = await launched(false)
 
-  expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('3 sessions on 2 tickets')
+  expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('3 sessions: 2 on 2 tickets')
   await post(`${PAGE}/turn-on`)
 
   expect(existsSync(join(claude(false), 'settings.json'))).toBe(true)

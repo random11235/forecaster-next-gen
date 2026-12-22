@@ -1,24 +1,24 @@
 import type { RecordingUnusable } from '../recordingSwitch.js'
 import { escapeHtml } from '../html.js'
+import { code } from './recordingParts.js'
 
 // What the Recording usage page says where something outside the app stops recording, or stops the app changing it.
 
 /** Where Stop recording posts. */
 const STOP = '/agent-setups/recording-usage/stop'
 
-const code = (text: string): string => `<code>${escapeHtml(text)}</code>`
-
-/** The app can't write its own recording folder: why, and Stop recording where the hook is installed. */
-export function unusableSaid({ settings, folder, why, installed, notStopped }: RecordingUnusable): string {
-  const stop = `<form method="post" action="${STOP}"><button type="submit">Stop recording</button></form>
-        <p class="hint">Stopping removes the hook’s entry from ${code(settings)} and nothing else.</p>`
-  return `${notStoppedSaid(notStopped)}<p role="alert">Recording can’t run: Forecaster can’t write its folder, ${code(folder)}. ${escapeHtml(why)}. Make it yours to write, then start Forecaster again.</p>
+/** The app can't write its own recording folder: why, focused where turning it on was `asked`, and Stop recording where the hook is installed. */
+export function unusableSaid({ folder, why, installed, notStopped }: RecordingUnusable, asked: boolean): string {
+  const stop = `<form method="post" action="${STOP}"><button type="submit">Stop recording</button></form>`
+  return `${notStoppedSaid(notStopped)}<p role="alert"${asked ? ' tabindex="-1" autofocus' : ''}>Recording can’t run: Forecaster can’t write its folder, ${code(folder)}. ${escapeHtml(why)}. Make it yours to write, then start Forecaster again.</p>
         ${installed ? stop : ''}`
 }
 
-/** Stop recording couldn't change the settings. */
+/** Stop recording couldn't change the settings: focused, as it was just asked for. */
 export const notStoppedSaid = (why: string | undefined): string =>
-  why === undefined ? '' : `<p role="alert">Recording wasn’t stopped. Your Claude Code settings couldn’t be written: ${escapeHtml(why)}.</p>\n        `
+  why === undefined
+    ? ''
+    : `<p role="alert" tabindex="-1" autofocus>Recording wasn’t stopped. Your Claude Code settings couldn’t be written: ${escapeHtml(why)}.</p>\n        `
 
 /** Every hook is turned off, so only the app's sweep at launch records. */
 export const hooksOffSaid = (settings: string): string =>

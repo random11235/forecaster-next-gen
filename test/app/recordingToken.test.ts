@@ -10,7 +10,7 @@ import { byRole, hasRole, render, text } from './dom.js'
 
 // The Recording usage page's Post to your tickets step (spec #489, #605), through the routes, on a switch launched on
 // a real temp folder with a keychain held in memory: why posting, why a token of its own, which token to make, and the
-// field with Save beside it; a token refused, saying why, never shown back; a token saved; and the hook's failed read.
+// field with Save beside it, once recording is on; a token refused, saying why, never shown back; a token saved; and the hook's failed read.
 
 const PAGE = '/agent-setups/recording-usage'
 const NOW = '2026-12-20T09:00:00.000Z'
@@ -37,13 +37,14 @@ async function launched(
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
     platform: 'linux',
-    node: '/opt/node/bin/node',
+    node: process.execPath,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => teams,
     keychain: memoryKeychain(),
     connectionToken,
     clock: { now: () => NOW },
   })
+  await recording.turnOn()
   const forecasting = await forecastingForTest({ costing: true })
   return {
     get: () => route({ method: 'GET', path: PAGE }, forecasting, undefined, recording),
@@ -58,13 +59,14 @@ function postStep(reply: Awaited<ReturnType<typeof route>>) {
   return byRole(render(reply.html), 'region', { name: 'Post to your tickets' })
 }
 
-test('Post to your tickets says why posting, why a token of its own, which token to make, and has the field with Save', async () => {
-  const step = postStep(await (await launched()).get())
+test('Post to your tickets says which token to make, with the field and Save; what it can do and why it’s apart is closed below', async () => {
+  const reply = await (await launched()).get()
+  const step = postStep(reply)
+  const more = reply.kind === 'html' ? render(reply.html).querySelector('.recording-more')?.textContent : ''
 
-  expect(text(step)).toContain('so every copy of Forecaster reading your team’s tickets counts it')
-  expect(text(step)).toContain('Your connection’s token stays read-only and never posts, and Forecaster never uses your gh sign-in')
-  expect(text(step)).toContain('fine-grained personal access token for acme/shop only, with Issues: Read and write, and an expiry')
-  expect(text(step)).toContain('it can also edit, label and close acme/shop’s issues')
+  expect(text(step)).toContain('Make a fine-grained token for acme/shop only, with Issues: Read and write and an expiry, then paste it here.')
+  expect(more).toContain('Your connection’s token stays read-only and never posts, and Forecaster never uses your gh sign-in')
+  expect(more).toContain('it can also edit, label and close the repo’s issues')
   expect(step.querySelector('input[name="token"]')?.getAttribute('type')).toBe('password')
   expect(hasRole(step, 'button', { name: 'Save' })).toBe(true)
 })
@@ -85,7 +87,7 @@ test('a fine-grained token is saved, back on the page, which says so and never s
 
   expect(await save({ team: TEAM.id, token: PAT })).toEqual({ kind: 'redirect', location: PAGE })
   const reply = await get()
-  expect(text(postStep(reply))).toContain('A recording token for acme/shop is saved in this computer’s keychain')
+  expect(text(postStep(reply))).toContain('A recording token for acme/shop is saved.')
   expect(JSON.stringify(reply)).not.toContain(PAT)
 })
 
@@ -98,14 +100,8 @@ test('a connection token the app’s keychain can’t read leaves nothing to com
 test('with no team connected, the step says to connect one first, with no field', async () => {
   const step = postStep(await (await launched([])).get())
 
-  expect(text(step)).toContain('Connect your team’s tracker on the Inputs screen first')
+  expect(text(step)).toContain('first connect its GitHub repo on the Inputs screen')
   expect(step.querySelector('input[name="token"]')).toBeNull()
-})
-
-test('without the app, the step says posting needs it', async () => {
-  const reply = await route({ method: 'GET', path: PAGE }, await forecastingForTest({ costing: true }))
-
-  expect(text(postStep(reply))).toBe('Post to your tickets Posting needs the Forecaster app on your computer, where the hook that posts runs.')
 })
 
 test('a hook that couldn’t read the token says when, and what the keychain answered', async () => {
@@ -117,6 +113,6 @@ test('a hook that couldn’t read the token says when, and what the keychain ans
   )
 
   expect(text(byRole(postStep(await get()), 'alert'))).toContain(
-    'The hook couldn’t read the recording token from the keychain on 2026-12-20 09:00 UTC. The keychain answered: The collection is locked.',
+    'The hook couldn’t read the recording token from the keychain on 20 Dec 2026, 09:00 UTC. The keychain answered: The collection is locked.',
   )
 })

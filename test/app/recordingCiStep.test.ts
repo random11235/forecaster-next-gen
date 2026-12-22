@@ -9,7 +9,7 @@ import { launchRecording, type CiRecorderSource } from '../../src/app/recordingS
 import type { MarkedTicket } from '../../src/forecast/index.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { checkoutFixture, forecastingForTest } from '../forecast/forecastingForTest.js'
-import { byRole, hasRole, render, text } from './dom.js'
+import { render } from './dom.js'
 
 // Write CI runs' usage to their tickets (spec #489, "The CI step"; #609), through the routes: the step to paste, naming
 // the release, version and sha256 of the recorder this copy of the app ships, until a usage comment stamped `ci` is
@@ -74,37 +74,39 @@ async function page(comments: string[], source: Partial<CiRecorderSource> = {}) 
   return render(reply.html)
 }
 
-const step = (screen: ReturnType<typeof render>) => byRole(screen, 'region', { name: 'Write CI runs’ usage to their tickets Optional' })
+/** The page's text on the CI step, closed or not, and what its figure named `label` shows; none where it isn't there. */
+const step = (screen: ReturnType<typeof render>) => screen.querySelector('.recording-more')?.textContent ?? ''
+const figure = (screen: ReturnType<typeof render>, label: string) => screen.querySelector(`figure[aria-label="${label}"] code`)?.textContent
 
 describe('before CI records', () => {
   test('the step names the release, its version and the sha256 of the recorder this copy ships, to paste after the agent’s step', async () => {
-    const shown = step(await page([comment('2026-12-08T09:00:00Z', 'hook')]))
+    const shown = await page([comment('2026-12-08T09:00:00Z', 'hook')])
 
-    const yaml = byRole(shown, 'figure', { name: 'The CI step' }).textContent ?? ''
+    const yaml = figure(shown, 'The CI step') ?? ''
     expect(yaml).toContain('if: always()')
     expect(yaml).toContain('GITHUB_TOKEN: ${{ github.token }}')
     expect(yaml).toContain('https://github.com/acme/forecaster/releases/download/v5.3.0/forecaster-ci-recorder.mjs')
     expect(yaml).toContain(`echo "${SHA256}  $recorder" | shasum -a 256 -c --status`)
     expect(yaml).toContain('issues: write')
     expect(yaml).not.toContain('gh ')
-    expect(byRole(shown, 'figure', { name: 'Optional checks' }).textContent).toBe(
+    expect(figure(shown, 'Optional checks')).toBe(
       'gh release verify-asset v5.3.0 forecaster-ci-recorder.mjs --repo acme/forecaster\n' +
         'gh attestation verify forecaster-ci-recorder.mjs --repo acme/forecaster --signer-workflow acme/forecaster/.github/workflows/ci.yml',
     )
-    expect(text(shown)).not.toContain('CI last recorded')
+    expect(step(shown)).not.toContain('CI last recorded')
   })
 
   test('a copy built from no repo says the step comes with a released app', async () => {
-    const shown = step(await page([], { repo: undefined }))
+    const shown = await page([], { repo: undefined })
 
-    expect(hasRole(shown, 'figure', { name: 'The CI step' })).toBe(false)
-    expect(text(shown)).toContain('The step comes with a released Forecaster app')
+    expect(figure(shown, 'The CI step')).toBeUndefined()
+    expect(step(shown)).toContain('The step comes with a released Forecaster app')
   })
 
   test('a copy whose recorder isn’t there gives no step', async () => {
-    const shown = step(await page([], { file: join(dir, 'app', 'gone.js') }))
+    const shown = await page([], { file: join(dir, 'app', 'gone.js') })
 
-    expect(hasRole(shown, 'figure', { name: 'The CI step' })).toBe(false)
+    expect(figure(shown, 'The CI step')).toBeUndefined()
   })
 })
 
@@ -114,7 +116,7 @@ describe('the step, run as a runner runs it', () => {
    * whose `node` notes the file it ran and exits with `nodeExit`: its exit code, its log and the file node ran, if any.
    */
   async function run(downloaded: string | undefined, nodeExit = 0) {
-    const yaml = byRole(step(await page([])), 'figure', { name: 'The CI step' }).textContent ?? ''
+    const yaml = figure(await page([]), 'The CI step') ?? ''
     const script = yaml
       .slice(yaml.indexOf('run: |\n') + 'run: |\n'.length)
       .split('\n')
@@ -166,16 +168,8 @@ describe('the step, run as a runner runs it', () => {
 })
 
 test('once a usage comment stamped ci is read, one status line, from the latest, in place of the step', async () => {
-  const shown = step(await page([comment('2026-12-08T09:00:00Z'), comment('2026-12-09T14:30:00Z'), comment('2026-12-10T09:00:00Z', 'hook')]))
+  const shown = await page([comment('2026-12-08T09:00:00Z'), comment('2026-12-09T14:30:00Z'), comment('2026-12-10T09:00:00Z', 'hook')])
 
-  expect(text(shown)).toContain('CI last recorded on 2026-12-09 14:30 UTC.')
-  expect(hasRole(shown, 'figure', { name: 'The CI step' })).toBe(false)
-})
-
-test('the browser build, which can’t record, says the step comes with the app', async () => {
-  const team = await forecastingForTest({ costing: true })
-  const reply = await route({ method: 'GET', path: PAGE }, team)
-  if (reply.kind !== 'html') throw new Error(`no page: ${reply.kind}`)
-
-  expect(text(step(render(reply.html)))).toContain('The CI step comes with the Forecaster app on your computer.')
+  expect(step(shown)).toContain('CI last recorded on 9 Dec 2026, 14:30 UTC.')
+  expect(figure(shown, 'The CI step')).toBeUndefined()
 })

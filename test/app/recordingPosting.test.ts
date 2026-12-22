@@ -30,7 +30,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 /** The page's requests, on a switch whose tracker answers each post with `answer`'s status, and what it was sent. */
-async function launched({ tokenSaved = true, team = TEAM } = {}) {
+async function launched({ tokenSaved = true } = {}) {
   const keychain = memoryKeychain()
   const sent: { url: string; body: string }[] = []
   const tracker = { status: 201, message: '{}' }
@@ -39,9 +39,9 @@ async function launched({ tokenSaved = true, team = TEAM } = {}) {
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
     platform: 'linux',
-    node: '/opt/node/bin/node',
+    node: process.execPath,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
-    teams: () => [team],
+    teams: () => [TEAM],
     keychain,
     connectionToken: async () => undefined,
     clock: { now: () => NOW },
@@ -54,7 +54,8 @@ async function launched({ tokenSaved = true, team = TEAM } = {}) {
   const forecasting = await forecastingForTest({ costing: true })
   const post = (path: string, form: Record<string, string> = {}) =>
     route({ method: 'POST', path: `${PAGE}/${path}`, form: new URLSearchParams(form) }, forecasting, undefined, recording)
-  if (tokenSaved) await post('token', { team: team.id, token: team.tracker === 'github' ? PAT : 'ATATT3x', email: 'dev@acme.com' })
+  await post('turn-on')
+  if (tokenSaved) await post('token', { team: TEAM.id, token: PAT })
   return {
     recording,
     sent,
@@ -89,14 +90,18 @@ function postStep(reply: Awaited<ReturnType<typeof route>>) {
 
 describe('the posting line', () => {
   test.each([
-    [201, 'Every ticket’s lines are posted. Last posted 2026-12-20 09:00 UTC.', false],
+    [201, 'Every ticket’s lines are posted. Last posted 20 Dec 2026, 09:00 UTC.', false],
     [
       503,
-      '1 usage comment is on this computer only: GitHub couldn’t be reached on 2026-12-20 09:00 UTC. They post when a session ends or this app starts.',
+      '1 usage comment is on this computer only: GitHub couldn’t be reached on 20 Dec 2026, 09:00 UTC. They post when a session ends or this app starts.',
       true,
     ],
-    [401, '1 usage comment is on this computer only: GitHub refused the recording token on 2026-12-20 09:00 UTC. Save a new token below to post them.', false],
-    [429, '1 usage comment is on this computer only: GitHub was limiting requests on 2026-12-20 09:00 UTC.', true],
+    [
+      401,
+      '1 usage comment is on this computer only: GitHub refused the recording token on 20 Dec 2026, 09:00 UTC. Save a new token below to post them.',
+      false,
+    ],
+    [429, '1 usage comment is on this computer only: GitHub was limiting requests on 20 Dec 2026, 09:00 UTC.', true],
   ])('after Post now answered %s, says “%s”', async (status, said, postNow) => {
     const page = await launched()
     await recordOn214()
@@ -107,7 +112,8 @@ describe('the posting line', () => {
     const step = postStep(await page.get())
     expect(text(step)).toContain(said)
     expect(hasRole(step, 'button', { name: 'Post now' })).toBe(postNow)
-    expect(hasRole(step, 'button', { name: 'Save' })).toBe(true)
+    // the field for a new token: at hand where GitHub refused this one, else closed
+    expect(hasRole(step, 'button', { name: 'Save' })).toBe(status === 401)
   })
 
   test('usage comments waiting with no token saved say so; lines with no ticket never wait', async () => {
@@ -137,20 +143,8 @@ describe('the posting line', () => {
 
     expect(hasRole(step, 'button', { name: 'Post now' })).toBe(true)
     await page.post('post-now')
-    expect(text(postStep(await page.get()))).toContain('Every ticket’s lines are posted. Last posted 2026-12-20 09:00 UTC.')
+    expect(text(postStep(await page.get()))).toContain('Every ticket’s lines are posted. Last posted 20 Dec 2026, 09:00 UTC.')
   })
-})
-
-test('a Jira team’s usage comments name Jira when it can’t be reached', async () => {
-  const jira: RecordingTeam = { id: 'team-jira', tracker: 'jira', site: 'acme.atlassian.net', cloudId: 'a1b2c3d4', projects: ['SHOP'] }
-  const page = await launched({ team: jira })
-  await recordOn214('SHOP-12-checkout')
-  page.tracker.status = 503
-
-  await page.post('post-now')
-
-  expect(page.sent.map(({ url }) => url)).toEqual(['https://api.atlassian.com/ex/jira/a1b2c3d4/rest/api/2/issue/SHOP-12/comment'])
-  expect(text(postStep(await page.get()))).toContain('1 usage comment is on this computer only: Jira couldn’t be reached on 2026-12-20 09:00 UTC.')
 })
 
 describe('a ticket refusing its usage comment', () => {
@@ -166,7 +160,7 @@ describe('a ticket refusing its usage comment', () => {
   test('is named with the tracker’s answer, and Post again retries the same usage comment', async () => {
     const page = await refused()
     const alert = byRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })
-    expect(text(alert)).toContain('1 usage comment can’t be posted: acme/shop#214 answered 404: Not Found')
+    expect(text(alert)).toContain('1 usage comment can’t be posted: acme/shop#214 answered 404 on 20 Dec 2026, 09:00 UTC: Not Found')
     expect(hasRole(alert, 'link', { name: 'Remove' })).toBe(true)
     expect(text(postStep(await page.get()))).not.toContain('Every ticket’s lines are posted')
     page.tracker.status = 201
@@ -187,7 +181,7 @@ describe('a ticket refusing its usage comment', () => {
     await page.post('post-now')
 
     const alert = byRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })
-    expect(text(alert)).toContain('acme/shop#214 answered 410 Post again')
+    expect(text(alert)).toContain('acme/shop#214 answered 410 on 20 Dec 2026, 09:00 UTC Post again')
   })
 
   test('two refused are listed together, each with its own Post again and Remove', async () => {
@@ -198,7 +192,7 @@ describe('a ticket refusing its usage comment', () => {
 
     const alert = byRole(postStep(await page.get()), 'alert', { name: 'Usage comments refused' })
     expect(text(alert)).toContain('2 usage comments can’t be posted:')
-    expect(text(alert)).toContain('acme/shop#215 answered 404: Not Found')
+    expect(text(alert)).toContain('acme/shop#215 answered 404 on 20 Dec 2026, 09:00 UTC: Not Found')
     expect(allByRole(alert, 'button', { name: 'Post again' })).toHaveLength(2)
   })
 

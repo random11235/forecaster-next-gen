@@ -65,13 +65,14 @@ async function launched(now = NOW, platform: NodeJS.Platform = 'linux') {
     clock: { now: () => now },
   })
   const team = await forecastingForTest({ costing: true })
-  const get = async () => {
+  const page = async () => {
     const reply = await route({ method: 'GET', path: PAGE }, team, undefined, recording)
     if (reply.kind !== 'html') throw new Error(`no page: ${reply.kind}`)
-    return byRole(render(reply.html), 'region', { name: 'Record on this computer' })
+    return render(reply.html)
   }
+  const get = async () => byRole(await page(), 'region', { name: 'Record on this computer' })
   const post = (path: string) => route({ method: 'POST', path, form: new URLSearchParams() }, team, undefined, recording)
-  return { recording, get, post }
+  return { recording, page, get, post }
 }
 
 /** Another Node on this computer, as nvm keeps one per version. */
@@ -119,7 +120,7 @@ describe('the hook’s entry', () => {
     write(theirs(entry()))
     const { recording, get, post } = await launched()
 
-    expect(text(await get())).toContain('On: each Claude Code session you end is recorded')
+    expect(text(await get())).toContain('Recording is on.')
     expect(alerts(await get())).toEqual([])
     expect(await recording.swept).toMatchObject({ status: 'swept' })
     expect(settings()).toEqual(theirs(entry()))
@@ -152,7 +153,7 @@ describe('the hook’s entry', () => {
     const { get } = await launched()
 
     expect(alerts(await get()).join(' ')).toContain('Claude Code has all hooks turned off')
-    expect(text(await get())).not.toContain('On: each')
+    expect(text(await get())).not.toContain('Recording is on.')
     expect(hasRole(await get(), 'button', { name: 'Stop recording' })).toBe(true)
   })
 
@@ -175,7 +176,7 @@ describe('the hook’s entry', () => {
     await post(`${PAGE}/turn-on`)
 
     expect(settings()).toEqual(theirs(ours()))
-    expect(text(await get())).toContain('On: each Claude Code session you end is recorded')
+    expect(text(await get())).toContain('Recording is on.')
   })
 })
 
@@ -191,7 +192,7 @@ describe('the hook’s files', () => {
     const warning = byRole(await get(), 'alert')
 
     expect(text(warning)).toContain(said)
-    expect(text(warning)).toContain('Found 2026-12-21 10:30 UTC')
+    expect(text(warning)).toContain('Found 21 Dec 2026, 10:30 UTC')
     // the path and sha256 are in its details, closed until opened
     expect(warning.textContent).toContain(file())
     expect(warning.textContent).toContain(createHash('sha256').update('tampered').digest('hex'))
@@ -222,7 +223,7 @@ describe('the hook’s files', () => {
     expect(statSync(hookFolder()).mode & 0o777).toBe(0o700)
     expect(statSync(script()).mode & 0o777).toBe(0o600)
     expect(text(await get())).toContain(`Other users could write ${hookFolder()}. Forecaster made it yours alone`)
-    expect(text(await get())).toContain('On: each Claude Code session you end is recorded')
+    expect(text(await get())).toContain('Recording is on.')
   })
 
   // the hook's addon made a link to /tmp, which others can write and only its owner can change: run only where that owner
@@ -274,7 +275,7 @@ describe('the hook’s files', () => {
 
     expect(readFileSync(script(), 'utf8')).toBe('// the hook')
     expect(existsSync(addon())).toBe(true)
-    expect(text(await get())).toContain('On: each Claude Code session you end is recorded')
+    expect(text(await get())).toContain('Recording is on.')
   })
 
   test('loosened while the app runs: tightened as the page looks', async () => {
@@ -318,12 +319,14 @@ describe('the folder’s versions', () => {
 describe('retention', () => {
   test('the page says how long the ledger is kept, and how long Claude Code keeps its transcripts', async () => {
     write(theirs())
-    const { post, get } = await launched()
-    expect(text(await get())).toContain('The ledger keeps 12 months of usage')
+    const { post, page } = await launched()
+    expect((await page()).body.textContent).toContain('The ledger keeps 12 months of usage')
 
     await post(`${PAGE}/turn-on`)
 
-    expect(text(await get())).toContain('The ledger keeps 12 months of usage, by whole months. Claude Code keeps its own transcripts 30 days by default')
+    expect((await page()).body.textContent).toContain(
+      'The ledger keeps 12 months of usage, by whole months. Claude Code keeps its own transcripts 30 days by default',
+    )
   })
 
   test('the app prunes the ledger as it starts', async () => {

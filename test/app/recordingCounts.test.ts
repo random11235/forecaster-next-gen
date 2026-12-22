@@ -33,7 +33,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 /**
  * Recording turned on over Claude Code's sessions, each a transcript's lines, which turning it on sweeps into the
- * ledger; and the page's step.
+ * ledger; and what the page's step says, and what's under How it works.
  */
 async function recordStep(sessions: string[][]) {
   mkdirSync(join(dir, 'claude', 'projects', 'repo'), { recursive: true })
@@ -59,7 +59,8 @@ async function recordStep(sessions: string[][]) {
   await route({ method: 'POST', path: `${PAGE}/turn-on`, form: new URLSearchParams() }, team, undefined, recording)
   const reply = await route({ method: 'GET', path: PAGE }, team, undefined, recording)
   if (reply.kind !== 'html') throw new Error(`no page: ${reply.kind}`)
-  return text(byRole(render(reply.html), 'region', { name: 'Record on this computer' }))
+  const page = render(reply.html)
+  return { step: text(byRole(page, 'region', { name: 'Record on this computer' })), how: page.querySelector('.recording-more')?.textContent ?? '' }
 }
 
 /** An assistant entry of its own response, `n`, with `fields` over it. */
@@ -70,13 +71,14 @@ const response = (n: number, fields: Record<string, unknown> = {}): string => {
 }
 
 test('with nothing missed, the page says nothing went unrecorded', async () => {
-  const step = await recordStep([[response(1)]])
+  const { step, how } = await recordStep([[response(1)]])
 
-  expect(step).toContain('Not recorded: nothing, in the sessions read so far.')
+  expect(how).toContain('Not recorded: nothing, in the sessions whose transcripts Claude Code still keeps.')
+  expect(step).not.toContain('Not recorded')
 })
 
 test('held turns are said by the Claude Code version that wrote them, with the lines lost', async () => {
-  const step = await recordStep([
+  const { step } = await recordStep([
     [response(1, { requestId: undefined, version: '2.2.0' }), response(2, { version: '2.2.0' })],
     ['not json', response(3, { version: undefined })],
   ])
@@ -86,9 +88,9 @@ test('held turns are said by the Claude Code version that wrote them, with the l
 })
 
 test('lines with no ticket are said apart, as recorded and kept here, those from repos no team connects among them', async () => {
-  const step = await recordStep([[response(1, { gitBranch: 'main' }), response(2, { gitBranch: '214-checkout' })]])
+  const { how } = await recordStep([[response(1, { gitBranch: 'main' }), response(2, { gitBranch: '214-checkout' })]])
 
-  expect(step).toContain(
+  expect(how).toContain(
     'Recorded with no ticket: 2 responses, 2 of them from repos no team connects. They count in this computer’s usage, kept here and never posted.',
   )
 })
