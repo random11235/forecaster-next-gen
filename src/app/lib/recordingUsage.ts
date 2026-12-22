@@ -2,6 +2,7 @@ import type { RecordingUsageView } from '../../forecast/index.js'
 import type { CiStep, HookFinding, PastSessions, RecordingState, TeamPosting } from '../recordingSwitch.js'
 import { ciStepSaid } from './recordingCiStep.js'
 import { countsSaid } from './recordingCounts.js'
+import { forecasterSkill, skillSaid } from './recordingSkill.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
 import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
 
@@ -18,6 +19,9 @@ export const RECORDING_USAGE_PATH = `${AGENT_SETUPS_PATH}/recording-usage`
 
 /** The page with its Turn on recording dialog open, as a GET reaches it. */
 export const TURN_ON_DIALOG = { name: 'dialog', value: 'turn-on' } as const
+
+/** The page with its Turn on recording dialog open: what Turn on recording links to, and the Forecaster skill opens. */
+const TURN_ON_PATH = `${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}`
 
 /** Where the page's own forms post: turning recording on, stopping it, and saving a recording token. */
 export const RECORDING_FORMS = {
@@ -50,10 +54,22 @@ export interface RecordingUsageScreen {
   removing?: string
   /** The CI step this copy of the app gives, where it can name its release. */
   ciStep?: CiStep
+  /** Where this app is served, which the Forecaster skill opens: none in a build with no server of its own. */
+  address?: string
 }
 
 /** The page. */
-export function renderRecordingUsageScreen({ view, recording, past, dialogOpen, posting, tokenRefused, removing, ciStep }: RecordingUsageScreen): string {
+export function renderRecordingUsageScreen({
+  view,
+  recording,
+  past,
+  dialogOpen,
+  posting,
+  tokenRefused,
+  removing,
+  ciStep,
+  address,
+}: RecordingUsageScreen): string {
   const steps = [
     step('record', 'Record on this computer', recordStep(recording, view.mixed)),
     step('post', 'Post to your tickets', postStep(posting, tokenRefused)),
@@ -72,13 +88,23 @@ export function renderRecordingUsageScreen({ view, recording, past, dialogOpen, 
     <ol class="recording-steps">
 ${steps.join('\n')}
     </ol>
-${dialog}    <details class="recording">
+${recording?.kind === 'off' && address !== undefined ? skillSection(address, ciStep) : ''}${dialog}    <details class="recording">
       <summary>Other ways to record</summary>
 ${otherWays(view)}
     </details>
     <p><a href="${AGENT_SETUPS_PATH}">Back to Agent setups</a></p>
     <style>${RECORDING_USAGE_STYLE}</style>`
   return htmlPage(AGENT_SETUPS_PATH, HEADER, main, { sidebar: { agentSetups: true }, title: 'Recording usage' })
+}
+
+/** The Forecaster skill, after the steps and as wide as them, for an app off and served at `address`. */
+function skillSection(address: string, ciStep: CiStep | undefined): string {
+  const skill = forecasterSkill(address, { page: RECORDING_USAGE_PATH, dialog: TURN_ON_PATH }, ciStep)
+  return `    <section class="recording-step recording-skill" aria-labelledby="recording-skill">
+        <h2 id="recording-skill">The Forecaster skill</h2>
+        ${skillSaid(skill, address)}
+    </section>
+`
 }
 
 /** One step of the checklist, named by its heading. */
@@ -124,7 +150,7 @@ function recordStep(recording: RecordingState | undefined, mixed: number | undef
       ? `<p role="alert">Your Claude Code settings, ${code(recording.settings)}, were left alone. ${escapeHtml(recording.why)} Fix the file, then turn recording on.</p>\n        `
       : ''
   return `${above}${unreadable}<p>Adds one hook to your own Claude Code settings, never a repo’s, that records each session when it ends.</p>
-        <a class="recording-button" href="${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}">Turn on recording</a>
+        <a class="recording-button" href="${TURN_ON_PATH}">Turn on recording</a>
         ${keptSaid(recording.keptMonths)}`
 }
 
@@ -243,6 +269,7 @@ export const RECORDING_USAGE_STYLE = `
     section.recording, details.recording, section.recording-step { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
     section.recording h2, section.recording-step h2, dialog.recording-dialog h2 { margin: 0; font-size: 20px; }
     section.recording p, section.recording-step p, details.recording p, dialog.recording-dialog p { margin: 0; line-height: 1.5; }
+    section.recording-skill { margin-left: 24px; }
     ol.recording-steps { display: flex; flex-direction: column; gap: 24px; margin: 0; padding-left: 24px; }
     section.recording-step .optional { font-size: 13px; font-weight: 400; color: var(--muted); }
     section.recording-step .hint { font-size: 13px; color: var(--muted); }

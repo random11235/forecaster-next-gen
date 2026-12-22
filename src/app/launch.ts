@@ -113,7 +113,8 @@ async function serve(request: IncomingMessage, response: ServerResponse, forecas
   const path = pathname + search
   const form = method === 'POST' ? new URLSearchParams(await readBody(request)) : undefined
   const saveInPlace = request.headers[SAVE_IN_PLACE.header] === SAVE_IN_PLACE.value
-  const routed: Request = { method, path, ...(form && { form }), ...(saveInPlace && { saveInPlace }) }
+  const address = `http://${HOST}:${request.socket.localPort}`
+  const routed: Request = { method, path, address, ...(form && { form }), ...(saveInPlace && { saveInPlace }) }
   send(response, await route(routed, forecasting, undefined, recording))
 }
 

@@ -62,7 +62,7 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
   }
   if (pathname.startsWith(RECORDING_USAGE_PATH) && forecasting.costs) {
     const reply = await recordingUsageReply(
-      { method: request.method, form: request.form ?? new URLSearchParams() },
+      { method: request.method, form: request.form ?? new URLSearchParams(), ...(request.address !== undefined && { address: request.address }) },
       pathname,
       searchParams,
       forecasting,
@@ -90,7 +90,7 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
  * page saying why. None for any other request.
  */
 async function recordingUsageReply(
-  { method, form }: Pick<Request, 'method'> & { form: URLSearchParams },
+  { method, form, address }: Pick<Request, 'method' | 'address'> & { form: URLSearchParams },
   pathname: string,
   searchParams: URLSearchParams,
   forecasting: Forecasting,
@@ -110,6 +110,7 @@ async function recordingUsageReply(
       ...(tokenRefused && { tokenRefused }),
       ...(removing !== undefined && { removing }),
       ...(ciStep && { ciStep }),
+      ...(address !== undefined && { address }),
     })
   }
   if (method === 'GET' && pathname === RECORDING_USAGE_PATH) {

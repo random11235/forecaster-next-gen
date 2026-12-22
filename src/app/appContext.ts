@@ -11,6 +11,8 @@ export interface Request {
   form?: URLSearchParams
   /** Asked by the Inputs screen's script, which saves each input as it changes: answer a save with the Inputs screen. */
   saveInPlace?: boolean
+  /** Where the local server is served, `http://127.0.0.1:5180`: none in a build with no server of its own. */
+  address?: string
 }
 
 /** What to send back. */
