@@ -94,6 +94,20 @@ describe('lines with no ticket', () => {
 
     expect(await at.open().counts()).toMatchObject({ noTicket: { lines: 1, unconnected: 0 } })
   })
+
+  test('a transcript that can’t be opened hides no count, its lines’ repo untold until it can be', async () => {
+    const path = at.transcript('closed', [response(1, { cwd: at.repo })])
+    await at.open().record(at.session(path))
+    const recording = at.open()
+    chmodSync(path, 0o000)
+    try {
+      expect(await recording.counts()).toMatchObject({ status: 'counted', noTicket: { lines: 1, unconnected: 0 } })
+    } finally {
+      chmodSync(path, 0o644)
+    }
+
+    expect(await recording.counts()).toMatchObject({ noTicket: { lines: 1, unconnected: 1 } })
+  })
 })
 
 test('held turns of as many versions are said by version, in order', async () => {

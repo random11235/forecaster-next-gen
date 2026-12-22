@@ -14,8 +14,8 @@ import { newerIn } from './versions.js'
 // the sessions whose files the folder keeps, which go once their transcripts do; and the sessions Claude Code keeps
 // whose transcripts can't be read. Apart from those, the ledger's lines
 // naming no ticket, recorded and kept on this computer, never posted; among them, those from a checkout whose `origin`
-// no GitHub team connects, as the checkout's `origin` is now. A line whose session's transcript is gone, or whose
-// checkout is (but a worktree of Claude Code's own), can't say its repo, and is counted with no ticket alone.
+// no GitHub team connects, as the checkout's `origin` is now. A line whose session's transcript is gone or can't
+// be opened, or whose checkout is gone (but a worktree of Claude Code's own), can't say its repo, and is counted with no ticket alone.
 
 export type { HeldTurns }
 
@@ -122,11 +122,11 @@ function connectedBySession(folder: string, teams: readonly RecordingTeam[], cur
   return (sessionId: string): Promise<boolean | undefined> => once(sessions, sessionId, ofSession)
 }
 
-/** The first `cwd` the transcript names, read once while it is on disk; blank where it names none or is gone. */
+/** The first `cwd` the transcript names, kept once read; blank where it names none, is gone or can't be opened. */
 async function cwdOf(kept: CountsKept, transcript: string): Promise<string> {
   const known = kept.cwd.get(transcript)
   if (known !== undefined) return known
-  const text = await readIfThere(transcript)
+  const text = await readIfThere(transcript).catch(() => undefined)
   if (text === undefined) return ''
   const { cwd } = startOf(text)
   kept.cwd.set(transcript, cwd)
