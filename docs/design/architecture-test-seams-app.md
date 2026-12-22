@@ -10,7 +10,7 @@ The launch smoke test builds the app and runs the built `npm start` entry point 
 
 ## Recording
 
-Turning recording on and off (`app/recordingSwitch.ts`, #603) is tested through the routes, with a switch `launchRecording` opens on a real temp folder: Claude Code's folder, by `CLAUDE_CONFIG_DIR`, holding the `settings.json` each test writes, and the app's data folder, the hook's files written into it from stand-ins for the app's copies. A run the page shows as recorded is recorded through `recording/`'s entry point, as the hook records it. The page as a whole is `recordingPage.test.ts`: what is closed, its dialogs and Copy buttons with its script running in happy-dom (`browserPage.ts`), and a refused token brought back to its field. That Tab stays in the dialog and Escape closes it is the browser's own, checked by hand in Chrome.
+Turning recording on and off (`app/recordingSwitch.ts`, #603) is tested through the routes, with a switch `launchRecording` opens on a real temp folder: Claude Code's folder, by `CLAUDE_CONFIG_DIR`, holding the `settings.json` each test writes, and the app's data folder, the hook's files written into it from stand-ins for the app's copies. A run the page shows as recorded is recorded through `recording/`'s entry point, as the hook records it.
 
 ## Web build
 
