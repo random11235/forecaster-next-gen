@@ -128,6 +128,18 @@ describe('a parent’s usage comments, with no finished leaf', () => {
     expect(await measured(costing)).toMatchObject({ tickets: 0 })
   })
 
+  test('are counted by Agent setups as runs left unspread, each once, until a leaf finishes', async () => {
+    const orchestrators = [comment('run-1', 1000), comment('run-2', 1000), comment('run-1', 1000)]
+    const costing = await withRecords([spec(10, orchestrators, [], [1, 2]), spec(11, [comment('run-3', 1000)], [3]), spec(12, [], [], [4])])
+    const unspread = async () => (await costing.agentSetupsView(costing.context)).records?.unspread
+
+    expect(await unspread()).toBe(2)
+
+    costing.marked = { ok: true, tickets: [spec(10, orchestrators, [1], [2])], incomplete: false }
+    await costing.readRecords(costing.context)
+    expect(await unspread()).toBe(0)
+  })
+
   test('add their shares to spent so far for the milestone’s own leaves only', async () => {
     // 4M over four leaves: 1M each, $1 each; the milestone holds leaves 1 and 2, and ticket 6, measured at 1M
     const costing = await withRecords([spec(10, [comment('orchestrator', 4_000_000)], [], [1, 2, 3, 4]), leaf(6, [comment('run-6', 1_000_000)])])

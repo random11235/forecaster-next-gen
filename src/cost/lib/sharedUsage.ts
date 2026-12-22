@@ -14,8 +14,9 @@ export interface LeafComments {
   records: UsageComment[]
 }
 
-/** A parent's records, with no finished leaf to spread them over: their tokens summed, and every leaf of it, by id. */
+/** A parent's records, with no finished leaf to spread them over: how many, their tokens summed, and every leaf of it, by id. */
 export interface Unspread {
+  runs: number
   tokens: Record<TokenKind, number>
   leaves: string[]
 }
@@ -41,7 +42,7 @@ export function spread(counted: readonly StoredRecordedTicket[]): { leaves: Leaf
     if (!beneath || records.length === 0) continue
     const finished = beneath.flatMap(({ id, finishedAt }) => (finishedAt === undefined ? [] : [{ id, finishedAt }]))
     if (finished.length === 0) {
-      unspread.push({ tokens: summed(records), leaves: beneath.map(({ id }) => id) })
+      unspread.push({ runs: records.length, tokens: summed(records), leaves: beneath.map(({ id }) => id) })
       continue
     }
     for (const { id, finishedAt } of finished) {

@@ -238,6 +238,7 @@ describe('ledger lines on a parent, such as a spec, read by ref (ADR 0012)', () 
 
     expect(await measured(costing)).toMatchObject({ tickets: 1, average: { input: 1_000_000 } })
     expect(await spent(costing, [ticket(6)], ['I_1'])).toMatchObject({ shared: { tickets: 1, dollars: 1 } })
+    expect((await costing.agentSetupsView(costing.context)).records).toMatchObject({ unspread: 1 })
   })
 
   test('on a sub-parent are spread over its own leaves, beside its parent’s over all of them', async () => {

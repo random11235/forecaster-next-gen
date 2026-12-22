@@ -48,7 +48,7 @@ describe('reading records', () => {
   test('before any read, says none has been made, offering to read them', async () => {
     const costing = costingForTest()
 
-    expect(await records(costing)).toEqual({ unmatched: 0, unmatchedSetups: [], mixed: 0, unreadable: { count: 0, tickets: [] } })
+    expect(await records(costing)).toEqual({ unmatched: 0, unmatchedSetups: [], mixed: 0, unspread: 0, unreadable: { count: 0, tickets: [] } })
   })
 
   test('says when they were last read', async () => {
@@ -82,6 +82,7 @@ describe('reading records', () => {
       failed: { at: '2026-12-07T08:00:00Z', reason: 'the tracker refused the token' },
       unmatched: 1,
       mixed: 0,
+      unspread: 0,
       unmatchedSetups: [
         { name: 'Claude Code · claude-opus-5-5 · medium', harness: 'claudeCode', effort: 'medium', provider: 'anthropic', model: 'claude-opus-5-5', runs: 1 },
       ],
@@ -99,6 +100,7 @@ describe('reading records', () => {
       failed: { at: '2026-12-06T09:00:00Z', reason: 'no tracker is connected' },
       unmatched: 0,
       mixed: 0,
+      unspread: 0,
       unmatchedSetups: [],
       unreadable: { count: 0, tickets: [] },
     })
@@ -161,6 +163,7 @@ describe('records that couldn’t be read', () => {
       readAt: '2026-12-06T09:00:00Z',
       unmatched: 2,
       mixed: 0,
+      unspread: 0,
       unmatchedSetups: [
         { name: 'Claude Code · claude-opus-5-5 · medium', harness: 'claudeCode', effort: 'medium', provider: 'anthropic', model: 'claude-opus-5-5', runs: 2 },
       ],

@@ -259,8 +259,7 @@ export interface TicketLink {
 /**
  * The usage records last read from the tracker, as Agent setups says them: when they were read, none before the
  * first; why a read since failed; how many runs' records match no setup; how many tickets were worked with mixed
- * setups; and the records that couldn't be read, with
- * the tickets they are on.
+ * setups; how many runs are left unspread; and the records that couldn't be read, with the tickets they are on.
  */
 export interface RecordsShown {
   readAt?: string
@@ -271,6 +270,8 @@ export interface RecordsShown {
   unmatchedSetups: readonly UnmatchedSetup[]
   /** Finished tickets whose comments span more than one harness, main model or effort: measured for no setup. */
   mixed: number
+  /** Runs on a parent, such as a spec, with no finished leaf to spread them over (ADR 0012): in no setup's measured usage yet. */
+  unspread: number
   /** This computer's ledger lines naming no ticket: in no ticket's measured usage or spent so far; none with no ledger handed. */
   noTicket?: number
   unreadable: { count: number; tickets: readonly TicketLink[] }

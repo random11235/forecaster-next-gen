@@ -5,7 +5,7 @@ import { isTicketAt } from './usageComment.js'
 import { readUsageComment, USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2 } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
 import { countedOnce, mainModel } from './countedComments.js'
-import { mixedTickets, recordMatches } from './measuredUsage.js'
+import { mixedTickets, recordMatches, unspreadUsage } from './measuredUsage.js'
 
 // Usage comments read from the tracker (spec #451, "Reading records"; spec #489, "Run ids and reading records"):
 // through the context's reader, under both markers cost/ names, so the command-line recorder's comments and those
@@ -132,6 +132,7 @@ export function recordsShown(
     ...(stored?.failed && { failed: stored.failed }),
     unmatched: unmatched.length,
     mixed: mixedTickets(stored),
+    unspread: unspreadUsage(stored).reduce((sum, { runs }) => sum + runs, 0),
     ...(ledger && { noTicket: ledger.noTicket }),
     unmatchedSetups: unmatchedSetups(unmatched),
     unreadable: {
