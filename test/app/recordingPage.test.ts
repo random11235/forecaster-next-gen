@@ -235,6 +235,12 @@ test('what it keeps is said as it is: no branch name, but each transcript’s pa
   expect(said).not.toContain('nor your paths')
 })
 
+test('what Stop recording leaves is said: the recording token, and usage still posted at each start', async () => {
+  expect(more(await (await launched()).get())).toContain(
+    'If you saved a recording token, it stays saved. Forecaster still tries to post the usage already recorded each time it starts.',
+  )
+})
+
 test.each([
   ['alone', [], false],
   ['beside a GitHub team', [TEAM], true],
