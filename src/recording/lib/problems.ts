@@ -4,8 +4,7 @@ import { readWhole, writeWhole, type FileRead } from './folder.js'
 // `problems.json` (spec #489, the outbox; ADR 0013): what went wrong at each poster's last try, for the page. Each team
 // whose recording token the keychain couldn't give: who tried, when, and what the keychain answered; how each poster's
 // last try at posting a team's comments went; and each comment a ticket refused, with the tracker's answer. Written
-// whole, inside one of the folder's turns. Version 2 always holds all three lists; version 1 (#605's and #606's) left
-// `tries` and `refused` out where empty. Both are read; the app rewrites a version 1 file as version 2 when it starts.
+// whole, inside one of the folder's turns. It always holds all three lists.
 
 /** Who tried: the hook, at a session's end, or the app. Each poster's last try is kept apart. */
 export type Poster = 'hook' | 'app'
@@ -50,35 +49,19 @@ export interface Problems {
   refused: TicketRefusal[]
 }
 
-/** The version of `problems.json` this reader knows, and writes. */
-export const PROBLEMS_VERSION = 2
-
 const problemsFile = (folder: string) => join(folder, 'problems.json')
 
 export function readProblems(folder: string): Promise<FileRead<Problems>> {
-  return readWhole(
-    problemsFile(folder),
-    (fields, version) => {
-      if (version === PROBLEMS_VERSION && keysOf(fields) !== 'refused,tokenUnread,tries,version') return undefined
-      const { tokenUnread, tries = [], refused = [] } = fields
-      if (!Object.keys(fields).every((key) => ['version', 'tokenUnread', 'tries', 'refused'].includes(key))) return undefined
-      if (!Array.isArray(tokenUnread) || !tokenUnread.every(isTokenUnread)) return undefined
-      if (!Array.isArray(tries) || !tries.every(isPostTry) || !Array.isArray(refused) || !refused.every(isRefusal)) return undefined
-      return { tokenUnread, tries, refused }
-    },
-    PROBLEMS_VERSION,
-  )
+  return readWhole(problemsFile(folder), (fields) => {
+    const { tokenUnread, tries, refused } = fields
+    if (keysOf(fields) !== 'refused,tokenUnread,tries,version') return undefined
+    if (!Array.isArray(tokenUnread) || !tokenUnread.every(isTokenUnread)) return undefined
+    if (!Array.isArray(tries) || !tries.every(isPostTry) || !Array.isArray(refused) || !refused.every(isRefusal)) return undefined
+    return { tokenUnread, tries, refused }
+  })
 }
 
-/** Rewrites a `problems.json` of an older version as this version: whether there was one to. Runs inside one of the folder's turns. */
-export async function migrateProblems(folder: string): Promise<boolean> {
-  const read = await readProblems(folder)
-  if (read.status !== 'read' || read.version === PROBLEMS_VERSION) return false
-  await writeProblems(folder, read.value)
-  return true
-}
-
-const writeProblems = (folder: string, problems: Problems): Promise<void> => writeWhole(problemsFile(folder), { ...problems }, PROBLEMS_VERSION)
+const writeProblems = (folder: string, problems: Problems): Promise<void> => writeWhole(problemsFile(folder), { ...problems })
 
 /** A poster's try at a team's token: `unread` where it failed. With no poster, the token was saved anew or deleted, clearing every poster's note of the team. */
 export interface TokenTry {

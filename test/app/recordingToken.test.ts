@@ -113,7 +113,7 @@ test('a hook that couldn’t read the token says when, and what the keychain ans
   const folder = join(dir, 'data', 'recording', 'ledger')
   writeFileSync(
     join(folder, 'problems.json'),
-    JSON.stringify({ version: 1, tokenUnread: [{ team: TEAM.id, poster: 'hook', at: NOW, why: 'The collection is locked.' }] }),
+    JSON.stringify({ version: 1, tokenUnread: [{ team: TEAM.id, poster: 'hook', at: NOW, why: 'The collection is locked.' }], tries: [], refused: [] }),
   )
 
   expect(text(byRole(postStep(await get()), 'alert'))).toContain(

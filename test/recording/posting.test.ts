@@ -287,7 +287,7 @@ describe('without the token', () => {
 
     expect(at.posts).toEqual([])
     expect(await waiting()).toMatchObject({ waiting: 1, hookUnread: { at: NOW, why: 'locked' } })
-    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 2, tokenUnread: [{ team: GITHUB_TEAM.id, poster: 'hook', at: NOW, why: 'locked' }] })
+    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 1, tokenUnread: [{ team: GITHUB_TEAM.id, poster: 'hook', at: NOW, why: 'locked' }] })
   })
 
   test('the queue, the export log and problems.json never hold the token', async () => {
@@ -351,13 +351,13 @@ describe('the outbox’s files', () => {
   })
 
   test.each([
-    ['newer than this reader', '{"version":2}'],
-    ['unreadable, a try missing its fields', '{"version":1,"tokenUnread":[],"tries":[{"team":"t"}]}'],
-    ['unreadable, a try not an object', '{"version":1,"tokenUnread":[],"tries":[1]}'],
-    ['unreadable, a refusal missing its fields', '{"version":1,"tokenUnread":[],"refused":[{"runId":"r"}]}'],
-    ['unreadable, a refusal not an object', '{"version":1,"tokenUnread":[],"refused":[null]}'],
-    ['unreadable, a note not an object', '{"version":1,"tokenUnread":[1]}'],
-    ['unreadable, a key it doesn’t know', '{"version":1,"tokenUnread":[],"other":[]}'],
+    ['unreadable, a try missing its fields', '{"version":1,"tokenUnread":[],"tries":[{"team":"t"}],"refused":[]}'],
+    ['unreadable, a try not an object', '{"version":1,"tokenUnread":[],"tries":[1],"refused":[]}'],
+    ['unreadable, a refusal missing its fields', '{"version":1,"tokenUnread":[],"tries":[],"refused":[{"runId":"r"}]}'],
+    ['unreadable, a refusal not an object', '{"version":1,"tokenUnread":[],"tries":[],"refused":[null]}'],
+    ['unreadable, a note not an object', '{"version":1,"tokenUnread":[1],"tries":[],"refused":[]}'],
+    ['unreadable, a list missing', '{"version":1,"tokenUnread":[],"tries":[]}'],
+    ['unreadable, a key it doesn’t know', '{"version":1,"tokenUnread":[],"tries":[],"refused":[],"other":[]}'],
   ])('a problems.json %s is left as it is, and the post still goes', async (_, text) => {
     await connected()
     at.write('problems.json', text)

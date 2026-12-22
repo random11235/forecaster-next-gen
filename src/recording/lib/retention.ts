@@ -1,13 +1,13 @@
 import { readdir, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readExportLogs, readQueue, type Stopped } from './exportQueue.js'
-import { readWhole, writeWhole, type FileRead } from './folder.js'
+import { readWhole, type FileRead } from './folder.js'
 import { monthFiles, readLedger, usageFolder } from './ledgerFiles.js'
 import { readSession, sessionFile, sessionIds } from './sessions.js'
 import { readTeams } from './teams.js'
 
 // Retention (spec #489, "Retention"; #607): the ledger keeps whole months, 12 by default. How many is one setting,
-// `retention.json` in the folder, which the app and the hook both read; no page changes it yet, and without the file
+// `retention.json` in the folder, which the app and the hook both read; nothing writes it yet, and without the file
 // the default holds. When the app starts it deletes each month file once every day in it is older than that, with the
 // month's export log beside it, but never while the month holds a line naming a ticket that isn't
 // exported yet: not in an export log, or in one whose comment still waits in the queue. Shortening the setting deletes
@@ -19,7 +19,7 @@ export const LEDGER_MONTHS = 12
 
 const retentionFile = (folder: string) => join(folder, 'retention.json')
 
-/** The setting, as written: none where it never was, and the default holds. */
+/** The setting, as the file has it: none where there is no file, and the default holds. */
 export function readRetention(folder: string): Promise<FileRead<number>> {
   return readWhole(retentionFile(folder), (fields) => {
     const { months } = fields
@@ -32,12 +32,6 @@ export async function keptMonths(folder: string): Promise<{ status: 'read'; mont
   const read = await readRetention(folder)
   if (read.status === 'newer' || read.status === 'unreadable') return { status: 'stopped', why: read.status, file: read.file }
   return { status: 'read', months: read.status === 'read' ? read.value : LEDGER_MONTHS }
-}
-
-/** Writes the setting. Runs inside one of the folder's turns. */
-export function writeRetention(folder: string, months: number): Promise<void> {
-  if (!isMonths(months)) throw new Error('The ledger keeps a whole number of months, 1 or more')
-  return writeWhole(retentionFile(folder), { months })
 }
 
 /**

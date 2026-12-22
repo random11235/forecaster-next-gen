@@ -153,7 +153,7 @@ describe('the hook’s read, once a team has usage comments waiting', () => {
 
     expect(Date.now() - started).toBeLessThan(3000)
     expect(JSON.parse(at.read('problems.json'))).toMatchObject({
-      version: 2,
+      version: 1,
       tokenUnread: [{ team: GITHUB_TEAM.id, poster: 'hook', at: NOW, why: expect.stringContaining('didn’t answer within 1 s') }],
     })
   })
@@ -171,7 +171,7 @@ describe('the hook’s read, once a team has usage comments waiting', () => {
 
     await at.open().record(at.session(at.transcript('two', [JSON.stringify(next)])))
 
-    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 2, tokenUnread: [] })
+    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 1, tokenUnread: [] })
     expect(at.posts).toHaveLength(2)
   })
 
@@ -185,7 +185,7 @@ describe('the hook’s read, once a team has usage comments waiting', () => {
     await at.open().saveToken({ team: GITHUB_TEAM.id, token: PAT })
 
     expect(await at.open().posting()).toEqual([{ team: GITHUB_TEAM, token: 'saved', waiting: 1, refused: [] }])
-    expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 2, tokenUnread: [], tries: [], refused: [] })
+    expect(JSON.parse(at.read('problems.json'))).toEqual({ version: 1, tokenUnread: [], tries: [], refused: [] })
   })
 
   test('a token item a newer Forecaster saved fails, saying to update the app', async () => {
@@ -202,11 +202,11 @@ describe('the hook’s read, once a team has usage comments waiting', () => {
   test('the hook’s read that gives the token clears only the hook’s note, keeping the app’s', async () => {
     const appNote = { team: GITHUB_TEAM.id, poster: 'app', at: NOW, why: 'locked' }
     await at.open().setTeams([GITHUB_TEAM])
-    at.write('problems.json', JSON.stringify({ version: 1, tokenUnread: [appNote, { ...appNote, poster: 'hook' }] }))
+    at.write('problems.json', JSON.stringify({ version: 1, tokenUnread: [appNote, { ...appNote, poster: 'hook' }], tries: [], refused: [] }))
 
     await recordOnTicket()
 
-    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 2, tokenUnread: [appNote] })
+    expect(JSON.parse(at.read('problems.json'))).toMatchObject({ version: 1, tokenUnread: [appNote] })
   })
 
   test('lines on no ticket read no token, and note nothing', async () => {

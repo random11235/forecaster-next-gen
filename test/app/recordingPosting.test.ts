@@ -131,7 +131,7 @@ describe('the posting line', () => {
     const page = await launched()
     await recordOn214()
     const note = { team: TEAM.id, poster: 'hook', at: NOW, why: 'locked' }
-    writeFileSync(join(dir, 'data', 'recording', 'ledger', 'problems.json'), JSON.stringify({ version: 1, tokenUnread: [note] }))
+    writeFileSync(join(dir, 'data', 'recording', 'ledger', 'problems.json'), JSON.stringify({ version: 1, tokenUnread: [note], tries: [], refused: [] }))
     const step = postStep(await page.get())
     expect(text(step)).toContain('1 usage comment is waiting to post.')
 
