@@ -14,6 +14,11 @@ export interface MemoryD1 extends SqlDatabase {
    */
   failing(fail: boolean | 'writes' | { nextWrites: number }): void
   /**
+   * Holds the next statement run whose SQL contains `sql`, before it runs, until `release` is called: so a test can stop
+   * one request at a query while another runs. `reached` resolves once a statement is held.
+   */
+  holdNext(sql: string): { reached: Promise<void>; release: () => void }
+  /**
    * The SQLite database underneath, for a test to arrange what the backend can't: a tampered or moved record, or the
    * foreign key turned off, to show a deletion doesn't lean on its cascade.
    */
@@ -30,6 +35,14 @@ export function openMemoryD1(): MemoryD1 {
   }
   let fail: boolean | 'writes' = false
   let failingWrites = 0
+  let hold: { sql: string; reach: () => void; released: Promise<void> } | undefined
+  const heldIf = async (sql: string): Promise<void> => {
+    if (hold === undefined || !sql.includes(hold.sql)) return
+    const { reach, released } = hold
+    hold = undefined
+    reach()
+    await released
+  }
   const checked = (sql: string): void => {
     const writes = /^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql)
     if (writes && failingWrites > 0) {
@@ -55,6 +68,7 @@ export function openMemoryD1(): MemoryD1 {
         return { results: sqlite.prepare(sql).all(...(values as SQLInputValue[])) as T[] }
       },
       run: async (): Promise<SqlRun> => {
+        await heldIf(sql)
         checked(sql)
         return ran(sql, values)
       },
@@ -67,6 +81,18 @@ export function openMemoryD1(): MemoryD1 {
     failing: (value) => {
       if (typeof value === 'object') failingWrites = value.nextWrites
       else fail = value
+    },
+    holdNext: (sql) => {
+      let reach = (): void => {}
+      let release = (): void => {}
+      const reached = new Promise<void>((resolve) => {
+        reach = resolve
+      })
+      const released = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      hold = { sql, reach, released }
+      return { reached, release }
     },
     prepare: (sql) => statement(sql, []),
     // run at once, with no await between, so no other request's query joins the transaction

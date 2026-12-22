@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 5.2.3 (2026-12-21)
+
+- Two requests at once near the end of the access token make one refresh from GitHub, not sometimes two (#614, PR #619)
+
 ## 5.2.2 (2026-12-20)
 
 - `npm run worktree` makes a worktree with its git hooks installed, and Claude Code blocks a commit, push or merge in one without them, with no change to the app (PR #594)
