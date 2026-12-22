@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { readIfThere } from './folder.js'
 
-// Claude Code's subagent transcripts (ADR 0010, as #596 proposes to amend it): `<session>/subagents/agent-<id>.jsonl`
+// Claude Code's subagent transcripts (ADR 0010, as #596 amends it): `<session>/subagents/agent-<id>.jsonl`
 // beside the session's transcript, each with `agent-<id>.meta.json`, of which only `worktreeBranch`, `worktreePath` and
 // `spawnedWithWorktree` are read. A meta file that can't tell whether the subagent ran in a worktree, or on which
 // branch, holds all its turns: they wait for a later read, never guessed onto the session's ticket.

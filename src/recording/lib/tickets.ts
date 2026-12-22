@@ -4,7 +4,7 @@ import { isAbsolute, join } from 'node:path'
 import type { UsageTicket } from '../../cost/usageRecord.js'
 import type { RecordingTeam } from './teams.js'
 
-// Which ticket a turn is on (ADR 0010, as #596 proposes to amend it), from its branch by the branch rule of spec #489.
+// Which ticket a turn is on (ADR 0010, as #596 amends it), from its branch by the branch rule of spec #489.
 // The branch is read, never kept: only the ticket it names goes on a line.
 
 /** The teams' tickets a session's branches name, given the session's `remote.origin.url`, if it has one. */
