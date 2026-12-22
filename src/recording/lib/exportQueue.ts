@@ -49,7 +49,7 @@ export async function readExportLogs(folder: string): Promise<{ status: 'read'; 
       if (line.trim() === '') continue
       const read = exportedOf(line)
       if (read === 'newer') return { status: 'stopped', why: 'newer', file }
-      // a line cut off by a write that never finished named a comment never queued: it counts nowhere
+      // a line cut off by a write that never finished counts nowhere: its comment is dropped, and its lines exported afresh
       if (read) exported.push(read)
     }
   }
@@ -58,8 +58,9 @@ export async function readExportLogs(folder: string): Promise<{ status: 'read'; 
 
 /**
  * Queues one usage comment for each ticket, session and month among the ledger's lines not yet exported, at `now`:
- * how many it queued; or the file that stops it. Each comment is logged before it is queued, so a write cut off between
- * the two leaves its lines counted here, never posted twice. Runs inside one of the folder's turns.
+ * how many it queued; or the file that stops it. Each comment is queued before it is logged, and one no log names is
+ * dropped first, its lines queued afresh: a write cut off between the two left it, never posted, as only a comment
+ * listed after exporting posts. So no line is posted twice, and none is lost. Runs inside one of the folder's turns.
  */
 export async function exportLines(folder: string, now: string): Promise<{ status: 'exported'; queued: number } | Stopped> {
   const teams = await readTeams(folder)
@@ -68,6 +69,10 @@ export async function exportLines(folder: string, now: string): Promise<{ status
   if (ledger.newer !== undefined) return { status: 'stopped', why: 'newer', file: ledger.newer }
   const log = await readExportLogs(folder)
   if (log.status === 'stopped') return log
+  const queue = await readQueue(folder)
+  if (queue.status === 'stopped') return queue
+  const logged = new Set(log.exported.map(({ runId }) => runId))
+  for (const one of queue.queued) if (!logged.has(one.runId)) await unqueue(folder, one)
   const done = new Set(log.exported.flatMap(({ ids }) => ids))
   const known = teams.status === 'read' ? teams.value : []
   const groups = new Map<string, { team: RecordingTeam; month: string; lines: UsageRecord[] }>()
@@ -89,7 +94,6 @@ export async function exportLines(folder: string, now: string): Promise<{ status
     const exported = exportUsageComment(lines, uuid)
     if (!exported.ok) continue
     const { comment } = exported
-    await appendExported(folder, month, { runId: comment.runId, ids: lines.map((line) => line['forecaster.record.id']) })
     await writeWhole(join(queueFolder(folder), `${uuid}.json`), {
       runId: comment.runId,
       team: team.id,
@@ -97,6 +101,7 @@ export async function exportLines(folder: string, now: string): Promise<{ status
       comment: writeUsageComment(comment),
       queuedAt: now,
     })
+    await appendExported(folder, month, { runId: comment.runId, ids: lines.map((line) => line['forecaster.record.id']) })
     queued += 1
   }
   return { status: 'exported', queued }

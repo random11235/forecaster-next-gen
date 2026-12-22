@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { chmodSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { assistantLine, GITHUB_TEAM, NOW, recordingForTest } from './recordingForTest.ts'
@@ -53,6 +53,30 @@ const answering =
     const { status, body = '{}', headers = {} } = typeof next === 'number' ? { status: next } : next
     return new Response(body, { status, headers })
   }
+
+describe('exporting, cut off partway', () => {
+  test('lines whose comment couldn’t be queued are exported by the next try', async () => {
+    await connected()
+    const queue = join(at.folder, 'queue')
+    mkdirSync(queue)
+    chmodSync(queue, 0o555)
+    await expect(end('one', [line('1')])).rejects.toThrow('EACCES')
+    chmodSync(queue, 0o755)
+
+    expect(await at.open().post()).toEqual({ posted: 1, waiting: 0 })
+  })
+
+  test('a comment queued but never logged gives way to one naming its lines afresh, so they post once', async () => {
+    await connected()
+    at.answer(answering(500))
+    await end('one', [line('1')])
+    at.write('usage/2026-12.exports.jsonl', '{"version":1,"run')
+
+    expect(await at.open().post()).toEqual({ posted: 1, waiting: 0 })
+    expect(await at.open().exported()).toEqual([commentOf(at.posts[1]).runId])
+    expect(readdirSync(join(at.folder, 'queue'))).toEqual([])
+  })
+})
 
 describe('exporting', () => {
   test('a session’s lines on one ticket post as one usage comment, its tokens summed, its run id the session’s hash and a uuid', async () => {
