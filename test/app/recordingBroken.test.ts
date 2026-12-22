@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Element } from 'happy-dom'
@@ -35,8 +35,11 @@ const hookFolder = () => join(base(), 'hook')
 const script = () => join(hookFolder(), 'sessionEndHook.mjs')
 const addon = () => join(hookFolder(), 'keyring.linux-x64-gnu.node')
 const ledger = () => join(base(), 'ledger')
-const command = (node = NODE) => `"${node}" "${script()}" "${ledger()}"`
-const ours = (fields: Record<string, unknown> = { timeout: 10 }, node = NODE) => ({ hooks: [{ type: 'command', command: command(node), ...fields }] })
+const ours = (fields: Record<string, unknown> = { timeout: 10 }, node = NODE) => ({
+  hooks: [{ type: 'command', command: node, args: [script(), ledger()], ...fields }],
+})
+/** The entry as the app first wrote it: one quoted command, which PowerShell reads as text and runs nothing. */
+const quoted = () => ({ hooks: [{ type: 'command', command: `"${NODE}" "${script()}" "${ledger()}"`, timeout: 10 }] })
 
 /** Settings of the developer's own, with `entry` as the hook's entry beside another hook of theirs, unless none. */
 const theirs = (entry?: object) => ({
@@ -48,12 +51,12 @@ const theirs = (entry?: object) => ({
 })
 
 /** The switch, launched at `dir` at `now`; and the page's requests, answered with it. */
-async function launched(now = NOW) {
+async function launched(now = NOW, platform: NodeJS.Platform = 'linux') {
   const recording = await launchRecording({
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform,
     node: NODE,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => [],
@@ -69,6 +72,13 @@ async function launched(now = NOW) {
   }
   const post = (path: string) => route({ method: 'POST', path, form: new URLSearchParams() }, team, undefined, recording)
   return { recording, get, post }
+}
+
+/** Another Node on this computer, as nvm keeps one per version. */
+function otherNode() {
+  const node = join(dir, 'other-node')
+  if (!existsSync(node)) symlinkSync(NODE, node)
+  return node
 }
 
 const write = (settings: object) => writeFileSync(settingsPath(), `${JSON.stringify(settings, null, 2)}\n`)
@@ -101,12 +111,49 @@ describe('the hook’s entry', () => {
     expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
   })
 
-  test('with a longer timeout: off, as an entry Turn on recording puts right', async () => {
-    write(theirs(ours({ timeout: 30 })))
+  test.each([
+    ['with a longer timeout', () => ours({ timeout: 30 })],
+    ['naming another Node that’s there', () => ours({ timeout: 10 }, otherNode())],
+    ['as the one quoted command the app first wrote', quoted],
+  ])('%s: on, swept at launch, and left as it is until the page posts', async (_, entry) => {
+    write(theirs(entry()))
+    const { recording, get, post } = await launched()
+
+    expect(text(await get())).toContain('On: each Claude Code session you end is recorded')
+    expect(alerts(await get())).toEqual([])
+    expect(await recording.swept).toMatchObject({ status: 'swept' })
+    expect(settings()).toEqual(theirs(entry()))
+
+    await post(`${PAGE}/turn-on`)
+    expect(settings()).toEqual(theirs(ours()))
+  })
+
+  test('as one quoted command on Windows, which PowerShell wouldn’t run: broken, and put back as a program and its arguments', async () => {
+    write(theirs(quoted()))
+    const { get, post } = await launched(NOW, 'win32')
+    expect(alerts(await get()).join(' ')).toContain('may not run')
+
+    await post(`${PAGE}/turn-on`)
+
+    expect(settings()).toEqual(theirs(ours()))
+  })
+
+  test('as one quoted command: Stop recording takes it out', async () => {
+    write(theirs(quoted()))
+    const { post } = await launched()
+
+    await post(`${PAGE}/stop`)
+
+    expect(settings()).toEqual(theirs())
+  })
+
+  test('there, but with every hook turned off in Claude Code: the page says sessions aren’t recorded', async () => {
+    write({ ...theirs(ours()), disableAllHooks: true })
     const { get } = await launched()
 
-    expect(hasRole(await get(), 'link', { name: 'Turn on recording' })).toBe(true)
-    expect(alerts(await get())).toEqual([])
+    expect(alerts(await get()).join(' ')).toContain('Claude Code has all hooks turned off')
+    expect(text(await get())).not.toContain('On: each')
+    expect(hasRole(await get(), 'button', { name: 'Stop recording' })).toBe(true)
   })
 
   test('never added, or stopped: off, not broken', async () => {
@@ -197,15 +244,37 @@ describe('the hook’s files', () => {
     },
   )
 
-  test('a record of them that can’t be read is started afresh', async () => {
+  test.each([
+    ['isn’t JSON', '{'],
+    ['isn’t a record', '{"version":1,"written":[],"found":[]}'],
+  ])('a record of them that %s: kept aside and said, and a new one started', async (_, damaged) => {
     await launched()
-    writeFileSync(join(base(), 'hook.json'), '{')
+    writeFileSync(join(base(), 'hook.json'), damaged)
     writeFileSync(script(), 'tampered')
 
-    const { get } = await launched()
+    const { get, post } = await launched()
+    const [aside = ''] = readdirSync(base()).filter((name) => name.startsWith('hook.json.damaged'))
 
-    expect(alerts(await get())).toEqual([])
+    expect(readFileSync(join(base(), aside), 'utf8')).toBe(damaged)
+    expect(alerts(await get())).toHaveLength(1)
+    expect(alerts(await get()).join()).toContain(join(base(), aside))
     expect(readFileSync(script(), 'utf8')).toBe('// the hook')
+    await post(`${PAGE}/dismiss`)
+    expect(alerts(await get())).toEqual([])
+  })
+
+  test('the script gone while the app runs: broken, and putting the hook back writes it again', async () => {
+    write(theirs())
+    const { post, get } = await launched()
+    await post(`${PAGE}/turn-on`)
+    rmSync(hookFolder(), { recursive: true })
+
+    expect(alerts(await get()).join(' ')).toContain(`${script()}, isn’t there any more`)
+    await post(`${PAGE}/turn-on`)
+
+    expect(readFileSync(script(), 'utf8')).toBe('// the hook')
+    expect(existsSync(addon())).toBe(true)
+    expect(text(await get())).toContain('On: each Claude Code session you end is recorded')
   })
 
   test('loosened while the app runs: tightened as the page looks', async () => {

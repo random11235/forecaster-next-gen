@@ -171,7 +171,7 @@ Each answer is tagged with where it comes from:
 
 - **Shell [D]** (docs/hooks#command-hook-fields):
   - A command hook's `shell` defaults to `"bash"`, which "runs the command in Git Bash on Windows and in `sh` on macOS and Linux". Without Git Bash, Windows uses `"powershell"`.
-  - The exec form (`args`, no shell) needs a real `.exe` on Windows. `node` plus a script path is the documented pattern.
+  - The exec form (`args`, no shell) needs a real `.exe` on Windows. `node` plus a script path is the documented pattern. [C] 2.1.139 added `args`; an older version ignores it and runs `command` alone.
   - `CLAUDE_CODE_GIT_BASH_PATH` points Claude Code at `bash.exe`.
   - [C] 2.1.47: hooks moved from `cmd.exe` to Git Bash. 2.1.120: Git Bash is no longer required, and PowerShell is used when it's absent.
 - **`~` expansion: [NF].** The docs' examples use `~/` in shell-form commands. Git Bash and `sh` expand it, and PowerShell expands `~` only as a path argument to its own cmdlets, so how `node ~/.forecaster/…` behaves there is not established. An absolute path written at install time, such as `%USERPROFILE%\.forecaster\recordUsage.js`, resolved by the app, avoids the question.

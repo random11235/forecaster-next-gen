@@ -82,7 +82,7 @@ const THEIRS = `${JSON.stringify(
   2,
 )}\n`
 
-const ours = () => ({ hooks: [{ type: 'command', command: `"${NODE}" "${script()}" "${folder()}"`, timeout: 10 }] })
+const ours = () => ({ hooks: [{ type: 'command', command: NODE, args: [script(), folder()], timeout: 10 }] })
 
 describe('Off', () => {
   test('Turn on recording is a link: a GET opens the dialog, and changes nothing', async () => {
@@ -120,15 +120,6 @@ describe('turning on', () => {
     expect(readFileSync(`${settingsPath()}.forecaster-backup`, 'utf8')).toBe(THEIRS)
     const theirs = JSON.parse(THEIRS)
     expect(JSON.parse(settings())).toEqual({ ...theirs, hooks: { ...theirs.hooks, SessionEnd: [...theirs.hooks.SessionEnd, ours()] } })
-  })
-
-  test('the entry names nothing by ~ or by node from PATH', async () => {
-    const { post } = await launched()
-    await post(`${PAGE}/turn-on`)
-    const [command] = JSON.parse(settings()).hooks.SessionEnd[0].hooks.map((hook: { command: string }) => hook.command)
-
-    expect(command).not.toContain('~')
-    expect(command.split('" "').map((path: string) => path.replaceAll('"', ''))).toEqual([NODE, script(), folder()])
   })
 
   test('settings that aren’t valid JSON are left alone, and the page says why', async () => {

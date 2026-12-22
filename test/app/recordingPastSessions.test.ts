@@ -100,8 +100,9 @@ describe('the Turn on recording dialog', () => {
   test('counts tickets on the teams connected now, not only at launch', async () => {
     threeSessions()
     teams = []
-    const { get } = await launched()
+    const { get, post } = await launched()
     teams = [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }]
+    await post('/inputs/milestone')
 
     expect(text(byRole(await get(`${PAGE}?dialog=turn-on`), 'dialog'))).toContain('3 sessions on 2 tickets')
   })

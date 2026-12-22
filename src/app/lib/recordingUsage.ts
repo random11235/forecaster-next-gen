@@ -4,6 +4,7 @@ import { ciStepSaid } from './recordingCiStep.js'
 import { countsSaid } from './recordingCounts.js'
 import { skillSection } from './recordingSkill.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
+import { damagedSaid, hooksOffSaid, notStoppedSaid, quotedSaid, scriptGoneSaid, unusableSaid } from './recordingTrouble.js'
 import { AGENT_SETUPS_PATH, escapeHtml, htmlPage, type PageHeader } from '../html.js'
 
 // The Recording usage page (specs #451 and #489, #494's layout): what recording is for, then a checklist of three
@@ -80,7 +81,11 @@ export function renderRecordingUsageScreen({
     ),
   ]
   const dialog =
-    dialogOpen && recording && recording.kind !== 'on' ? turnOnDialog(recording, past) : removing !== undefined ? removeDialog(posting, removing) : ''
+    dialogOpen && recording && recording.kind !== 'on' && recording.kind !== 'unusable'
+      ? turnOnDialog(recording, past)
+      : removing !== undefined
+        ? removeDialog(posting, removing)
+        : ''
   const main = `    <section class="recording" aria-labelledby="recording-how">
       <h2 id="recording-how">How it works</h2>
       <p>When a Claude Code session ends, a hook writes each response’s tokens into a ledger on this computer, labelled with the ticket its branch names, or none. It reads only token counts, never what you typed or what Claude wrote, and keeps neither your branch nor your paths.</p>
@@ -115,13 +120,14 @@ function recordStep(recording: RecordingState | undefined, mixed: number | undef
   if (recording === undefined) {
     return '<p>Recording needs the Forecaster app on your computer: the browser build can’t add the hook to your Claude Code settings.</p>'
   }
-  const above = `${newerSaid(recording.newer)}${foundSaid(recording.found)}`
+  if (recording.kind === 'unusable') return unusableSaid(recording)
+  const above = `${notStoppedSaid(recording.notStopped)}${newerSaid(recording.newer)}${foundSaid(recording.found)}`
   if (recording.kind === 'on') {
     const { last } = recording
     const ran = last
       ? `<p>Last run recorded ${escapeHtml(shownAt(last.at))}, ${last.ticket ? `on ${escapeHtml(last.ticket)}` : 'on no ticket'}.</p>`
       : '<p>No run recorded yet.</p>'
-    return `${above}<p class="recording-on">On: each Claude Code session you end is recorded in this computer’s ledger.</p>
+    return `${above}${recording.hooksOff ? hooksOffSaid(recording.settings) : '<p class="recording-on">On: each Claude Code session you end is recorded in this computer’s ledger.</p>'}
         ${ran}
         ${recording.counts ? countsSaid(recording.counts, mixed) : ''}
         ${keptSaid(recording.keptMonths)}
@@ -156,6 +162,10 @@ function brokenSaid(broken: Extract<RecordingState, { kind: 'broken' }>): string
       return `The hook’s entry in ${settings} has ${code(`"timeout": ${broken.timeout}`)}, less than the 10 seconds the hook may take, so Claude Code can stop it before it records.`
     case 'nodeGone':
       return `Recording stopped: the hook’s entry runs Node at ${code(broken.node)}, which isn’t there any more, so the sessions you end aren’t recorded.`
+    case 'quoted':
+      return quotedSaid(broken.settings)
+    case 'scriptGone':
+      return scriptGoneSaid(broken.script)
     case 'loose':
       return `Other users of this computer can write ${broken.loose.map(code).join(', ')}, and Forecaster couldn’t make that yours alone, so someone else could change what runs when your sessions end. Make it writable by you alone, then put the hook back.`
   }
@@ -176,6 +186,7 @@ function foundSaid(found: readonly HookFinding[]): string {
     if (one.kind === 'tightened') {
       return `<p>Other users could write ${code(one.file)}. Forecaster made it yours alone, ${escapeHtml(shownAt(one.foundAt))}.</p>`
     }
+    if (one.kind === 'damaged') return damagedSaid(one.file)
     return `<div role="alert" class="recording-found"><p>The hook’s ${name} changed on disk since Forecaster wrote it. Found ${escapeHtml(shownAt(one.foundAt))}, as the app started, and replaced with the app’s own copy.</p>
           <details><summary>Details</summary><p>Path: ${code(one.file)}</p><p>sha256 of the changed file: ${code(one.sha256)}</p></details></div>`
   })
@@ -190,7 +201,7 @@ function keptSaid(months: number): string {
 }
 
 /** The Turn on recording dialog: the lines added and the past sessions recorded, with Turn on recording and Cancel; or why the settings are left alone. */
-function turnOnDialog(recording: Exclude<RecordingState, { kind: 'on' }>, past: PastSessions | undefined): string {
+function turnOnDialog(recording: Exclude<RecordingState, { kind: 'on' | 'unusable' }>, past: PastSessions | undefined): string {
   const body =
     recording.kind === 'off' || recording.kind === 'broken'
       ? `<p>Forecaster backs up ${code(recording.settings)} as ${code('settings.json.forecaster-backup')}, then adds these lines to its ${code('hooks.SessionEnd')}, keeping everything else:</p>
