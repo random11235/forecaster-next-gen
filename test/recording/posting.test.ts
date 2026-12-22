@@ -369,4 +369,15 @@ describe('a team no longer connected', () => {
     await at.open().setTeams([GITHUB_TEAM])
     expect(await at.open().post()).toEqual({ posted: 1, waiting: 0 })
   })
+
+  test('connected to another repo, its old repo’s usage comments wait, never posted to the new repo’s ticket of that number', async () => {
+    await connected()
+    at.answer(answering(503))
+    await end('one', [line('1')])
+    await at.open().setTeams([{ id: GITHUB_TEAM.id, tracker: 'github', repo: 'acme/other' }])
+    at.answer(answering(201))
+
+    expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })
+    expect(at.posts).toHaveLength(1)
+  })
 })

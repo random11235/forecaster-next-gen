@@ -127,7 +127,7 @@ export async function unqueue(folder: string, { file }: Pick<Queued, 'file'>): P
 
 /** Whether `ticket` is one of `team`'s: its connected repo's, or one of its Jira projects'. */
 export function ownsTicket(team: RecordingTeam, ticket: UsageTicket): boolean {
-  if (ticket.tracker === 'github') return team.tracker === 'github' && ticket.project === team.repo
+  if (ticket.tracker === 'github') return team.tracker === 'github' && ticket.project.toLowerCase() === team.repo.toLowerCase()
   return team.tracker === 'jira' && ticket.site === team.site && team.projects.includes(ticket.project)
 }
 

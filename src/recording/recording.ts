@@ -13,7 +13,7 @@ import { countPastSessions, sweepPastSessions, type PastSessions, type Swept } f
 import type { Transport } from '../connectors/postComment.js'
 import { readExportLogs } from './lib/exportQueue.js'
 import { postQueue, removeQueued, waitingComments, type Posted } from './lib/posting.js'
-import { saveToken, teamPostings, type TeamPosting, type TokenGiven, type TokenSaved } from './lib/postingTokens.js'
+import { deleteToken, saveToken, teamPostings, type TeamPosting, type TokenDeleted, type TokenGiven, type TokenSaved } from './lib/postingTokens.js'
 import { recordSession, type Recorded, type SessionEnd } from './lib/recordSession.js'
 import { readTeams, writeTeams, type RecordingTeam } from './lib/teams.js'
 import { keptMonths, LEDGER_MONTHS, prune, writeRetention, type Pruned } from './lib/retention.js'
@@ -37,6 +37,7 @@ export type {
   SessionEnd,
   Swept,
   TeamPosting,
+  TokenDeleted,
   TokenGiven,
   TokenSaved,
   UsageRecord,
@@ -113,6 +114,11 @@ export interface Recording {
   setKeptMonths(months: number): Promise<void>
   /** Saves a team's recording token in the keychain, or refuses it, saying why: one that isn't the kind its tracker takes, or is its connection's own. */
   saveToken(given: TokenGiven): Promise<TokenSaved>
+  /**
+   * Deletes a team's recording token from the keychain, by the team's id, connected or not: deleted too where it had
+   * none. Its comments waiting stay, posting nothing.
+   */
+  deleteToken(team: string): Promise<TokenDeleted>
   /** Each team written, with whether its recording token is saved, the hook's last failed read of it, and its comments waiting. */
   posting(): Promise<TeamPosting[]>
 }
@@ -189,6 +195,7 @@ export function openRecording({ folder, clock, keychain, transport = globalThis.
     },
     setKeptMonths: (months) => turn(() => writeRetention(folder, months)),
     saveToken: (given) => saveToken({ folder, now, tokens }, given),
+    deleteToken: (team) => deleteToken({ folder, now, tokens }, team),
     posting: async () => teamPostings({ folder, tokens }, await waitingComments(folder, now)),
   }
 }

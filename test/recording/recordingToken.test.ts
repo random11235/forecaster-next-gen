@@ -87,6 +87,45 @@ describe('saving a team’s recording token', () => {
   })
 })
 
+describe('deleting a team’s recording token', () => {
+  test('takes it out of the keychain, even once the team is no longer connected, and leaves other teams’', async () => {
+    const keychain = memoryKeychain()
+    at.useKeychain(keychain)
+    const other = { ...GITHUB_TEAM, id: 'team-other', repo: 'acme/other' }
+    await at.open().setTeams([GITHUB_TEAM, other])
+    for (const { id } of [GITHUB_TEAM, other]) await at.open().saveToken({ team: id, token: PAT })
+    await at.open().setTeams([other])
+
+    expect(await at.open().deleteToken(GITHUB_TEAM.id)).toEqual({ status: 'deleted' })
+
+    expect(await keychain('forecaster-recording-token', GITHUB_TEAM.id).getPassword()).toBeNull()
+    expect(await at.open().posting()).toMatchObject([{ team: other, token: 'saved' }])
+    expect(await at.open().deleteToken(GITHUB_TEAM.id)).toEqual({ status: 'deleted' })
+  })
+
+  test('its waiting comments stay, posting nothing, and the notes on the old token go', async () => {
+    await at.open().setTeams([GITHUB_TEAM])
+    await at.open().saveToken({ team: GITHUB_TEAM.id, token: PAT })
+    at.answer(async () => new Response('{}', { status: 401 }))
+    await recordOnTicket()
+
+    await at.open().deleteToken(GITHUB_TEAM.id)
+
+    expect(await at.open().post()).toEqual({ posted: 0, waiting: 1 })
+    expect(at.posts).toHaveLength(1)
+    expect(await at.open().posting()).toEqual([{ team: GITHUB_TEAM, token: 'none', waiting: 1, refused: [] }])
+  })
+
+  test('a keychain that won’t delete says so, naming the team, never quoting the token', async () => {
+    at.useKeychain(() => ({ setPassword: async () => {}, getPassword: async () => null, deletePassword: () => Promise.reject(new Error(`denied ${PAT}`)) }))
+
+    const deleted = await at.open().deleteToken(GITHUB_TEAM.id)
+
+    expect(deleted).toEqual({ status: 'failed', why: expect.stringContaining('team "team-github"') })
+    expect(JSON.stringify(deleted)).not.toContain(PAT)
+  })
+})
+
 describe('the hook’s read, once a team has usage comments waiting', () => {
   test('a keychain that refuses is noted for the page, with when and what it answered', async () => {
     await at.open().setTeams([GITHUB_TEAM])

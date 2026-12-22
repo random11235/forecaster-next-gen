@@ -80,7 +80,7 @@ export async function migrateProblems(folder: string): Promise<boolean> {
 
 const writeProblems = (folder: string, problems: Problems): Promise<void> => writeWhole(problemsFile(folder), { ...problems }, PROBLEMS_VERSION)
 
-/** A poster's try at a team's token: `unread` where it failed. With no poster, the token was saved anew, clearing every poster's note of the team. */
+/** A poster's try at a team's token: `unread` where it failed. With no poster, the token was saved anew or deleted, clearing every poster's note of the team. */
 export interface TokenTry {
   team: string
   poster?: Poster
@@ -110,7 +110,7 @@ export async function noteProblems(folder: string, notes: ProblemNotes): Promise
   const { tokens = [], tries = [], refused = [], gone = [] } = notes
   const replaced = (entry: TokenUnread) => tokens.some(({ team, poster }) => team === entry.team && (poster === undefined || poster === entry.poster))
   const tokenUnread = [...last.tokenUnread.filter((entry) => !replaced(entry)), ...tokens.flatMap(({ unread }) => (unread ? [unread] : []))]
-  // a token saved anew (a token try with no poster) clears the team's tries too: the next try says how it goes
+  // a token saved anew or deleted (a token try with no poster) clears the team's tries too: the next try says how it goes
   const savedAnew = (entry: PostTry) => tokens.some(({ team, poster }) => team === entry.team && poster === undefined)
   const triedAgain = (entry: PostTry) => tries.some(({ team, poster }) => team === entry.team && poster === entry.poster)
   const triesKept = [...last.tries.filter((entry) => !triedAgain(entry) && !savedAnew(entry)), ...tries]

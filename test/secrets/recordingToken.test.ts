@@ -34,6 +34,21 @@ describe('saved, then read', () => {
   })
 })
 
+test('deleted, a team has none, and the other teams keep theirs', async () => {
+  const tokens = openRecordingTokens(memoryKeychain())
+  for (const team of ['one', 'two']) await tokens.save(team, { token: 'github_pat_1' })
+
+  await tokens.delete('one')
+
+  expect([await tokens.read('one'), await tokens.read('two')]).toMatchObject([{ status: 'none' }, { status: 'read' }])
+})
+
+test('a delete the keychain refuses throws naming the team, never the keychain’s error', async () => {
+  const keychain: Keychain = (...item) => ({ ...memoryKeychain()(...item), deletePassword: () => Promise.reject(new Error('denied github_pat_secret')) })
+
+  await expect(openRecordingTokens(keychain).delete('team')).rejects.toThrow(/^The OS keychain couldn't delete the recording token for team "team"\./)
+})
+
 describe('a read that fails', () => {
   test.each([
     ['the keychain refuses', () => Promise.reject(new Error('  the collection\n is locked ')), 'the collection is locked'],

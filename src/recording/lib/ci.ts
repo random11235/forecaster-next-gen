@@ -66,4 +66,5 @@ export async function recordCiJob({ folder, now, transport }: { folder: string; 
 const jobToken = (token: string): RecordingTokens => ({
   read: async (teamId) => (teamId === CI_TEAM && token !== '' ? { status: 'read', token: { token } } : { status: 'none' }),
   save: () => Promise.reject(new Error('The CI step keeps no recording token')),
+  delete: async () => {},
 })
