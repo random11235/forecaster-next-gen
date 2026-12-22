@@ -5,10 +5,10 @@ import { escapeHtml } from '../html.js'
 
 /**
  * What recording counts (spec #489, story 36): what wasn't recorded, the turns held by the Claude Code version of the
- * turn each read stopped at, the lines lost and the tickets worked with mixed setups; and apart from those, the lines recorded with no
- * ticket, those from repos no team connects among them, which aren't missed: they count here, and are never posted.
+ * turn each read stopped at and the lines lost; and apart from those, the lines recorded with no ticket,
+ * those from repos no team connects among them, which aren't missed: they count here, and are never posted.
  */
-export function countsSaid({ held, lost, noTicket }: Counted, mixed = 0): string {
+export function countsSaid({ held, lost, noTicket }: Counted): string {
   const missed: string[] = []
   const turns = held.reduce((sum, { turns }) => sum + turns, 0)
   if (turns > 0) {
@@ -21,7 +21,6 @@ export function countsSaid({ held, lost, noTicket }: Counted, mixed = 0): string
   }
   if (lost > 0)
     missed.push(`${plural(lost, 'line')} lost: ${lost === 1 ? 'a transcript line that wasn’t' : 'transcript lines that weren’t'} JSON, skipped for good.`)
-  if (mixed > 0) missed.push(`${plural(mixed, 'ticket')} worked with mixed setups and not counted for any.`)
   const notRecorded =
     missed.length === 0
       ? '<p>Not recorded: nothing, in the sessions read so far.</p>'

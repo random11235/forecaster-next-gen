@@ -68,13 +68,6 @@ test('every call that counts usage is handed the ledger: a submit, a read of rec
   ).toBeUndefined()
 })
 
-test('the Recording usage page counts the tickets worked with mixed setups through the local build’s context, as Agent setups does', async () => {
-  const opened = costing()
-
-  expect(await opened.recordingUsageView(LOCAL)).toMatchObject({ mixed: (await opened.agentSetupsView(LOCAL)).records?.mixed })
-  expect(await opened.recordingUsageView({ teamId: 'team', today: '2026-12-20' })).not.toHaveProperty('mixed')
-})
-
 test('the browser build’s context, which reads no tracker, is handed no ledger', async () => {
   expect((await costing().agentSetupsView({ teamId: 'team', today: '2026-12-20' })).records).toBeUndefined()
 })

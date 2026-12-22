@@ -343,11 +343,6 @@ export interface RecordingUsageView {
   /** A record as the recorder posts it, a comment on the ticket. */
   example: string
   /**
-   * Finished tickets worked with mixed setups and so measured for none, as Agent setups counts them (`RecordsShown`);
-   * none where the context reads no tracker: the browser build.
-   */
-  mixed?: number
-  /**
    * When the CI step last recorded: the latest usage comment stamped `ci` among the records read from the tracker; none
    * where none is, or the context reads no tracker.
    */
@@ -358,7 +353,7 @@ export interface RecordingUsageView {
 export interface CostingPort {
   /** The Agent setups screen, as `opening` asks. */
   agentSetupsView(context: CostContext, opening?: AgentSetupsOpening): Promise<AgentSetupsView>
-  /** The Recording usage page: the recorder, the same for every team, and the team's tickets worked with mixed setups. */
+  /** The Recording usage page: the recorder, the same for every team, and when the team's CI step last recorded. */
   recordingUsageView(context: CostContext): Promise<RecordingUsageView>
   /** A change on the Agent setups screen, saved as it is made, or refused. */
   submit(context: CostContext, edit: CostEdit): Promise<CostSubmitted>
