@@ -266,6 +266,7 @@ export const RECORDING_USAGE_STYLE = `
     section.recording { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
     section.recording h2, dialog.recording-dialog h2 { margin: 0; font-size: 20px; outline: none; }
     section.recording p, div.recording-more p, dialog.recording-dialog p { margin: 0; line-height: 1.5; }
+    section.recording p[tabindex='-1'] { outline: none; }
     section.recording code, div.recording-more code, dialog.recording-dialog code { overflow-wrap: anywhere; }
     section.recording [role='alert'] { padding: 12px 16px; border: 1px solid var(--hairline); border-left: 4px solid var(--risk); border-radius: 6px; }
     .recording-on { color: var(--good); }
