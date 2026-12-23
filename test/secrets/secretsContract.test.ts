@@ -100,14 +100,20 @@ describe("the tracker token's keychain item, as earlier releases kept it", () =>
     expect(await openKeychainSecrets({ keychain }).read('team', 'trackerToken')).toBe('github_pat_earlier')
   })
 
-  test('a token saved now is where an earlier release reads it, and deleting it empties that item', async () => {
+  test('a token saved now is where an earlier release reads it', async () => {
     const keychain = memoryKeychain()
-    const secrets = openKeychainSecrets({ keychain })
 
-    await secrets.save('team', 'trackerToken', 'github_pat_now')
-    const saved = await keychain(EARLIER_SERVICE, 'team').getPassword()
-    await secrets.delete('team', 'trackerToken')
+    await openKeychainSecrets({ keychain }).save('team', 'trackerToken', 'github_pat_now')
 
-    expect([saved, await keychain(EARLIER_SERVICE, 'team').getPassword()]).toEqual(['github_pat_now', null])
+    expect(await keychain(EARLIER_SERVICE, 'team').getPassword()).toBe('github_pat_now')
+  })
+
+  test('deleting the token empties the item an earlier release reads', async () => {
+    const keychain = memoryKeychain()
+    await keychain(EARLIER_SERVICE, 'team').setPassword('github_pat_earlier')
+
+    await openKeychainSecrets({ keychain }).delete('team', 'trackerToken')
+
+    expect(await keychain(EARLIER_SERVICE, 'team').getPassword()).toBeNull()
   })
 })

@@ -8,13 +8,12 @@ export type { Keychain, KeychainItem }
 export const osKeychain: Keychain = (service, account) => new AsyncEntry(service, account)
 
 /**
- * The keychain service each secret is kept under; each team's is the item whose account is the team's ID. The tracker
- * token's is the service earlier releases kept it under, so a token they saved is still read.
+ * Each secret's keychain service, its item for a team the one whose account is the team's ID, and what a failure calls
+ * it. The tracker token's service is the one earlier releases kept it under, so a token they saved is still read.
  */
-export const SECRET_SERVICES: Record<SecretName, string> = { trackerToken: 'forecaster-tracker-token' }
-
-/** What a failure calls each secret. */
-const SAID: Record<SecretName, string> = { trackerToken: 'tracker token' }
+const KEPT: Record<SecretName, { service: string; said: string }> = {
+  trackerToken: { service: 'forecaster-tracker-token', said: 'tracker token' },
+}
 
 /**
  * Secrets in the OS keychain, keyed by team and name. `services` names the keychain service for a name (tests use
@@ -22,15 +21,16 @@ const SAID: Record<SecretName, string> = { trackerToken: 'tracker token' }
  * naming what failed and for which team, without the keychain's own error, which might quote the secret.
  */
 export function openKeychainSecrets(options: { services?: Partial<Record<SecretName, string>>; keychain?: Keychain } = {}): Secrets {
-  const { keychain = osKeychain } = options
-  const services = { ...SECRET_SERVICES, ...options.services }
+  const { keychain = osKeychain, services = {} } = options
 
   async function attempt<T>(doing: string, teamId: string, name: SecretName, action: (item: KeychainItem) => Promise<T>): Promise<T> {
     try {
-      return await action(keychain(services[name], teamId))
+      return await action(keychain(services[name] ?? KEPT[name].service, teamId))
     } catch {
       // The keychain's own error is dropped, message and all: nothing here can tell whether it quotes the secret.
-      throw new Error(`The OS keychain couldn't ${doing} the ${SAID[name]} for team "${teamId}". Check the keychain is unlocked and the Forecaster may use it.`)
+      throw new Error(
+        `The OS keychain couldn't ${doing} the ${KEPT[name].said} for team "${teamId}". Check the keychain is unlocked and the Forecaster may use it.`,
+      )
     }
   }
 

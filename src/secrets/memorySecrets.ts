@@ -1,10 +1,10 @@
 import type { Keychain } from './keychain.js'
-import type { Secrets } from './secrets.js'
+import type { SecretName, Secrets } from './secrets.js'
 
 /** Secrets held in memory, forgotten when the process ends: the fake Seam B tests use in place of the keychain. */
 export function openMemorySecrets(): Secrets {
   const secrets = new Map<string, string>()
-  const key = (teamId: string, name: string) => JSON.stringify([teamId, name])
+  const key = (teamId: string, name: SecretName) => JSON.stringify([teamId, name])
   return {
     save: async (teamId, name, secret) => void secrets.set(key(teamId, name), secret),
     read: async (teamId, name) => secrets.get(key(teamId, name)),
