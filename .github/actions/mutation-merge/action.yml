@@ -1,0 +1,39 @@
+# Makes a mutation run's parts (./.github/actions/mutation-part) one (scripts/mergeMutationReports.ts): writes its
+# summary under `heading` in the job summary, uploads the one report as the artifact `mutation-report`, and fails when a
+# part is missing, ran out of time or failed, giving no score.
+name: Mutation merge
+description: Merges the parts of a mutation run into one report and summary
+inputs:
+  of:
+    description: How many parts the run has
+    required: true
+  mode:
+    description: changes (a pull request's) or static (the scheduled run's)
+    required: true
+  heading:
+    description: The heading of its section of the job summary
+    required: true
+runs:
+  using: composite
+  steps:
+    # a part whose job stopped uploaded nothing, which the merge says
+    - uses: actions/download-artifact@v8
+      continue-on-error: true
+      with:
+        pattern: mutation-part-*
+        path: parts
+    - name: Mutation summary
+      shell: bash
+      env:
+        OF: ${{ inputs.of }}
+        MODE: ${{ inputs.mode }}
+        HEADING: ${{ inputs.heading }}
+      run: |
+        echo "### $HEADING" >> "$GITHUB_STEP_SUMMARY"
+        node scripts/mergeMutationReports.ts parts "$OF" "$MODE" >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: mutation-report
+        path: reports/mutation/
+        if-no-files-found: ignore
