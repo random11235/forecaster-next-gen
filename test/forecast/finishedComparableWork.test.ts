@@ -154,7 +154,36 @@ describe('the milestone query finishing tickets before comparable work began (#5
     })
     expect(await team.milestoneForecastView()).toMatchObject({
       kind: 'problems',
-      problems: [{ input: 'pace', message: 'GitHub’s pace: 3 sprints. The forecast needs at least 4. Type counts, or switch pace to the range.' }],
+      problems: [
+        {
+          input: 'pace',
+          message:
+            'Pace comes only from comparable work (checkout-like), which gives 3 sprints. The forecast needs at least 4. To count this milestone’s own finished tickets, add it to comparable work. Or type counts, or switch pace to the range.',
+        },
+      ],
     })
+  })
+})
+
+describe('comparable work giving too few weeks to forecast from (#636)', () => {
+  const problems = async () => {
+    const view = await team.milestoneForecastView()
+    return view.kind === 'problems' ? view.problems.map(({ message }) => message) : []
+  }
+
+  test('already holding the milestone’s finished tickets, it doesn’t offer to add the milestone', async () => {
+    await comparableWork([...LIKE_FINISHED, ...finishedInWeeks([0, 0, 1, 0, 0, 0, 0, 0])])
+
+    expect(await problems()).toEqual([
+      'Pace comes only from comparable work (checkout-like), which gives 3 weeks. The forecast needs at least 4. Type counts, or switch pace to the range.',
+    ])
+  })
+
+  test('with its query edited by hand, it is named by no pick', async () => {
+    team.fixture.reads['parent-issue:shop-team/shop#152'] = { tickets: LIKE_FINISHED, incomplete: false }
+    team.at(READ_AT)
+    await team.submit({ form: 'stepQuery', step: 'comparableWork', edit: { kind: 'editQuery', query: 'parent-issue:shop-team/shop#152' } })
+
+    expect((await problems())[0]).toMatch(/^Pace comes only from comparable work, which gives 3 weeks\./)
   })
 })

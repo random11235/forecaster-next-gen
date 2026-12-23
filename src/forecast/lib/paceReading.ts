@@ -40,6 +40,8 @@ export interface PaceReading {
    * the basis."; none otherwise (#521).
    */
   fellBack: string | undefined
+  /** With pace from comparable work, what is said of it when it gives too few periods; none with the milestone's own (#636). */
+  comparableWork: ComparableWorkBasis | undefined
   /** Every period the reads reach whole, oldest first, the milestone's own beside comparable work's, each labelled once. */
   paired: PairedPeriod[]
   /** What the window's bound says of it: its periods, and with none counted, what stops a forecast. */
@@ -64,6 +66,13 @@ export interface PaceReading {
    * before a second read, nor when the read changed nothing.
    */
   was: WasPace | undefined
+}
+
+/** Comparable work as pace's basis: as it is named, "comparable work (spike)", and whether adding the milestone to it would count more. */
+export interface ComparableWorkBasis {
+  named: string
+  /** Whether the milestone query's read finished tickets that comparable work's doesn't hold. */
+  leavesOutOwn: boolean
 }
 
 /** The pace the latest read replaced: "was 5, 6, 8 on 28 Oct 09:05". */
@@ -91,6 +100,7 @@ export function readingOf(
     bound,
     from: sides.from,
     fellBack: fellBackSaid(sides, saved.picks, period),
+    comparableWork: sides.from === 'comparableWork' ? { named: comparableWorkNamed(saved.picks), leavesOutOwn: leavesOutOwn(saved, paceRead) } : undefined,
     paired: pairedPeriods(sides),
     said: windowSaid(bound, { tracker, period, window, sides, counts }, endsOn),
     skippedLine: skippedLine(skipped, { window, bound, sides }, period, tracker),
@@ -109,8 +119,18 @@ export function readingOf(
 function fellBackSaid(sides: SideBySide, picks: SavedPaceReads['picks'], period: PeriodName): string | undefined {
   const periods = sides.comparableWork?.counts.length ?? 0
   if (sides.from !== 'milestone' || periods === 0) return undefined
-  const named = picks.length === 0 ? '' : ` (${picks.map(({ name }) => name).join(', ')})`
-  return `Pace is the milestone’s own: comparable work${named} finished no tickets in the ${counted(periods, period)} read, so its pace can’t be the basis.`
+  return `Pace is the milestone’s own: ${comparableWorkNamed(picks)} finished no tickets in the ${counted(periods, period)} read, so its pace can’t be the basis.`
+}
+
+/** Comparable work, named by its picks: "comparable work (spike, bugs)"; by none with its query edited by hand. */
+function comparableWorkNamed(picks: SavedPaceReads['picks']): string {
+  return picks.length === 0 ? 'comparable work' : `comparable work (${picks.map(({ name }) => name).join(', ')})`
+}
+
+/** Whether the milestone query's latest read, if complete, finished tickets that comparable work's read (`comparable`) doesn't hold. */
+function leavesOutOwn({ milestone }: SavedPaceReads, comparable: SavedRead): boolean {
+  const held = new Set(comparable.tickets.map(({ id }) => id))
+  return completeRead(milestone?.latest)?.tickets.some(({ id, finishedAt }) => finishedAt !== undefined && !held.has(id)) ?? false
 }
 
 /**
