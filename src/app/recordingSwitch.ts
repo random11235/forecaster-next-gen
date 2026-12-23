@@ -95,6 +95,8 @@ export interface RecordingLaunch {
 /** Turns recording on and off. */
 export interface RecordingSwitch {
   state(): Promise<RecordingState>
+  /** As `state`, for a screen that only says whether recording is on: without the last run and the counts, which read every transcript Claude Code keeps. */
+  status(): Promise<RecordingState>
   /** The sessions Claude Code still keeps that turning recording on would record, counted on the teams connected now; nothing recorded. */
   pastSessions(): Promise<PastSessions>
   /** Adds the entry, after backing the settings up, then records the sessions Claude Code still keeps: unchanged where it is there already. */
@@ -184,11 +186,11 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     return 'on'
   }
 
-  async function state(): Promise<RecordingState> {
+  async function state(counted = true): Promise<RecordingState> {
     const why = await trouble()
     if (why !== undefined) return unusable(why)
     try {
-      return await readState()
+      return await readState(counted)
     } catch (error) {
       if (!isFileError(error)) throw error
       return unusable(error.message)
@@ -200,7 +202,7 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     return { kind: 'unusable', settings: file, folder: base, why, installed: read.kind === 'read' && read.ours !== undefined }
   }
 
-  async function readState(): Promise<RecordingState> {
+  async function readState(counted: boolean): Promise<RecordingState> {
     const read = await readSettings(file, paths)
     const found = read.kind === 'read' ? await entry(read.ours) : 'off'
     // the hook's files others can write are tightened as the page looks, and what was is noted before the record is read
@@ -213,8 +215,10 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
     if (found === 'on') {
       if (!(await exists(script))) return { ...common, kind: 'broken', adds, why: 'scriptGone', script, entryKept: read.exact }
       if (loose.length > 0) return { ...common, kind: 'broken', adds, why: 'loose', loose }
+      const on = { ...common, kind: 'on', hooksOff: read.hooksOff } as const
+      if (!counted) return on
       const last = lastRun(await recording.lines())
-      return { ...common, kind: 'on', hooksOff: read.hooksOff, ...(last && { last }), ...(await countsShown(recording, projects)) }
+      return { ...on, ...(last && { last }), ...(await countsShown(recording, projects)) }
     }
     if (found !== 'off') return { ...common, kind: 'broken', adds, ...found }
     if (read.ours === undefined && record.installed) {
@@ -250,7 +254,8 @@ export async function launchRecording(launch: RecordingLaunch): Promise<Recordin
   let stopped = false
 
   return {
-    state,
+    state: () => state(),
+    status: () => state(false),
     pastSessions: () => recording.pastSessions({ projects }),
     async turnOn() {
       const before = await state()

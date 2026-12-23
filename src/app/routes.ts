@@ -1,5 +1,5 @@
 import { choiceKindOf } from '../model/choice.js'
-import type { CountsCleared, Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
+import type { AgentSetupsView, CountsCleared, Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
 import { CONNECT_FORMS } from './connectSection.js'
 import {
   AGENT_SETUP_FORMS,
@@ -60,7 +60,7 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
     return { kind: 'html', status: 200, html: renderHowItWorksScreen(await forecasting.howItWorksView(), sidebar) }
   }
   if (request.method === 'GET' && pathname === AGENT_SETUPS_PATH && forecasting.costs) {
-    return { kind: 'html', status: 200, html: renderAgentSetupsScreen(await forecasting.agentSetupsView(agentSetupsOpening(searchParams))) }
+    return { kind: 'html', status: 200, html: await agentSetups(await forecasting.agentSetupsView(agentSetupsOpening(searchParams)), recording) }
   }
   if (pathname.startsWith(RECORDING_USAGE_PATH) && forecasting.costs) {
     const reply = await recordingUsageReply(
@@ -83,7 +83,16 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
   const outcome = await forecasting.submit(posted, { ...opening, inPlace: request.saveInPlace === true })
   // a connection made, changed or removed changes the tickets the recording hook may name
   await recording?.teamsChanged()
+  if (outcome.kind === 'savedOnAgentSetups' || outcome.kind === 'refusedOnAgentSetups') {
+    const status = outcome.kind === 'savedOnAgentSetups' ? 200 : 400
+    return { kind: 'html', status, html: await agentSetups(outcome.view, recording), path: agentSetupsPath(agentSetupsShown(outcome.view)) }
+  }
   return outcomeReply(request, outcome, { capacityOpen: opening.capacityOpen === true, shown })
+}
+
+/** The Agent setups screen, saying whether recording is on; where that can't be read, it still shows. */
+async function agentSetups(view: AgentSetupsView, recording: RecordingSwitch | undefined): Promise<string> {
+  return renderAgentSetupsScreen(view, await recording?.status().catch(() => undefined))
 }
 
 /**
@@ -247,10 +256,14 @@ function postedForm(pathname: string, form: URLSearchParams, { connects, costs }
 
 /**
  * What a submit comes to, answered: a redirect to the place it goes next, saved or, for setup's own forms, refused
- * there; or to the step asking to confirm going back to finding clears its query; saved in place, the Inputs screen,
- * or the Agent setups screen; or the screen to show again, refused.
+ * there; or to the step asking to confirm going back to finding clears its query; saved in place, the Inputs screen;
+ * or the screen to show again, refused. The Agent setups screen is `route`'s own.
  */
-function outcomeReply(request: Request, outcome: Outcome, { capacityOpen, shown }: { capacityOpen: boolean; shown: Shown }): Reply {
+function outcomeReply(
+  request: Request,
+  outcome: Exclude<Outcome, { kind: 'savedOnAgentSetups' | 'refusedOnAgentSetups' }>,
+  { capacityOpen, shown }: { capacityOpen: boolean; shown: Shown },
+): Reply {
   const { sidebar } = shown
   switch (outcome.kind) {
     case 'saved':
@@ -265,10 +278,6 @@ function outcomeReply(request: Request, outcome: Outcome, { capacityOpen, shown 
       const path = capacityOpen ? CAPACITY_OPEN_PATH : SCREEN_PATHS.forecast
       return { kind: 'html', status: 400, html: renderMilestoneForecastScreen(outcome.view, sidebar), path }
     }
-    case 'savedOnAgentSetups':
-      return { kind: 'html', status: 200, html: renderAgentSetupsScreen(outcome.view), path: agentSetupsPath(agentSetupsShown(outcome.view)) }
-    case 'refusedOnAgentSetups':
-      return { kind: 'html', status: 400, html: renderAgentSetupsScreen(outcome.view), path: agentSetupsPath(agentSetupsShown(outcome.view)) }
   }
 }
 

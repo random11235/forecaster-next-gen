@@ -19,14 +19,14 @@ import { AGENT_SETUPS_PATH, escapeHtml, formatDate, htmlPage, type PageHeader } 
 // Agent setups, not the sidebar. A build without cost holds none of it: it is reached through agentSetupsScreen.ts,
 // which that build swaps.
 
-/** Where the page is served, linked from the top of Agent setups and its Usage per ticket section. */
+/** Where the page is served, linked from Agent setups: its line saying whether recording is on, and its Usage per ticket section. */
 export const RECORDING_USAGE_PATH = `${AGENT_SETUPS_PATH}/recording-usage`
 
 /** The page with its Turn on recording dialog open, as a GET reaches it. */
 export const TURN_ON_DIALOG = { name: 'dialog', value: 'turn-on' } as const
 
-/** The page with its Turn on recording dialog open: what Turn on recording links to, and the Forecaster skill opens. */
-const TURN_ON_PATH = `${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}`
+/** The page with its Turn on recording dialog open: what Turn on recording links to, here and on Agent setups, and the Forecaster skill opens. */
+export const TURN_ON_PATH = `${RECORDING_USAGE_PATH}?${TURN_ON_DIALOG.name}=${TURN_ON_DIALOG.value}`
 
 /** The page with the line saying whether recording is on focused: where turning it on or off, and Dismiss, go back to. */
 export const STATUS_PATH = `${RECORDING_USAGE_PATH}?${STATUS_FOCUS}`

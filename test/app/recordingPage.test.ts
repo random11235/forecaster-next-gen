@@ -99,10 +99,10 @@ describe('short', () => {
     expect(page.querySelector('main details[open]')).toBeNull()
   })
 
-  test('Agent setups links it at the top, with no setup added', async () => {
+  test('Agent setups has the button at the top, with no setup added, opening the dialog', async () => {
     const page = await (await launched()).get('/agent-setups')
 
-    expect(byRole(byRole(page, 'main'), 'link', { name: 'Recording usage' }).getAttribute('href')).toBe(PAGE)
+    expect(byRole(byRole(page, 'main'), 'link', { name: 'Turn on recording' }).getAttribute('href')).toBe(`${PAGE}?dialog=turn-on`)
   })
 
   test('a folder the app can’t write: one alert, and no token asked for', async () => {

@@ -7,7 +7,9 @@ import { USAGE_SOURCE_PATH, usageSourceLines } from './lib/agentSetupsUsage.js'
 
 import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
 import { MODEL_PICKER_SCRIPT, MODEL_PICKER_STYLE, modelPicker, option } from './lib/modelPicker.js'
+import { RECORDING_STATUS_STYLE, recordingStatusLine } from './lib/recordingStatus.js'
 import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
+import type { RecordingState } from './recordingSwitch.js'
 
 // the forecast's Warnings lines about prices, and the Recording usage page: through this file, so a build without
 // cost, which swaps it, holds none
@@ -108,14 +110,14 @@ export function agentSetupsShown({ form, adding, setups }: AgentSetupsView): Age
   return adding && setups.length > 0 ? { adding: true } : {}
 }
 
-/** The Agent setups screen: the team's agent setups and the picked one's form, or, until the EM adds one, its empty state and Add a setup. */
-export function renderAgentSetupsScreen(view: AgentSetupsView): string {
+/** The Agent setups screen: the team's agent setups and the picked one's form, or, until the EM adds one, its empty state and Add a setup; above them, whether recording is on, where the app can record. */
+export function renderAgentSetupsScreen(view: AgentSetupsView, recording?: RecordingState): string {
   const shell = { sidebar: { agentSetups: true }, script: AGENT_SETUPS_SCRIPT }
   const header = view.setups.length === 0 ? EMPTY_STATE_HEADER : HEADER
   const right = view.form ? setupForm(view.form) : view.adding ? addForm(view.adding, view) : ''
   const main = `    <div class="reads">
+${recordingStatusLine(recording)}
 ${priceFetchLine(view)}${recordsReadLine(view)}
-      <p class="recording-link"><a href="${RECORDING_USAGE_PATH}">Recording usage</a> measures what each ticket really took.</p>
     </div>
     <div class="agent-setups">
 ${setupList(view)}
@@ -324,7 +326,6 @@ const STYLE = `
     .price-fetch p { margin: 0; }
     .reads { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
     .reads .price-fetch { margin-bottom: 0; }
-    .reads .recording-link { margin: 0; font-size: 13px; color: var(--muted); }
     .records-read { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; color: var(--muted); }
     .records-read p { margin: 0; }
     .records-read .records-note { flex-basis: 100%; order: 1; }
@@ -339,4 +340,4 @@ const STYLE = `
 
 /** The screen's script and style, as the page holds them; the web build's CSP hashes them (#541). */
 export const AGENT_SETUPS_SCRIPT = INPUTS_SCRIPT + MODEL_PICKER_SCRIPT
-export const AGENT_SETUPS_STYLE = STYLE + MODEL_PICKER_STYLE
+export const AGENT_SETUPS_STYLE = STYLE + RECORDING_STATUS_STYLE + MODEL_PICKER_STYLE
