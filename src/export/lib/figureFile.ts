@@ -34,5 +34,10 @@ const cell = (value: string): string => (/[",\r\n]/.test(value) ? `"${value.repl
 
 /** The milestone's name as a file name's: lower case, its runs of anything but letters and digits one hyphen. */
 function slug(name: string): string {
-  return name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'milestone'
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/^-|-$/g, '') || 'milestone'
+  )
 }

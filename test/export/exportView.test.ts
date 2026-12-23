@@ -17,7 +17,11 @@ const SET: FigureSet = {
 }
 
 /** The file's rows, split into cells: none of these hold a comma or a quote. */
-const rowsOf = (set: FigureSet) => exportView(set).file?.csv.trimEnd().split('\r\n').map((row) => row.split(','))
+const rowsOf = (set: FigureSet) =>
+  exportView(set)
+    .file?.csv.trimEnd()
+    .split('\r\n')
+    .map((row) => row.split(','))
 
 describe('the figure file', () => {
   test('is long form: a header, then one row per figure with when, team, milestone, figure, level, value and unit', () => {
