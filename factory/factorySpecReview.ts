@@ -52,7 +52,7 @@ const instructions = (kind: ReviewKind, branch: string, base: string): string[] 
   'the branch as one change. Your working directory is a checkout of it. Your tools only read files: you have no shell, and you',
   'change, commit and comment nothing. The workflow puts your review in the PR.',
   '',
-  ...REVIEWS.find((review) => review.kind === kind)!.looksFor,
+  ...REVIEWS.flatMap((review) => (review.kind === kind ? review.looksFor : [])),
   '',
   `The <changed-files> block lists every file the branch changes against ${base}, with the lines it adds and removes, and the <diff>`,
   'block is that diff; read any file in full where the diff is not enough. The',
