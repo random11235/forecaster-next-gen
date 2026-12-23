@@ -25,7 +25,7 @@ We measure ticket cycle time: from the `in-progress` label being added to the ti
   - `needs-info`, with the questions only the reporter can answer. It waits: once the answer is in, a collaborator adds `needs-triage` again to re-triage it.
   - A duplicate is closed onto the oldest issue, and a request already built is closed `wontfix`, pointing at where it lives. Reopen either to undo it.
   - A run that fails, or whose plan is refused, parks each issue it didn't finish, with the run link, and one whose build failed to start is parked with its triage kept. Adding `needs-triage` again retries it.
-  - Triage never adds `in-progress`, so cycle time starts with the build. How the jobs work: [`factory.md`](factory.md#triage); setting up a fork: [`factory.md`](factory.md#setting-up-a-fork).
+  - Triage never adds `in-progress`, so cycle time starts with the build. How the jobs work: [`factory-triage.md`](factory-triage.md); setting up a fork: [`factory.md`](factory.md#setting-up-a-fork).
 - If work on a ticket stops without finishing, remove the label: the ticket goes back to the backlog. Restarting it is a new start, so cycle time counts from the last time the label was added.
 - When a ticket closes, the board sync (`scripts/syncBoard.sh`) takes its workflow labels (`ready-for-agent`, `in-progress`) off. Cycle time is read from the issue's timeline, so removing the label afterwards doesn't lose it.
 - An `epic` only groups child tickets: work happens on its children, and it never gets `in-progress`. Close it when its last child closes.
