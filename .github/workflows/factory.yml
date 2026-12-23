@@ -90,7 +90,7 @@ env:
   MARK: '<!-- forecaster-factory -->' # on every comment the factory makes (factory/factoryTrust.ts)
   BRIEF_MARK: '<!-- forecaster-brief -->' # on triage's brief for a ticket
   INSTALL_COMMAND: npm ci
-  CHECK_COMMAND: npm run check
+  CHECK_COMMAND: npm run check:ci && npm run coverage:folders # what CI's check job fails a PR on, so a build that passes here passes there
   REQUIRED_SKILLS: implement tdd code-review pr # the skills a build needs, checked before the agent runs
   MODEL: opus
   BUDGET_USD: 25 # Claude Code stops after the turn that passes it, so a stuck build can't spend without end

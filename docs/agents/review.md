@@ -8,7 +8,9 @@ Every finding, on both axes, carries one severity:
 
 - **high**: wrong behaviour a user or the factory will hit, lost or misread stored data, a one-way door, or a hole an attacker the spec names can use.
 - **medium**: a documented standard breached, or a bug on an edge path someone can reach.
-- **low**: naming, wording, layout, readability, and defences against an attacker or failure the spec doesn't name.
+- **low**: naming, readability, wording or layout no design doc covers, and defences against an attacker or failure the spec doesn't name.
+
+The front end's principles and decisions (`docs/design/frontend-essentials-decisions.md`) and the design doc of the screen changed are documented standards: wording, layout or behaviour on a screen that breaks one is **medium**, not low.
 
 Judge robustness against the bar the spec or its linked research sets (a threat model, a list of risks). Where it sets none, the bar is honest mistakes, and a defence against a deliberately evasive actor is low.
 

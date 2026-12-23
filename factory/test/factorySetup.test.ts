@@ -43,6 +43,15 @@ test('the values a job sets where it cannot read the config are the config’s',
 
 // A step's timeout-minutes can read env, but a job's can't, and GitHub's expressions do no arithmetic: so each step
 // that runs an agent reads its own config value, which leaves the job time to upload the logs once the agent stops
+// On spec #489 a build passed the factory's check and then failed CI's, which also measures coverage.
+test("the check the factory runs on a build's commits covers what CI's check job fails a PR on", () => {
+  const ci = readFileSync(new URL('ci.yml', DIR), 'utf8')
+  const check = workflowEnv().CHECK_COMMAND ?? ''
+
+  expect(check.split(' && ')).toEqual(['npm run check:ci', 'npm run coverage:folders'])
+  for (const script of ['check:ci', 'coverage:folders']) expect(ci).toMatch(new RegExp(`npm run (--silent )?${script}\\b`))
+})
+
 test("triage's agent step reads its timeout from the config, leaving the job 15 minutes", () => {
   const env = workflowEnv()
   const factory = readFileSync(new URL('factory.yml', DIR), 'utf8')
