@@ -96,6 +96,21 @@ describe('the switch', () => {
     expect(await secrets.read(TEAM, 'exportKey')).toBeUndefined()
   })
 
+  test('a keychain that won’t delete the key leaves the export on, saying so', async () => {
+    const { store, secrets } = opened()
+    const failing = {
+      ...secrets,
+      delete: async () => {
+        throw new Error('The OS keychain couldn’t delete the metrics endpoint’s key for team "team".')
+      },
+    }
+    const sending = openSending({ store, secrets: failing, fetch: globalThis.fetch })
+    await sending.turnOn(TEAM, { endpoint: 'https://otlp.example.com', key: KEY })
+
+    expect(await sending.turnOff(TEAM)).toEqual({ kind: 'notOff', why: expect.stringContaining('couldn’t delete') })
+    expect(sending.switchOf(TEAM)).toEqual({ on: true, endpoint: 'https://otlp.example.com' })
+  })
+
   test.each([
     ['no address', ''],
     ['an address with no scheme', 'otlp.example.com'],
@@ -233,6 +248,54 @@ describe('the test button', () => {
     })
   })
 
+  test('marks a subscription’s cost beyond the horizon more_than, and its spent so far, at no level, estimated', async () => {
+    const { sending, sent } = opened()
+    await sending.turnOn(TEAM, { endpoint: 'https://otlp.example.com', key: KEY })
+    const figures: FigureSet['figures'] = [
+      { figure: 'cost', percent: 95, dollars: 1200, moreThan: true },
+      { figure: 'spentSoFar', dollars: 0 },
+    ]
+
+    await sending.test(TEAM, { ...SET, figures })
+
+    const points = bodyOf(sent[0]!)
+      .resourceMetrics[0].scopeMetrics[0].metrics.flatMap(({ gauge }: { gauge: { dataPoints: never[] } }) => gauge.dataPoints)
+      .map(({ attributes: list }: { attributes: never }) => attributes(list))
+    expect(points).toEqual([{ 'forecaster.confidence_level': '95', 'forecaster.qualifier': 'more_than' }, { 'forecaster.qualifier': 'estimated' }])
+  })
+
+  test('gives each figure of a name its own data point under one gauge, a ticket’s price beside its usage', async () => {
+    const { sending, sent } = opened()
+    await sending.turnOn(TEAM, { endpoint: 'https://otlp.example.com', key: KEY })
+    const setup = { harness: 'claudeCode', model: 'claude-opus-5-5', effort: 'medium' }
+    const figures: FigureSet['figures'] = [
+      { figure: 'ticketsFinished', count: 12 },
+      { figure: 'ticketsFinishedWithUsage', count: 9 },
+      { figure: 'ticketUsagePriced', ticket: '#12', setup, dollars: 3.374 },
+      { figure: 'ticketUsagePriced', ticket: 'ABC-7', setup, dollars: 1 },
+    ]
+
+    await sending.test(TEAM, { ...SET, figures })
+
+    const metrics = bodyOf(sent[0]!).resourceMetrics[0].scopeMetrics[0].metrics
+    expect(
+      metrics.map(({ name, gauge }: { name: string; gauge: { dataPoints: { asInt?: string; asDouble?: number }[] } }) => [
+        name,
+        gauge.dataPoints.map((point) => point.asInt ?? point.asDouble),
+      ]),
+    ).toEqual([
+      ['forecaster.milestone.tickets_finished', ['12']],
+      ['forecaster.milestone.tickets_finished_with_usage', ['9']],
+      ['forecaster.ticket.usage_priced', [3.37, 1]],
+    ])
+    expect(attributes(metrics[2].gauge.dataPoints[1].attributes)).toEqual({
+      'forecaster.ticket.key': 'ABC-7',
+      'forecaster.agent_setup.harness': 'claudeCode',
+      'forecaster.agent_setup.model': 'claude-opus-5-5',
+      'forecaster.agent_setup.effort': 'medium',
+    })
+  })
+
   test('with no forecast to send, sends nothing and says so', async () => {
     const { sending, sent } = opened()
     await sending.turnOn(TEAM, { endpoint: 'https://otlp.example.com', key: KEY })
@@ -261,6 +324,10 @@ describe('what the test says', () => {
     const result = await tested(async () => new Response('bad key', { status: 401 }))
 
     expect(result).toEqual({ kind: 'failed', why: 'refused', said: 'otlp.example.com refused the figures: it answered HTTP 401. Check the key.' })
+  })
+
+  test('taken, where the platform answers 2xx with a body that isn’t OTLP’s', async () => {
+    expect(await tested(async () => new Response('ok', { status: 202 }))).toMatchObject({ kind: 'taken' })
   })
 
   test('refused in part, where the platform says it rejected some of the figures', async () => {

@@ -135,11 +135,10 @@ async function send(fetch: typeof globalThis.fetch, endpoint: string, key: strin
   }
 }
 
-/** How many data points an OTLP answer says it rejected (its `partialSuccess`); none for any other answer. */
+/** How many data points an OTLP answer says it rejected (its `partialSuccess`), which a send counts only above 0; none for an answer that isn't JSON. */
 function rejectedOf(answer: string): number {
   try {
-    const rejected = Number(JSON.parse(answer)?.partialSuccess?.rejectedDataPoints ?? 0)
-    return Number.isFinite(rejected) ? rejected : 0
+    return Number(JSON.parse(answer)?.partialSuccess?.rejectedDataPoints ?? 0)
   } catch {
     return 0
   }

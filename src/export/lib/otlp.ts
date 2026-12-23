@@ -31,7 +31,12 @@ export const SENT_ATTRIBUTES = {
 } as const satisfies Record<string, SentAttribute>
 
 /** Each of the file's units as OTLP gives a unit (UCUM): a finish date in Unix seconds, a count as an annotation. */
-const UNITS: Record<string, string> = { date: 's', tickets: '{ticket}', tokens: '{token}', USD: 'USD' }
+const UNITS: Record<(typeof EXPORTED_FIGURES)[keyof typeof EXPORTED_FIGURES]['unit'], string> = {
+  date: 's',
+  tickets: '{ticket}',
+  tokens: '{token}',
+  USD: 'USD',
+}
 
 type AnyValue = { stringValue: string } | { intValue: string }
 type KeyValue = { key: string; value: AnyValue }
@@ -44,7 +49,7 @@ export function metricsRequest(set: FigureSet): { body: string; figures: number 
   const metrics = new Map<string, Metric>()
   for (const figure of set.figures) {
     const { name, unit } = EXPORTED_FIGURES[figure.figure]
-    const metric = metrics.get(name) ?? { name, unit: UNITS[unit] ?? unit, gauge: { dataPoints: [] } }
+    const metric = metrics.get(name) ?? { name, unit: UNITS[unit], gauge: { dataPoints: [] } }
     metric.gauge.dataPoints.push({ timeUnixNano: time, ...valueOf(figure), attributes: attributesOf(figure) })
     metrics.set(name, metric)
   }
