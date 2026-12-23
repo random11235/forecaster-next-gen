@@ -1,0 +1,54 @@
+// app/'s wiring of the export, for both builds: the one file of app/ that imports export/ (spec #627), and the Export
+// page it renders from export/'s view. Reached from the Milestone forecast screen, not the sidebar, in the local server
+// build and on the hosted page; the shared HTML file opens none, so it has no Export page.
+import { exportView, type ExportView } from '../export/exporting.js'
+import type { Forecasting } from '../forecast/index.js'
+import { escapeHtml, htmlPage, type Sidebar } from './html.js'
+
+/** The Export page, rendered from today's figure set. */
+export interface Exporting {
+  page(forecasting: Forecasting, sidebar: Sidebar): Promise<string>
+}
+
+/** The export, as both builds open it but for the shared HTML file. */
+export function openAppExporting(): Exporting {
+  return { page: async (forecasting, sidebar) => renderExportScreen(exportView(await forecasting.figureSet()), sidebar) }
+}
+
+/** The Export page: what the file holds, each figure by its name, and the download, or why there is none yet. */
+function renderExportScreen({ figures, names, file }: ExportView, sidebar: Sidebar): string {
+  const rows = figures
+    .map(
+      ({ name, said, per, unit }) =>
+        `          <tr><td><code>${escapeHtml(name)}</code></td><td>${escapeHtml(said)}</td><td>${escapeHtml(per)}</td><td>${escapeHtml(unit)}</td></tr>`,
+    )
+    .join('\n')
+  const download = file
+    ? `<a href="${escapeHtml(`data:text/csv;charset=utf-8,${encodeURIComponent(file.csv)}`)}" download="${escapeHtml(file.name)}">Download the figures (CSV)</a>`
+    : 'No forecast to export yet: enter the milestone on the <a href="/inputs">Inputs screen</a>.'
+  const main = `    <section class="brief" aria-label="What the file holds">
+      <div class="heading"><h2>What the file holds</h2></div>
+      <p>One figure per row, as the Milestone forecast shows it today. A finish date beyond the horizon is left out, and tickets finished where the tracker doesn’t give them.</p>
+      <table class="figures">
+        <thead><tr><th>Figure</th><th>What it is</th><th>Per</th><th>Unit</th></tr></thead>
+        <tbody>
+${rows}
+        </tbody>
+      </table>
+      <p>With each figure: ${names.map(escapeHtml).join(', ')}, and when it was forecast. Nothing else: no ticket’s title, person, computer or session.</p>
+    </section>
+    <section class="brief" aria-label="Download">
+      <div class="heading"><h2>Download</h2></div>
+      <p>${download}</p>
+    </section>`
+  return htmlPage(
+    '/',
+    {
+      context: 'Milestone forecast',
+      heading: 'Export',
+      lede: 'Download the milestone’s figures, to chart them in a spreadsheet or the metrics platform your team runs.',
+    },
+    main,
+    { sidebar, title: 'Export' },
+  )
+}

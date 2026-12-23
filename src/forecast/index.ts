@@ -19,6 +19,8 @@ export { signInConnecting, type Connecting, type ConnectionEdit, type ConnectSte
 export type { CountsCleared } from './lib/countsCleared.js'
 export { DEFAULT_SETTINGS, type ForecastSettings } from './lib/settings.js'
 export { APP_VERSION } from './lib/appVersion.js'
+// The figure set the export gives out (spec #627), its types in an entry point of their own for export/.
+export type { Figure, FigureKind, FigureSet } from './figureSet.js'
 // The port a costing implements (Seam D), and the Agent setups screen it gives.
 export type {
   AddSetupForm,

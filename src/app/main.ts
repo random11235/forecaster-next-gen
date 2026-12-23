@@ -11,6 +11,7 @@ import { APP_VERSION, type Connecting } from '../forecast/index.js'
 import { openSqliteStorage, type SqliteStorage } from '../storage/sqliteStorage.js'
 import { systemClock } from './appContext.js'
 import { openAppCosting } from './costing.js'
+import { openAppExporting } from './exporting.js'
 import { browserOpener, portFromEnv, startAppAndOpenBrowser } from './launch.js'
 import { githubTeams, jiraConnected, keyringAddon, launchRecording, type RecordingSwitch } from './recordingSwitch.js'
 import { FEEDBACK_REPO } from './feedbackRepo.js'
@@ -106,6 +107,7 @@ try {
     connecting,
     ...(costing && { costing }),
     ...(recording && { recording }),
+    exporting: openAppExporting(),
   })
   console.log(`Forecaster running at ${app.url} (Ctrl+C to stop)`)
   const stop = (): void =>

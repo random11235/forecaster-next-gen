@@ -1,0 +1,91 @@
+import { describe, expect, test } from 'vitest'
+import { openAppExporting } from '../../src/app/exporting.js'
+import { route } from '../../src/app/routes.js'
+import { openWebApp } from '../../src/app/webApp.js'
+import { openForecasting } from '../../src/forecast/index.js'
+import { openWebStorage } from '../../src/storage/webStorage.js'
+import { render } from './dom.js'
+
+// The Export page (spec #627, ticket #628): reached from the Milestone forecast screen, in the local server build and
+// on the hosted page, it lists what the file holds and downloads it; the shared HTML file has none.
+
+const clock = { now: () => '2026-08-24T09:00:00Z', timeZone: 'UTC' }
+const SIGNED_IN = { signedIn: false }
+
+/** The web build's app on browser storage, with a milestone forecast entered; hosted, with its backend's answer and the export. */
+async function webApp(hosted: boolean) {
+  const storage = openWebStorage(undefined)
+  const app = openWebApp({ storage, clock, ...(hosted && { signIn: SIGNED_IN, exporting: openAppExporting() }) })
+  await app.show({
+    method: 'POST',
+    path: '/inputs/milestone',
+    form: new URLSearchParams({ name: 'Checkout, v2', startDate: '2026-09-01', ticketsRemaining: '10' }),
+  })
+  await app.show({ method: 'POST', path: '/inputs/pace', form: new URLSearchParams({ low: '0', high: '0' }) })
+  return app
+}
+
+/** The page's download link's file name, and its rows as the data URL holds them. */
+function download(html: string) {
+  const link = render(html).querySelector('a[download]')
+  const href = link?.getAttribute('href') ?? ''
+  return {
+    name: link?.getAttribute('download'),
+    rows: decodeURIComponent(href.replace(/^data:text\/csv;charset=utf-8,/, ''))
+      .trimEnd()
+      .split('\r\n'),
+  }
+}
+
+describe('on the hosted page', () => {
+  test('the Milestone forecast screen links the Export page', async () => {
+    const page = await (await webApp(true)).show({ method: 'GET', path: '/' })
+
+    expect(render(page.html).querySelector('a[href="/export"]')?.textContent).toBe('Export these figures')
+  })
+
+  test('the Export page lists each figure and name the file holds', async () => {
+    const page = await (await webApp(true)).show({ method: 'GET', path: '/export' })
+    const text = render(page.html).querySelector('main')?.textContent ?? ''
+
+    expect(page.status).toBe(200)
+    for (const name of ['forecaster.milestone.finish_date', 'forecaster.milestone.tickets_remaining', 'forecaster.milestone.tickets_finished'])
+      expect(text).toContain(name)
+    expect(text).toContain('the milestone’s name')
+  })
+
+  test('downloads the figures as CSV: a date beyond the horizon left out, and no tickets finished without a tracker', async () => {
+    const page = await (await webApp(true)).show({ method: 'GET', path: '/export' })
+
+    expect(download(page.html)).toEqual({
+      name: 'checkout-v2-2026-08-24.csv',
+      rows: [
+        'when,team,milestone,figure,confidence_level,value,unit',
+        '2026-08-24T09:00:00Z,My team,"Checkout, v2",forecaster.milestone.tickets_remaining,,10,tickets',
+      ],
+    })
+  })
+})
+
+describe('the shared HTML file', () => {
+  test('has no Export page, and the Milestone forecast screen links none', async () => {
+    const app = await webApp(false)
+
+    expect((await app.show({ method: 'GET', path: '/export' })).status).toBe(404)
+    expect((await app.show({ method: 'GET', path: '/' })).html).not.toContain('/export')
+  })
+})
+
+describe('in the local server build', () => {
+  test('the Export page offers the download, saying there is nothing to export before a forecast', async () => {
+    const storage = openWebStorage(undefined)
+    const forecasting = openForecasting({ storage, clock })
+
+    const reply = await route({ method: 'GET', path: '/export' }, forecasting, undefined, undefined, openAppExporting())
+
+    expect(reply).toMatchObject({ kind: 'html', status: 200 })
+    const html = reply.kind === 'html' ? reply.html : ''
+    expect(render(html).querySelector('a[download]')).toBeNull()
+    expect(html).toContain('No forecast to export yet')
+  })
+})

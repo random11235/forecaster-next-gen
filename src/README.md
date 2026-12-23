@@ -1,13 +1,15 @@
 # src/
 
-Each folder here is a **module**: `app/`, `backend/`, `connectors/`, `cost/`, `engine/`, `forecast/`, `ledger/`, `model/`, `recording/`, `secrets/`, `storage/`. What each one may import from the others is in [`docs/design/architecture-dependency-rules.md`](../docs/design/architecture-dependency-rules.md).
+Each folder here is a **module**: `app/`, `backend/`, `connectors/`, `cost/`, `engine/`, `export/`, `forecast/`, `ledger/`, `model/`, `recording/`, `secrets/`, `storage/`. What each one may import from the others is in [`docs/design/architecture-dependency-rules.md`](../docs/design/architecture-dependency-rules.md).
 
 ## Layout
 
-- A module's **entry points** are the files at its root, such as `connectors/github.ts` or `storage/sqliteStorage.ts`. `engine/` and `forecast/` each have one, `index.ts`, which says all the module offers (`engine/` has a second, `random.ts`, for its reference vectors' test, and `forecast/` a second, `costingPort.ts`, the types-only port `cost/` implements).
+- A module's **entry points** are the files at its root, such as `connectors/github.ts` or `storage/sqliteStorage.ts`. `engine/` and `forecast/` each have one, `index.ts`, which says all the module offers (`engine/` has a second, `random.ts`, for its reference vectors' test, and `forecast/` two more, `costingPort.ts`, the types-only port `cost/` implements, and `figureSet.ts`, the types-only figure set `export/` gives out).
 - Its implementation lives in **subfolders**, such as `forecast/lib/`, `storage/lib/` or a connector's own folder (`connectors/github/`). A subfolder is private to its module.
 
 `backend/` is the web build's backend, run by the Cloudflare Worker for `/api/*` (ADR-0008): `backend.ts` opens it on what it is given, `worker.ts` wires Cloudflare's to it, and `migrations/` holds its D1 schema. It imports only `model/` and the GitHub endpoints the connector names, and nothing in `src/` imports it: the page reaches it over HTTP.
+
+`export/` gives out the milestone's figures (spec #627, [`docs/design/export.md`](../docs/design/export.md)): its entry point `exporting.ts` gives the Export page's view of a figure set, which `forecast/` gathers. It imports only `model/` and the figure set's types, and only `app/exporting.ts` imports it.
 
 `recording/` reads Claude Code's transcripts into this computer's ledger of usage records, in a folder of the app's data folder (spec #489): its entry point `recording.ts` is what the hook in `scripts/` and `app/` reach it through. It imports only `cost/usageRecord.ts`, the line's format, `secrets/recordingToken.ts`, the recording token's keychain item, opened on the keychain its caller hands it, and `connectors/postComment.ts`, which posts its usage comments.
 

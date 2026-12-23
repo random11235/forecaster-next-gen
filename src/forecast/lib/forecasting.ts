@@ -11,6 +11,8 @@ import { searchedChoiceList } from './searchedChoiceList.js'
 import { submit, type Edit, type Outcome, type SubmitOpening } from './submit.js'
 import { connected, openTeamCalls, type ForecastingOptions, type TeamCall } from './teamCall.js'
 import { costContext } from './usageRecordsRead.js'
+import type { FigureSet } from '../figureSet.js'
+import { figureSet } from './figureSet.js'
 
 export type { Clock, ForecastingOptions } from './teamCall.js'
 export type { CapacityShown } from './milestoneForecastView.js'
@@ -42,6 +44,8 @@ export interface Forecasting {
   recordingUsageView(): Promise<RecordingUsageView>
   /** A logged forecast re-run from its case alone, to check it gives the result the EM was shown; or why it isn't. */
   rerunForecast(log: ForecastLog): Promise<Rerun>
+  /** The figure set the export gives out, from the forecast the Milestone forecast view is built from; none without a forecast. */
+  figureSet(): Promise<FigureSet | undefined>
 }
 
 /**
@@ -76,6 +80,7 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
       return openCandidates(connected(team), team.storage, team.teamId, team.at)
     },
     rerunForecast: async (log) => rerunForecast(log, options.costing),
+    figureSet: async () => figureSet(call()),
     agentSetupsView: async (opening) => costing(options.costing).agentSetupsView(costContext(call()), opening),
     recordingUsageView: async () => costing(options.costing).recordingUsageView(costContext(call())),
   }

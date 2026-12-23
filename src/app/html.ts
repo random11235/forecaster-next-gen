@@ -14,14 +14,19 @@ export const AGENT_SETUPS_PATH = '/agent-setups'
 /** Where "Fetch prices again" posts, from the Agent setups screen and from the forecast's warnings. */
 export const FETCH_PRICES_PATH = `${AGENT_SETUPS_PATH}/fetch-prices`
 
+/** Where the Export page is served (spec #627), linked from the Milestone forecast screen where the build exports. */
+export const EXPORT_PATH = '/export'
+
 /** The screens in the sidebar, by path, in its order. */
 const SCREENS = { '/': 'Milestone forecast', '/inputs': 'Inputs', [AGENT_SETUPS_PATH]: 'Agent setups', '/how-it-works': 'How it works' } as const
 
 export type ScreenPath = keyof typeof SCREENS
 
-/** What the sidebar offers beyond the screens every build has: Agent setups, where the team's handle costs. */
+/** What the sidebar offers beyond the screens every build has: Agent setups, where the team's handle costs; and whether the build exports. */
 export interface Sidebar {
   agentSetups: boolean
+  /** Whether the build exports: the Milestone forecast screen links the Export page. */
+  exports?: boolean
 }
 
 /** The sidebar of a build or launch without cost: no Agent setups. */

@@ -11,6 +11,7 @@ import { openWebStorage } from '../storage/webStorage.js'
 import { KEPT_MARK, SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Request } from './appContext.js'
 import { openAppCosting } from './costing.js'
+import { openAppExporting } from './exporting.js'
 import { openWebApp, type Page, type WebApp } from './webApp.js'
 import type { Disconnected, SignIn } from './signInSection.js'
 import { CONNECT_PATHS } from './connectSection.js'
@@ -53,8 +54,12 @@ const waitCountingDown: Wait = (ms) => readingOf(window)?.waiting(ms) ?? sleep(m
 // served with its backend, the setup steps read GitHub through its proxy (#545); the shared file has none
 const connecting = signInConnecting({ connections: storage, queries: storage, setup: storage, connector: proxiedConnector(browserFetch, waitCountingDown) })
 
-/** The app as the backend has answered: connecting, where it answered whether the EM is signed in; not, where it can't. */
-const opened = (signIn: SignIn | undefined): WebApp => openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting }) })
+/**
+ * The app as the backend has answered: connecting and exporting, where it answered whether the EM is signed in; not,
+ * where it can't: the shared HTML file has no Export page (spec #627).
+ */
+const opened = (signIn: SignIn | undefined): WebApp =>
+  openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting, exporting: openAppExporting() }) })
 
 /** Whether the page opens connecting before the backend answers: where this browser keeps a connection. */
 const openedUnanswered = connectedBefore()

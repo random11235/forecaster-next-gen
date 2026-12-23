@@ -1,0 +1,23 @@
+import type { FigureKind } from '../../forecast/figureSet.js'
+
+/** One figure the export gives out: its name, what it is and per what, and the unit its value is in. */
+export interface ExportedFigure {
+  name: string
+  /** What the figure is, as the Export page and the design doc say it. */
+  said: string
+  per: string
+  unit: string
+}
+
+/**
+ * The one list of the figures' names (spec #627): the file's rows, the Export page and the design doc's table
+ * (docs/design/export.md, which a test holds against it) all take them from here, in this order.
+ */
+export const EXPORTED_FIGURES = {
+  finishDate: { name: 'forecaster.milestone.finish_date', said: 'Finish date', per: 'milestone, confidence level', unit: 'date' },
+  ticketsRemaining: { name: 'forecaster.milestone.tickets_remaining', said: 'Tickets remaining', per: 'milestone', unit: 'tickets' },
+  ticketsFinished: { name: 'forecaster.milestone.tickets_finished', said: 'Tickets finished', per: 'milestone', unit: 'tickets' },
+} as const satisfies Record<FigureKind, ExportedFigure>
+
+/** The names that travel with every figure. */
+export const TRAVELLING_NAMES: readonly string[] = ['the team’s name', 'the milestone’s name']
