@@ -7,7 +7,7 @@ export interface FigureFile {
   csv: string
 }
 
-const HEADER = ['when', 'team', 'milestone', 'figure', 'confidence_level', 'value', 'unit']
+const HEADER = ['when', 'team', 'milestone', 'figure', 'confidence_level', 'value', 'unit', 'qualifier']
 
 /**
  * The figure set as a long-form CSV (RFC 4180, CRLF line ends): one figure per row, so a spreadsheet pivots it; named
@@ -16,15 +16,29 @@ const HEADER = ['when', 'team', 'milestone', 'figure', 'confidence_level', 'valu
 export function figureFile(set: FigureSet): FigureFile {
   const rows = set.figures.map((figure) => {
     const { name, unit } = EXPORTED_FIGURES[figure.figure]
-    return [set.at, text(set.team), text(set.milestone), name, levelOf(figure), valueOf(figure), unit]
+    const { level, value, qualifier } = cellsOf(figure)
+    return [set.at, text(set.team), text(set.milestone), name, level, value, unit, qualifier]
   })
   const csv = [HEADER, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')
   return { name: `${slug(set.milestone)}-${set.day}.csv`, csv: `${csv}\r\n` }
 }
 
-const levelOf = (figure: Figure): string => (figure.figure === 'finishDate' ? String(figure.percent) : '')
-
-const valueOf = (figure: Figure): string => (figure.figure === 'finishDate' ? figure.date : String(figure.count))
+/**
+ * A figure's confidence level, value and qualifier cells: a finish date an ISO date; an amount in dollars to the cent;
+ * spent so far `estimated`, and a subscription's cost beyond the horizon `more_than`, as the screen says them.
+ */
+function cellsOf(figure: Figure): { level: string; value: string; qualifier: string } {
+  switch (figure.figure) {
+    case 'finishDate':
+      return { level: String(figure.percent), value: figure.date, qualifier: '' }
+    case 'cost':
+      return { level: String(figure.percent), value: figure.dollars.toFixed(2), qualifier: figure.moreThan ? 'more_than' : '' }
+    case 'spentSoFar':
+      return { level: figure.percent === undefined ? '' : String(figure.percent), value: figure.dollars.toFixed(2), qualifier: 'estimated' }
+    default:
+      return { level: '', value: String(figure.count), qualifier: '' }
+  }
+}
 
 /** A name from the tracker, which a spreadsheet would run as a formula if it starts as one: kept as text. */
 const text = (name: string): string => (/^[=+\-@\t\r]/.test(name) ? `'${name}` : name)

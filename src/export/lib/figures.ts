@@ -17,6 +17,14 @@ export const EXPORTED_FIGURES = {
   finishDate: { name: 'forecaster.milestone.finish_date', said: 'Finish date', per: 'milestone, confidence level', unit: 'date' },
   ticketsRemaining: { name: 'forecaster.milestone.tickets_remaining', said: 'Tickets remaining', per: 'milestone', unit: 'tickets' },
   ticketsFinished: { name: 'forecaster.milestone.tickets_finished', said: 'Tickets finished', per: 'milestone', unit: 'tickets' },
+  cost: { name: 'forecaster.milestone.cost', said: 'Cost', per: 'milestone, confidence level', unit: 'USD' },
+  spentSoFar: { name: 'forecaster.milestone.spent_so_far', said: 'Spent so far, estimated', per: 'milestone', unit: 'USD' },
+  ticketsFinishedWithUsage: {
+    name: 'forecaster.milestone.tickets_finished_with_usage',
+    said: 'Finished tickets with usage comments',
+    per: 'milestone',
+    unit: 'tickets',
+  },
 } as const satisfies Record<FigureKind, ExportedFigure>
 
 /** The names that travel with every figure. */

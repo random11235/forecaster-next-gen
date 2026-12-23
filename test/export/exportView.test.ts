@@ -28,11 +28,11 @@ const rowsOf = (set: FigureSet) =>
 describe('the figure file', () => {
   test('is long form: a header, then one row per figure with when, team, milestone, figure, level, value and unit', () => {
     expect(rowsOf(SET)).toEqual([
-      ['when', 'team', 'milestone', 'figure', 'confidence_level', 'value', 'unit'],
-      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.finish_date', '50', '2027-01-12', 'date'],
-      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.finish_date', '85', '2027-02-02', 'date'],
-      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.tickets_remaining', '', '30', 'tickets'],
-      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.tickets_finished', '', '12', 'tickets'],
+      ['when', 'team', 'milestone', 'figure', 'confidence_level', 'value', 'unit', 'qualifier'],
+      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.finish_date', '50', '2027-01-12', 'date', ''],
+      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.finish_date', '85', '2027-02-02', 'date', ''],
+      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.tickets_remaining', '', '30', 'tickets', ''],
+      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.tickets_finished', '', '12', 'tickets', ''],
     ])
   })
 
@@ -44,7 +44,43 @@ describe('the figure file', () => {
   test('quotes a name holding a comma or a quote, and keeps a spreadsheet from reading one as a formula', () => {
     const csv = exportView({ ...SET, team: 'Shop, "core"', milestone: '=SUM(A1)', figures: [{ figure: 'ticketsRemaining', count: 3 }] }).file?.csv
 
-    expect(csv?.split('\r\n')[1]).toBe(`2026-12-23T09:00:00Z,"Shop, ""core""",'=SUM(A1),forecaster.milestone.tickets_remaining,,3,tickets`)
+    expect(csv?.split('\r\n')[1]).toBe(`2026-12-23T09:00:00Z,"Shop, ""core""",'=SUM(A1),forecaster.milestone.tickets_remaining,,3,tickets,`)
+  })
+
+  test('gives the cost at each level and spent so far in US dollars to the cent, spent so far marked estimated', () => {
+    const rows = rowsOf({
+      ...SET,
+      figures: [
+        { figure: 'ticketsFinished', count: 12 },
+        { figure: 'ticketsFinishedWithUsage', count: 5 },
+        { figure: 'cost', percent: 50, dollars: 412.5 },
+        { figure: 'cost', percent: 85, dollars: 1584.004 },
+        { figure: 'spentSoFar', percent: 85, dollars: 0.1 },
+      ],
+    })
+
+    expect(rows?.slice(1).map((row) => row.slice(3))).toEqual([
+      ['forecaster.milestone.tickets_finished', '', '12', 'tickets', ''],
+      ['forecaster.milestone.tickets_finished_with_usage', '', '5', 'tickets', ''],
+      ['forecaster.milestone.cost', '50', '412.50', 'USD', ''],
+      ['forecaster.milestone.cost', '85', '1584.00', 'USD', ''],
+      ['forecaster.milestone.spent_so_far', '85', '0.10', 'USD', 'estimated'],
+    ])
+  })
+
+  test('marks a subscription’s cost beyond the horizon more than, and gives its spent so far at no level', () => {
+    const rows = rowsOf({
+      ...SET,
+      figures: [
+        { figure: 'cost', percent: 95, dollars: 3000, moreThan: true },
+        { figure: 'spentSoFar', dollars: 1200 },
+      ],
+    })
+
+    expect(rows?.slice(1).map((row) => row.slice(3))).toEqual([
+      ['forecaster.milestone.cost', '95', '3000.00', 'USD', 'more_than'],
+      ['forecaster.milestone.spent_so_far', '', '1200.00', 'USD', 'estimated'],
+    ])
   })
 
   test('is none without a forecast', () => {
@@ -60,6 +96,9 @@ describe('what the page lists', () => {
       'forecaster.milestone.finish_date',
       'forecaster.milestone.tickets_remaining',
       'forecaster.milestone.tickets_finished',
+      'forecaster.milestone.cost',
+      'forecaster.milestone.spent_so_far',
+      'forecaster.milestone.tickets_finished_with_usage',
     ])
     expect(names).toEqual(['the team’s name', 'the milestone’s name'])
   })

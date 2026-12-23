@@ -4,10 +4,13 @@ import { route } from '../../src/app/routes.js'
 import { openWebApp } from '../../src/app/webApp.js'
 import { openForecasting } from '../../src/forecast/index.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
+import { forecastingForTest } from '../forecast/forecastingForTest.js'
+import { enter } from '../forecast/forecastViewScenario.js'
 import { render } from './dom.js'
 
 // The Export page (spec #627, ticket #628): reached from the Milestone forecast screen, in the local server build and
-// on the hosted page, it lists what the file holds and downloads it; the shared HTML file has none.
+// on the hosted page, it lists what the file holds and downloads it; the shared HTML file has none. With a costed setup
+// the file carries the cost and spent so far (ticket #629); a build without cost, as the hosted page here, has none.
 
 const clock = { now: () => '2026-08-24T09:00:00Z', timeZone: 'UTC' }
 const SIGNED_IN = { signedIn: false }
@@ -56,19 +59,26 @@ describe('on the hosted page', () => {
     const text = render(page.html).querySelector('main')?.textContent ?? ''
 
     expect(page.status).toBe(200)
-    for (const name of ['forecaster.milestone.finish_date', 'forecaster.milestone.tickets_remaining', 'forecaster.milestone.tickets_finished'])
+    for (const name of [
+      'forecaster.milestone.finish_date',
+      'forecaster.milestone.tickets_remaining',
+      'forecaster.milestone.tickets_finished',
+      'forecaster.milestone.cost',
+      'forecaster.milestone.spent_so_far',
+      'forecaster.milestone.tickets_finished_with_usage',
+    ])
       expect(text).toContain(name)
     expect(text).toContain('the milestone’s name')
   })
 
-  test('downloads the figures as CSV: a date beyond the horizon left out, and no tickets finished without a tracker', async () => {
+  test('downloads the figures as CSV: a date beyond the horizon left out, no tickets finished without a tracker, no cost without cost', async () => {
     const page = await (await webApp(true)).show({ method: 'GET', path: '/export' })
 
     expect(download(page.html)).toEqual({
       name: 'checkout-v2-2026-08-24.csv',
       rows: [
-        'when,team,milestone,figure,confidence_level,value,unit',
-        '2026-08-24T09:00:00Z,My team,"Checkout, v2",forecaster.milestone.tickets_remaining,,10,tickets',
+        'when,team,milestone,figure,confidence_level,value,unit,qualifier',
+        '2026-08-24T09:00:00Z,My team,"Checkout, v2",forecaster.milestone.tickets_remaining,,10,tickets,',
       ],
     })
   })
@@ -94,5 +104,37 @@ describe('in the local server build', () => {
     const html = reply.kind === 'html' ? reply.html : ''
     expect(render(html).querySelector('a[download]')).toBeNull()
     expect(html).toContain('No forecast to export yet')
+  })
+})
+
+describe('with a costed setup', () => {
+  test('the file carries the cost at each level in US dollars, and spent so far marked estimated', async () => {
+    const forecasting = await forecastingForTest({ costing: true })
+    await enter(forecasting, { startDate: '2026-09-01', ticketsRemaining: '100' }, { low: '4', high: '8' })
+    for (const edit of [
+      { kind: 'addSetup', harness: 'claudeCode', effort: 'medium', provider: 'anthropic', model: 'claude-opus-5-5' },
+      { kind: 'setPlan', setup: 1, plan: 'subscription', seats: '2', fee: '100', feeAsOf: '2026-08-01' },
+      { kind: 'costWith', setup: 1 },
+    ] as const)
+      await forecasting.submit({ form: 'cost', edit })
+
+    const reply = await route({ method: 'GET', path: '/export' }, forecasting, undefined, undefined, exporting())
+    const rows = download(reply.kind === 'html' ? reply.html : '').rows.map((row) => row.split(',').slice(3))
+
+    expect(rows.filter(([figure]) => figure === 'forecaster.milestone.cost').map(([, level]) => level)).toEqual(['50', '70', '85', '95'])
+    expect(rows.find(([figure]) => figure === 'forecaster.milestone.cost')).toEqual([
+      'forecaster.milestone.cost',
+      '50',
+      expect.stringMatching(/^\d+\.\d\d$/),
+      'USD',
+      '',
+    ])
+    expect(rows.find(([figure]) => figure === 'forecaster.milestone.spent_so_far')).toEqual([
+      'forecaster.milestone.spent_so_far',
+      '',
+      expect.stringMatching(/^\d+\.\d\d$/),
+      'USD',
+      'estimated',
+    ])
   })
 })
