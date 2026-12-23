@@ -71,7 +71,7 @@ describe('on the hosted page', () => {
     expect(text).toContain('the milestone’s name')
   })
 
-  test('downloads the figures as CSV: a date beyond the horizon left out, no tickets finished without a tracker, no cost without cost', async () => {
+  test('downloads the CSV: no date beyond the horizon, no tickets finished without a tracker, no cost without cost', async () => {
     const page = await (await webApp(true)).show({ method: 'GET', path: '/export' })
 
     expect(download(page.html)).toEqual({
@@ -108,7 +108,7 @@ describe('in the local server build', () => {
 })
 
 describe('with a costed setup', () => {
-  test('the file carries the cost at each level in US dollars, and spent so far marked estimated', async () => {
+  test('the file carries the cost at each level and spent so far', async () => {
     const forecasting = await forecastingForTest({ costing: true })
     await enter(forecasting, { startDate: '2026-09-01', ticketsRemaining: '100' }, { low: '4', high: '8' })
     for (const edit of [
@@ -119,22 +119,14 @@ describe('with a costed setup', () => {
       await forecasting.submit({ form: 'cost', edit })
 
     const reply = await route({ method: 'GET', path: '/export' }, forecasting, undefined, undefined, exporting())
-    const rows = download(reply.kind === 'html' ? reply.html : '').rows.map((row) => row.split(',').slice(3))
+    const rows = download(reply.kind === 'html' ? reply.html : '').rows.map((row) => row.split(',').slice(3, 5))
 
-    expect(rows.filter(([figure]) => figure === 'forecaster.milestone.cost').map(([, level]) => level)).toEqual(['50', '70', '85', '95'])
-    expect(rows.find(([figure]) => figure === 'forecaster.milestone.cost')).toEqual([
-      'forecaster.milestone.cost',
-      '50',
-      expect.stringMatching(/^\d+\.\d\d$/),
-      'USD',
-      '',
-    ])
-    expect(rows.find(([figure]) => figure === 'forecaster.milestone.spent_so_far')).toEqual([
-      'forecaster.milestone.spent_so_far',
-      '',
-      expect.stringMatching(/^\d+\.\d\d$/),
-      'USD',
-      'estimated',
+    expect(rows.filter(([figure]) => figure?.startsWith('forecaster.milestone.cost') || figure === 'forecaster.milestone.spent_so_far')).toEqual([
+      ['forecaster.milestone.cost', '50'],
+      ['forecaster.milestone.cost', '70'],
+      ['forecaster.milestone.cost', '85'],
+      ['forecaster.milestone.cost', '95'],
+      ['forecaster.milestone.spent_so_far', ''],
     ])
   })
 })

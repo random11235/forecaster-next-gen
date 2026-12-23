@@ -61,6 +61,9 @@ async function costShown(forecasting: Pick<Forecasting, 'milestoneForecastView'>
   return view.cost
 }
 
+/** The levels whose finish is beyond the horizon in the subscription case below, which the screen says "more than". */
+const MORE_THAN = [70, 85, 95]
+
 const COST_FIGURES = ['cost', 'spentSoFar', 'ticketsFinishedWithUsage']
 
 async function costFigures(forecasting: Pick<Forecasting, 'figureSet'>) {
@@ -68,36 +71,22 @@ async function costFigures(forecasting: Pick<Forecasting, 'figureSet'>) {
 }
 
 describe('with a metered costed setup, the figure set', () => {
-  test('has the view’s cost at each level, its spent so far at the level the screen states it, and its tickets measured', async () => {
+  test('has the view’s cost at each level, then spent so far as stated, then its tickets measured, after tickets finished', async () => {
     const forecasting = await team()
     const cost = await costShown(forecasting)
     if (cost?.kind !== 'costed' || cost.billing !== 'metered' || !cost.spent) throw new Error('no metered spent so far')
     const spent = cost.spent.costs.find(({ percent }) => percent === 85)
 
-    const figures = await costFigures(forecasting)
+    const figures = (await forecasting.figureSet())?.figures ?? []
 
-    expect(figures).toEqual([
+    expect(figures.slice(figures.findIndex(({ figure }) => figure === 'ticketsFinished'))).toEqual([
+      { figure: 'ticketsFinished', count: 2 },
       ...cost.costs.map(({ percent, dollars }) => ({ figure: 'cost', percent, dollars })),
       { figure: 'spentSoFar', percent: 85, dollars: spent?.dollars },
       { figure: 'ticketsFinishedWithUsage', count: 1 },
     ])
     expect(cost.costs.map(({ percent }) => percent)).toEqual([50, 70, 85, 95])
     expect(spent?.dollars).toBeGreaterThan(0)
-    expect(cost.spent).toMatchObject({ finished: 2, measured: 1 })
-  })
-
-  test('has the finished tickets with usage comments beside the tickets finished', async () => {
-    const figures = (await (await team()).figureSet())?.figures.map(({ figure }) => figure)
-
-    expect(figures?.slice(figures.indexOf('ticketsFinished'))).toEqual([
-      'ticketsFinished',
-      'cost',
-      'cost',
-      'cost',
-      'cost',
-      'spentSoFar',
-      'ticketsFinishedWithUsage',
-    ])
   })
 
   test('leaves out spent so far and the tickets measured where the screen shows no spent so far', async () => {
@@ -125,8 +114,8 @@ describe('the figure set has no cost figure, none as zero', () => {
 })
 
 describe('with a subscription costed setup, the figure set', () => {
-  test('has the view’s cost at each level, more than where beyond the horizon, and its spent so far at no level', async () => {
-    // so slow the 95% finish is beyond the horizon
+  test('has the view’s cost at each level, more than beyond the horizon, and spent so far at no level', async () => {
+    // so slow every finish but the 50% one is beyond the horizon
     const forecasting = await team({ edits: SUBSCRIPTION, remaining: '400', low: '0' })
     const cost = await costShown(forecasting)
     if (cost?.kind !== 'costed' || cost.billing !== 'subscription') throw new Error('no subscription cost')
@@ -134,9 +123,9 @@ describe('with a subscription costed setup, the figure set', () => {
     const figures = await costFigures(forecasting)
 
     expect(figures).toEqual([
-      ...cost.costs.map(({ percent, dollars, moreThan }) => ({ figure: 'cost', percent, dollars, ...(moreThan && { moreThan }) })),
+      ...cost.costs.map(({ percent, dollars }) => expect.objectContaining({ figure: 'cost', percent, dollars })),
       { figure: 'spentSoFar', dollars: cost.spent },
     ])
-    expect(cost.costs.some(({ moreThan }) => moreThan)).toBe(true)
+    expect(figures.flatMap((figure) => (figure.figure === 'cost' && figure.moreThan ? [figure.percent] : []))).toEqual(MORE_THAN)
   })
 })

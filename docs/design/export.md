@@ -14,7 +14,7 @@ Reached from the Milestone forecast screen ("Export these figures"), not the sid
 
 ## The file
 
-A CSV, long form: one figure per row, so one file holds every figure and a spreadsheet pivots it. Its columns are `when` (the instant the forecast was made), `team`, `milestone`, `figure` (a name below), `confidence_level` (a percent, for a finish date; empty otherwise), `value`, `unit` and `qualifier`. A finish date is an ISO calendar date; an amount is in US dollars, the unit the Milestone forecast states its cost in, to the cent.
+A CSV, long form: one figure per row, so one file holds every figure and a spreadsheet pivots it. Its columns are `when` (the instant the forecast was made), `team`, `milestone`, `figure` (a name below), `confidence_level` (a percent, for a finish date, a cost, and a metered setup's spent so far; empty otherwise), `value`, `unit` and `qualifier`. A finish date is an ISO calendar date; an amount is in US dollars, the unit the Milestone forecast states its cost in, to the cent.
 
 `qualifier` marks spent so far `estimated`, and a subscription's cost at a level whose finish is beyond the horizon `more_than`, as the screen says "more than" it; it is empty otherwise. A metered setup's spent so far has the confidence level the screen states it at (85%); a subscription's has none.
 

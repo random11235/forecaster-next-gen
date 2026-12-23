@@ -26,7 +26,7 @@ const rowsOf = (set: FigureSet) =>
     .map((row) => row.split(','))
 
 describe('the figure file', () => {
-  test('is long form: a header, then one row per figure with when, team, milestone, figure, level, value and unit', () => {
+  test('is long form: a header, then one row per figure with when, team, milestone, figure, level, value, unit and qualifier', () => {
     expect(rowsOf(SET)).toEqual([
       ['when', 'team', 'milestone', 'figure', 'confidence_level', 'value', 'unit', 'qualifier'],
       ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.finish_date', '50', '2027-01-12', 'date', ''],

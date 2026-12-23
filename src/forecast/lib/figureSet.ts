@@ -2,6 +2,7 @@ import type { CostShown } from '../costingPort.js'
 import type { Figure, FigureSet } from '../figureSet.js'
 import { finishedSinceStart } from './finishedSinceStart.js'
 import { milestoneForecastView } from './milestoneForecastView.js'
+import { spentStated } from './spentStated.js'
 import type { TeamContext } from './teamContext.js'
 
 /**
@@ -28,18 +29,18 @@ export async function figureSet(team: TeamContext): Promise<FigureSet | undefine
 /**
  * The view's cost, as figures, from the costing call that gives the screen its cost, so they can't differ: what the
  * costed setup bills at each level; and spent so far as the screen states it, a metered setup's at the level the other
- * setups are compared at with its finished tickets measured, none where the screen shows none, and a subscription's.
+ * setups are compared at with its finished tickets measured, as the screen states it (`spentStated`), and a subscription's.
  * None with no costed setup, or one that still needs something.
  */
 function costFigures(cost: CostShown | undefined): Figure[] {
   if (cost?.kind !== 'costed') return []
   const costs = cost.costs.map(({ percent, dollars, moreThan }): Figure => ({ figure: 'cost', percent, dollars, ...(moreThan && { moreThan }) }))
   if (cost.billing === 'subscription') return [...costs, { figure: 'spentSoFar', dollars: cost.spent }]
-  const spent = cost.spent?.costs.find(({ percent }) => percent === cost.others.percent)
-  if (!cost.spent || !spent) return costs
+  const stated = spentStated(cost)
+  if (!stated) return costs
   return [
     ...costs,
-    { figure: 'spentSoFar', percent: spent.percent, dollars: spent.dollars },
-    { figure: 'ticketsFinishedWithUsage', count: cost.spent.measured },
+    { figure: 'spentSoFar', percent: stated.at.percent, dollars: stated.at.dollars },
+    { figure: 'ticketsFinishedWithUsage', count: stated.spent.measured },
   ]
 }
