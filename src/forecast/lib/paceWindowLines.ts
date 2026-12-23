@@ -12,7 +12,7 @@ import type { TrackerWindow, TrackerWindowBound } from './paceWindow.js'
  * the quiet periods before the first finished ticket left out, from when; and with none counted, the problem that
  * stops a forecast; with finished comparable work ending it, to when.
  */
-export interface BoundSaid {
+export interface WindowLines {
   periods: string
   bars: boolean
   firstFinished?: string
@@ -31,18 +31,18 @@ export interface BoundFacts {
 }
 
 /**
- * What the window says of itself: what its bound says (`BOUND_SAID`), and, ending at finished comparable work's last
+ * What the window says of itself: what its bound says (`BOUND_LINES`), and, ending at finished comparable work's last
  * ticket on `endsOn`, that it stops there, its periods no longer the last.
  */
-export function windowSaid(bound: TrackerWindowBound, facts: BoundFacts, endsOn: string | undefined): BoundSaid {
-  const said = BOUND_SAID[bound](facts)
+export function paceWindowLines(bound: TrackerWindowBound, facts: BoundFacts, endsOn: string | undefined): WindowLines {
+  const said = BOUND_LINES[bound](facts)
   if (endsOn === undefined) return said
   const periods = bound === 'full' ? counted(TRACKER_PERIODS, facts.period) : said.periods
   return { ...said, periods, lastFinished: `To the last finished ticket, ${dayMonth(endsOn)}: comparable work has no open tickets.` }
 }
 
 /** What each bound says of the window, in one place: the reading's line, and the problem when it leaves no pace. */
-const BOUND_SAID: Record<TrackerWindowBound, (facts: BoundFacts) => BoundSaid> = {
+const BOUND_LINES: Record<TrackerWindowBound, (facts: BoundFacts) => WindowLines> = {
   full: ({ period }) => ({ periods: `last ${counted(TRACKER_PERIODS, period)}`, bars: true }),
   firstFinished: ({ period, window }) => ({
     periods: counted(window.counts.length, period),

@@ -14,7 +14,7 @@ import {
 } from './periodCounts.js'
 
 // The pace window of a basis, worked out here alone: the pace in use's, the milestone's own, and a candidate's or a
-// pick's. Its saying, the reading's lines and the problem with none counted, is windowSaid.ts's.
+// pick's. Its saying, the reading's lines and the problem with none counted, is paceWindowLines.ts's.
 
 /**
  * What bounds the tracker's window: it is `full`, at `TRACKER_PERIODS`; or shorter, as the periods the reads reach run

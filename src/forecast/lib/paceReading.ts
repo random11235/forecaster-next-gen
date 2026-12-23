@@ -15,7 +15,7 @@ import {
 } from './periodCounts.js'
 import { completeRead } from './queryRead.js'
 import { inUseSides, inUseWindow, type TrackerWindow, type TrackerWindowBound } from './paceWindow.js'
-import { skippedLine, windowSaid, type BoundSaid } from './windowSaid.js'
+import { paceWindowLines, skippedLine, type WindowLines } from './paceWindowLines.js'
 import { pairedPeriods, type PairedPeriod } from './pairedPeriods.js'
 
 // The tracker's reading of pace, from the reads side by side, and the pace the latest read replaced.
@@ -45,7 +45,7 @@ export interface PaceReading {
   /** Every period the reads reach whole, oldest first, the milestone's own beside comparable work's, each labelled once. */
   paired: PairedPeriod[]
   /** What the window's bound says of it: its periods, and with none counted, what stops a forecast. */
-  said: BoundSaid
+  said: WindowLines
   /**
    * With periods skipped, which, and what the window counts instead: "2 skipped (12 Oct, 19 Oct), reaching back to
    * w/c 31 Aug"; none with none skipped.
@@ -102,7 +102,7 @@ export function readingOf(
     fellBack: fellBackSaid(sides, saved.picks, period, window.counts.length),
     comparableWork: sides.from === 'comparableWork' ? { named: comparableWorkNamed(saved.picks), leavesOutOwn: leavesOutOwn(saved, paceRead) } : undefined,
     paired: pairedPeriods(sides),
-    said: windowSaid(bound, { tracker, period, window, sides, counts }, endsOn),
+    said: paceWindowLines(bound, { tracker, period, window, sides, counts }, endsOn),
     skippedLine: skippedLine(skipped, { window, bound }, period, tracker),
     current: currentSaid(currentPeriod(paceRead, windowReads(saved), { ...of, startDate: of.startDate }), period),
     readOn: readOn(paceRead.readAt, of.timeZone),
