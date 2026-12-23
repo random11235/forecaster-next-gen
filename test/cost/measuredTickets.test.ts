@@ -127,6 +127,31 @@ describe('each finished ticket’s measured usage', () => {
     expect((await shown(costing, [finished(1)])).measuredTickets).toBeUndefined()
   })
 
+  test('names a ticket measured only through its share of a parent’s usage by its id, the only name held for it', async () => {
+    const parent: MarkedTicket = {
+      id: 'I_9',
+      url: 'https://github.com/shop-team/shop/issues/9',
+      comments: [record('run-9', tokens(2_000_000))],
+      leaves: [finished(1), finished(2)],
+    }
+    const costing = await costedWith([parent])
+
+    expect((await shown(costing, [finished(1), finished(2)])).measuredTickets).toEqual([
+      { ticket: 'I_2', setup: OPUS_MEDIUM, tokens: tokens(1_000_000), dollars: 1 },
+      { ticket: 'I_1', setup: OPUS_MEDIUM, tokens: tokens(1_000_000), dollars: 1 },
+    ])
+  })
+
+  test('gives a setup whose model hasn’t every price its tickets’ usage, unpriced', async () => {
+    const other = { harness: 'claudeCode', model: 'unpriced-model', effort: 'medium' }
+    const costing = await costedWith(
+      [marked(1, [record('run-1', tokens(5), { models: [{ provider: 'anthropic', id: 'unpriced-model', tokens: tokens(5) }] })])],
+      [{ ...ADD_OPUS, model: 'unpriced-model' }],
+    )
+
+    expect((await shown(costing, [finished(1)])).measuredTickets).toEqual([{ ticket: '#1', setup: other, tokens: tokens(5) }])
+  })
+
   test('gives none where the milestone’s finished tickets aren’t given', async () => {
     const costing = await costedWith([marked(1, [record('run-1', tokens(1_000_000))])])
 
