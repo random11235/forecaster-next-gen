@@ -9,12 +9,14 @@ import type {
   CostAtPercent,
   CostedSetup,
   CostForecast,
+  CostLogOfOtherVersion,
   CostRerun,
   CostShown,
   CostTrial,
   CostWarning,
   FinishedTicket,
   KindShare,
+  LoggedCosts,
   MeasuredTicket,
   MeteredBreakdown,
   MeteredSpent,
@@ -29,12 +31,14 @@ export type {
   CostAtPercent,
   CostedSetup,
   CostForecast,
+  CostLogOfOtherVersion,
   CostRerun,
   CostShown,
   CostTrial,
   CostWarning,
   FinishedTicket,
   KindShare,
+  LoggedCosts,
   MeasuredTicket,
   MeteredBreakdown,
   MeteredSpent,
@@ -368,4 +372,6 @@ export interface CostingPort {
   costForecast(input: CostForecastInput): Promise<CostForecast | undefined>
   /** A logged cost (`CostForecast.log`) re-run on the trials of its case re-run. */
   rerunCost(log: string, trials: readonly CostTrial[]): Promise<CostRerun>
+  /** A logged cost's cost at each confidence level, read out of the log alone, with no trials; or that it is another version's. */
+  loggedCosts(log: string): Promise<LoggedCosts>
 }

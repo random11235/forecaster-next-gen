@@ -1,5 +1,5 @@
-import type { Figure, FigureSet, TokenKind } from '../../forecast/figureSet.js'
-import { EXPORTED_FIGURES } from './figures.js'
+import type { Figure, FigureHistory, FigureSet, TokenKind } from '../../forecast/figureSet.js'
+import { EXPORTED_FIGURES, FORECASTS_LEFT_OUT } from './figures.js'
 
 /** The file a figure set downloads as: its name, and its CSV. */
 export interface FigureFile {
@@ -21,23 +21,42 @@ const HEADER = [
   'model',
   'effort',
   'gen_ai.token.type',
+  'release',
 ]
 
 /** Each token kind as OpenTelemetry's `gen_ai.token.type` names it, the cache kinds as the usage ledger's names say them. */
 const TOKEN_TYPES: Record<TokenKind, string> = { input: 'input', output: 'output', cacheWrite: 'cache_write', cacheRead: 'cache_read' }
 
 /**
- * The figure set as a long-form CSV (RFC 4180, CRLF line ends): one figure per row, so a spreadsheet pivots it; named
- * for the milestone and the day it was forecast, in the EM's time zone.
+ * The forecast ledger's history, oldest first, then today's figure set, as a long-form CSV (RFC 4180, CRLF line ends):
+ * one figure per row, so a spreadsheet pivots it; then how many forecasts the history left out, where it left any out
+ * or couldn't read the ledger. Named for the milestone and the day of the last forecast, in the EM's time zone; none
+ * with no forecast at all.
  */
-export function figureFile(set: FigureSet): FigureFile {
-  const rows = set.figures.map((figure) => {
+export function figureFile(today: FigureSet | undefined, history: FigureHistory): FigureFile | undefined {
+  const sets = today ? [...history.sets, today] : history.sets
+  const last = sets.at(-1)
+  if (!last) return undefined
+  const rows = [...sets.flatMap(rowsOf), ...leftOutRows(last, history)]
+  const csv = [HEADER, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')
+  return { name: `${slug(last.milestone)}-${last.day}.csv`, csv: `${csv}\r\n` }
+}
+
+/** A figure set's rows, one per figure. */
+function rowsOf(set: FigureSet): string[][] {
+  return set.figures.map((figure) => {
     const { name, unit } = EXPORTED_FIGURES[figure.figure]
     const { level, value, qualifier } = cellsOf(figure)
-    return [set.at, text(set.team), text(set.milestone), name, level, value, unit, qualifier, ...ticketCells(figure)]
+    return [set.at, text(set.team), text(set.milestone), name, level, value, unit, qualifier, ...ticketCells(figure), text(set.release)]
   })
-  const csv = [HEADER, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')
-  return { name: `${slug(set.milestone)}-${set.day}.csv`, csv: `${csv}\r\n` }
+}
+
+/** How many forecasts the history left out, as of the last forecast, or `ledger_unreadable` with no count; none where it left none out. */
+function leftOutRows(last: FigureSet, { leftOut, ledgerUnreadable }: FigureHistory): string[][] {
+  if (leftOut === 0 && !ledgerUnreadable) return []
+  const { name, unit } = FORECASTS_LEFT_OUT
+  const [value, qualifier] = ledgerUnreadable ? ['', 'ledger_unreadable'] : [String(leftOut), '']
+  return [[last.at, text(last.team), text(last.milestone), name, '', value, unit, qualifier, '', '', '', '', '', text(last.release)]]
 }
 
 /**

@@ -4,8 +4,10 @@ import type {
   CostedSetup,
   CostForecast,
   CostForecastInput,
+  CostLogOfOtherVersion,
   CostRerun,
   CostTrial,
+  LoggedCosts,
   KindShare,
   MeteredBreakdown,
   OtherSetupCost,
@@ -208,10 +210,21 @@ function pricedSetup(prices: ModelPrices, stored: StoredAgentSetup, measured: re
 /** A logged cost re-run on `trials`, the trials of its case re-run; refused for a log this version didn't write. */
 export function rerunCost(logged: string, trials: readonly CostTrial[]): CostRerun {
   const log = readLog(logged)
-  if (!log.ok) return { kind: 'otherVersion', loggedWith: log.version === undefined ? 'unknown' : String(log.version), running: String(COST_LOG_VERSION) }
+  if (!log.ok) return otherVersion(log.version)
   const draw = log.log
   const costs = draw.billing === 'subscription' ? subscriptionCosts(draw, trials) : meteredCost(draw, trials, drawsFor(draw.seed, trials)).shown.costs
   return { kind: 'rerun', costs, same: JSON.stringify(costs) === JSON.stringify(draw.costs) }
+}
+
+/** A logged cost's cost at each level, as logged, read with no trials; refused for a log this version didn't write. */
+export function loggedCosts(logged: string): LoggedCosts {
+  const log = readLog(logged)
+  return log.ok ? { kind: 'read', costs: log.log.costs } : otherVersion(log.version)
+}
+
+/** A log of `version`, which this costing didn't write: `unknown` where it gives none. */
+function otherVersion(version: unknown): CostLogOfOtherVersion {
+  return { kind: 'otherVersion', loggedWith: version === undefined ? 'unknown' : String(version), running: String(COST_LOG_VERSION) }
 }
 
 /**

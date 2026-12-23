@@ -39,5 +39,16 @@ export const EXPORTED_FIGURES = {
   },
 } as const satisfies Record<FigureKind, ExportedFigure>
 
+/**
+ * The one row the file adds of its own (#631): how many of the forecast ledger's forecasts its history left out, as
+ * this version can't read them; no figure of a forecast, so in no figure set.
+ */
+export const FORECASTS_LEFT_OUT = {
+  name: 'forecaster.history.forecasts_left_out',
+  said: 'Forecasts left out of the history, as this version can’t read them',
+  per: 'milestone',
+  unit: 'forecasts',
+} as const satisfies ExportedFigure
+
 /** The names that travel with every figure. */
-export const TRAVELLING_NAMES: readonly string[] = ['the team’s name', 'the milestone’s name']
+export const TRAVELLING_NAMES: readonly string[] = ['the team’s name', 'the milestone’s name', 'the release that made the forecast']

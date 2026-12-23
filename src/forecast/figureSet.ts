@@ -37,5 +37,20 @@ export interface FigureSet {
   day: string
   team: string
   milestone: string
+  /** The release that made the forecast, package.json's version. */
+  release: string
   figures: readonly Figure[]
+}
+
+/**
+ * The forecast ledger's history (#631): a figure set per forecast it holds that this version can read, oldest first,
+ * each made at the instant it was logged, with its finish dates, tickets remaining and, where it was costed and a
+ * costing reads its log, its cost at each level as logged; spent so far and the per-ticket figures are in no log. How
+ * many forecasts were left out, as another engine's case or another version's cost log; and whether the ledger itself
+ * couldn't be read, when it gives none.
+ */
+export interface FigureHistory {
+  sets: readonly FigureSet[]
+  leftOut: number
+  ledgerUnreadable?: true
 }

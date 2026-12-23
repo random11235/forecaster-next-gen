@@ -2,9 +2,10 @@ import { describe, expect, test } from 'vitest'
 import { openAppExporting } from '../../src/app/exporting.js'
 import { route } from '../../src/app/routes.js'
 import { openWebApp } from '../../src/app/webApp.js'
+import pkg from '../../package.json' with { type: 'json' }
 import { openForecasting } from '../../src/forecast/index.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
-import { forecastingForTest } from '../forecast/forecastingForTest.js'
+import { forecastingForTest, NOW } from '../forecast/forecastingForTest.js'
 import { enter } from '../forecast/forecastViewScenario.js'
 import { render } from './dom.js'
 
@@ -73,14 +74,27 @@ describe('on the hosted page', () => {
 
   test('downloads the CSV: no date beyond the horizon, no tickets finished without a tracker, no cost without cost', async () => {
     const page = await (await webApp(true)).show({ method: 'GET', path: '/export' })
+    const { name, rows } = download(page.html)
 
-    expect(download(page.html)).toEqual({
+    expect({ name, header: rows[0], today: rows.at(-1) }).toEqual({
       name: 'checkout-v2-2026-08-24.csv',
-      rows: [
-        'when,team,milestone,figure,confidence_level,value,unit,qualifier,ticket,harness,model,effort,gen_ai.token.type',
-        '2026-08-24T09:00:00Z,My team,"Checkout, v2",forecaster.milestone.tickets_remaining,,10,tickets,,,,,,',
-      ],
+      header: 'when,team,milestone,figure,confidence_level,value,unit,qualifier,ticket,harness,model,effort,gen_ai.token.type,release',
+      today: `2026-08-24T09:00:00Z,My team,"Checkout, v2",forecaster.milestone.tickets_remaining,,10,tickets,,,,,,,${pkg.version}`,
     })
+  })
+
+  test('the file starts with the history its bounded ledger keeps, each forecast as logged', async () => {
+    const app = await webApp(true)
+    await app.show({ method: 'GET', path: '/' })
+    await app.show({
+      method: 'POST',
+      path: '/inputs/milestone',
+      form: new URLSearchParams({ name: 'Checkout, v2', startDate: '2026-09-01', ticketsRemaining: '20' }),
+    })
+    const { rows } = download((await app.show({ method: 'GET', path: '/export' })).html)
+
+    expect(rows.slice(1).map((row) => /tickets_remaining,,(\d+),/.exec(row)?.[1])).toEqual(['10', '20', '20'])
+    expect(rows.slice(1, 3).every((row) => /^\d{4}-\d{2}-\d{2}T[\d:.]+Z,/.test(row) && !row.startsWith('2026-08-24T09:00:00Z'))).toBe(true)
   })
 })
 
@@ -119,7 +133,9 @@ describe('with a costed setup', () => {
       await forecasting.submit({ form: 'cost', edit })
 
     const reply = await route({ method: 'GET', path: '/export' }, forecasting, undefined, undefined, exporting())
-    const rows = download(reply.kind === 'html' ? reply.html : '').rows.map((row) => row.split(',').slice(3, 5))
+    const rows = download(reply.kind === 'html' ? reply.html : '')
+      .rows.filter((row) => row.startsWith(NOW))
+      .map((row) => row.split(',').slice(3, 5))
 
     expect(rows.filter(([figure]) => figure?.startsWith('forecaster.milestone.cost') || figure === 'forecaster.milestone.spent_so_far')).toEqual([
       ['forecaster.milestone.cost', '50'],

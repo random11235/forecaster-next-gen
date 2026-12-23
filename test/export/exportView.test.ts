@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { exportView, type FigureSet } from '../../src/export/exporting.js'
+import { exportView, type FigureHistory, type FigureSet } from '../../src/export/exporting.js'
 
 // The export/ seam (spec #627): the Export page's view, driven with hand-written figure sets: what the file holds, and
 // its rows, one figure per row.
@@ -10,6 +10,7 @@ const SET: FigureSet = {
   day: '2026-12-24',
   team: 'Shop',
   milestone: 'Checkout v2',
+  release: '6.1.0',
   figures: [
     { figure: 'finishDate', percent: 50, date: '2027-01-12' },
     { figure: 'finishDate', percent: 85, date: '2027-02-02' },
@@ -19,8 +20,8 @@ const SET: FigureSet = {
 }
 
 /** The file's rows, split into cells: none of these hold a comma or a quote. */
-const rowsOf = (set: FigureSet) =>
-  exportView(set)
+const rowsOf = (set: FigureSet | undefined, history?: FigureHistory) =>
+  exportView(set, history)
     .file?.csv.trimEnd()
     .split('\r\n')
     .map((row) => row.split(','))
@@ -28,11 +29,26 @@ const rowsOf = (set: FigureSet) =>
 describe('the figure file', () => {
   test('is long form: a header, then one row per figure with when, team, milestone, figure, level, value, unit and qualifier', () => {
     expect(rowsOf(SET)).toEqual([
-      ['when', 'team', 'milestone', 'figure', 'confidence_level', 'value', 'unit', 'qualifier', 'ticket', 'harness', 'model', 'effort', 'gen_ai.token.type'],
-      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.finish_date', '50', '2027-01-12', 'date', '', '', '', '', '', ''],
-      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.finish_date', '85', '2027-02-02', 'date', '', '', '', '', '', ''],
-      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.tickets_remaining', '', '30', 'tickets', '', '', '', '', '', ''],
-      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.tickets_finished', '', '12', 'tickets', '', '', '', '', '', ''],
+      [
+        'when',
+        'team',
+        'milestone',
+        'figure',
+        'confidence_level',
+        'value',
+        'unit',
+        'qualifier',
+        'ticket',
+        'harness',
+        'model',
+        'effort',
+        'gen_ai.token.type',
+        'release',
+      ],
+      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.finish_date', '50', '2027-01-12', 'date', '', '', '', '', '', '', '6.1.0'],
+      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.finish_date', '85', '2027-02-02', 'date', '', '', '', '', '', '', '6.1.0'],
+      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.tickets_remaining', '', '30', 'tickets', '', '', '', '', '', '', '6.1.0'],
+      ['2026-12-23T09:00:00Z', 'Shop', 'Checkout v2', 'forecaster.milestone.tickets_finished', '', '12', 'tickets', '', '', '', '', '', '', '6.1.0'],
     ])
   })
 
@@ -44,7 +60,7 @@ describe('the figure file', () => {
   test('quotes a name holding a comma or a quote, and keeps a spreadsheet from reading one as a formula', () => {
     const csv = exportView({ ...SET, team: 'Shop, "core"', milestone: '=SUM(A1)', figures: [{ figure: 'ticketsRemaining', count: 3 }] }).file?.csv
 
-    expect(csv?.split('\r\n')[1]).toBe(`2026-12-23T09:00:00Z,"Shop, ""core""",'=SUM(A1),forecaster.milestone.tickets_remaining,,3,tickets,,,,,,`)
+    expect(csv?.split('\r\n')[1]).toBe(`2026-12-23T09:00:00Z,"Shop, ""core""",'=SUM(A1),forecaster.milestone.tickets_remaining,,3,tickets,,,,,,,6.1.0`)
   })
 
   test('gives the cost at each level and spent so far in US dollars to the cent, spent so far marked estimated', () => {
@@ -96,7 +112,7 @@ describe('the figure file', () => {
       ],
     })
 
-    expect(rows?.slice(1).map((row) => row.slice(3))).toEqual([
+    expect(rows?.slice(1).map((row) => row.slice(3, -1))).toEqual([
       ['forecaster.ticket.token_usage', '', '1200000', 'tokens', '', '#12', 'claudeCode', 'claude-opus-5-5', 'medium', 'input'],
       ['forecaster.ticket.token_usage', '', '333333.33', 'tokens', '', '#12', 'claudeCode', 'claude-opus-5-5', 'medium', 'cache_read'],
       ['forecaster.ticket.token_usage', '', '0', 'tokens', '', '#12', 'claudeCode', 'claude-opus-5-5', 'medium', 'cache_write'],
@@ -107,6 +123,69 @@ describe('the figure file', () => {
 
   test('is none without a forecast', () => {
     expect(exportView(undefined).file).toBeUndefined()
+  })
+})
+
+describe('the forecast ledger’s history in the file', () => {
+  const logged = (at: string, release: string, count: number): FigureSet => ({
+    ...SET,
+    at,
+    day: at.slice(0, 10),
+    release,
+    figures: [{ figure: 'ticketsRemaining', count }],
+  })
+  const HISTORY: FigureHistory = { sets: [logged('2026-12-01T10:00:00Z', '6.0.0', 40), logged('2026-12-08T10:00:00Z', '6.1.0', 35)], leftOut: 0 }
+
+  test('comes before today’s figures, oldest first, each forecast with the instant it was logged and its release', () => {
+    const rows = rowsOf({ ...SET, figures: [{ figure: 'ticketsRemaining', count: 30 }] }, HISTORY)
+
+    expect(rows?.slice(1).map((row) => [row[0], row[5], row.at(-1)])).toEqual([
+      ['2026-12-01T10:00:00Z', '40', '6.0.0'],
+      ['2026-12-08T10:00:00Z', '35', '6.1.0'],
+      ['2026-12-23T09:00:00Z', '30', '6.1.0'],
+    ])
+  })
+
+  test('says how many forecasts it left out, as of today’s forecast, after its figures', () => {
+    const rows = rowsOf({ ...SET, figures: [] }, { ...HISTORY, leftOut: 2 })
+
+    expect(rows?.at(-1)).toEqual([
+      '2026-12-23T09:00:00Z',
+      'Shop',
+      'Checkout v2',
+      'forecaster.history.forecasts_left_out',
+      '',
+      '2',
+      'forecasts',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '6.1.0',
+    ])
+  })
+
+  test('says so where the ledger couldn’t be read, with no count', () => {
+    const rows = rowsOf(SET, { sets: [], leftOut: 0, ledgerUnreadable: true })
+
+    expect(rows?.at(-1)?.slice(3, 8)).toEqual(['forecaster.history.forecasts_left_out', '', '', 'forecasts', 'ledger_unreadable'])
+  })
+
+  test('with no forecast today, is the file alone, named for its last forecast', () => {
+    const view = exportView(undefined, HISTORY)
+
+    expect(view.file?.name).toBe('checkout-v2-2026-12-08.csv')
+    expect(
+      rowsOf(undefined, HISTORY)
+        ?.slice(1)
+        .map((row) => row[0]),
+    ).toEqual(['2026-12-01T10:00:00Z', '2026-12-08T10:00:00Z'])
+  })
+
+  test('none left out and nothing logged, adds no row', () => {
+    expect(rowsOf(SET, { sets: [], leftOut: 0 })).toEqual(rowsOf(SET))
   })
 })
 
@@ -123,7 +202,8 @@ describe('what the page lists', () => {
       'forecaster.milestone.tickets_finished_with_usage',
       'forecaster.ticket.token_usage',
       'forecaster.ticket.usage_priced',
+      'forecaster.history.forecasts_left_out',
     ])
-    expect(names).toEqual(['the team’s name', 'the milestone’s name'])
+    expect(names).toEqual(['the team’s name', 'the milestone’s name', 'the release that made the forecast'])
   })
 })

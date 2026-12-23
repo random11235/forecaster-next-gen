@@ -31,6 +31,7 @@ export type {
   CostForecast,
   CostForecastInput,
   CostRerun,
+  LoggedCosts,
   CostShown,
   CostTrial,
   KindShare,

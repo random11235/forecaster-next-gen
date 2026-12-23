@@ -15,7 +15,7 @@ import { TODAY } from './forecastViewScenario.js'
 // the ledger back from it.
 
 /** The team's handle on a storage of its own, reopened with the handle on `restart`. */
-export type LedgerTeam = Pick<StoredForecasting, 'storage' | 'restart' | 'submit' | 'milestoneForecastView' | 'rerunForecast'>
+export type LedgerTeam = Pick<StoredForecasting, 'storage' | 'restart' | 'submit' | 'milestoneForecastView' | 'rerunForecast' | 'figureHistory'>
 
 /** The team's handle on what `storedIn` opens, opened again on each restart. */
 const openedOn = (storedIn: () => Storage): LedgerTeam => storedForecasting({ storedIn, clock: { now: `${TODAY}T09:00:00Z` } })

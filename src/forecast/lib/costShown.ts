@@ -143,4 +143,14 @@ export interface CostForecast {
 }
 
 /** A logged cost re-run on the same trials: what it comes to now, and whether that is what was logged; or a log of a version this costing can't read. */
-export type CostRerun = { kind: 'rerun'; costs: CostAtPercent[]; same: boolean } | { kind: 'otherVersion'; loggedWith: string; running: string }
+export type CostRerun = { kind: 'rerun'; costs: CostAtPercent[]; same: boolean } | CostLogOfOtherVersion
+
+/** A cost log of a version this costing can't read: the version it gives (`unknown` where it gives none), and this costing's. */
+export interface CostLogOfOtherVersion {
+  kind: 'otherVersion'
+  loggedWith: string
+  running: string
+}
+
+/** A logged cost's cost at each confidence level, as logged; or a log of a version this costing can't read. */
+export type LoggedCosts = { kind: 'read'; costs: CostAtPercent[] } | CostLogOfOtherVersion

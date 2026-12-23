@@ -1,4 +1,5 @@
 import type { CostShown, MeasuredTicket } from '../costingPort.js'
+import { APP_VERSION } from './appVersion.js'
 import { TOKEN_KIND_ORDER } from './costTerms.js'
 import type { Figure, FigureSet } from '../figureSet.js'
 import { finishedSinceStart } from './finishedSinceStart.js'
@@ -23,8 +24,8 @@ export async function figureSet(team: TeamContext): Promise<FigureSet | undefine
     ...(finished ? [{ figure: 'ticketsFinished', count: finished.finished.length } as const] : []),
     ...costFigures(view.cost),
   ]
-  const teamName = team.storage.teams().find(({ id }) => id === team.teamId)?.name ?? ''
-  return { at: team.at.readAt, day: team.at.today, team: teamName, milestone: view.name, figures }
+  const teamName = teamNameOf(team)
+  return { at: team.at.readAt, day: team.at.today, team: teamName, milestone: view.name, release: APP_VERSION, figures }
 }
 
 /**
@@ -61,3 +62,6 @@ function ticketFigures(tickets: readonly MeasuredTicket[]): Figure[] {
     ...(dollars === undefined ? [] : [{ figure: 'ticketUsagePriced', ticket, setup, dollars } as const]),
   ])
 }
+
+/** The team's name, as the export gives it; empty where the team isn't found. */
+export const teamNameOf = ({ storage, teamId }: TeamContext): string => storage.teams().find(({ id }) => id === teamId)?.name ?? ''

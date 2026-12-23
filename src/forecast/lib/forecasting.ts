@@ -11,7 +11,8 @@ import { searchedChoiceList } from './searchedChoiceList.js'
 import { submit, type Edit, type Outcome, type SubmitOpening } from './submit.js'
 import { connected, openTeamCalls, type ForecastingOptions, type TeamCall } from './teamCall.js'
 import { costContext } from './usageRecordsRead.js'
-import type { FigureSet } from '../figureSet.js'
+import type { FigureHistory, FigureSet } from '../figureSet.js'
+import { figureHistory } from './figureHistory.js'
 import { figureSet } from './figureSet.js'
 
 export type { Clock, ForecastingOptions } from './teamCall.js'
@@ -46,6 +47,8 @@ export interface Forecasting {
   rerunForecast(log: ForecastLog): Promise<Rerun>
   /** The figure set the export gives out, from the forecast the Milestone forecast view is built from; none without a forecast. */
   figureSet(): Promise<FigureSet | undefined>
+  /** The forecast ledger's history the export gives out: a figure set per logged forecast this version reads, oldest first, and how many it left out. */
+  figureHistory(): Promise<FigureHistory>
 }
 
 /**
@@ -81,6 +84,7 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
     },
     rerunForecast: async (log) => rerunForecast(log, options.costing),
     figureSet: async () => figureSet(call()),
+    figureHistory: async () => figureHistory(call()),
     agentSetupsView: async (opening) => costing(options.costing).agentSetupsView(costContext(call()), opening),
     recordingUsageView: async () => costing(options.costing).recordingUsageView(costContext(call())),
   }
