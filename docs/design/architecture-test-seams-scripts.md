@@ -16,7 +16,7 @@ None of `test/scripts/` is a forecasting seam. Each test file tests one script, 
 - **`sourceFiles.test.ts`** tests `scripts/sourceFiles.ts`, how the scans find and resolve imports.
 - **`moduleDepth.test.ts`** tests `scripts/moduleDepth.ts`, the shallowest modules CI's summary lists, on stand-in modules and then the real `src/`.
 - **`ownFolderCoverage.test.ts`** tests `scripts/ownFolderCoverage.ts` on Vitest's coverage summary. CI runs the measuring itself.
-- **`mutationTargets.test.ts`** tests `scripts/mutationTargets.ts` on diffs written in `git diff -U0`'s format. **`mutationSummary.test.ts`** tests `scripts/mutationSummary.ts` on reports written in Stryker's schema; a real PR's run checks that Stryker writes the report and that CI shows it.
+- **`mutationTargets.test.ts`** tests `scripts/mutationTargets.ts` on diffs written in `git diff -U0`'s format. **`mutationSummary.test.ts`** tests `scripts/mutationSummary.ts` on reports written in Stryker's schema; a real PR's run checks that Stryker writes the report and that CI shows it. **`mutationParts.test.ts`** tests `shareOut` in `scripts/mutationParts.ts`, which leaves each part of a run its share of Stryker's mutant plans, on plans written as Stryker hands them to its reporters. **`mergeMutationReports.test.ts`** tests `mergeParts` in `scripts/mergeMutationReports.ts` on parts' runs, each its outcome and a report in Stryker's schema; a real PR's run checks that Stryker runs only the plans a part leaves.
 
 ## Build and release
 
