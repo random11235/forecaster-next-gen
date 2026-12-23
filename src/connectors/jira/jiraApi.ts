@@ -8,7 +8,7 @@ import { answered, failureOf, got, send, UNAVAILABLE, type Backoff, type Got, ty
 const GATEWAY = 'https://api.atlassian.com/ex/jira'
 export const PAGE = 100
 /** The most ids one search by id names, so its JQL stays short. */
-const ID_BATCH = 100
+export const ID_BATCH = 100
 /** The most tickets one changelog bulk fetch takes. */
 const CHANGELOG_BATCH = 1000
 

@@ -76,16 +76,24 @@ export interface StoredPriceFetch {
 }
 
 /** One model a run used, by its provider and id as models.dev names them, and the tokens of each kind it used. */
-export interface UsageRecordModel {
+export interface UsageCommentModel {
   provider: string
   id: string
   tokens: Record<TokenKind, number>
 }
 
-/** What a run used: its tokens by kind per model, which harness (and its version) at which effort, the run's id and when it ran. */
-export interface UsageRecord {
+/**
+ * A usage comment: what a run used, or one session's part of it on one ticket, as its ticket's comment holds it. Its
+ * tokens by kind per model, which harness (and its version) at which effort, its run id and when it ran. The
+ * command-line recorder's are version 1; those exported from a ledger's usage records version 2, naming their ticket,
+ * their effort none where the records named none.
+ */
+export type UsageComment = UsageCommentV1 | UsageCommentV2
+
+/** A usage comment the command-line recorder writes, for a whole run. */
+export interface UsageCommentV1 {
   version: 1
-  /** The run's id, Claude Code's `session_id`: two records with the same one are the same run. */
+  /** The run's id, Claude Code's `session_id`, with no `/`: two comments with the same one are the same run. */
   runId: string
   /** When the run was recorded, a UTC instant. */
   timestamp: string
@@ -93,19 +101,61 @@ export interface UsageRecord {
   harnessVersion: string
   effort: Effort
   /** At least one, each model once, in order of provider, then id. */
-  models: UsageRecordModel[]
+  models: UsageCommentModel[]
 }
 
+/** A usage comment exported from a ledger: one session's lines on one ticket, summed per model. */
+export interface UsageCommentV2 {
+  version: 2
+  /** The sha256 hex of the session's id, a `/` and a uuid given when the comment was made. */
+  runId: string
+  /** The ticket it was exported for: read from another, it is unreadable. */
+  ticket: UsageTicket
+  /** When its latest response happened, a UTC instant. */
+  timestamp: string
+  harness: Harness
+  harnessVersion: string
+  /** None where its records named none: then it matches no agent setup, though its tokens count toward its ticket. */
+  effort: Effort | null
+  /** At least one, each model once, in order of provider, then id. */
+  models: UsageCommentModel[]
+  /** `ci` where the CI step posted it, from lines it recorded on a runner, so the page can say when CI last recorded; none otherwise. */
+  recorder?: 'ci'
+}
+
+/** A ticket a usage record names: a GitHub repo's issue by its number, or a Jira site's issue by its key. */
+export type UsageTicket =
+  | { tracker: 'github'; /** `<owner>/<repo>` */ project: string; /** The issue's number. */ ref: string }
+  | {
+      tracker: 'jira'
+      /** The site's host, `acme.atlassian.net`. */ site: string
+      /** The project's key. */ project: string
+      /** The issue's key. */ ref: string
+    }
+
 /**
- * A finished ticket with usage records, as last read: its id, where the tracker shows it, when it finished, the records
- * its marked comments hold, and how many of them couldn't be read. Only the records' fields, never a comment's text or author.
+ * A finished ticket with usage records, or a parent finished or not, as last read: its id, where the tracker shows it,
+ * when it finished, the records its marked comments hold, and how many of them couldn't be read; a parent's leaves.
+ * Only the records' fields, never a comment's text or author.
  */
 export interface StoredRecordedTicket {
   id: string
   url: string
-  finishedAt: string
-  records: UsageRecord[]
+  /** None for a parent not finished. */
+  finishedAt?: string
+  records: UsageComment[]
   unreadable: number
+  /**
+   * A parent's leaves beneath it, through any sub-parents, finished or not, as last read; none on a ticket with no
+   * children. A parent's records are shared usage (ADR 0012), spread over its finished leaves when they are used.
+   */
+  leaves?: StoredLeaf[]
+}
+
+/** A leaf beneath a parent: its id, and when it finished, none while it is open. */
+export interface StoredLeaf {
+  id: string
+  finishedAt?: string
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { USAGE_RECORD_MARKER, writeUsageRecord, type UsageRecord } from '../../src/cost/usageRecord.js'
+import { USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2, writeUsageComment, type UsageCommentV1 } from '../../src/cost/usageRecord.js'
 import type { MarkedTicket } from '../../src/cost/index.js'
 import { costingForTest, type CostingForTest } from './costingForTest.js'
 
@@ -9,8 +9,8 @@ import { costingForTest, type CostingForTest } from './costingForTest.js'
 const TOKENS = { input: 1000, output: 2000, cacheWrite: 3000, cacheRead: 4000 }
 
 /** A record of a Claude Code run at medium on Opus 5.5, its run id `runId`, changed as `change` says. */
-const record = (runId: string, change: Partial<UsageRecord> = {}): string =>
-  writeUsageRecord({
+const record = (runId: string, change: Partial<UsageCommentV1> = {}): string =>
+  writeUsageComment({
     version: 1,
     runId,
     timestamp: '2026-11-20T10:00:00Z',
@@ -37,18 +37,18 @@ async function readAgain(costing: CostingForTest) {
 const records = async (costing: CostingForTest) => (await costing.agentSetupsView(costing.context)).records
 
 describe('reading records', () => {
-  test('asks the tracker for the comments opening with the usage record’s marker', async () => {
+  test('asks the tracker for the comments opening with either usage comment marker', async () => {
     const costing = costingForTest()
 
     await costing.readRecords(costing.context)
 
-    expect(costing.markers).toEqual([USAGE_RECORD_MARKER])
+    expect(costing.markers).toEqual([USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2])
   })
 
   test('before any read, says none has been made, offering to read them', async () => {
     const costing = costingForTest()
 
-    expect(await records(costing)).toEqual({ unmatched: 0, unmatchedSetups: [], unreadable: { count: 0, tickets: [] } })
+    expect(await records(costing)).toEqual({ unmatched: 0, unmatchedSetups: [], mixed: 0, unspread: 0, unreadable: { count: 0, tickets: [] } })
   })
 
   test('says when they were last read', async () => {
@@ -81,6 +81,8 @@ describe('reading records', () => {
       readAt: '2026-12-06T09:00:00Z',
       failed: { at: '2026-12-07T08:00:00Z', reason: 'the tracker refused the token' },
       unmatched: 1,
+      mixed: 0,
+      unspread: 0,
       unmatchedSetups: [
         { name: 'Claude Code · claude-opus-5-5 · medium', harness: 'claudeCode', effort: 'medium', provider: 'anthropic', model: 'claude-opus-5-5', runs: 1 },
       ],
@@ -97,6 +99,8 @@ describe('reading records', () => {
     expect(await records(costing)).toEqual({
       failed: { at: '2026-12-06T09:00:00Z', reason: 'no tracker is connected' },
       unmatched: 0,
+      mixed: 0,
+      unspread: 0,
       unmatchedSetups: [],
       unreadable: { count: 0, tickets: [] },
     })
@@ -147,7 +151,7 @@ describe('records that couldn’t be read', () => {
   test('are counted, linking the tickets they are on by issue number or key, and fill nothing in', async () => {
     const costing = costingForTest()
     const noRunId = record('run-1').replace('"runId": "run-1",\n', '')
-    const jira = { ...ticket(12, [`${USAGE_RECORD_MARKER}\n\nnot a record`]), url: 'https://acme.atlassian.net/browse/SHOP-12/' }
+    const jira = { ...ticket(12, [`${USAGE_COMMENT_MARKER_V1}\n\nnot a record`]), url: 'https://acme.atlassian.net/browse/SHOP-12/' }
     costing.marked = {
       ok: true,
       tickets: [ticket(3, [noRunId, record('run-2')]), jira, ticket(4, [record('run-3')])],
@@ -158,6 +162,8 @@ describe('records that couldn’t be read', () => {
     expect(await records(costing)).toEqual({
       readAt: '2026-12-06T09:00:00Z',
       unmatched: 2,
+      mixed: 0,
+      unspread: 0,
       unmatchedSetups: [
         { name: 'Claude Code · claude-opus-5-5 · medium', harness: 'claudeCode', effort: 'medium', provider: 'anthropic', model: 'claude-opus-5-5', runs: 2 },
       ],

@@ -11,9 +11,12 @@ import type {
   FinishedTicket,
   MarkedTicket,
   MarkedTicketsRead,
+  TicketByRef,
+  TicketsByRefRead,
 } from '../forecast/costingPort.js'
 import type { CostStorage } from './costStorage.js'
-import { agentSetupsView, submitCostEdit } from './lib/agentSetups.js'
+import { agentSetupsView, submitCostEdit, type Kept } from './lib/agentSetups.js'
+import { ledgerUsage } from './lib/ledgerUsage.js'
 import { costForecast, rerunCost } from './lib/costForecast.js'
 import { openPriceBook } from './lib/priceBook.js'
 import { recordingUsageView } from './lib/recordingUsage.js'
@@ -21,7 +24,18 @@ import { readRecords } from './lib/usageRecords.js'
 import type { PriceSource } from './lib/prices.js'
 import { DEFAULT_COST_SETTINGS, type CostSettings } from './lib/settings.js'
 
-export type { AgentSetupsView, CostContext, CostEdit, CostForecastInput, CostTrial, FinishedTicket, MarkedTicket, MarkedTicketsRead }
+export type {
+  AgentSetupsView,
+  CostContext,
+  CostEdit,
+  CostForecastInput,
+  CostTrial,
+  FinishedTicket,
+  MarkedTicket,
+  MarkedTicketsRead,
+  TicketByRef,
+  TicketsByRefRead,
+}
 export type { CatalogueModel, CatalogueRead, PriceSource, TokenKind } from './lib/prices.js'
 export { DEFAULT_COST_SETTINGS, type CostSettings }
 
@@ -52,17 +66,21 @@ export function openCosting({ storage, prices, clock, settings = DEFAULT_COST_SE
   const book = openPriceBook(storage, prices, () => clock.now(), settings)
   const now = () => clock.now()
   const kept = { storage, book, now, settings }
+  // this computer's ledger, read again on each call that counts usage, so a line counts as soon as it is written
+  // and its export log, whose usage comments its lines already count
+  const keptFor = async ({ ledger, exported }: CostContext): Promise<Kept> =>
+    ledger ? { ...kept, ledger: ledgerUsage(await ledger(), exported ? await exported() : []) } : kept
   return {
     async agentSetupsView(context, opening) {
       await book.fetchForPicker(context.teamId)
-      return agentSetupsView(kept, context, opening)
+      return agentSetupsView(await keptFor(context), context, opening)
     },
-    recordingUsageView: async () => recordingUsageView(),
-    submit: async (context, edit) => submitCostEdit(kept, context, edit),
+    recordingUsageView: async (context) => recordingUsageView(storage, context),
+    submit: async (context, edit) => submitCostEdit(await keptFor(context), context, edit),
     readRecords: async (context) => readRecords(storage, context, now()),
     async costForecast(input) {
       book.startIfDue(input.context.teamId)
-      return costForecast(kept, input)
+      return costForecast(await keptFor(input.context), input)
     },
     rerunCost: async (log, trials) => rerunCost(log, trials),
   }

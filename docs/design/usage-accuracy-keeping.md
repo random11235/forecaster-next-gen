@@ -41,9 +41,9 @@ Part of the [usage accuracy register](usage-accuracy.md), which says how to read
 ### L1. The ledger keeps 12 months, by whole month files
 
 - **Error:** lost.
-- **When:** a month's file is deleted once it is past the retention, 12 months by default. A line with no ticket, or one whose comment was never posted, is lost with it. Shortening the setting deletes the older months for good.
-- **Size:** only usage that never reached a ticket.
-- **Today:** accepted, and the setting is planned in [#607][607].
+- **When:** a month's file is deleted once it is past the retention, 12 months by default. A month with usage still to post is kept until each comment is posted or removed from the page. A line with no ticket, or one whose comment was removed, is lost with its month. Shortening the setting deletes the older months for good.
+- **Size:** only usage with no ticket, or whose comment someone removed.
+- **Today:** accepted, and built in [#607][607]. The app reads the setting, and nothing in it writes one yet.
 - **Source:** [the ledger spec, Retention][retention].
 
 ### L2. Claude Code deletes transcripts after 30 days

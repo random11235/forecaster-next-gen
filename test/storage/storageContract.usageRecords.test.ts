@@ -5,7 +5,7 @@ import { memoryStore } from '../memoryStore.js'
 import { TEAM, temporarySqliteFiles } from './storageContractFixtures.js'
 
 // The Storage contract's cost store, its usage records (ticket #461): the team's records as last read from the
-// tracker, their fields only, in both storages, kept through a relaunch or a reload.
+// tracker, their fields only, of either version, a parent's with its leaves, in both storages, kept through a relaunch or a reload.
 
 const sqliteFile = temporarySqliteFiles()
 
@@ -26,8 +26,27 @@ const READ: StoredUsageRecords = {
           effort: 'medium',
           models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input: 1, output: 2, cacheWrite: 3, cacheRead: 4 } }],
         },
+        // a comment exported from a ledger names its ticket, and may name no effort
+        {
+          version: 2,
+          runId: `${'a'.repeat(64)}/0f8e6a52-3c1d-4b7e-9a2f-5d6c7b8a9e01`,
+          ticket: { tracker: 'github', project: 'shop-team/shop', ref: '3' },
+          timestamp: '2026-11-03T09:30:00Z',
+          harness: 'claudeCode',
+          harnessVersion: '2.1.331',
+          effort: null,
+          models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input: 5, output: 6, cacheWrite: 7, cacheRead: 8 } }],
+        },
       ],
       unreadable: 1,
+    },
+    // a parent, open, with its leaves, finished or not
+    {
+      id: 'I_10',
+      url: 'https://github.com/shop-team/shop/issues/10',
+      records: [],
+      unreadable: 0,
+      leaves: [{ id: 'I_3', finishedAt: '2026-11-03T10:00:00Z' }, { id: 'I_4' }],
     },
   ],
   failed: undefined,

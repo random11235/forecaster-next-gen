@@ -7,12 +7,16 @@ import { USAGE_SOURCE_PATH, usageSourceLines } from './lib/agentSetupsUsage.js'
 
 import { errorLine, inputSection, radios, type Section } from './lib/inputSection.js'
 import { MODEL_PICKER_SCRIPT, MODEL_PICKER_STYLE, modelPicker, option } from './lib/modelPicker.js'
+import { RECORDING_STATUS_STYLE, recordingStatusLine } from './lib/recordingStatus.js'
 import { RECORDING_USAGE_PATH } from './lib/recordingUsage.js'
+import type { RecordingState } from './recordingSwitch.js'
 
 // the forecast's Warnings lines about prices, and the Recording usage page: through this file, so a build without
 // cost, which swaps it, holds none
 export { costWarningLines } from './lib/agentSetupsPrices.js'
-export { RECORDING_USAGE_PATH, renderRecordingUsageScreen } from './lib/recordingUsage.js'
+export { POSTING_PATH, RECORDING_FORMS, RECORDING_USAGE_PATH, renderRecordingUsageScreen, STATUS_PATH, TURN_ON_DIALOG } from './lib/recordingUsage.js'
+export { REMOVE_DIALOG } from './lib/recordingPostStep.js'
+export type { TokenRefused } from './lib/recordingPostStep.js'
 
 // The Agent setups screen (spec #451): the team's setups listed on the left, the picked one's form on the right in
 // numbered sections, as Inputs has, each saving as it changes (inputsScript.ts); and the forms it posts. A build without
@@ -106,12 +110,13 @@ export function agentSetupsShown({ form, adding, setups }: AgentSetupsView): Age
   return adding && setups.length > 0 ? { adding: true } : {}
 }
 
-/** The Agent setups screen: the team's agent setups and the picked one's form, or, until the EM adds one, its empty state and Add a setup. */
-export function renderAgentSetupsScreen(view: AgentSetupsView): string {
+/** The Agent setups screen: the team's agent setups and the picked one's form, or, until the EM adds one, its empty state and Add a setup; above them, whether recording is on, where the app can record. */
+export function renderAgentSetupsScreen(view: AgentSetupsView, recording?: RecordingState): string {
   const shell = { sidebar: { agentSetups: true }, script: AGENT_SETUPS_SCRIPT }
   const header = view.setups.length === 0 ? EMPTY_STATE_HEADER : HEADER
   const right = view.form ? setupForm(view.form) : view.adding ? addForm(view.adding, view) : ''
   const main = `    <div class="reads">
+${recordingStatusLine(recording)}
 ${priceFetchLine(view)}${recordsReadLine(view)}
     </div>
     <div class="agent-setups">
@@ -229,7 +234,7 @@ ${radios('plan', 'Pricing plan', ['metered', 'subscription'] as const, form.plan
   inputSection(
     'Usage per ticket',
     'Usage per ticket',
-    'The tokens a ticket takes with this setup, low to high. Each range is the milestone’s average per ticket, not any one ticket’s. Thinking counts as output, and cache reads usually dominate, around a million a ticket.',
+    'This is how many tokens a ticket takes with this setup, from low to high. Each range is the milestone’s average per ticket, so a single ticket can fall outside it. Thinking counts as output. Cache reads are usually the biggest number, often several million a ticket.',
     `${usageSourceLines(form)}${form.measured?.inUse ? error('usage') : usageRanges}
         <p class="hint">Runs can record what they use on their tickets: see <a href="${RECORDING_USAGE_PATH}">Recording usage</a>.</p>`,
     { id: 'usage' },
@@ -335,4 +340,4 @@ const STYLE = `
 
 /** The screen's script and style, as the page holds them; the web build's CSP hashes them (#541). */
 export const AGENT_SETUPS_SCRIPT = INPUTS_SCRIPT + MODEL_PICKER_SCRIPT
-export const AGENT_SETUPS_STYLE = STYLE + MODEL_PICKER_STYLE
+export const AGENT_SETUPS_STYLE = STYLE + RECORDING_STATUS_STYLE + MODEL_PICKER_STYLE

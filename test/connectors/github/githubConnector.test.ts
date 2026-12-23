@@ -5,6 +5,7 @@ import { mustNotWait } from '../backoff.js'
 import { answering } from '../standIn.js'
 import { replayTransport } from '../replayTransport.js'
 import { FROM_THE_START, GITHUB_QUIRKS } from '../scenarios.js'
+import { githubMarked } from './githubMarkedStandIn.js'
 import { githubSubject } from './githubSubject.js'
 
 /** What a request to GitHub's search asks for, its `q`; one without fails the test. */
@@ -303,5 +304,21 @@ describe('GitHub connector', () => {
     test("in parent-issue:'s short form matches nothing, with no error, as GitHub's own search does", async () => {
       expect(await githubSubject.synthetic().read(GITHUB_QUIRKS.shortFormEpic, FROM_THE_START)).toEqual({ ok: true, tickets: [], incomplete: false })
     })
+  })
+  test('a read by ref of issues with no sub-issues searches for no leaves, as GitHub allows few searches a minute', async () => {
+    const { refs, tickets } = githubMarked.byRef
+
+    // the search for leaves fails here, so a read making one would too
+    expect(await githubMarked.parentStepUnavailable('leaves').ticketsByRef?.(refs)).toEqual({ ok: true, tickets })
+  })
+
+  test('a read by ref whose search for leaves GitHub cut short fails, so what was read before is kept', async () => {
+    const issue = { node_id: 'I_1', html_url: 'https://github.com/a/b/issues/1', state: 'open', closed_at: null, number: 1, sub_issues_summary: { total: 1 } }
+    const connector = githubConnector(CONNECTION, 'token', async (url) => {
+      const answer = url.includes('/search/') ? { total_count: 0, incomplete_results: true, items: [] } : issue
+      return new Response(JSON.stringify(answer), { status: 200 })
+    })
+
+    expect(await connector.ticketsByRef?.(['1'])).toEqual({ ok: false, failure: 'unavailable' })
   })
 })

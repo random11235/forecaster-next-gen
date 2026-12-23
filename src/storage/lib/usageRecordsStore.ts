@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { CostStorage, StoredRecordedTicket, UsageRecord, UsageRecordModel } from '../../cost/costStorage.js'
+import type { CostStorage, StoredLeaf, StoredRecordedTicket, UsageComment, UsageCommentModel, UsageTicket } from '../../cost/costStorage.js'
 import { EFFORTS, HARNESSES, KINDS, textOrNone } from './costValues.js'
 import { isListOf, isNumber, isObject, isOneOf, isString, optional, parseStored, type ShapeCheck } from './storedJson.js'
 
@@ -12,23 +12,37 @@ import { isListOf, isNumber, isObject, isOneOf, isString, optional, parseStored,
 type Records = Pick<CostStorage, 'usageRecords' | 'saveUsageRecords'>
 
 const isCount = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value >= 0
-const isModel = (value: unknown): value is UsageRecordModel =>
+const isModel = (value: unknown): value is UsageCommentModel =>
   isObject(value) &&
   isString(value.provider) &&
   isString(value.id) &&
   isObject(value.tokens) &&
   KINDS.every((kind) => isCount((value.tokens as Record<string, unknown>)[kind]))
-const isRecord = (value: unknown): value is UsageRecord =>
+const isUsageTicket = (value: unknown): value is UsageTicket =>
   isObject(value) &&
-  value.version === 1 &&
-  isString(value.runId) &&
-  isString(value.timestamp) &&
-  isOneOf(HARNESSES)(value.harness) &&
-  isString(value.harnessVersion) &&
-  isOneOf(EFFORTS)(value.effort) &&
-  isListOf(isModel)(value.models)
+  isString(value.project) &&
+  isString(value.ref) &&
+  ((value.tracker === 'github' && Object.keys(value).length === 3) || (value.tracker === 'jira' && isString(value.site) && Object.keys(value).length === 4))
+const isCommon = (value: Record<string, unknown>): boolean =>
+  isString(value.runId) && isString(value.timestamp) && isOneOf(HARNESSES)(value.harness) && isString(value.harnessVersion) && isListOf(isModel)(value.models)
+// a version 2 comment, exported from a ledger, names its ticket, and may name no effort
+const isRecord = (value: unknown): value is UsageComment =>
+  isObject(value) &&
+  isCommon(value) &&
+  ((value.version === 1 && isOneOf(EFFORTS)(value.effort)) ||
+    (value.version === 2 &&
+      isUsageTicket(value.ticket) &&
+      (value.effort === null || isOneOf(EFFORTS)(value.effort)) &&
+      (value.recorder === undefined || value.recorder === 'ci')))
+const isLeaf = (value: unknown): value is StoredLeaf => isObject(value) && isString(value.id) && optional(isString)(value.finishedAt)
+// a parent, with leaves, may be open, and so not finished; a leaf is always finished
 const isTicket = (value: unknown): value is StoredRecordedTicket =>
-  isObject(value) && isString(value.id) && isString(value.url) && isString(value.finishedAt) && isListOf(isRecord)(value.records) && isCount(value.unreadable)
+  isObject(value) &&
+  isString(value.id) &&
+  isString(value.url) &&
+  (value.leaves === undefined ? isString(value.finishedAt) : isListOf(isLeaf)(value.leaves) && optional(isString)(value.finishedAt)) &&
+  isListOf(isRecord)(value.records) &&
+  isCount(value.unreadable)
 const isTickets: ShapeCheck<StoredRecordedTicket[]> = isListOf(isTicket)
 
 /** The records as the browser keeps them: JSON drops a read time or failure not set. */

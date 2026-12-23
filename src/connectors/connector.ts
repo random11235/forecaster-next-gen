@@ -7,11 +7,11 @@
 
 import type { Choice, ChoiceKind } from '../model/choice.js'
 import type { Failure } from '../model/failure.js'
-import type { MarkedTicket } from '../model/markedTicket.js'
+import type { MarkedLeaf, MarkedTicket, TicketByRef } from '../model/markedTicket.js'
 import type { Ticket } from '../model/ticket.js'
 
 // The record types a connector answers in live in model/, which saves them; its callers in forecast/ take them from here.
-export type { Choice, ChoiceKind, Failure, MarkedTicket, Ticket }
+export type { Choice, ChoiceKind, Failure, MarkedLeaf, MarkedTicket, Ticket, TicketByRef }
 
 /** A failed call: one failure, and nothing else. */
 export type FailedCall = { ok: false } & Failure
@@ -24,6 +24,9 @@ export type ReadResult = { ok: true; tickets: Ticket[]; incomplete: boolean } | 
  * the tracker's search gave up before it found them all; or one failure. A marker matching nothing is an empty list.
  */
 export type MarkedRead = { ok: true; tickets: MarkedTicket[]; incomplete: boolean } | FailedCall
+
+/** The tickets read by ref, in the refs' order; or one failure. */
+export type RefRead = { ok: true; tickets: TicketByRef[] } | FailedCall
 
 /** The most choices of one kind a connector lists; past it, the picker searches that kind in the tracker instead. */
 export const CHOICES_LIMIT = 100
@@ -63,4 +66,10 @@ export interface Connector {
    * them can leave it out; GitHub's and Jira's read them.
    */
   markedTickets?(marker: string, cap: number): Promise<MarkedRead>
+  /**
+   * The connection's tickets `refs` name (a GitHub issue's number, a Jira issue's key), in their order, open or
+   * finished, with or without marked comments, a parent with its leaves as `markedTickets` gives them; a ref naming
+   * none of the connection's tickets is left out. Optional, as `markedTickets` is; GitHub's and Jira's read them.
+   */
+  ticketsByRef?(refs: readonly string[]): Promise<RefRead>
 }

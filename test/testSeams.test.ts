@@ -31,14 +31,15 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // trackerScenario.ts and tempDatabase.ts, which forecast/ and app/ tests share, reach only what Seam B reaches.
   '': SEAM_B,
   // Seam C: the interface, each connector's entry point (the canned one, GitHub's, Jira's), connectors/remote.js that the
-  // network connectors share, the GitHub endpoints the backend's proxy forwards (connectors/githubEndpoints.js), and the
-  // connection a connector is built from (model/connection.js).
+  // network connectors share, the GitHub endpoints the backend's proxy forwards (connectors/githubEndpoints.js), posting a
+  // comment with a recording token (connectors/postComment.js), and the connection a connector is built from (model/connection.js).
   connectors: [
     'connectors/connector.js',
     'connectors/canned.js',
     'connectors/github.js',
     'connectors/githubEndpoints.js',
     'connectors/jira.js',
+    'connectors/postComment.js',
     'connectors/remote.js',
     'model/connection.js',
   ],
@@ -51,13 +52,18 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // Seam E: the Worker's backend, through its entry point, opened on an in-memory D1 and a canned GitHub; and the
   // Worker's own entry, for the settings it reads from Cloudflare's (#543).
   backend: ['backend/backend.js', 'backend/worker.js'],
-  secrets: ['secrets/secrets.js', 'secrets/memorySecrets.js', 'secrets/keychainSecrets.js'],
+  secrets: ['secrets/secrets.js', 'secrets/memorySecrets.js', 'secrets/keychainSecrets.js', 'secrets/recordingToken.js'],
+  // recording/ (spec #489): reading transcripts into the ledger, through its entry point, on a real temp folder (#601);
+  // its recording tokens in a keychain held in memory, the fake openRecording is handed in the OS keychain's place (#605).
+  recording: ['recording/recording.js', 'secrets/memorySecrets.js'],
   // The app as it launches, local server or web build, with what it is built on, and the version its footer shows; the
   // routes the local server answers with, and the web build's page script, which its page's tests answer and run
   // in-process (#237); each screen's render function, which its component test calls with a view (#236); and the
-  // headers the Worker serves the web build's page with (#541); and the move from the Pages site, both its sides (#542).
+  // headers the Worker serves the web build's page with (#541); and the move from the Pages site, both its sides (#542);
+  // and turning recording on and off, launched on a real temp folder (#603).
   app: [
     'app/launch.js',
+    'app/recordingSwitch.js',
     'app/contentSecurity.js',
     'app/costing.js',
     'app/routes.js',
@@ -98,6 +104,21 @@ const ALLOWED_BEYOND_SEAM: Exception[] = [
     file: 'test/forecast/forecastingForTest.ts',
     imported: 'cost/index.js',
     why: "Seam B's handle costs with the real costing, as app/'s wiring opens it, to check it passes its cost calls on",
+  },
+  {
+    file: 'test/app/recordingSwitch.test.ts',
+    imported: 'recording/recording.js',
+    why: 'a run is recorded as the hook records it, and the ledger read back, to check the page shows the last run and stopping keeps the ledger',
+  },
+  {
+    file: 'test/app/recordingPosting.test.ts',
+    imported: 'recording/recording.js',
+    why: 'a run is recorded as the hook records it, posting nothing, so the page’s Post now, Post again and Remove post it',
+  },
+  {
+    file: 'test/scripts/sessionEndHook.test.ts',
+    imported: 'secrets/memorySecrets.js',
+    why: 'the hook is handed a keychain in memory in the OS keychain’s place, as recording/’s seam is, to post whatever the tracker answers',
   },
   ...['test/storage/migrations.beforeTheMvp.test.ts', 'test/storage/migrations.v6to9.test.ts', 'test/storage/migrations.v21.test.ts'].map((file) => ({
     file,

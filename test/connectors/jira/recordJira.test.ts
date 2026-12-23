@@ -192,10 +192,10 @@ describe('the Jira recording script', () => {
     const result = await recordJira(EMAIL, TOKEN, jira, jiraConnector)
 
     if (!result.ok) throw new Error(result.message)
-    // The read is recorded from the start and from the cut: two searches; then the read of marked comments, which on an
-    // unknown project finds nothing, then asks for the project, as already recorded.
+    // The read is recorded from the start and from the cut: two searches; then the read of marked comments, whose two
+    // searches, finished and open, on an unknown project find nothing, then asks for the project, as already recorded.
     expect(result.recordings.refusedToken.map((recording) => recording.response.status)).toEqual([200, 401, 401, 401, 401])
-    expect(result.recordings.unknown.map((recording) => recording.response.status)).toEqual([200, 404, 200, 404, 200, 200])
+    expect(result.recordings.unknown.map((recording) => recording.response.status)).toEqual([200, 404, 200, 404, 200, 200, 200])
   })
 
   test('says plainly when the recording token is refused, and records nothing', async () => {

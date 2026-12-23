@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { usageRecordOfResult, writeUsageRecord } from '../src/cost/usageRecord.ts'
+import { usageCommentOfResult, writeUsageComment } from '../src/cost/usageRecord.ts'
 
 /** Runs `command` with `args`, `input` on its stdin; its exit status and what it said on stderr. */
 export type CommandRunner = (command: string, args: readonly string[], input: string) => Promise<{ status: number; stderr: string }>
@@ -46,9 +46,9 @@ export async function recordUsage(argv: readonly string[], io: RecorderIo): Prom
   const event = resultEventOf(io.stdin)
   if (typeof event === 'string') return refused(event)
   const labels = { harness: args.harness, harnessVersion: args['harness-version'], effort: args.effort, timestamp: args.timestamp ?? io.now() }
-  const built = usageRecordOfResult(event, labels)
+  const built = usageCommentOfResult(event, labels)
   if (!built.ok) return refused(`Not recorded: ${built.reason}.`)
-  const comment = writeUsageRecord(built.record)
+  const comment = writeUsageComment(built.record)
   if (args.print) return { code: 0, stdout: comment, stderr: '' }
   if (args.ticket === undefined) return refused(`Give the ticket to post on, with --ticket, or --print to print the record.\n${USAGE}`)
   const ticket = ticketOf(args.ticket)

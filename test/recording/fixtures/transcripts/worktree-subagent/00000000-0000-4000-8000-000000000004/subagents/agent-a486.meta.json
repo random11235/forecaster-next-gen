@@ -1,0 +1,6 @@
+{
+  "agentType": "general-purpose",
+  "worktreePath": "/home/dev/repo/.claude/worktrees/agent-a486",
+  "worktreeBranch": "agent/486-record-subagents",
+  "spawnedWithWorktree": true
+}

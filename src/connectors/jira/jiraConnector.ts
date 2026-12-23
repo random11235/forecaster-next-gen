@@ -29,6 +29,7 @@ import {
   type Wait,
 } from '../remote.js'
 import { jiraMarkedTickets } from './markedTickets.js'
+import { jiraTicketsByRef } from './ticketsByRef.js'
 import { done, jiraApi, jqlString, TEXT_SEARCH_SPECIALS, type Found, type SearchResponse, type Status } from './jiraApi.js'
 
 /**
@@ -218,6 +219,7 @@ export function jiraConnector(connection: Extract<Connection, { tracker: 'jira' 
 
   return {
     markedTickets: jiraMarkedTickets(connection, jira),
+    ticketsByRef: jiraTicketsByRef(connection, jira),
     searchChoices: searchChoicesIn(SEARCHES),
 
     milestoneChoices: () => milestoneChoicesOf([fixVersions, () => epics(), labels]),

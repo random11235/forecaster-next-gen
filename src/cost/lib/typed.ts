@@ -4,7 +4,8 @@ import type { ModelPrices, StoredTokenRange } from '../costStorage.js'
 /** The kinds of token in the order the screen lists them, each by the name its refusals say. */
 export const TOKEN_KINDS: Record<TokenKind, string> = { input: 'Input', output: 'Output', cacheWrite: 'Cache write', cacheRead: 'Cache read' }
 
-const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
+/** The token kinds, in `TOKEN_KINDS`' order. */
+export const KINDS = Object.keys(TOKEN_KINDS) as TokenKind[]
 
 /** `make` for each kind of token. */
 export const byKind = <T>(make: (kind: TokenKind) => T): Record<TokenKind, T> =>

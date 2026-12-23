@@ -1,4 +1,4 @@
-import type { Connector, Transport } from '../../src/connectors/connector.js'
+import type { Connector, MarkedLeaf, Transport, TicketByRef } from '../../src/connectors/connector.js'
 import type { Wait } from '../../src/connectors/remote.js'
 import type { Connection } from '../../src/model/connection.js'
 import { noWait, recordingWait } from './backoff.js'
@@ -69,7 +69,8 @@ export interface ContractSubject {
 /**
  * A connector reading marked comments, as the contract suite tests it: on a tracker whose finished tickets hold comments
  * opening with `MARKED.marker`, from more than one commenter, one past the first page of a ticket's comments; one
- * ticket mentioning the marker only inside a comment, and one with a record still open.
+ * ticket mentioning the marker only inside a comment, and one with a record still open; a finished parent with a
+ * sub-parent its leaves are beneath, and a parent still open with records, each with a leaf finished and one open.
  */
 export interface MarkedSubject {
   synthetic(): Connector
@@ -78,16 +79,29 @@ export interface MarkedSubject {
   unreachable(): Connector
   /** On a tracker answering a ticket's comments with a server error: one no recording holds, so it stands in. */
   commentsUnavailable(): Connector
+  /** On a tracker answering one step of reading parents with a server error: the search for open parents, for leaves, or an open parent's comments. */
+  parentStepUnavailable(step: 'openParents' | 'leaves' | 'openParentComments'): Connector
   /** The ids of the finished tickets with a comment opening with the marker, newest finished first. */
   newestFirst: string[]
   /** A finished ticket mentioning the marker, in no comment's opening. */
   mentionedOnly: string
-  /** An open ticket with a comment opening with the marker. */
+  /** An open ticket with a comment opening with the marker, and no children. */
   open: string
+  /** A finished ticket among `newestFirst` with children, by its id and its ref, and its leaves beneath a sub-parent, unmarked. */
+  closedParent: { id: string; ref: string; leaves: MarkedLeaf[] }
+  /** An open ticket with children and a comment opening with the marker, and its leaves; its comments are in `comments`. */
+  openParent: { id: string; ref: string; leaves: MarkedLeaf[] }
+  /** A finished ticket among `newestFirst` with no children. */
+  childless: string
   /** A finished ticket with one, deleted since the tracker's search indexed it. */
   gone: string
   /** The comments opening with the marker, by ticket id, oldest first. */
   comments: Record<string, string[]>
+  /**
+   * A read of tickets by ref (#604): refs naming a finished ticket with no marked comment, an open one, a finished one
+   * with one, a ticket deleted, one never made and one of another tracker; and the tickets it gives, in the refs' order.
+   */
+  byRef: { refs: string[]; tickets: TicketByRef[] }
 }
 
 /** Recordings keep no headers, so any credential stands in for the one they were recorded with. */

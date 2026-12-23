@@ -2,9 +2,11 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net'
 import { APP_VERSION, openForecasting, type Clock, type Connecting, type CostingPort, type Forecasting } from '../forecast/index.js'
 import type { Storage } from '../storage/storage.js'
+import { FRAME_ANCESTORS } from './contentSecurity.js'
 import { SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Reply, type Request } from './appContext.js'
 import { route } from './routes.js'
+import type { RecordingSwitch } from './recordingSwitch.js'
 
 /** Localhost only: the Forecaster is a local, single-user tool and is never reachable from the network. */
 const HOST = '127.0.0.1'
@@ -21,6 +23,8 @@ export interface LaunchOptions {
   costing?: CostingPort
   /** The UTC instant now, which reads are made at, and the EM's time zone, which today is the date in; the system clock unless given. */
   clock?: Clock
+  /** What the Recording usage page turns recording on and off with; without it, the page says recording needs the app. */
+  recording?: RecordingSwitch
 }
 
 /** The port the app starts on when PORT doesn't name one. */
@@ -36,6 +40,32 @@ export function portFromEnv(value: string | undefined): number {
   return port
 }
 
+/** What starts the browser: Node's `spawn`, or the tests' stand-in for it. */
+type Spawn = (
+  command: string,
+  args: readonly string[],
+  options: { stdio: 'ignore'; detached: boolean },
+) => {
+  on(event: 'error', listener: (error: Error) => void): unknown
+  unref(): void
+}
+
+/**
+ * How the app opens its URL in the default browser, on `platform`: none where `FORECASTER_NO_BROWSER` is set, as the
+ * smoke test sets it. A browser that fails to start is ignored, as the URL is printed anyway, for the EM to open by hand.
+ */
+export function browserOpener(env: Readonly<Record<string, string | undefined>>, platform: NodeJS.Platform, spawn: Spawn): (url: string) => void {
+  if (env.FORECASTER_NO_BROWSER) return () => {}
+  return (url) => {
+    // On Windows, `cmd /c start "" <url>` is mangled by Node's argument quoting; rundll32 takes the URL as one plain argument.
+    const [command, args] =
+      platform === 'darwin' ? ['open', [url]] : platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]]
+    const child = spawn(command, args, { stdio: 'ignore', detached: true })
+    child.on('error', () => {})
+    child.unref()
+  }
+}
+
 export interface RunningApp {
   url: string
   close: () => Promise<void>
@@ -43,10 +73,13 @@ export interface RunningApp {
 
 /** Starts the local server and opens the browser on the Milestone forecast screen. */
 export async function startAppAndOpenBrowser(options: LaunchOptions): Promise<RunningApp> {
-  const { storage, connecting, costing, clock = systemClock() } = options
+  const { storage, connecting, costing, recording, clock = systemClock() } = options
   const forecasting = openForecasting({ storage, clock, ...(connecting && { connecting }), ...(costing && { costing }) })
   const server = createServer((request, response) => {
-    serve(request, response, forecasting).catch((error: unknown) => {
+    // on every answer, refusals and errors too; X-Frame-Options says it to a browser too old for frame-ancestors
+    response.setHeader('content-security-policy', FRAME_ANCESTORS)
+    response.setHeader('x-frame-options', 'DENY')
+    serve(request, response, forecasting, recording).catch((error: unknown) => {
       response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
       response.end(`Forecaster error: ${String(error)}`)
     })
@@ -75,7 +108,7 @@ export async function startAppAndOpenBrowser(options: LaunchOptions): Promise<Ru
 }
 
 /** Hands the request to the routes and writes their reply. */
-async function serve(request: IncomingMessage, response: ServerResponse, forecasting: Forecasting): Promise<void> {
+async function serve(request: IncomingMessage, response: ServerResponse, forecasting: Forecasting, recording?: RecordingSwitch): Promise<void> {
   const method = request.method ?? 'GET'
   const refusal = refuseOtherSites(request, method)
   if (refusal) return refuse(response, refusal)
@@ -84,8 +117,9 @@ async function serve(request: IncomingMessage, response: ServerResponse, forecas
   const path = pathname + search
   const form = method === 'POST' ? new URLSearchParams(await readBody(request)) : undefined
   const saveInPlace = request.headers[SAVE_IN_PLACE.header] === SAVE_IN_PLACE.value
-  const routed: Request = { method, path, ...(form && { form }), ...(saveInPlace && { saveInPlace }) }
-  send(response, await route(routed, forecasting))
+  const address = `http://${HOST}:${request.socket.localPort}`
+  const routed: Request = { method, path, address, ...(form && { form }), ...(saveInPlace && { saveInPlace }) }
+  send(response, await route(routed, forecasting, undefined, recording))
 }
 
 /**
