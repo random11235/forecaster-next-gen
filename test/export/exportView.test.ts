@@ -6,6 +6,8 @@ import { exportView, type FigureSet } from '../../src/export/exporting.js'
 
 const SET: FigureSet = {
   at: '2026-12-23T09:00:00Z',
+  // the EM's day, east of UTC
+  day: '2026-12-24',
   team: 'Shop',
   milestone: 'Checkout v2',
   figures: [
@@ -34,9 +36,9 @@ describe('the figure file', () => {
     ])
   })
 
-  test('is named for the milestone and the day it was forecast; a name with no letter or digit, as milestone', () => {
-    expect(exportView(SET).file?.name).toBe('checkout-v2-2026-12-23.csv')
-    expect(exportView({ ...SET, milestone: '—' }).file?.name).toBe('milestone-2026-12-23.csv')
+  test('is named for the milestone and the EM’s day it was forecast on; a name with no letter or digit, as milestone', () => {
+    expect(exportView(SET).file?.name).toBe('checkout-v2-2026-12-24.csv')
+    expect(exportView({ ...SET, milestone: '—' }).file?.name).toBe('milestone-2026-12-24.csv')
   })
 
   test('quotes a name holding a comma or a quote, and keeps a spreadsheet from reading one as a formula', () => {

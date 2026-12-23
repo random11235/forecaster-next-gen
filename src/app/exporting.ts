@@ -1,6 +1,8 @@
 // app/'s wiring of the export, for both builds: the one file of app/ that imports export/ (spec #627), and the Export
 // page it renders from export/'s view. Reached from the Milestone forecast screen, not the sidebar, in the local server
-// build and on the hosted page; the shared HTML file opens none, so it has no Export page.
+// build and on the hosted page; the shared HTML file opens none, so it has no Export page. The local server leaves it
+// unopened when launched with `FORECASTER_EXPORT=off`; the web build built with `--no-export` swaps this file for one
+// opening none (scripts/buildWeb.ts), so it holds no export code.
 import { exportView, type ExportView } from '../export/exporting.js'
 import type { Forecasting } from '../forecast/index.js'
 import { escapeHtml, htmlPage, type Sidebar } from './html.js'
@@ -10,8 +12,8 @@ export interface Exporting {
   page(forecasting: Forecasting, sidebar: Sidebar): Promise<string>
 }
 
-/** The export, as both builds open it but for the shared HTML file. */
-export function openAppExporting(): Exporting {
+/** The export, as both builds open it but for the shared HTML file; none in a build without it. */
+export function openAppExporting(): Exporting | undefined {
   return { page: async (forecasting, sidebar) => renderExportScreen(exportView(await forecasting.figureSet()), sidebar) }
 }
 
@@ -25,7 +27,7 @@ function renderExportScreen({ figures, names, file }: ExportView, sidebar: Sideb
     .join('\n')
   const download = file
     ? `<a href="${escapeHtml(`data:text/csv;charset=utf-8,${encodeURIComponent(file.csv)}`)}" download="${escapeHtml(file.name)}">Download the figures (CSV)</a>`
-    : 'No forecast to export yet: enter the milestone on the <a href="/inputs">Inputs screen</a>.'
+    : 'No forecast to export yet: the <a href="/">Milestone forecast</a> says what it needs.'
   const main = `    <section class="brief" aria-label="What the file holds">
       <div class="heading"><h2>What the file holds</h2></div>
       <p>One figure per row, as the Milestone forecast shows it today. A finish date beyond the horizon is left out, and tickets finished where the tracker doesn’t give them.</p>

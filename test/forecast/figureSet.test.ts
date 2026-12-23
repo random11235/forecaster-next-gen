@@ -24,6 +24,7 @@ describe('the figure set', () => {
 
     expect(await team.figureSet()).toEqual({
       at: '2026-08-24T09:00:00Z',
+      day: '2026-08-24',
       team: 'My team',
       milestone: 'Checkout v2',
       figures: [

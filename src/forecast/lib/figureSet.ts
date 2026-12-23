@@ -20,5 +20,5 @@ export async function figureSet(team: TeamContext): Promise<FigureSet | undefine
     ...(finished ? [{ figure: 'ticketsFinished', count: finished.finished.length } as const] : []),
   ]
   const teamName = team.storage.teams().find(({ id }) => id === team.teamId)?.name ?? ''
-  return { at: team.at.readAt, team: teamName, milestone: view.name, figures }
+  return { at: team.at.readAt, day: team.at.today, team: teamName, milestone: view.name, figures }
 }

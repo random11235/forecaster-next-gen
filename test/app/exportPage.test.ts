@@ -12,10 +12,17 @@ import { render } from './dom.js'
 const clock = { now: () => '2026-08-24T09:00:00Z', timeZone: 'UTC' }
 const SIGNED_IN = { signedIn: false }
 
+/** The export, as both builds open it. */
+function exporting() {
+  const opened = openAppExporting()
+  if (!opened) throw new Error('This build opens no export.')
+  return opened
+}
+
 /** The web build's app on browser storage, with a milestone forecast entered; hosted, with its backend's answer and the export. */
 async function webApp(hosted: boolean) {
   const storage = openWebStorage(undefined)
-  const app = openWebApp({ storage, clock, ...(hosted && { signIn: SIGNED_IN, exporting: openAppExporting() }) })
+  const app = openWebApp({ storage, clock, ...(hosted && { signIn: SIGNED_IN, exporting: exporting() }) })
   await app.show({
     method: 'POST',
     path: '/inputs/milestone',
@@ -81,7 +88,7 @@ describe('in the local server build', () => {
     const storage = openWebStorage(undefined)
     const forecasting = openForecasting({ storage, clock })
 
-    const reply = await route({ method: 'GET', path: '/export' }, forecasting, undefined, undefined, openAppExporting())
+    const reply = await route({ method: 'GET', path: '/export' }, forecasting, undefined, undefined, exporting())
 
     expect(reply).toMatchObject({ kind: 'html', status: 200 })
     const html = reply.kind === 'html' ? reply.html : ''

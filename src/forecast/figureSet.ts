@@ -16,6 +16,8 @@ export type FigureKind = Figure['figure']
 export interface FigureSet {
   /** ISO instant the forecast was made at. */
   at: string
+  /** ISO calendar date it was made on, in the EM's time zone. */
+  day: string
   team: string
   milestone: string
   figures: readonly Figure[]

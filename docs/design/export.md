@@ -6,7 +6,7 @@ Being built: spec [Export a milestone's figures to the team's metrics platform](
 
 `export/` gives out a team's **Export** ([glossary](../../GLOSSARY.md#exporting-figures)). Its one input is a **figure set**: the milestone's figures as the forecast shown gives them, with the names that tell them apart (`forecast/figureSet.ts`, types only). `forecast/` gathers it (`Forecasting.figureSet`) from the same forecast the Milestone forecast view is built from, so the two never disagree. `export/` reads no ledger, costing or tracker, and computes no figure of its own.
 
-`app/` wires it in one file, `app/exporting.ts`, and renders the Export page from `export/`'s view. Its dependency rules are in [`architecture-dependency-rules.md`](architecture-dependency-rules.md).
+`app/` wires it in one file, `app/exporting.ts`, and renders the Export page from `export/`'s view. A build can leave it out, as it can `cost/`: the local server launched with `FORECASTER_EXPORT=off` opens none, and the web build built with `--no-export` swaps that file for one opening none, so it holds no export code. Its dependency rules are in [`architecture-dependency-rules.md`](architecture-dependency-rules.md).
 
 ## The Export page
 

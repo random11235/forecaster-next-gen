@@ -44,6 +44,8 @@ const storage = openWebStorage(browserStorage())
 // costing fetches prices from the page, with the browser's own fetch, before the app answers its own paths with it below;
 // a build without cost opens none
 const costing = openAppCosting(storage, window.fetch.bind(window), systemClock())
+// a build without the export opens none
+const exporting = openAppExporting()
 const browserFetch = window.fetch.bind(window)
 /**
  * How the proxy's rate limit is waited out (#577): by the reading piece (`reading.ts`), the page's reads in flight
@@ -59,7 +61,7 @@ const connecting = signInConnecting({ connections: storage, queries: storage, se
  * where it can't: the shared HTML file has no Export page (spec #627).
  */
 const opened = (signIn: SignIn | undefined): WebApp =>
-  openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting, exporting: openAppExporting() }) })
+  openWebApp({ storage, ...(costing && { costing }), ...(signIn && { signIn, connecting, ...(exporting && { exporting }) }) })
 
 /** Whether the page opens connecting before the backend answers: where this browser keeps a connection. */
 const openedUnanswered = connectedBefore()

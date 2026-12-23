@@ -98,6 +98,9 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
   }
 }
 
+/** The Export page, unless launched with `FORECASTER_EXPORT=off`. */
+const exporting = process.env.FORECASTER_EXPORT === 'off' ? undefined : openAppExporting()
+
 try {
   recording = await readyRecording()
   const app = await startAppAndOpenBrowser({
@@ -107,7 +110,7 @@ try {
     connecting,
     ...(costing && { costing }),
     ...(recording && { recording }),
-    exporting: openAppExporting(),
+    ...(exporting && { exporting }),
   })
   console.log(`Forecaster running at ${app.url} (Ctrl+C to stop)`)
   const stop = (): void =>

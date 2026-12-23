@@ -11,7 +11,7 @@ const HEADER = ['when', 'team', 'milestone', 'figure', 'confidence_level', 'valu
 
 /**
  * The figure set as a long-form CSV (RFC 4180, CRLF line ends): one figure per row, so a spreadsheet pivots it; named
- * for the milestone and the day it was forecast.
+ * for the milestone and the day it was forecast, in the EM's time zone.
  */
 export function figureFile(set: FigureSet): FigureFile {
   const rows = set.figures.map((figure) => {
@@ -19,7 +19,7 @@ export function figureFile(set: FigureSet): FigureFile {
     return [set.at, text(set.team), text(set.milestone), name, levelOf(figure), valueOf(figure), unit]
   })
   const csv = [HEADER, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')
-  return { name: `${slug(set.milestone)}-${set.at.slice(0, 10)}.csv`, csv: `${csv}\r\n` }
+  return { name: `${slug(set.milestone)}-${set.day}.csv`, csv: `${csv}\r\n` }
 }
 
 const levelOf = (figure: Figure): string => (figure.figure === 'finishDate' ? String(figure.percent) : '')

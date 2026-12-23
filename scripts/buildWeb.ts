@@ -28,9 +28,10 @@ const { workerHeaders }: typeof import('../src/app/contentSecurity.js') = await 
  * bundle gets its version alone, none of its scripts or dependencies. `src/app/feedbackRepo.ts` records no repo, which
  * `npm run build` records in dist/ alone (#370): the bundle gets `feedbackRepo`, the one recorded unless told another.
  * Without `cost`, `src/app/costing.ts`, app/'s one importer of cost/, opens no costing, and the Agent setups screen,
- * which only a costing reaches, draws nothing: the bundle holds no cost code.
+ * which only a costing reaches, draws nothing: the bundle holds no cost code. Without `exports`, `src/app/exporting.ts`,
+ * app/'s one importer of export/, opens none: the bundle holds no export code (spec #627).
  */
-function inline(feedbackRepo: string | undefined, cost: boolean): Plugin {
+function inline(feedbackRepo: string | undefined, cost: boolean, exports: boolean): Plugin {
   const inlined: Record<string, string> = {
     [fileURLToPath(new URL('../src/app/fonts.js', import.meta.url))]: `export const FONT_FACES = ${JSON.stringify(FONT_FACES)}`,
     [fileURLToPath(new URL('../package.json', import.meta.url))]: `export default { version: ${JSON.stringify(APP_VERSION)} }`,
@@ -40,11 +41,12 @@ function inline(feedbackRepo: string | undefined, cost: boolean): Plugin {
       [fileURLToPath(new URL('../src/app/agentSetupsScreen.js', import.meta.url))]:
         "export const renderAgentSetupsScreen = () => '', AGENT_SETUP_FORMS = new Map(), agentSetupsOpening = () => ({}), agentSetupsPath = () => '', agentSetupsShown = () => ({}), costWarningLines = () => '', RECORDING_USAGE_PATH = '', STATUS_PATH = '', POSTING_PATH = '', RECORDING_FORMS = {}, TURN_ON_DIALOG = {}, REMOVE_DIALOG = '', renderRecordingUsageScreen = () => ''",
     }),
+    ...(!exports && { [fileURLToPath(new URL('../src/app/exporting.js', import.meta.url))]: 'export const openAppExporting = () => undefined' }),
   }
   return {
     name: 'inline',
     setup(build) {
-      build.onResolve({ filter: /\/(fonts\.js|feedbackRepo\.js|costing\.js|agentSetupsScreen\.js|package\.json)$/ }, (args) => {
+      build.onResolve({ filter: /\/(fonts\.js|feedbackRepo\.js|costing\.js|exporting\.js|agentSetupsScreen\.js|package\.json)$/ }, (args) => {
         const file = resolve(args.resolveDir, args.path)
         return file in inlined ? { path: file, namespace: 'inline' } : undefined
       })
@@ -58,12 +60,12 @@ function inline(feedbackRepo: string | undefined, cost: boolean): Plugin {
 
 /**
  * The web build's page, sending Feedback to `feedbackRepo`, or with no Send feedback link for none (#371), and costing
- * unless `cost` is false. The first page is rendered from a bundle of the app made as the page's script is, so it
+ * unless `cost` is false, and exporting unless `exports` is false. The first page is rendered from a bundle of the app made as the page's script is, so it
  * carries the same repo, and the same sidebar, as the screens the script goes on to show.
  */
-export async function webPage(feedbackRepo: string | undefined, { cost = true }: { cost?: boolean } = {}): Promise<string> {
+export async function webPage(feedbackRepo: string | undefined, { cost = true, exports = true }: { cost?: boolean; exports?: boolean } = {}): Promise<string> {
   const options = {
-    plugins: [inline(feedbackRepo, cost)],
+    plugins: [inline(feedbackRepo, cost, exports)],
     absWorkingDir: root,
     bundle: true,
     target: 'es2022',
@@ -107,7 +109,7 @@ export async function webPage(feedbackRepo: string | undefined, { cost = true }:
 }
 
 if (import.meta.main) {
-  const page = await webPage(FEEDBACK_REPO, { cost: !process.argv.includes('--no-cost') })
+  const page = await webPage(FEEDBACK_REPO, { cost: !process.argv.includes('--no-cost'), exports: !process.argv.includes('--no-export') })
   mkdirSync(new URL('.', out), { recursive: true })
   writeFileSync(out, page)
   console.log(`Wrote ${fileURLToPath(out)} (${Math.round(page.length / 1024)} KB)`)
