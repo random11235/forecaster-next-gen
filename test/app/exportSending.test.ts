@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { EXPORT_FORMS, openAppExporting } from '../../src/app/exporting.js'
 import { route } from '../../src/app/routes.js'
 import { openWebApp } from '../../src/app/webApp.js'
@@ -18,14 +18,15 @@ const KEY = 'Basic c2VjcmV0LWtleQ=='
 /** The local server build's routes, opened on a SQLite file in memory, sending with a fetch answering `status`. */
 async function localServer(status = 200) {
   const storage = openSqliteStorage(':memory:')
-  const forecasting = openForecasting({ storage, clock })
   const secrets = openMemorySecrets()
   const sent: string[] = []
   const fetch = (async (url: string | URL | Request) => {
     sent.push(String(url))
     return new Response('{}', { status })
   }) as typeof globalThis.fetch
-  const exporting = openAppExporting({ storage, secrets, fetch })
+  const exporting = openAppExporting({ storage, secrets, fetch, now: () => new Date(clock.now()) })
+  const figuresShown = exporting?.figuresShown
+  const forecasting = openForecasting({ storage, clock, ...(figuresShown && { figuresShown }) })
   const show = (method: 'GET' | 'POST', path: string, form?: Record<string, string>) =>
     route({ method, path, ...(form && { form: new URLSearchParams(form) }) }, forecasting, undefined, undefined, exporting)
   for (const [path, form] of [
@@ -62,7 +63,7 @@ describe('in the local server build', () => {
     const page = await show('GET', '/export')
 
     expect(reply).toEqual({ kind: 'redirect', location: '/export#send' })
-    expect(sendSection(page)?.textContent).toContain('On, sending to https://otlp.example.com/otlp.')
+    expect(sendSection(page)?.textContent).toContain('On, sending to https://otlp.example.com/otlp each time the Milestone forecast is shown.')
     expect(sendSection(page)?.querySelector(`form[action="${EXPORT_FORMS.test}"]`)).not.toBeNull()
     expect(page.kind === 'html' && page.html).not.toContain(KEY)
   })
@@ -143,6 +144,47 @@ describe('in the local server build', () => {
     expect(sendSection(reply)?.textContent).toContain('On, sending to')
   })
 
+  test('each showing of the Milestone forecast sends the figures, and the page says when the last send worked', async () => {
+    const { show, sent } = await localServer()
+    await show('POST', EXPORT_FORMS.turnOn, { endpoint: 'https://otlp.example.com', key: KEY })
+    expect(sendSection(await show('GET', '/export'))?.textContent).toContain('Nothing sent yet')
+
+    await show('GET', '/')
+    await show('GET', '/')
+
+    await vi.waitFor(async () =>
+      expect(sendSection(await show('GET', '/export'))?.querySelector('#send-status')?.textContent).toMatch(
+        /^Last sent 2026-08-24 09:00 UTC: otlp\.example\.com took the \d+ figures\.$/,
+      ),
+    )
+    expect(sent).toEqual(['https://otlp.example.com/v1/metrics', 'https://otlp.example.com/v1/metrics'])
+  })
+
+  test('a failed send leaves the forecast as it was, and the page says what went wrong, without the key', async () => {
+    const { show } = await localServer(401)
+    const before = await show('GET', '/')
+    await show('POST', EXPORT_FORMS.turnOn, { endpoint: 'https://otlp.example.com', key: KEY })
+
+    expect(await show('GET', '/')).toEqual(before)
+
+    await vi.waitFor(async () =>
+      expect(sendSection(await show('GET', '/export'))?.querySelector('.error#send-status')?.textContent).toBe(
+        'Last failed 2026-08-24 09:00 UTC: otlp.example.com refused the figures: it answered HTTP 401. Check the key.',
+      ),
+    )
+    const page = await show('GET', '/export')
+    expect(page.kind === 'html' && page.html).not.toContain(KEY)
+  })
+
+  test('with the export off, showing the forecast sends nothing', async () => {
+    const { show, sent } = await localServer()
+
+    await show('GET', '/')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(sent).toEqual([])
+  })
+
   test('another path under the page is not found', async () => {
     const { show } = await localServer()
 
@@ -163,5 +205,6 @@ describe('on the hosted page', () => {
     expect(section?.textContent).toContain('needs the installed app')
     expect(section?.querySelector('input, form')).toBeNull()
     expect(posted.status).toBe(404)
+    expect(exporting?.figuresShown).toBeUndefined()
   })
 })

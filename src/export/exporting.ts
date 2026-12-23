@@ -12,7 +12,18 @@ export type { ExportedFigure } from './lib/figures.js'
 export type { FigureFile } from './lib/figureFile.js'
 export type { SentAttribute } from './lib/otlp.js'
 export { openSending } from './lib/sending.js'
-export type { ExportSettingsStore, ExportSwitch, SendFailure, Sending, SendingOptions, Tested, TurnedOff, TurnedOn } from './lib/sending.js'
+export type {
+  ExportSettingsStore,
+  ExportSwitch,
+  SendFailure,
+  Sending,
+  SendingOptions,
+  SendNoted,
+  SendStatus,
+  Tested,
+  TurnedOff,
+  TurnedOn,
+} from './lib/sending.js'
 
 /** What the Export page shows: each figure the file can hold, the names that travel with them, and the file. */
 export interface ExportView {

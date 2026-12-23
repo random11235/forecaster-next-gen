@@ -11,9 +11,9 @@ import { searchedChoiceList } from './searchedChoiceList.js'
 import { submit, type Edit, type Outcome, type SubmitOpening } from './submit.js'
 import { connected, openTeamCalls, type ForecastingOptions, type TeamCall } from './teamCall.js'
 import { costContext } from './usageRecordsRead.js'
-import type { FigureHistory, FigureSet } from '../figureSet.js'
+import type { FigureHistory, FigureSet, FiguresShown } from '../figureSet.js'
 import { figureHistory } from './figureHistory.js'
-import { figureSet } from './figureSet.js'
+import { figureSet, figureSetOf } from './figureSet.js'
 
 export type { Clock, ForecastingOptions } from './teamCall.js'
 export type { CapacityShown } from './milestoneForecastView.js'
@@ -67,7 +67,10 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
     connects: options.connecting !== undefined,
     costs: options.costing !== undefined,
     milestoneForecastView: async ({ capacityOpen = false } = {}) => {
-      return milestoneForecastView(call(), { capacityOpen })
+      const team = call()
+      const view = await milestoneForecastView(team, { capacityOpen })
+      if (options.figuresShown) handOver(options.figuresShown, team, view)
+      return view
     },
     howItWorksView: async () => howItWorksView(call().settings),
     inputsScreen: (opening = {}) => inputsScreen(call(), opening),
@@ -91,6 +94,21 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
     figureHistory: async () => figureHistory(call()),
     agentSetupsView: async (opening) => costing(options.costing).agentSetupsView(costContext(call()), opening),
     recordingUsageView: async () => costing(options.costing).recordingUsageView(costContext(call())),
+  }
+}
+
+/**
+ * The figure set of the forecast shown handed to `port` (#634), on every showing, an unchanged forecast included: the
+ * ledger skips logging a forecast identical to the last, so sending on a log would send nothing then, and a failed send
+ * would never go again. Not waited on, and a port that throws leaves the forecast as it was. None without a forecast.
+ */
+function handOver(port: FiguresShown, team: TeamCall, view: MilestoneForecastView): void {
+  const set = figureSetOf(team, view)
+  if (!set) return
+  try {
+    port.shown(set)
+  } catch {
+    // the forecast is shown whatever became of handing over its figures: the export notes its own failures
   }
 }
 

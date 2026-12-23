@@ -11,11 +11,28 @@ export interface ExportSettingsStore {
   saveExportEndpoint(teamId: string, endpoint: string | undefined): void
 }
 
-/** What sending is opened on: the settings, the team's secrets, where its key is kept, and the `fetch` it sends with. */
+/** What sending is opened on: the settings, the team's secrets, where its key is kept, the `fetch` it sends with, and the clock its sends are noted at. */
 export interface SendingOptions {
   store: ExportSettingsStore
   secrets: Secrets
   fetch: typeof globalThis.fetch
+  /** Now, which each send is noted at; the system clock unless given. */
+  now?: () => Date
+}
+
+/** One send noted: the ISO instant its answer came, or it was given up, and what it said, which holds no key. */
+export interface SendNoted {
+  at: string
+  said: string
+}
+
+/**
+ * How a team's sends have gone since the app started (#634), as the Export page says it: the last the platform took,
+ * and the last that failed; neither before the first send. Kept in memory, and forgotten when the export is turned off.
+ */
+export interface SendStatus {
+  taken?: SendNoted
+  failed?: SendNoted
 }
 
 /** Whether a team's export is on, and the endpoint it sends to while it is. */
@@ -45,13 +62,29 @@ export interface Sending {
   turnOff(teamId: string): Promise<TurnedOff>
   /** Sends the figure set as it stands, where the export is on, and says whether the platform took it. */
   test(teamId: string, set: FigureSet | undefined): Promise<Tested>
+  /**
+   * Sends the figure set of a forecast shown (#634), where the export is on, noting how it went; nothing with it off.
+   * It never rejects, so the caller can start it and not wait: a failed send is noted, not sent again, and there is no queue.
+   */
+  sendShown(teamId: string, set: FigureSet): Promise<void>
+  /** How the team's sends have gone, the test's included. */
+  statusOf(teamId: string): SendStatus
 }
 
 /** How long a send waits for the platform's answer before giving it up. */
 const WAIT_MS = 10_000
 
 /** A team's export, its settings in `store`, its key in `secrets`, sending with `fetch`. */
-export function openSending({ store, secrets, fetch }: SendingOptions): Sending {
+export function openSending({ store, secrets, fetch, now = () => new Date() }: SendingOptions): Sending {
+  const statuses = new Map<string, SendStatus>()
+  const note = (teamId: string, sent: Tested): Tested => {
+    if (sent.kind !== 'taken' && sent.kind !== 'failed') return sent
+    const noted = { at: now().toISOString(), said: sent.said }
+    statuses.set(teamId, { ...statuses.get(teamId), [sent.kind]: noted })
+    return sent
+  }
+  const sendOn = async (teamId: string, endpoint: string, set: FigureSet): Promise<Tested> =>
+    note(teamId, await send(fetch, endpoint, await secrets.read(teamId, 'exportKey'), set))
   return {
     switchOf(teamId) {
       const endpoint = store.exportEndpoint(teamId)
@@ -80,6 +113,7 @@ export function openSending({ store, secrets, fetch }: SendingOptions): Sending 
         return { kind: 'notOff', why: (error as Error).message }
       }
       store.saveExportEndpoint(teamId, undefined)
+      statuses.delete(teamId)
       return { kind: 'off' }
     },
 
@@ -87,9 +121,20 @@ export function openSending({ store, secrets, fetch }: SendingOptions): Sending 
       const endpoint = store.exportEndpoint(teamId)
       if (endpoint === undefined) return { kind: 'off' }
       if (!set) return { kind: 'nothingToSend' }
-      const key = await secrets.read(teamId, 'exportKey')
-      return send(fetch, endpoint, key, set)
+      return sendOn(teamId, endpoint, set)
     },
+
+    async sendShown(teamId, set) {
+      try {
+        const endpoint = store.exportEndpoint(teamId)
+        if (endpoint !== undefined) await sendOn(teamId, endpoint, set)
+      } catch (error) {
+        // secrets/ says what failed and for which team, never the secret; `send` itself never throws
+        note(teamId, { kind: 'failed', why: 'unreachable', said: (error as Error).message })
+      }
+    },
+
+    statusOf: (teamId) => ({ ...statuses.get(teamId) }),
   }
 }
 

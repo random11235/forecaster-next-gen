@@ -77,7 +77,8 @@ export interface RunningApp {
 /** Starts the local server and opens the browser on the Milestone forecast screen. */
 export async function startAppAndOpenBrowser(options: LaunchOptions): Promise<RunningApp> {
   const { storage, connecting, costing, recording, exporting, clock = systemClock() } = options
-  const forecasting = openForecasting({ storage, clock, ...(connecting && { connecting }), ...(costing && { costing }) })
+  const figuresShown = exporting?.figuresShown
+  const forecasting = openForecasting({ storage, clock, ...(connecting && { connecting }), ...(costing && { costing }), ...(figuresShown && { figuresShown }) })
   const server = createServer((request, response) => {
     // on every answer, refusals and errors too; X-Frame-Options says it to a browser too old for frame-ancestors
     response.setHeader('content-security-policy', FRAME_ANCESTORS)

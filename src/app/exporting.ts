@@ -4,8 +4,8 @@
 // unopened when launched with `FORECASTER_EXPORT=off`; the web build built with `--no-export` swaps this file for one
 // opening none (scripts/buildWeb.ts), so it holds no export code. Only the local server build sends (#633): it opens
 // the export on its settings, the team's secrets and `fetch`; the hosted page's says sending needs the installed app.
-import { ATTRIBUTES, exportView, openSending, type ExportView, type Tested, type TurnedOn } from '../export/exporting.js'
-import type { Forecasting } from '../forecast/index.js'
+import { ATTRIBUTES, exportView, openSending, type ExportView, type SendNoted, type SendStatus, type Tested, type TurnedOn } from '../export/exporting.js'
+import type { FiguresShown, Forecasting } from '../forecast/index.js'
 import type { Team } from '../model/team.js'
 import type { Secrets } from '../secrets/secrets.js'
 import type { ExportSettingsStorage } from '../storage/storage.js'
@@ -17,6 +17,11 @@ export interface Exporting {
   page(forecasting: Forecasting, sidebar: Sidebar): Promise<string>
   /** The page's forms posted: turning the export on or off, and its test. None for another path, or in a build that doesn't send. */
   post(pathname: string, form: URLSearchParams, forecasting: Forecasting, sidebar: Sidebar): Promise<Reply | undefined>
+  /**
+   * What the team's handle is opened on, to send the figures each time the Milestone forecast is shown (#634), where
+   * the export is on; none in a build that doesn't send. Each send starts and isn't waited on.
+   */
+  figuresShown?: FiguresShown
 }
 
 /** What the local server build sends with: its settings, beside the team it exports for, the team's secrets, and `fetch`. */
@@ -24,6 +29,8 @@ export interface AppSending {
   storage: ExportSettingsStorage & { teams(): Team[] }
   secrets: Secrets
   fetch: typeof globalThis.fetch
+  /** Now, which each send is noted at; the system clock unless given. */
+  now?: () => Date
 }
 
 /** Where the page's forms post. */
@@ -36,17 +43,17 @@ const SEND_PATH = `${EXPORT_PATH}#send`
 type SendShown =
   | { kind: 'notHere' }
   | { kind: 'here'; on: false; refused?: Extract<TurnedOn, { kind: 'refused' }> }
-  | { kind: 'here'; on: true; endpoint: string; tested?: Tested; notOff?: string }
+  | { kind: 'here'; on: true; endpoint: string; status: SendStatus; tested?: Tested; notOff?: string }
 
 /** The export, as both builds open it but for the shared HTML file, sending where `sending` is given; none in a build without it. */
 export function openAppExporting(sending?: AppSending): Exporting | undefined {
-  const opened = sending && openSending({ store: sending.storage, secrets: sending.secrets, fetch: sending.fetch })
+  const opened = sending && openSending({ store: sending.storage, secrets: sending.secrets, fetch: sending.fetch, ...(sending.now && { now: sending.now }) })
   // the team the handle forecasts for, which opening it added on first launch
   const teamId = (): string => sending?.storage.teams()[0]?.id ?? ''
   const shown = (): SendShown => {
     if (!opened) return { kind: 'notHere' }
     const at = opened.switchOf(teamId())
-    return at.on ? { kind: 'here', on: true, endpoint: at.endpoint } : { kind: 'here', on: false }
+    return at.on ? { kind: 'here', on: true, endpoint: at.endpoint, status: opened.statusOf(teamId()) } : { kind: 'here', on: false }
   }
   // today's first, which logs the forecast shown, so the history holds it
   const page = async (forecasting: Forecasting, sidebar: Sidebar, send: SendShown): Promise<string> => {
@@ -54,6 +61,7 @@ export function openAppExporting(sending?: AppSending): Exporting | undefined {
     return renderExportScreen(exportView(today, await forecasting.figureHistory()), send, sidebar)
   }
   return {
+    ...(opened && { figuresShown: { shown: (set) => void opened.sendShown(teamId(), set) } }),
     page: (forecasting, sidebar) => page(forecasting, sidebar, shown()),
     post: async (pathname, form, forecasting, sidebar) => {
       if (!opened) return undefined
@@ -163,7 +171,7 @@ ${leaves}
   const tested = send.tested ? testedHtml(send.tested) : ''
   const notOff = send.notOff ? `\n      <p class="error" role="alert">${escapeHtml(send.notOff)}</p>` : ''
   return `${heading}
-      <p><b>On</b>, sending to <code>${escapeHtml(send.endpoint)}</code>.</p>${tested}${notOff}
+      <p><b>On</b>, sending to <code>${escapeHtml(send.endpoint)}</code> each time the <a href="/">Milestone forecast</a> is shown.</p>${statusHtml(send.status)}${tested}${notOff}
 ${leaves}
         <form method="post" action="${EXPORT_FORMS.test}">
           <div class="actions"><button type="submit" class="primary">Send a test</button></div>
@@ -186,3 +194,18 @@ function testedHtml(tested: Tested): string {
       return `\n      <p class="note" role="status">No forecast to send yet: the <a href="/">Milestone forecast</a> says what it needs.</p>`
   }
 }
+
+/**
+ * How the sends have gone since the app started (#634): when the last one worked, and what went wrong at the last that
+ * didn't, marked an error while it is the latest; that none has been sent yet before the first.
+ */
+function statusHtml({ taken, failed }: SendStatus): string {
+  if (!taken && !failed) return '\n      <p class="note" id="send-status">Nothing sent yet since the app started.</p>'
+  const line = (label: string, { at, said }: SendNoted) => `${label} ${escapeHtml(instantSaid(at))}: ${escapeHtml(said)}`
+  const lines = [taken && line('Last sent', taken), failed && line('Last failed', failed)].filter(Boolean).join('<br>')
+  const latestFailed = failed && (!taken || failed.at > taken.at)
+  return `\n      <p class="${latestFailed ? 'error' : 'note'}" id="send-status">${lines}</p>`
+}
+
+/** An ISO instant as the status says it: its day and minute, in UTC. */
+const instantSaid = (at: string): string => `${at.slice(0, 10)} ${at.slice(11, 16)} UTC`

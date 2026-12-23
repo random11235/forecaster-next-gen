@@ -54,3 +54,13 @@ export interface FigureHistory {
   leftOut: number
   ledgerUnreadable?: true
 }
+
+/**
+ * The port the export is handed the figures through (#634): forecast/'s own, types only, which export/ implements and
+ * app/'s wiring hands to `openForecasting`. The handle calls `shown` once each time the Milestone forecast is shown,
+ * with that forecast's figure set, and doesn't wait on it: a send starts as the forecast is shown and never holds up
+ * the page. Without one handed in, nothing is called.
+ */
+export interface FiguresShown {
+  shown(set: FigureSet): void
+}
