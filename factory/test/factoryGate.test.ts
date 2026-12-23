@@ -36,10 +36,11 @@ describe('what the gate makes of a labelled issue', () => {
     expect(admit(issue({ state: 'CLOSED' }), LABELLED)).toEqual({ kind: 'skip', notice: '#12 is closed: nothing to build.' })
   })
 
-  test("skips a spec's ticket, pointing at its spec", () => {
+  // On spec #489 its tickets were labelled, not the spec: each run skipped with a log line nobody saw, for 54 minutes.
+  test("refuses a spec's ticket, with a comment pointing at its spec", () => {
     expect(admit(issue({ parent: { number: 9 } }), LABELLED)).toEqual({
-      kind: 'skip',
-      notice: `#12 is a ticket of #9: label the spec, #9, ${LABEL} to build its next ticket.`,
+      kind: 'refuse',
+      say: `#12 is a ticket of the spec #9, which the factory builds in order: label the spec, #9, ${LABEL} to build its next ticket`,
     })
   })
 

@@ -90,7 +90,7 @@ env:
   MARK: '<!-- forecaster-factory -->' # on every comment the factory makes (factory/factoryTrust.ts)
   BRIEF_MARK: '<!-- forecaster-brief -->' # on triage's brief for a ticket
   INSTALL_COMMAND: npm ci
-  CHECK_COMMAND: npm run check
+  CHECK_COMMAND: npm run check:ci && npm run coverage:folders # what CI's check job fails a PR on, so a build that passes here passes there
   REQUIRED_SKILLS: implement tdd code-review pr # the skills a build needs, checked before the agent runs
   MODEL: opus
   BUDGET_USD: 25 # Claude Code stops after the turn that passes it, so a stuck build can't spend without end
@@ -591,7 +591,7 @@ jobs:
             --tmpfs "${worker%/bin/*}" \
             --bind "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" --chdir "$GITHUB_WORKSPACE" \
             --setenv HOME /tmp/home --setenv PATH /opt/node/bin:/usr/bin:/bin --setenv CI true --setenv CHECK_BASE "origin/$BASE" \
-            sh -c "$INSTALL_COMMAND && $CHECK_COMMAND"
+            sh -c "$INSTALL_COMMAND && { { $CHECK_COMMAND; } || { echo '::warning::The check failed once, so the factory runs it again before it parks the ticket'; $CHECK_COMMAND; }; }"
 
   publish:
     needs: [gate, build, check]
@@ -770,13 +770,14 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       issues: write
-      actions: write # to start the board sync
+      actions: write # to start the board sync, and a spec's next run past the parked ticket
     env:
       TICKET: ${{ needs.gate.outputs.ticket }}
       BRANCH: ${{ needs.gate.outputs.branch }}
       SPEC: ${{ needs.gate.outputs.spec }}
     steps:
       - name: Park the ticket and comment why, with the run link
+        id: park
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH: ${{ needs.publish.result }}
@@ -884,10 +885,39 @@ jobs:
           fi
           gh issue comment "$TICKET" --repo "$REPO" --body "$MARK
           The factory parked this ticket: $why. $todo$logs: $RUN_URL"
-          # A spec's chain stops here: no next run starts, and the spec says why
-          if [ -n "$SPEC" ]; then
+          # Whether the failure was the ticket's own: its agent's work, its commits or their check. Anything else (a
+          # tampered bundle, a build cancelled, crashed or without a runner, a usage limit or other error, a branch the
+          # factory won't build on) would fail the next ticket too.
+          own=false
+          if [ "$TAMPERED" != true ] && [ "$START_RESULT" = success ] && [ "$BUILD" != cancelled ] && [ -n "$AGENT" ] && [ "$AGENT" != skipped ]; then
+            case "$RESULT" in
+              no-commits | dirty | budget | idle-timeout) own=true ;;
+              started) if [ "$STOPPED" = timeout ]; then own=true; fi ;;
+              built) if [ "$CHECKED" = failure ] || [ "$REFUSED" = true ] || [ -n "$UNBUILDABLE" ]; then own=true; fi ;;
+            esac
+          fi
+          # A spec's chain goes on past a ticket whose own failure left spec/<n> unchanged: the next run leaves the parked
+          # ticket, and every ticket it blocks, out (factory/factoryFrontier.ts). Any other park stops the chain.
+          if [ -n "$SPEC" ] && [ "$own" = true ] && [ "$commits" = no ]; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+            gh issue comment "$SPEC" --repo "$REPO" --body "$MARK
+          The factory parked #$TICKET, as $why, and builds on with the tickets it doesn't block. #$TICKET's comment says what to do. $RUN_URL"
+          elif [ -n "$SPEC" ]; then
             gh issue comment "$SPEC" --repo "$REPO" --body "$MARK
           The factory stopped building this spec: it parked #$TICKET, as $why. #$TICKET's comment says what to do. $RUN_URL"
+          fi
+      # As publish chains after a merge (#338): the next run waits in the spec's concurrency group for this one to end,
+      # and stops, telling the spec, when no ticket is left to build or at the hop cap.
+      - name: Start the spec's next run, past the parked ticket
+        if: steps.park.outputs.on == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh workflow run factory.yml --repo "$REPO" --ref "$BASE" -f issue="$SPEC" -f hop="$((HOP + 1))"; then
+            echo "::warning::the spec's next run didn't start"
+            gh issue comment "$SPEC" --repo "$REPO" --body "$MARK
+          The factory stopped building this spec: starting its next run, past #$TICKET, failed. Label the spec $TRIGGER_LABEL to build on. $RUN_URL" \
+              || echo "::warning::nor did the comment saying so reach #$SPEC"
           fi
       - name: Start the board sync
         env:
