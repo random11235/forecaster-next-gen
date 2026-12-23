@@ -2,6 +2,25 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 6.0.0 (2026-12-23)
+
+- The Recording usage page now fits one screen. It shows whether recording is on and posting to tickets, and the rest stays closed until you open it. Agent setups now says at the top whether recording is on. If it's off, there's a button to turn it on. If something is wrong, the page says what it is. The page's dialogs work from the keyboard, a refused token takes you back to its field, and saving a token posts what is waiting (#489, PR #621)
+- Forecaster now reads and counts usage comments in a second format, `Forecaster usage record v2`. Older versions can't read usage comments stored by this version. Usage recorded with no effort matches no agent setup. The ledger's format and its JSON Schema are published (#597, PR #621)
+- This is groundwork for posting usage to tickets (#598, PR #621)
+- A ticket worked with mixed setups no longer counts as measured for any of them, and Agent setups says how many there are. Each usage comment is only counted once (#599, PR #621)
+- Usage recorded on a parent ticket, such as a spec's own runs, is now shared evenly over its finished tickets. Until one finishes, spent so far splits the cost over all of them, and Agent setups says how many runs are waiting (#600, PR #621)
+- Once recording is on, a new hook records a Claude Code session's usage on this computer when the session ends (#601, PR #621)
+- Recording now includes a session's subagents, each on the ticket its worktree's branch names. If Forecaster can't tell which ticket a subagent worked on, its usage is held back. Resumed and parallel sessions record each response once (#602, PR #621)
+- You can turn recording on from the Recording usage page. It adds a `SessionEnd` hook to your Claude Code settings, and shows you the lines first. Stop recording takes it out again. Forecaster writes fresh copies of the hook's files each time it starts (#603, PR #621)
+- Turning recording on also records the past sessions Claude Code still keeps, and tells you how many first. While recording is on, Forecaster picks up any sessions the hook missed each time it starts, even if the Node the hook runs is gone. This computer's usage counts straight away in measured usage and spent so far (#604, PR #621)
+- You can save a recording token under Post to your tickets. Forecaster keeps it in your computer's keychain, and tells you if the hook couldn't read it. Connect a team to another repo and it asks for a token for that one (#605, PR #621)
+- Forecaster posts each ticket's usage as one comment. You can see how posting went, and post now, post again or remove a comment (#606, PR #621)
+- The Recording usage page now tells you when recording has broken, when a hook file was changed on disk, and when you need to update Forecaster. The ledger keeps 12 months of usage, and longer for a month with usage still to post (#607, PR #621)
+- The Recording usage page now says what wasn't recorded, and what was recorded with no ticket. Agent setups says that cache reads often run to several million a ticket (#608, PR #621)
+- You can now post usage from Claude Code runs in GitHub Actions. Paste the step from the Recording usage page after your agent's step. It downloads a recorder from Forecaster's release, checks its sha256, and posts each ticket's usage as a comment. Each release comes with the recorder, its sha256 and a build attestation (#609, PR #621)
+- While recording is off, the Recording usage page offers a Claude Code skill to copy into `~/.claude/skills/`. Ask Claude to turn on recording and it opens the dialog for you to confirm, or tells you to start Forecaster. It also adds the CI step to your team's workflow for you to commit (#610, PR #621)
+- Claude Code responses with an advisor, fallback or compaction step are now recorded, with each model's own tokens. Before this, they and the rest of their session were held back (#615, PR #621)
+
 ## 5.2.3 (2026-12-21)
 
 - Two requests at once near the end of the access token make one refresh from GitHub, not sometimes two (#614, PR #619)
