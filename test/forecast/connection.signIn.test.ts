@@ -20,7 +20,7 @@ describe('signed in with GitHub', () => {
     expect(await team.submit({ form: 'connection', edit: github('shop-team/shop', '') })).toMatchObject({ kind: 'saved' })
     expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'shop' })
     expect(team.calls.built.map(({ connection }) => connection)).toEqual([{ tracker: 'github', owner: 'shop-team', repo: 'shop' }])
-    expect(await team.secrets.token(TEAM)).toBeUndefined()
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBeUndefined()
     expect((await team.inputsScreen()).setup).toMatchObject({ kind: 'steps', step: 'milestone' })
   })
 

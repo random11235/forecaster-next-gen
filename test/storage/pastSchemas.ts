@@ -376,6 +376,19 @@ CREATE TABLE usage_record_reads (
 ALTER TABLE forecast_logs ADD COLUMN cost_log TEXT;
 `
 
+/** Version 24's tables: version 23's, each read ticket's choices and reads marked outdated, as #518 and #524 shipped them. Kept verbatim: it is a past release. */
+export const VERSION_24_SCHEMA = `${VERSION_23_SCHEMA}
+ALTER TABLE saved_reads ADD COLUMN outdated INTEGER NOT NULL DEFAULT 0;
+UPDATE saved_reads SET outdated = 1;
+ALTER TABLE previous_reads ADD COLUMN outdated INTEGER NOT NULL DEFAULT 0;
+UPDATE previous_reads SET outdated = 1;
+ALTER TABLE setup_draft_reads ADD COLUMN outdated INTEGER NOT NULL DEFAULT 0;
+UPDATE setup_draft_reads SET outdated = 1;
+ALTER TABLE saved_read_tickets ADD COLUMN choices TEXT;
+ALTER TABLE previous_read_tickets ADD COLUMN choices TEXT;
+ALTER TABLE setup_draft_read_tickets ADD COLUMN choices TEXT;
+`
+
 /** An open setup draft at schema version 23, with its milestone query's read, as Check left it before #524. */
 export const VERSION_23_SETUP_DRAFT = `
 INSERT INTO setup_drafts (team_id, milestone_query, milestone_picks) VALUES ('${TEAM}', 'milestone:"Beta"', '[]');

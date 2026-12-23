@@ -71,7 +71,7 @@ describe('the Connect step', () => {
 
     expect(redirectedTo(posted)).toBe('/inputs#milestone-tickets')
     expect(storage.connection('team')).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'shop' })
-    expect(await connecting.secrets.token('team')).toBe(TOKEN)
+    expect(await connecting.secrets.read('team', 'trackerToken')).toBe(TOKEN)
   })
 
   test('a Jira connect is saved from its site, project key and email', async () => {
@@ -89,7 +89,7 @@ describe('the Connect step', () => {
     const posted = await post(app, '/inputs/connect/disconnect', {})
 
     expect(redirectedTo(posted)).toBe('/inputs?step=connect#connect')
-    expect(await connecting.secrets.token('team')).toBeUndefined()
+    expect(await connecting.secrets.read('team', 'trackerToken')).toBeUndefined()
   })
 
   test('no page and no log carries the token: refused, the keychain failing with it in its error, or connected', async () => {
@@ -103,14 +103,14 @@ describe('the Connect step', () => {
       const pages = [await refused.text()]
 
       answerWith(CHOICES)
-      const saveToken = connecting.secrets.saveToken
-      connecting.secrets.saveToken = async () => {
+      const save = connecting.secrets.save
+      connecting.secrets.save = async () => {
         throw new Error(`keychain refused ${TOKEN}`)
       }
       const keychainFailed = await post(app, '/inputs/connect', github('shop-team/shop'))
       pages.push(await keychainFailed.text())
 
-      connecting.secrets.saveToken = saveToken
+      connecting.secrets.save = save
       await post(app, '/inputs/connect', github('shop-team/shop'))
       pages.push(await inputsPage(app))
 

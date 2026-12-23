@@ -69,7 +69,7 @@ describe('connecting', () => {
     expect(submitted).toEqual({ kind: 'saved', next: { kind: 'step', step: 'milestone' } })
     expect(team.calls.built).toEqual([{ connection: { tracker: 'github', owner: 'shop-team', repo: 'shop' }, token: TOKEN }])
     expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'shop' })
-    expect(await team.secrets.token(TEAM)).toBe(TOKEN)
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBe(TOKEN)
   })
 
   test('a good Jira connect saves the site, the project and the account email, as typed but tidied', async () => {
@@ -81,7 +81,7 @@ describe('connecting', () => {
     expect(submitted).toEqual({ kind: 'saved', next: { kind: 'step', step: 'milestone' } })
     expect(team.calls.built).toEqual([{ connection, token: TOKEN }])
     expect(team.storage.connection(TEAM)).toEqual(connection)
-    expect(await team.secrets.token(TEAM)).toBe(TOKEN)
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBe(TOKEN)
   })
 })
 
@@ -97,7 +97,7 @@ describe('changing the connection', () => {
     expect(submitted).toEqual({ kind: 'saved', next: { kind: 'step', step: 'milestone' } })
     expect(team.calls.built.at(-1)).toEqual({ connection: { tracker: 'github', owner: 'shop-team', repo: 'payments' }, token: NEW_TOKEN })
     expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'payments' })
-    expect(await team.secrets.token(TEAM)).toBe(NEW_TOKEN)
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBe(NEW_TOKEN)
   })
 
   test('with the token left blank, reuses the saved token, checks the change with it, and keeps it', async () => {
@@ -109,7 +109,7 @@ describe('changing the connection', () => {
     expect(submitted).toEqual({ kind: 'saved', next: { kind: 'step', step: 'milestone' } })
     expect(team.calls.built.at(-1)).toEqual({ connection: { tracker: 'github', owner: 'shop-team', repo: 'payments' }, token: TOKEN })
     expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'payments' })
-    expect(await team.secrets.token(TEAM)).toBe(TOKEN)
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBe(TOKEN)
   })
 
   test('with the token left blank and the check refused, keeps the connection it had', async () => {
@@ -121,7 +121,7 @@ describe('changing the connection', () => {
 
     expect(refusal(submitted)).toBe('GitHub refused the token. Check it hasn’t expired, and that it has Issues: read on this repo.')
     expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'shop' })
-    expect(await team.secrets.token(TEAM)).toBe(TOKEN)
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBe(TOKEN)
   })
 
   test('refused, keeps the connection and token it had, and shows the change as typed, without the token', async () => {
@@ -144,7 +144,7 @@ describe('changing the connection', () => {
     })
     expect(JSON.stringify(submitted)).not.toContain(NEW_TOKEN)
     expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'shop' })
-    expect(await team.secrets.token(TEAM)).toBe(TOKEN)
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBe(TOKEN)
   })
 })
 
@@ -157,7 +157,7 @@ describe('disconnecting', () => {
 
     expect(submitted).toEqual({ kind: 'saved', next: { kind: 'step', step: 'connect' } })
     expect(team.storage.connection(TEAM)).toBeUndefined()
-    expect(await team.secrets.token(TEAM)).toBeUndefined()
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBeUndefined()
     expect((await connectStep(team))?.kind).toBe('connect')
   })
 

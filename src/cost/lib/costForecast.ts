@@ -4,8 +4,10 @@ import type {
   CostedSetup,
   CostForecast,
   CostForecastInput,
+  CostLogOfOtherVersion,
   CostRerun,
   CostTrial,
+  LoggedCosts,
   KindShare,
   MeteredBreakdown,
   OtherSetupCost,
@@ -13,7 +15,7 @@ import type {
 } from '../../forecast/costingPort.js'
 import type { ModelPrices, StoredAgentSetup, TokenKind } from '../costStorage.js'
 import { measuredOf, nameOf, needsOf, usageRecordsOf, type Kept } from './agentSetups.js'
-import { bootstrapAverages, measuredInUse, pricedById, unspreadUsage, type TicketTokens } from './measuredUsage.js'
+import { bootstrapAverages, measuredFinished, measuredInUse, pricedById, unspreadUsage, type TicketTokens } from './measuredUsage.js'
 import { spentSoFar } from './spentSoFar.js'
 import { billedOver, DAYS_A_MONTH, daysBetween, planSaid, wholeSubscription, type Subscription } from './plans.js'
 import { byKind, pricesWhole, TOKEN_KINDS, usageWhole } from './typed.js'
@@ -109,6 +111,22 @@ export function costForecast(
     costedPriced.rates,
     monthsAt(trials, periods, COMPARED_AT).moreThan === true,
   )
+  // each of the milestone's finished tickets measured for a metered setup, at its model's prices, as spent so far prices them
+  const records = usageRecordsOf(kept, teamId)
+  const ticketsMeasured =
+    finished &&
+    measuredFinished(records, setups, costed, finished, (metered, tokens) => {
+      const prices = book.inUse(teamId, metered.model)
+      return pricesWhole(prices)
+        ? sum(
+            billedByKind(
+              byKind((kind) => prices[kind]),
+              tokens,
+            ),
+          )
+        : undefined
+    })
+  const tickets = ticketsMeasured && ticketsMeasured.length > 0 ? { measuredTickets: ticketsMeasured } : {}
   const others = { percent: COMPARED_AT, setups: compared }
   const rates = costedPriced.rates
   if (rates.billing === 'metered') {
@@ -117,7 +135,6 @@ export function costForecast(
     const { shown, perTrial } = meteredCost(draw, trials, draws)
     const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
     // the milestone's tickets only where it is connected, its read whole and reaching the start date
-    const records = usageRecordsOf(kept, teamId)
     const milestone = finished && { finished, open: open ?? [] }
     const priced =
       milestone &&
@@ -128,7 +145,7 @@ export function costForecast(
       })
     // none with no ticket finished yet and no shared usage not yet spread on its tickets
     const spent = priced && (priced.finished > 0 || priced.shared) ? priced : undefined
-    return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, ...(spent && { spent }), others }, ...warned, log: JSON.stringify(log) }
+    return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, ...(spent && { spent }), others, ...tickets }, ...warned, log: JSON.stringify(log) }
   }
   const draw: SubscriptionDraw = { billing: 'subscription', seats: rates.seats, fee: rates.fee, ...periods, percentiles: [...percentiles] }
   const costs = subscriptionCosts(draw, trials)
@@ -146,6 +163,7 @@ export function costForecast(
       months,
       spent: billedOver(rates, daysBetween(startDate, context.today)),
       others,
+      ...tickets,
     },
     ...warned,
     log: JSON.stringify(log),
@@ -192,10 +210,21 @@ function pricedSetup(prices: ModelPrices, stored: StoredAgentSetup, measured: re
 /** A logged cost re-run on `trials`, the trials of its case re-run; refused for a log this version didn't write. */
 export function rerunCost(logged: string, trials: readonly CostTrial[]): CostRerun {
   const log = readLog(logged)
-  if (!log.ok) return { kind: 'otherVersion', loggedWith: log.version === undefined ? 'unknown' : String(log.version), running: String(COST_LOG_VERSION) }
+  if (!log.ok) return otherVersion(log.version)
   const draw = log.log
   const costs = draw.billing === 'subscription' ? subscriptionCosts(draw, trials) : meteredCost(draw, trials, drawsFor(draw.seed, trials)).shown.costs
   return { kind: 'rerun', costs, same: JSON.stringify(costs) === JSON.stringify(draw.costs) }
+}
+
+/** A logged cost's cost at each level, as logged, read with no trials; refused for a log this version didn't write. */
+export function loggedCosts(logged: string): LoggedCosts {
+  const log = readLog(logged)
+  return log.ok ? { kind: 'read', costs: log.log.costs } : otherVersion(log.version)
+}
+
+/** A log of `version`, which this costing didn't write: `unknown` where it gives none. */
+function otherVersion(version: unknown): CostLogOfOtherVersion {
+  return { kind: 'otherVersion', loggedWith: version === undefined ? 'unknown' : String(version), running: String(COST_LOG_VERSION) }
 }
 
 /**

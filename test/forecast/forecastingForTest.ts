@@ -8,6 +8,7 @@ import {
   type Connecting,
   type CostingPort,
   type Forecasting,
+  type FiguresShown,
   type ForecastSettings,
   type InputsEdit,
   type Outcome,
@@ -67,6 +68,8 @@ export interface ForecastingForTestOptions {
   costing?: boolean | PriceSource
   /** A costing of the test's own in place of the real one, to see what the handle calls it with. */
   costingPort?: CostingPort
+  /** What each showing of the Milestone forecast hands its figure set to (#634); none unless given. */
+  figuresShown?: FiguresShown
 }
 
 /** The team's handle itself, and what the test arranges, reads and moves it with. */
@@ -113,7 +116,14 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
       ? openCosting({ storage: storage.costStore(), prices: options.costing === true ? listingNothing : options.costing, clock: moving.clock })
       : undefined)
   const open = (with_: ForecastSettings, using: Connecting | undefined) =>
-    openForecasting({ storage, ...(using && { connecting: using }), clock: moving.clock, settings: with_, ...(costing && { costing }) })
+    openForecasting({
+      storage,
+      ...(using && { connecting: using }),
+      clock: moving.clock,
+      settings: with_,
+      ...(costing && { costing }),
+      ...(options.figuresShown && { figuresShown: options.figuresShown }),
+    })
   const team: ForecastingForTest = Object.assign(open(settings, connecting), {
     storage,
     fixture,
@@ -224,9 +234,9 @@ function failing(using: Connecting, fails: Fails): Connecting {
       saveReadFailures: (teamId, failures) => (fails.saveReadFailures ? fail('saveReadFailures') : setup.saveReadFailures(teamId, failures)),
     },
     secrets: {
-      saveToken: async (teamId, token) => (fails.saveToken ? fail('saveToken') : secrets.saveToken(teamId, token)),
-      token: async (teamId) => (fails.token ? fail('token') : secrets.token(teamId)),
-      deleteToken: async (teamId) => (fails.deleteToken ? fail('deleteToken') : secrets.deleteToken(teamId)),
+      save: async (teamId, name, secret) => (fails.saveToken ? fail('saveToken') : secrets.save(teamId, name, secret)),
+      read: async (teamId, name) => (fails.token ? fail('token') : secrets.read(teamId, name)),
+      delete: async (teamId, name) => (fails.deleteToken ? fail('deleteToken') : secrets.delete(teamId, name)),
     },
     connections: {
       saveConnection: (teamId, connection) => (fails.saveConnection ? fail('saveConnection') : connections.saveConnection(teamId, connection)),

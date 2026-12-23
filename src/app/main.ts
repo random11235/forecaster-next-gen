@@ -11,6 +11,7 @@ import { APP_VERSION, type Connecting } from '../forecast/index.js'
 import { openSqliteStorage, type SqliteStorage } from '../storage/sqliteStorage.js'
 import { systemClock } from './appContext.js'
 import { openAppCosting } from './costing.js'
+import { demoSendFetch, openAppExporting } from './exporting.js'
 import { browserOpener, portFromEnv, startAppAndOpenBrowser } from './launch.js'
 import { githubTeams, jiraConnected, keyringAddon, launchRecording, type RecordingSwitch } from './recordingSwitch.js'
 import { FEEDBACK_REPO } from './feedbackRepo.js'
@@ -85,7 +86,7 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
       jiraConnected: () => jiraConnected(storage),
       // demo mode keeps recording tokens in memory, as it does the connection's
       keychain: demo ? memoryKeychain() : osKeychain,
-      connectionToken: (teamId) => connecting.secrets.token(teamId),
+      connectionToken: (teamId) => connecting.secrets.read(teamId, 'trackerToken'),
       clock: systemClock(),
       ciRecorder: { file: fileURLToPath(new URL('../ciRecorder.js', import.meta.url)), repo: FEEDBACK_REPO, version: APP_VERSION },
       // demo mode posts usage comments to no tracker: each is accepted, as the canned connector's reads answer
@@ -97,6 +98,14 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
   }
 }
 
+/**
+ * The Export page, unless launched with `FORECASTER_EXPORT=off`, sending with `fetch` and its key in the team's
+ * secrets; demo mode keeps the key in memory, as it does the connection's, and sends only to an endpoint on this
+ * computer, each other send taken and sent nowhere.
+ */
+const exporting =
+  process.env.FORECASTER_EXPORT === 'off' ? undefined : openAppExporting({ storage, secrets: connecting.secrets, fetch: demo ? demoSendFetch(fetch) : fetch })
+
 try {
   recording = await readyRecording()
   const app = await startAppAndOpenBrowser({
@@ -106,6 +115,7 @@ try {
     connecting,
     ...(costing && { costing }),
     ...(recording && { recording }),
+    ...(exporting && { exporting }),
   })
   console.log(`Forecaster running at ${app.url} (Ctrl+C to stop)`)
   const stop = (): void =>

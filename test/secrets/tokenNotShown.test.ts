@@ -49,7 +49,7 @@ describe('the keychain failing', () => {
     watchConsole()
     const secrets = openKeychainSecrets({ keychain: failingKeychain() })
 
-    const failure = await failureOf(secrets.saveToken('team', TOKEN))
+    const failure = await failureOf(secrets.save('team', 'trackerToken', TOKEN))
 
     expect(failure.message).toBe(
       `The OS keychain couldn't save the tracker token for team "team". Check the keychain is unlocked and the Forecaster may use it.`,
@@ -63,9 +63,9 @@ describe('the keychain failing', () => {
     watchConsole()
     const keychain = failingKeychain()
     const secrets = openKeychainSecrets({ keychain })
-    await secrets.saveToken('team', TOKEN).catch(() => undefined)
+    await secrets.save('team', 'trackerToken', TOKEN).catch(() => undefined)
 
-    const failures = [await failureOf(secrets.token('team')), await failureOf(secrets.deleteToken('team'))]
+    const failures = [await failureOf(secrets.read('team', 'trackerToken')), await failureOf(secrets.delete('team', 'trackerToken'))]
 
     expect(failures.map((failure) => failure.message)).toEqual([
       `The OS keychain couldn't read the tracker token for team "team". Check the keychain is unlocked and the Forecaster may use it.`,

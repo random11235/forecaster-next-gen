@@ -293,7 +293,7 @@ describe('refuses requests from other sites', () => {
     /** The team's connection, its saved token, and its queries, saved and as setup's steps see them. */
     const connectionAndQueries = async (tracker: AppOnTracker) => ({
       connection: tracker.storage.connection(TEAM),
-      token: await tracker.secrets.token(TEAM),
+      token: await tracker.secrets.read(TEAM, 'trackerToken'),
       saved: queriesIn(tracker, 'saved'),
       current: queriesIn(tracker, 'current'),
     })

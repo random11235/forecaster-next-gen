@@ -3,6 +3,7 @@ import type { Connection } from '../../model/connection.js'
 import type { Team } from '../../model/team.js'
 import type { Storage } from '../../storage/storage.js'
 import type { CostingPort } from '../costingPort.js'
+import type { FiguresShown } from '../figureSet.js'
 import type { Connecting } from './connection.js'
 import { calendarDayIn, type ReadClock } from './pace.js'
 import { DEFAULT_SETTINGS, type ForecastSettings } from './settings.js'
@@ -27,6 +28,8 @@ export interface ForecastingOptions {
   clock: Clock
   settings?: ForecastSettings
   costing?: CostingPort
+  /** What each showing of the Milestone forecast hands its figure set to (#634): the export, where it sends; none, and nothing is called. */
+  figuresShown?: FiguresShown
 }
 
 /**

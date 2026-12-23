@@ -110,9 +110,9 @@ module.exports = {
     {
       name: 'secrets-only-from-app-and-forecast',
       comment:
-        'Only app/ builds a Secrets and forecast/ takes the interface, and recording/ keeps the recording token (its own rule); nothing else imports secrets/.',
+        'Only app/ builds a Secrets (a team’s named secrets: its tracker token and its export key) and forecast/ and export/ take the interface (export/’s own rule), and recording/ keeps the recording token (its own rule); nothing else imports secrets/.',
       severity: 'error',
-      from: { path: `^${R}/`, pathNot: `^${R}/(app|forecast|secrets|recording)/` },
+      from: { path: `^${R}/`, pathNot: `^${R}/(app|forecast|secrets|recording|export)/` },
       to: { path: `^${R}/secrets/` },
     },
     {
@@ -191,6 +191,31 @@ module.exports = {
       severity: 'error',
       from: { path: '^scripts/' },
       to: { path: `^${R}/cost/`, pathNot: `^${R}/cost/usageRecord\\.ts$` },
+    },
+    // export/ (spec #627, docs/design/export.md) can be left out of a build, as cost/ can: its one input is the figure set
+    // forecast/ gathers, whose types it imports alone, its key kept through the Secrets interface it is handed (#633),
+    // and only app/'s wiring reaches it.
+    {
+      name: 'export-imports-only-model-figure-set-and-secrets',
+      comment:
+        "export/ imports nothing from the rest of src/ but model/, the figure set's types, forecast/figureSet.ts, and the Secrets interface, secrets/secrets.ts.",
+      severity: 'error',
+      from: { path: `^${R}/export/` },
+      to: { path: `^${R}/`, pathNot: [`^${R}/export/`, `^${R}/model/`, `^${R}/forecast/figureSet\\.ts$`, `^${R}/secrets/secrets\\.ts$`] },
+    },
+    {
+      name: 'export-figure-set-and-secrets-types-only',
+      comment: 'export/ reaches forecast/figureSet.ts and secrets/secrets.ts only for their types, with `import type`.',
+      severity: 'error',
+      from: { path: `^${R}/export/` },
+      to: { path: `^${R}/(forecast/figureSet|secrets/secrets)\\.ts$`, dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'export-only-from-app-wiring',
+      comment: "Only app/'s wiring (app/exporting.ts) imports export/; nothing else in src/.",
+      severity: 'error',
+      from: { path: `^${R}/`, pathNot: [`^${R}/export/`, `^${R}/app/exporting\\.ts$`] },
+      to: { path: `^${R}/export/` },
     },
     // recording/ (spec #489, "One recording module") reads transcripts and keeps the ledger. It writes lines in cost/'s
     // format, keeps the recording token through secrets/'s item for it alone, posts usage comments through the

@@ -85,9 +85,9 @@ src/
     github/               # the GitHub connector; endpoints.ts, the endpoints it builds its URLs from
     jira/                 # the Jira Cloud connector
 
-  secrets/                # the team's tracker token, keyed by team; the local server build only
-    secrets.ts            # the interface: save, read and delete a team's token
-    keychainSecrets.ts    # the OS keychain, through @napi-rs/keyring; its errors never quote the token
+  secrets/                # the team’s named secrets (its tracker token, its export key), keyed by team and name; the local server build only
+    secrets.ts            # the interface: save, read and delete a team's secret by name
+    keychainSecrets.ts    # the OS keychain, through @napi-rs/keyring, a keychain service per name; its errors never quote a secret
     memorySecrets.ts      # in memory: the fake Seam B tests use
 
   cost/                   # being built (spec #451, cost.md): agent setups, prices, usage records and the cost drawn over the engine's trials, behind forecast/'s costing port; Seam D. Optional: a build can leave it out

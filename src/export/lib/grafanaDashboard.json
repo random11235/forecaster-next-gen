@@ -1,0 +1,525 @@
+{
+  "title": "Forecaster: a milestone's figures",
+  "uid": "forecaster-milestone-figures",
+  "description": "The figures the Forecaster's export sends, for one team's milestone. Import once; pick the team and the milestone.",
+  "tags": ["forecaster"],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "",
+  "refresh": "",
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "links": [],
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "options": [],
+        "refresh": 1,
+        "hide": 0,
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "team",
+        "label": "Team",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(forecaster_milestone_tickets_remaining{job=\"forecaster\"}, forecaster_team_name)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(forecaster_milestone_tickets_remaining{job=\"forecaster\"}, forecaster_team_name)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": false,
+        "multi": false,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "milestone",
+        "label": "Milestone",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(forecaster_milestone_tickets_remaining{job=\"forecaster\", forecaster_team_name=\"$team\"}, forecaster_milestone_name)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(forecaster_milestone_tickets_remaining{job=\"forecaster\", forecaster_team_name=\"$team\"}, forecaster_milestone_name)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": false,
+        "multi": false,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "carry",
+        "label": "Carry",
+        "description": "How long a value is carried forward after it arrived.",
+        "type": "custom",
+        "query": "7d,30d,90d,1y",
+        "current": {
+          "text": "30d",
+          "value": "30d"
+        },
+        "options": [
+          {
+            "text": "7d",
+            "value": "7d",
+            "selected": false
+          },
+          {
+            "text": "30d",
+            "value": "30d",
+            "selected": true
+          },
+          {
+            "text": "90d",
+            "value": "90d",
+            "selected": false
+          },
+          {
+            "text": "1y",
+            "value": "1y",
+            "selected": false
+          }
+        ],
+        "includeAll": false,
+        "multi": false,
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Spent so far against the forecast cost",
+      "description": "What the costed setup has cost so far, estimated, against what the forecast says it will cost at each confidence level, in US dollars. Neither is there without a costed setup. Figures arrive only when someone opens the Milestone forecast, so each value is carried forward until the next one, for as long as the Carry variable says.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": true,
+            "fillOpacity": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "A",
+          "expr": "last_over_time(forecaster_milestone_cost_USD{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry])",
+          "legendFormat": "Cost at {{forecaster_confidence_level}}% {{forecaster_qualifier}}",
+          "instant": false,
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "B",
+          "expr": "last_over_time(forecaster_milestone_spent_so_far_USD{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry])",
+          "legendFormat": "Spent so far, estimated",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Finish date at each confidence level",
+      "description": "The forecast finish date at each confidence level, as each forecast gave it. A date beyond the horizon is not sent, so its line stops. Figures arrive only when someone opens the Milestone forecast, so each value is carried forward until the next one, for as long as the Carry variable says.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "time:YYYY-MM-DD",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": true,
+            "fillOpacity": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "A",
+          "expr": "last_over_time(forecaster_milestone_finish_date_seconds{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry]) * 1000",
+          "legendFormat": "{{forecaster_confidence_level}}%",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Tickets finished",
+      "description": "The milestone's tickets finished, how many of them have usage comments, and the tickets remaining. Tickets finished are there only where the tracker gives them. Figures arrive only when someone opens the Milestone forecast, so each value is carried forward until the next one, for as long as the Carry variable says.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": true,
+            "fillOpacity": 0
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "A",
+          "expr": "last_over_time(forecaster_milestone_tickets_finished{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry])",
+          "legendFormat": "Finished",
+          "instant": false,
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "B",
+          "expr": "last_over_time(forecaster_milestone_tickets_finished_with_usage{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry])",
+          "legendFormat": "Finished, with usage comments",
+          "instant": false,
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "C",
+          "expr": "last_over_time(forecaster_milestone_tickets_remaining{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry])",
+          "legendFormat": "Remaining",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "bargauge",
+      "title": "Usage by token kind",
+      "description": "The finished tickets' measured usage, summed by token kind, for metered agent setups. Figures arrive only when someone opens the Milestone forecast, so each value is carried forward until the next one, for as long as the Carry variable says.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "top",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "sizing": "manual",
+        "minVizHeight": 24,
+        "maxVizHeight": 32,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 16
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "A",
+          "expr": "sum by (gen_ai_token_type) (last_over_time(forecaster_ticket_token_usage{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry]))",
+          "legendFormat": "{{gen_ai_token_type}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Spent so far by agent setup",
+      "description": "The finished tickets' measured usage, priced at today's prices, summed by the agent setup each counts toward: the measured part of spent so far. A subscription setup has no price per ticket, so it isn't here. Figures arrive only when someone opens the Milestone forecast, so each value is carried forward until the next one, for as long as the Carry variable says.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "top",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "sizing": "manual",
+        "minVizHeight": 24,
+        "maxVizHeight": 32,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 16
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "A",
+          "expr": "sum by (forecaster_agent_setup_harness, forecaster_agent_setup_model, forecaster_agent_setup_effort) (last_over_time(forecaster_ticket_usage_priced_USD{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry]))",
+          "legendFormat": "{{forecaster_agent_setup_model}} · {{forecaster_agent_setup_effort}} ({{forecaster_agent_setup_harness}})",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Costliest finished tickets",
+      "description": "The ten finished tickets whose measured usage priced to most, at today's prices, by the ticket's key and the agent setup it counts toward. Figures arrive only when someone opens the Milestone forecast, so each value is carried forward until the next one, for as long as the Carry variable says.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Priced"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Priced",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "job": true,
+              "forecaster_team_name": true,
+              "forecaster_milestone_name": true
+            },
+            "indexByName": {
+              "forecaster_ticket_key": 0,
+              "forecaster_agent_setup_model": 1,
+              "forecaster_agent_setup_effort": 2,
+              "forecaster_agent_setup_harness": 3,
+              "Value": 4
+            },
+            "renameByName": {
+              "forecaster_ticket_key": "Ticket",
+              "forecaster_agent_setup_model": "Model",
+              "forecaster_agent_setup_effort": "Effort",
+              "forecaster_agent_setup_harness": "Harness",
+              "Value": "Priced"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "A",
+          "expr": "topk(10, last_over_time(forecaster_ticket_usage_priced_USD{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry]))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ]
+    }
+  ]
+}

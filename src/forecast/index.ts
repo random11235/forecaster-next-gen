@@ -17,8 +17,11 @@ export type {
 } from './lib/forecasting.js'
 export { signInConnecting, type Connecting, type ConnectionEdit, type ConnectStep } from './lib/connection.js'
 export type { CountsCleared } from './lib/countsCleared.js'
+// The figure set the export gives out, and the port each showing of the Milestone forecast hands it to (#634).
+export type { FigureSet, FiguresShown } from './figureSet.js'
 export { DEFAULT_SETTINGS, type ForecastSettings } from './lib/settings.js'
 export { APP_VERSION } from './lib/appVersion.js'
+export { spentStated } from './lib/spentStated.js'
 // The port a costing implements (Seam D), and the Agent setups screen it gives.
 export type {
   AddSetupForm,
@@ -33,6 +36,7 @@ export type {
   CostShown,
   CostTrial,
   KindShare,
+  LoggedCosts,
   MeteredBreakdown,
   PlanChoice,
   SubscriptionBreakdown,

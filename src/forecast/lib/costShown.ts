@@ -93,6 +93,26 @@ export interface SubscriptionBreakdown {
   spent: number
 }
 
+/** An agent setup as the export names it: its harness, its model by its id, and its effort. */
+export interface SetupNames {
+  harness: string
+  model: string
+  effort: string
+}
+
+/**
+ * One of the milestone's finished tickets measured for a metered setup of the team's (ticket #630): its key as the
+ * tracker shows it (`#12`, `ABC-12`), the setup it counts toward, its tokens of each kind, its shares of a parent's
+ * included, and, where the setup's model has every price, what they price to at today's prices, in US dollars, as spent
+ * so far prices them.
+ */
+export interface MeasuredTicket {
+  ticket: string
+  setup: SetupNames
+  tokens: Record<TokenKind, number>
+  dollars?: number
+}
+
 /** The cost beside the forecast: what the costed setup bills at each level, and what that comes from; or what it needs first. */
 export type CostShown =
   | ({
@@ -101,6 +121,11 @@ export type CostShown =
       costs: CostAtPercent[]
       /** Every other setup of the team's, in the list's order, against the costed one at `percent`%: 85%. */
       others: { percent: number; setups: OtherSetupCost[] }
+      /**
+       * The milestone's finished tickets measured for a metered setup, in the list's order of setups, each's newest
+       * finished first; none where the forecast is given no finished tickets, or none is measured.
+       */
+      measuredTickets?: MeasuredTicket[]
     } & (MeteredBreakdown | SubscriptionBreakdown))
   | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
 
@@ -118,4 +143,14 @@ export interface CostForecast {
 }
 
 /** A logged cost re-run on the same trials: what it comes to now, and whether that is what was logged; or a log of a version this costing can't read. */
-export type CostRerun = { kind: 'rerun'; costs: CostAtPercent[]; same: boolean } | { kind: 'otherVersion'; loggedWith: string; running: string }
+export type CostRerun = { kind: 'rerun'; costs: CostAtPercent[]; same: boolean } | CostLogOfOtherVersion
+
+/** A cost log of a version this costing can't read: the version it gives (`unknown` where it gives none), and this costing's. */
+export interface CostLogOfOtherVersion {
+  kind: 'otherVersion'
+  loggedWith: string
+  running: string
+}
+
+/** A logged cost's cost at each confidence level, as logged; or a log of a version this costing can't read. */
+export type LoggedCosts = { kind: 'read'; costs: CostAtPercent[] } | CostLogOfOtherVersion

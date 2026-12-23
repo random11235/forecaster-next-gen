@@ -180,6 +180,18 @@ export interface TeamQueryStorage {
 export type ConnectedStorage = Storage & CostStoring & ConnectionStorage & SavedReadStorage & MilestoneQueryStorage & SetupStorage & TeamQueryStorage
 
 /**
+ * Where the local server build keeps each team's export settings (#633): the metrics endpoint its export sends to,
+ * saved while the export is on, none while it is off. The browser build sends nothing, so keeps none. The endpoint's
+ * key is a secret, kept in secrets/, never here.
+ */
+export interface ExportSettingsStorage {
+  /** The endpoint the team's export sends to; none while it is off. */
+  exportEndpoint(teamId: string): string | undefined
+  /** Saves the endpoint the team's export sends to, replacing the one it has; none forgets it. */
+  saveExportEndpoint(teamId: string, endpoint: string | undefined): void
+}
+
+/**
  * Where either build keeps what cost/ stores (`CostStorage`), beside its other data: opened only when asked, so a build
  * or launch without cost never opens it, and its tables stay empty.
  */
