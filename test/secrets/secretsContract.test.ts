@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'vitest'
 import { openKeychainSecrets } from '../../src/secrets/keychainSecrets.js'
-import { openMemorySecrets } from '../../src/secrets/memorySecrets.js'
+import { memoryKeychain, openMemorySecrets } from '../../src/secrets/memorySecrets.js'
 import type { Secrets } from '../../src/secrets/secrets.js'
 
 // What every Secrets keeps, whatever it keeps it in: the in-memory fake Seam B uses and the OS keychain.
@@ -12,9 +12,9 @@ const TEAMS = ['team', 'other']
 
 async function keychainAnswers(): Promise<boolean> {
   try {
-    const secrets = openKeychainSecrets({ service: TEST_SERVICE })
-    await secrets.saveToken('probe', 'probe')
-    await secrets.deleteToken('probe')
+    const secrets = openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } })
+    await secrets.save('probe', 'trackerToken', 'probe')
+    await secrets.delete('probe', 'trackerToken')
     return true
   } catch {
     return false
@@ -25,64 +25,89 @@ const keychain = await keychainAnswers()
 if (!keychain) console.warn('No OS keychain answers here: the keychain cases of the Secrets contract are skipped.')
 
 const subjects: [string, () => Secrets][] = [['in memory', () => openMemorySecrets()]]
-if (keychain) subjects.push(['the OS keychain', () => openKeychainSecrets({ service: TEST_SERVICE })])
+if (keychain) subjects.push(['the OS keychain', () => openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } })])
 
 afterAll(async () => {
   if (!keychain) return
-  const secrets = openKeychainSecrets({ service: TEST_SERVICE })
-  for (const team of TEAMS) await secrets.deleteToken(team)
+  const secrets = openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } })
+  for (const team of TEAMS) await secrets.delete(team, 'trackerToken')
 })
 
 describe.each(subjects)('Secrets contract: %s', (_name, open) => {
   test("a team's saved token reads back", async () => {
     const secrets = open()
 
-    await secrets.saveToken('team', 'github_pat_one')
+    await secrets.save('team', 'trackerToken', 'github_pat_one')
 
-    expect(await secrets.token('team')).toBe('github_pat_one')
+    expect(await secrets.read('team', 'trackerToken')).toBe('github_pat_one')
   })
 
   test('a team with no saved token has none', async () => {
     const secrets = open()
 
-    await secrets.deleteToken('team')
+    await secrets.delete('team', 'trackerToken')
 
-    expect(await secrets.token('team')).toBeUndefined()
+    expect(await secrets.read('team', 'trackerToken')).toBeUndefined()
   })
 
   test('saving a new token replaces the old one', async () => {
     const secrets = open()
 
-    await secrets.saveToken('team', 'github_pat_one')
-    await secrets.saveToken('team', 'github_pat_two')
+    await secrets.save('team', 'trackerToken', 'github_pat_one')
+    await secrets.save('team', 'trackerToken', 'github_pat_two')
 
-    expect(await secrets.token('team')).toBe('github_pat_two')
+    expect(await secrets.read('team', 'trackerToken')).toBe('github_pat_two')
   })
 
   test("a deleted token is gone, and deleting again doesn't fail", async () => {
     const secrets = open()
-    await secrets.saveToken('team', 'github_pat_one')
+    await secrets.save('team', 'trackerToken', 'github_pat_one')
 
-    await secrets.deleteToken('team')
-    await secrets.deleteToken('team')
+    await secrets.delete('team', 'trackerToken')
+    await secrets.delete('team', 'trackerToken')
 
-    expect(await secrets.token('team')).toBeUndefined()
+    expect(await secrets.read('team', 'trackerToken')).toBeUndefined()
   })
 
   test("tokens are kept by team: saving or deleting one team's leaves another's", async () => {
     const secrets = open()
-    await secrets.saveToken('team', 'github_pat_one')
-    await secrets.saveToken('other', 'jira_token_other')
+    await secrets.save('team', 'trackerToken', 'github_pat_one')
+    await secrets.save('other', 'trackerToken', 'jira_token_other')
 
-    await secrets.deleteToken('team')
+    await secrets.delete('team', 'trackerToken')
 
-    expect(await secrets.token('other')).toBe('jira_token_other')
+    expect(await secrets.read('other', 'trackerToken')).toBe('jira_token_other')
   })
 })
 
 test('the keychain keeps tokens across openings, as a restart does', async () => {
   if (!keychain) return
-  await openKeychainSecrets({ service: TEST_SERVICE }).saveToken('team', 'github_pat_kept')
+  await openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } }).save('team', 'trackerToken', 'github_pat_kept')
 
-  expect(await openKeychainSecrets({ service: TEST_SERVICE }).token('team')).toBe('github_pat_kept')
+  expect(await openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } }).read('team', 'trackerToken')).toBe('github_pat_kept')
+})
+
+describe("the tracker token's keychain item, as earlier releases kept it", () => {
+  // Before secrets were named (#632), the app kept the tracker token under the service `forecaster-tracker-token`, the
+  // item's account the team's ID. It is kept there still, so a token an earlier release saved is read, and one saved now
+  // is read by an earlier release.
+  const EARLIER_SERVICE = 'forecaster-tracker-token'
+
+  test('a token an earlier release saved is read', async () => {
+    const keychain = memoryKeychain()
+    await keychain(EARLIER_SERVICE, 'team').setPassword('github_pat_earlier')
+
+    expect(await openKeychainSecrets({ keychain }).read('team', 'trackerToken')).toBe('github_pat_earlier')
+  })
+
+  test('a token saved now is where an earlier release reads it, and deleting it empties that item', async () => {
+    const keychain = memoryKeychain()
+    const secrets = openKeychainSecrets({ keychain })
+
+    await secrets.save('team', 'trackerToken', 'github_pat_now')
+    const saved = await keychain(EARLIER_SERVICE, 'team').getPassword()
+    await secrets.delete('team', 'trackerToken')
+
+    expect([saved, await keychain(EARLIER_SERVICE, 'team').getPassword()]).toEqual(['github_pat_now', null])
+  })
 })

@@ -86,7 +86,7 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
       jiraConnected: () => jiraConnected(storage),
       // demo mode keeps recording tokens in memory, as it does the connection's
       keychain: demo ? memoryKeychain() : osKeychain,
-      connectionToken: (teamId) => connecting.secrets.token(teamId),
+      connectionToken: (teamId) => connecting.secrets.read(teamId, 'trackerToken'),
       clock: systemClock(),
       ciRecorder: { file: fileURLToPath(new URL('../ciRecorder.js', import.meta.url)), repo: FEEDBACK_REPO, version: APP_VERSION },
       // demo mode posts usage comments to no tracker: each is accepted, as the canned connector's reads answer

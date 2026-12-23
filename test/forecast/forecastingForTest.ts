@@ -224,9 +224,9 @@ function failing(using: Connecting, fails: Fails): Connecting {
       saveReadFailures: (teamId, failures) => (fails.saveReadFailures ? fail('saveReadFailures') : setup.saveReadFailures(teamId, failures)),
     },
     secrets: {
-      saveToken: async (teamId, token) => (fails.saveToken ? fail('saveToken') : secrets.saveToken(teamId, token)),
-      token: async (teamId) => (fails.token ? fail('token') : secrets.token(teamId)),
-      deleteToken: async (teamId) => (fails.deleteToken ? fail('deleteToken') : secrets.deleteToken(teamId)),
+      save: async (teamId, name, secret) => (fails.saveToken ? fail('saveToken') : secrets.save(teamId, name, secret)),
+      read: async (teamId, name) => (fails.token ? fail('token') : secrets.read(teamId, name)),
+      delete: async (teamId, name) => (fails.deleteToken ? fail('deleteToken') : secrets.delete(teamId, name)),
     },
     connections: {
       saveConnection: (teamId, connection) => (fails.saveConnection ? fail('saveConnection') : connections.saveConnection(teamId, connection)),

@@ -302,7 +302,7 @@ describe('a failed read', () => {
       current.fails.saveReadFailures = true
 
       expect(await change(NEW_TOKEN)).toMatchObject({ kind: 'saved' })
-      expect(await current.secrets.token(TEAM)).toBe(NEW_TOKEN)
+      expect(await current.secrets.read(TEAM, 'trackerToken')).toBe(NEW_TOKEN)
       expect(await summary()).toMatchObject({ flags: [{ flag: REFUSED }] })
     })
 

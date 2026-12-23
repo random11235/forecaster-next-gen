@@ -45,7 +45,7 @@ describe('a connect the tracker refuses', () => {
       refusal: 'GitHub refused the token. Check it hasn’t expired, and that it has Issues: read on this repo.',
     })
     expect(team.storage.connection(TEAM)).toBeUndefined()
-    expect(await team.secrets.token(TEAM)).toBeUndefined()
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBeUndefined()
   })
 
   test.each([
@@ -70,7 +70,7 @@ describe('a connect the tracker refuses', () => {
 
     expect(refusal(submitted)).toBe(why)
     expect(team.storage.connection(TEAM)).toBeUndefined()
-    expect(await team.secrets.token(TEAM)).toBeUndefined()
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBeUndefined()
   })
 
   test('no refusal, nor the view it comes with, includes the token', async () => {
@@ -98,7 +98,7 @@ describe('a connect or disconnect the keychain or the data file fails', () => {
 
     expect(refusal(submitted)).toBe(DATA_FILE_FAILED)
     expect(team.storage.connection(TEAM)).toBeUndefined()
-    expect(await team.secrets.token(TEAM)).toBeUndefined()
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBeUndefined()
   })
 
   test('a first connect the keychain can’t keep the token of is refused, and saves no connection', async () => {
@@ -109,7 +109,7 @@ describe('a connect or disconnect the keychain or the data file fails', () => {
 
     expect(refusedStep(submitted)).toMatchObject({ kind: 'connect', refusal: KEYCHAIN_FAILED, form: { repo: 'shop-team/shop' } })
     expect(team.storage.connection(TEAM)).toBeUndefined()
-    expect(await team.secrets.token(TEAM)).toBeUndefined()
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBeUndefined()
   })
 
   test('a change the keychain can’t keep the new token of keeps the connection and token the team had', async () => {
@@ -121,7 +121,7 @@ describe('a connect or disconnect the keychain or the data file fails', () => {
 
     expect(refusedStep(submitted)).toMatchObject({ kind: 'connected', refusal: KEYCHAIN_FAILED })
     expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'shop' })
-    expect(await team.secrets.token(TEAM)).toBe(TOKEN)
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBe(TOKEN)
   })
 
   test('a change whose connection can’t be saved keeps the connection and token the team had', async () => {
@@ -133,7 +133,7 @@ describe('a connect or disconnect the keychain or the data file fails', () => {
 
     expect(refusal(submitted)).toBe(DATA_FILE_FAILED)
     expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'shop' })
-    expect(await team.secrets.token(TEAM)).toBe(TOKEN)
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBe(TOKEN)
   })
 
   test.each([
@@ -158,7 +158,7 @@ describe('a connect or disconnect the keychain or the data file fails', () => {
       refusal: why,
     })
     expect(team.storage.connection(TEAM)).toEqual({ tracker: 'github', owner: 'shop-team', repo: 'shop' })
-    expect(await team.secrets.token(TEAM)).toBe(TOKEN)
+    expect(await team.secrets.read(TEAM, 'trackerToken')).toBe(TOKEN)
   })
 
   test('a change with the token left blank that the keychain can’t read the saved token for is refused, before any check', async () => {

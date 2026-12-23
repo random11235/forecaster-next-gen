@@ -39,7 +39,7 @@ export function signInConnecting(connecting: Omit<Connecting, 'secrets' | 'signI
 
 /** Keeps no token, saving and deleting alike doing nothing: the stand-in is what every team's connector is built with. */
 const keepNothing = async (): Promise<void> => undefined
-const SIGN_IN_SECRETS: Secrets = { saveToken: keepNothing, token: async () => 'signed in with GitHub', deleteToken: keepNothing }
+const SIGN_IN_SECRETS: Secrets = { save: keepNothing, read: async () => 'signed in with GitHub', delete: keepNothing }
 
 /** Why GitHub refused the web build's read: the EM's sign-in, not a token they typed (#545). */
 const SIGN_IN_AGAIN =
@@ -192,7 +192,7 @@ async function savedToken({ connections, secrets, signIn }: Connecting, teamId: 
   const noToken = { refusal: 'Paste a token to connect.' }
   if (!connections.connection(teamId) && !signIn) return noToken
   try {
-    return (await secrets.token(teamId)) || noToken
+    return (await secrets.read(teamId, 'trackerToken')) || noToken
   } catch {
     return { refusal: KEYCHAIN_FAILED }
   }
@@ -222,7 +222,7 @@ async function replaceConnection(
   }
   if (token === undefined) return undefined
   try {
-    await secrets.saveToken(teamId, token)
+    await secrets.save(teamId, 'trackerToken', token)
   } catch {
     putBack(connections, teamId, before)
     return KEYCHAIN_FAILED
@@ -244,7 +244,7 @@ async function disconnect(connecting: Connecting, teamId: string): Promise<Conne
     return refused(DATA_FILE_FAILED)
   }
   try {
-    await secrets.deleteToken(teamId)
+    await secrets.delete(teamId, 'trackerToken')
   } catch {
     putBack(connections, teamId, before)
     return refused(KEYCHAIN_FAILED)
@@ -290,7 +290,7 @@ export async function teamConnection({ connections, secrets, connector }: Connec
   const connection = connections.connection(teamId)
   if (!connection) return undefined
   try {
-    const token = await secrets.token(teamId)
+    const token = await secrets.read(teamId, 'trackerToken')
     return { connection, connector: token ? connector(connection, token) : 'keychainFailed' }
   } catch {
     return { connection, connector: 'keychainFailed' }

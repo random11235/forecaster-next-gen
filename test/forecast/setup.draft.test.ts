@@ -120,7 +120,7 @@ describe('the draft', () => {
 
     expect(storage.setupDraft(TEAM)).toBeUndefined()
     expect(storage.connection(TEAM)).toBeUndefined()
-    expect(await current.secrets.token(TEAM)).toBeUndefined()
+    expect(await current.secrets.read(TEAM, 'trackerToken')).toBeUndefined()
     expect(await setupAt(current)).toMatchObject({ kind: 'steps', step: 'connect' })
     expect(await inputs(current)).toEqual(before.inputs)
     expect(await forecast()).toEqual(before.forecast)
