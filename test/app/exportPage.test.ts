@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
 import { openAppExporting } from '../../src/app/exporting.js'
-import { GRAFANA_DASHBOARD } from '../../src/export/exporting.js'
 import { route } from '../../src/app/routes.js'
 import { openWebApp } from '../../src/app/webApp.js'
 import pkg from '../../package.json' with { type: 'json' }
@@ -105,7 +104,12 @@ describe('the Grafana dashboard (#635)', () => {
     const section = render(page.html).querySelector('section[aria-label="Grafana dashboard"]')
     const link = section?.querySelector('a[download="forecaster-grafana-dashboard.json"]')
 
-    expect(decodeURIComponent(link?.getAttribute('href')?.replace(/^data:application\/json;charset=utf-8,/, '') ?? '')).toBe(GRAFANA_DASHBOARD)
+    const dashboard = JSON.parse(decodeURIComponent(link?.getAttribute('href')?.replace(/^data:application\/json;charset=utf-8,/, '') ?? '')) as {
+      title: string
+      templating: { list: { name: string }[] }
+    }
+    expect(dashboard.title).toBe("Forecaster: a milestone's figures")
+    expect(dashboard.templating.list.map(({ name }) => name)).toContain('milestone')
     expect(section?.textContent).toContain('Dashboards → New → Import')
     expect(section?.textContent).toContain('forecaster.team.name')
   })

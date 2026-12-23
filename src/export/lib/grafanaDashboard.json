@@ -137,7 +137,7 @@
             "drawStyle": "line",
             "lineInterpolation": "stepAfter",
             "lineWidth": 2,
-            "showPoints": "always",
+            "showPoints": "never",
             "pointSize": 5,
             "spanNulls": true,
             "fillOpacity": 0
@@ -203,7 +203,7 @@
             "drawStyle": "line",
             "lineInterpolation": "stepAfter",
             "lineWidth": 2,
-            "showPoints": "always",
+            "showPoints": "never",
             "pointSize": 5,
             "spanNulls": true,
             "fillOpacity": 0
@@ -258,7 +258,7 @@
             "drawStyle": "line",
             "lineInterpolation": "stepAfter",
             "lineWidth": 2,
-            "showPoints": "always",
+            "showPoints": "never",
             "pointSize": 5,
             "spanNulls": true,
             "fillOpacity": 0
@@ -345,11 +345,18 @@
         "displayMode": "basic",
         "showUnfilled": true,
         "valueMode": "text",
-        "namePlacement": "left",
+        "namePlacement": "top",
         "reduceOptions": {
           "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
+        },
+        "sizing": "manual",
+        "minVizHeight": 24,
+        "maxVizHeight": 32,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 16
         }
       },
       "targets": [
@@ -397,11 +404,18 @@
         "displayMode": "basic",
         "showUnfilled": true,
         "valueMode": "text",
-        "namePlacement": "left",
+        "namePlacement": "top",
         "reduceOptions": {
           "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
+        },
+        "sizing": "manual",
+        "minVizHeight": 24,
+        "maxVizHeight": 32,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 16
         }
       },
       "targets": [
@@ -412,7 +426,7 @@
           },
           "refId": "A",
           "expr": "sum by (forecaster_agent_setup_harness, forecaster_agent_setup_model, forecaster_agent_setup_effort) (last_over_time(forecaster_ticket_usage_priced_USD{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry]))",
-          "legendFormat": "{{forecaster_agent_setup_model}}, {{forecaster_agent_setup_effort}} ({{forecaster_agent_setup_harness}})",
+          "legendFormat": "{{forecaster_agent_setup_model}} · {{forecaster_agent_setup_effort}} ({{forecaster_agent_setup_harness}})",
           "instant": true,
           "range": false
         }
