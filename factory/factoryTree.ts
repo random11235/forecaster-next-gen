@@ -27,6 +27,10 @@ const INSTALL_MS = 600_000
  */
 export const REFUSED_PATHS = ['.sandcastle', 'node_modules']
 
+/** The first of REFUSED_PATHS, or of `more`, that the tree holds, as anything at all: a link that leads nowhere too. */
+export const refusedPath = (treeDir: string, more: readonly string[] = []): string | undefined =>
+  [...REFUSED_PATHS, ...more].find((path) => lstatSync(join(treeDir, path), { throwIfNoEntry: false }))
+
 /** What must be a directory if the branch holds it, as the runner's skills go in it. */
 export const ONLY_DIRECTORIES = ['.claude', '.claude/skills']
 
@@ -42,9 +46,8 @@ const plainText = (path: string): string | undefined => (statOf(path)?.isFile() 
  * `install`, the install command, whose lifecycle scripts are then the tree's, in bwrap.
  */
 export function prepareTree(runnerDir: string, treeDir: string, install: string): TreeSetup {
-  for (const path of REFUSED_PATHS) {
-    if (statOf(join(treeDir, path))) throw new UnbuildableTree(`the branch holds ${path}, which the factory won't build on`)
-  }
+  const refused = refusedPath(treeDir)
+  if (refused) throw new UnbuildableTree(`the branch holds ${refused}, which the factory won't build on`)
   for (const path of ONLY_DIRECTORIES) {
     const stats = statOf(join(treeDir, path))
     if (stats && !stats.isDirectory()) {
