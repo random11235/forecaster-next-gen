@@ -4,8 +4,8 @@ import type { Choice } from '../../src/connectors/connector.js'
 import type { ComparableWorkPace } from '../../src/forecast/index.js'
 import { forecastingForTest, pick, TEAM, type ForecastingForTest, submitInputs } from './forecastingForTest.js'
 
-// Where pace's finished tickets come from (#203): comparable work alone once it is added, else the milestone's own,
-// as the Comparable work step pairs the two reads period by period and leads with the pace in use.
+// Where pace's finished tickets come from (#203, #636): comparable work alone once it gives as many periods as the
+// milestone's own, else the milestone's own, as the Comparable work step pairs the two reads period by period and leads with the pace in use.
 
 // Thursday; each read reaches back the fixed 26 weeks, to 09:00 on Thursday 14 May.
 const READ_AT = '2026-11-12T09:00:00Z'
@@ -96,10 +96,10 @@ const ticketsSource = async () => (await team.inputsScreen()).inputs.milestone
  * The weeks paired from `WEEKS[from]`, where the pace window starts, each with the two reads' counts, as the step pairs
  * them: none for a read it has no counts of.
  */
-function paired({ milestone, comparableWork }: { milestone?: number[]; comparableWork?: number[] }, beforeStart = 2, from = 0) {
+function paired({ milestone, comparableWork }: { milestone?: number[]; comparableWork?: number[] }, from = 0) {
   return WEEKS.map((start, at) => ({
     start,
-    ...(milestone && { own: { kind: at < beforeStart ? 'beforeStart' : 'counted', count: milestone[at] } }),
+    ...(milestone && { own: { kind: 'counted', count: milestone[at] } }),
     ...(comparableWork && { comparableWork: comparableWork[at] }),
   })).slice(from)
 }
@@ -153,7 +153,7 @@ describe('the milestone’s own pace', () => {
     const pace = await stepPace()
     expect(pace).toMatchObject({ inUse: OWN })
     // exactly: no comparable work beside the milestone's own, over its own window
-    expect(pace?.periods).toEqual(paired({ milestone: MILESTONE_COUNTS }, 2, OWN_WINDOW))
+    expect(pace?.periods).toEqual(paired({ milestone: MILESTONE_COUNTS }, OWN_WINDOW))
     expect(pace?.flag).toBeUndefined()
   })
 
@@ -162,7 +162,7 @@ describe('the milestone’s own pace', () => {
 
     expect(await stepPace()).toMatchObject({
       inUse: OWN,
-      periods: paired({ milestone: MILESTONE_COUNTS, comparableWork: [0, 0, 0, 0, 0, 0, 0, 0] }, 2, OWN_WINDOW),
+      periods: paired({ milestone: MILESTONE_COUNTS, comparableWork: [0, 0, 0, 0, 0, 0, 0, 0] }, OWN_WINDOW),
       flag: expect.stringContaining('nothing finished in the 25 whole weeks read'),
     })
   })
@@ -172,7 +172,7 @@ describe('the milestone’s own pace', () => {
 
     expect(await stepPace()).toMatchObject({
       inUse: OWN,
-      periods: paired({ milestone: MILESTONE_COUNTS, comparableWork: [0, 0, 0, 0, 0, 0, 0, 0] }, 2, OWN_WINDOW),
+      periods: paired({ milestone: MILESTONE_COUNTS, comparableWork: [0, 0, 0, 0, 0, 0, 0, 0] }, OWN_WINDOW),
       flag: expect.stringContaining('nothing finished in the 25 whole weeks read'),
     })
   })
@@ -188,11 +188,11 @@ describe('the milestone’s own pace', () => {
     expect(await stepPace()).toMatchObject({
       // the weeks from 1 Oct, of its first finished ticket: 2, 1, 0, 0, 0, 1
       inUse: { from: 'milestone', median: 0.5, low: 0, high: 2 },
-      periods: paired({ milestone: MILESTONE_COUNTS }, 0, OWN_WINDOW),
+      periods: paired({ milestone: MILESTONE_COUNTS }, OWN_WINDOW),
     })
   })
 
-  test('a milestone that starts in the current period has no periods of its own yet', async () => {
+  test('a milestone that starts in the current period still counts the tickets it finished before (#636)', async () => {
     await submitInputs(team, {
       kind: 'setMilestone',
       name: 'Checkout v2',
@@ -200,10 +200,15 @@ describe('the milestone’s own pace', () => {
       ticketsRemaining: '30',
     })
 
+    // its weeks start on Tuesdays: from 29 Sep, of its first finished ticket, 1, 1, 1, 0, 0, 1
     const pace = await stepPace()
-    expect(pace?.inUse).toBeUndefined()
-    expect(pace?.periods).toHaveLength(8)
-    expect(pace?.periods.every((period) => period.own?.kind === 'beforeStart')).toBe(true)
+    expect(pace?.inUse).toMatchObject({ from: 'milestone', median: 1, low: 0, high: 1 })
+    expect(pace?.periods.map((period) => [period.start, period.own])).toEqual(
+      [1, 1, 1, 0, 0, 1].map((count, at) => [
+        ['2026-09-29', '2026-10-06', '2026-10-13', '2026-10-20', '2026-10-27', '2026-11-03'][at],
+        { kind: 'counted', count },
+      ]),
+    )
   })
 })
 
@@ -240,7 +245,7 @@ describe('no reads to count', () => {
     const pace = await stepPace()
     expect(pace).toMatchObject({ inUse: { from: 'milestone' } })
     // exactly: comparable work's incomplete read pairs nothing, and isn't flagged as not used
-    expect(pace?.periods).toEqual(paired({ milestone: MILESTONE_COUNTS }, 2, OWN_WINDOW))
+    expect(pace?.periods).toEqual(paired({ milestone: MILESTONE_COUNTS }, OWN_WINDOW))
     expect(pace?.flag).toBeUndefined()
   })
 })

@@ -71,18 +71,22 @@ export type PaceFrom = 'comparableWork' | 'milestone'
  * The team's two reads as pace counts them, per period, side by side: the periods both reads reach whole, oldest
  * first, the current one left out, laid on the milestone's cadence from its start date.
  */
-export type SideBySide = SideBySideReads & ({ from: 'comparableWork'; comparableWork: DatedCounts } | { from: 'milestone'; milestone: DatedCounts })
+export type SideBySide = SideBySideReads &
+  (
+    | { from: 'comparableWork'; comparableWork: DatedCounts }
+    | {
+        from: 'milestone'
+        milestone: DatedCounts
+        /** Comparable work's periods counted, when it was passed over for giving fewer than the milestone's own (#636); none otherwise. */
+        comparableWorkPeriods?: number
+      }
+  )
 
 /** The reads side by side, whichever pace comes from: the read it comes from is never missing (`SideBySide`). */
 interface SideBySideReads {
   from: PaceFrom
-  /**
-   * The milestone's own finished tickets in each period, before its start date too, so the two can be paired; none
-   * while its read is incomplete.
-   */
+  /** The milestone's own finished tickets in each period, before its start date too (#636); none while its read is incomplete. */
   milestone: DatedCounts | undefined
-  /** How many of those periods come before the milestone's start date: its own pace counts only those after. */
-  beforeStart: number
   /**
    * How many of those periods, the first ones, the milestone query's read doesn't reach whole, laid from comparable
    * work's reaching further back (#516): its counts there say nothing, not that it finished none.
@@ -203,13 +207,15 @@ export function latestIncomplete({ milestone, comparableWork }: SavedPaceReads):
 }
 
 /**
- * The saved reads side by side, and the counts pace comes from; none before the milestone has a start date, nor
- * without a complete read to take pace from. Both are laid from where the read pace comes from reaches whole: each
+ * The saved reads side by side, and the counts pace comes from (comparable work's, unless it finished nothing, or
+ * `from` asks for the milestone's own); none before the milestone has a start date, nor without a complete read to
+ * take pace from. Both are laid from where the read pace comes from reaches whole: each
  * read reaches its own way back, comparable work's from its last finished ticket once it has ended (#516).
  */
 export function sideBySide(
   { milestone: milestoneReads, comparableWork: comparableReads, picks }: SavedPaceReads,
   of: ReadCalendar,
+  from?: 'milestone',
 ): { counts: DatedCounts; sides: SideBySide } | undefined {
   const { startDate } = of
   if (startDate === undefined) return undefined
@@ -224,7 +230,7 @@ export function sideBySide(
     const ends = comparableRead && endsOf(comparableRead, periods)
     return { ...periods, counted, ends }
   }
-  const fromComparable = comparableRead && sidesFrom(comparableRead)
+  const fromComparable = from === undefined && comparableRead ? sidesFrom(comparableRead) : undefined
   // comparable work that finished nothing in the periods read can't be the basis, so pace falls back to the milestone's own
   const usesComparable =
     fromComparable !== undefined && comparableRead !== undefined && fromComparable.counted(comparableRead).counts.some((count) => count > 0)
@@ -233,19 +239,18 @@ export function sideBySide(
   const { first, periods, counted, ends } = sides
   const milestone = milestoneRead && counted(milestoneRead)
   const comparableWork = comparableRead && counted(comparableRead)
-  const beforeStart = Math.min(periods, Math.max(0, -first))
   const unread = milestoneRead ? Math.min(periods, Math.max(0, wholePeriods(reads, laid, [milestoneRead]).first - first)) : 0
   const picked = picks.flatMap(({ query, read }) => {
     const own = completeRead(read)
     return own ? [{ query, counts: counted(own) }] : []
   })
-  const both = { milestone, beforeStart, unread, comparableWork, picks: picked, comparableWorkEnds: undefined }
+  const both = { milestone, unread, comparableWork, picks: picked, comparableWorkEnds: undefined }
   if (usesComparable && comparableWork) {
     return { counts: comparableWork, sides: { ...both, from: 'comparableWork', comparableWork, comparableWorkEnds: ends } }
   }
   if (milestone === undefined) return undefined
   return {
-    counts: { counts: milestone.counts.slice(beforeStart), starts: milestone.starts.slice(beforeStart) },
+    counts: milestone,
     sides: { ...both, from: 'milestone', milestone },
   }
 }

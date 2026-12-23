@@ -81,6 +81,35 @@ test("the jobs that open and close a spec's PR to the default branch hold only t
   expect(factoryJob('close')).toEqual(['actions: write', 'contents: write', 'issues: write'])
 })
 
+// The review of a whole spec runs agents on spec/<n>, which earlier agents wrote: its job may write nothing, the one
+// secret it holds is the agents' token, in the one step that runs them, and nothing of spec/<n> runs outside the sandbox
+test("the whole-spec review's job can write nothing, and holds no token but the agents', where they run", () => {
+  expect(factoryJob('review')).toEqual(['contents: read', 'issues: read', 'pull-requests: read'])
+  const review = factoryJobText('review')
+  const steps = review.split(/\n {6}- /).slice(1)
+  const withSecret = steps.filter((step) => step.includes('secrets.'))
+
+  expect(review).not.toContain('secrets.FACTORY_TOKEN')
+  expect(withSecret.map((step) => /^name: (.*)$/m.exec(step)?.[1])).toEqual([
+    "Review the spec's branch in the sandbox",
+    'Scrub the token from the logs and the section',
+  ])
+  expect(steps.find((step) => step.includes('factorySpecReviewRun.ts'))).toMatch(/\n {8}run: node factory\/factorySpecReviewRun\.ts$/m)
+  expect(review).toContain('git clone --quiet --no-checkout -c core.hooksPath=/dev/null')
+  expect(review).not.toMatch(/-C "\$tree" (?!rev-parse|rev-list|checkout|diff|log)/)
+})
+
+// A failed or skipped review never stops the spec's PR: propose runs whatever came of it, and takes the section only
+// as the file the review job scrubbed, before the script that reads it
+test("propose opens the spec's PR however the review ended, and reads only the section the review job scrubbed", () => {
+  const propose = factoryJobText('propose')
+
+  expect(propose).toContain("    needs: [gate, review]\n    if: always() && needs.gate.outputs.propose == 'true'\n")
+  expect(propose).toMatch(/uses: actions\/download-artifact@\S+\n {8}if: needs\.review\.outputs\.section != ''\n {8}continue-on-error: true/)
+  expect(propose).toContain('if [ -n "$DIGEST" ] && echo "$DIGEST  $section" | sha256sum -c --quiet; then export REVIEW_MD="$section"\n')
+  expect(propose.indexOf('sha256sum -c')).toBeLessThan(propose.indexOf('node factory/factorySpecOpen.ts'))
+})
+
 // Triage (#365) reads every open issue the triage label names, so its agent's job may write nothing: the list job only
 // reads, and the jobs that write to issues run no agent and nothing it wrote. Apply also starts each ready-for-agent
 // issue's build (#366), with a dispatch, the one event its GITHUB_TOKEN may start a workflow with

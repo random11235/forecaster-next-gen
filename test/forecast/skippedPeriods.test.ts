@@ -93,7 +93,7 @@ describe('skipping a period', () => {
 
   test('with GitHub holding no earlier weeks, fewer are counted, and the skip line says so', async () => {
     scenario.fixture.reads[CHECKOUT.query] = { tickets: finishedInWeeks([0, 0, ...COUNTS.slice(2)]), incomplete: false }
-    await submitInputs(scenario, { kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-09-14', ticketsRemaining: '30' })
+    await readAgain(scenario, READ_AT)
 
     await skip(HOLIDAYS)
 
@@ -197,20 +197,38 @@ describe('counting skipped periods again', () => {
 })
 
 describe('every period skipped', () => {
-  test('there is no pace, and no forecast: count a week again, or use typed counts or the range', async () => {
-    // started on the first week GitHub finished anything in, so its pace counts no earlier weeks
-    await submitInputs(scenario, { kind: 'setMilestone', name: 'Checkout v2', startDate: WEEKS[0] ?? START, ticketsRemaining: '30' })
+  test('every week the read reaches skipped: there is no pace, and it says every week is skipped', async () => {
+    // the 25 whole weeks from 18 May, the first after the read's reach, to 2 Nov
+    const everyWeekRead = Array.from({ length: 25 }, (_, week) =>
+      new Date(Date.parse('2026-05-18T00:00:00Z') + week * 7 * 86_400_000).toISOString().slice(0, 10),
+    )
 
+    await skip(everyWeekRead)
+
+    expect(await reading()).toMatchObject({ counts: [], line: 'every week skipped · read 12 Nov 09:00' })
+    expect(await forecast()).toMatchObject({
+      kind: 'problems',
+      problems: [{ input: 'pace', message: 'Every week is skipped, so GitHub gives no pace. Count a week again, or use typed counts or the range.' }],
+    })
+  })
+
+  test('there is no pace, and no forecast: count a week again, or use typed counts or the range', async () => {
+    // every week from the first GitHub finished anything in
     await skip(WEEKS)
 
     expect(await reading()).toMatchObject({
       counts: [],
-      line: 'every week skipped · read 12 Nov 09:00',
+      line: 'every week that finished something skipped · read 12 Nov 09:00',
       skipped: { line: expect.stringMatching(/^10 skipped \(31 Aug, .*, 2 Nov\), so no weeks count$/) },
     })
     expect(await forecast()).toMatchObject({
       kind: 'problems',
-      problems: [{ input: 'pace', message: 'Every week is skipped, so GitHub gives no pace. Count a week again, or use typed counts or the range.' }],
+      problems: [
+        {
+          input: 'pace',
+          message: 'Every week that finished something is skipped, so GitHub gives no pace. Count a week again, or use typed counts or the range.',
+        },
+      ],
     })
   })
 

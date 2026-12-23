@@ -84,7 +84,8 @@ const READ_TOOLS = ['Read', 'Grep', 'Glob']
 const DENIED_TOOLS = ['Bash', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch']
 
 /**
- * The agent that answers a question (factory/factoryAsk.ts): it can read files and nothing more, as everything else it
+ * The agent that answers a question (factory/factoryAsk.ts), or reviews a whole spec (factory/factorySpecReviewRun.ts):
+ * it can read files and nothing more, as everything else it
  * needs from git and GitHub is in its prompt. In `dontAsk` mode, in place of Sandcastle's
  * `--dangerously-skip-permissions`, Claude Code denies whatever isn't allowed, as no one is there to ask.
  */

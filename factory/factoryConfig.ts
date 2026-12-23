@@ -48,6 +48,10 @@ export type FactoryConfig = {
   askBudgetUsd: number
   askIdleSeconds: number
   askCommits: number
+  /** The model of each review of a whole spec (factory/factorySpecReview.ts), its spend cap, and how long its agent may sit idle. */
+  reviewModel: string
+  reviewBudgetUsd: number
+  reviewIdleSeconds: number
   /** Triage's model, and the spend after which Claude Code stops. */
   triageModel: string
   triageBudgetUsd: number
@@ -98,6 +102,9 @@ export function factoryConfig(env: Env = process.env): FactoryConfig {
     askBudgetUsd: number('ASK_BUDGET_USD'),
     askIdleSeconds: number('ASK_IDLE_SECONDS'),
     askCommits: number('ASK_COMMITS'),
+    reviewModel: text('REVIEW_MODEL'),
+    reviewBudgetUsd: number('REVIEW_BUDGET_USD'),
+    reviewIdleSeconds: number('REVIEW_IDLE_SECONDS'),
     triageModel: text('TRIAGE_MODEL'),
     triageBudgetUsd: number('TRIAGE_BUDGET_USD'),
     triageDisclaimer: text('TRIAGE_DISCLAIMER'),

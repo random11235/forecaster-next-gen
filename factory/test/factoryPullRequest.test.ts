@@ -18,7 +18,7 @@ describe("the factory's PR body", () => {
     for (const reply of ['Done.', '<pr-body>\n \n</pr-body>', '<pr-body>never closed']) {
       expect(pullRequestBody(reply, 42, RUN)).toBe(
         '## Summary\n\nThe factory built #42, but its agent wrote no PR body: read the commits.\n\n' +
-          `## Evidence\n\n\`npm run check\` passed on the branch in run ${RUN}.\n\n` +
+          `## Evidence\n\n\`${DEFAULTS.checkCommand}\` passed on the branch in run ${RUN}.\n\n` +
           '## Merge Danger\n\nUnknown: with no body to say what changed, review the whole diff.\n\n' +
           `Closes #42.\n\nBuilt by the factory in run ${RUN}.\n`,
       )
