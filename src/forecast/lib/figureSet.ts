@@ -1,9 +1,12 @@
-import type { CostShown } from '../costingPort.js'
+import type { CostShown, MeasuredTicket, TokenKind } from '../costingPort.js'
 import type { Figure, FigureSet } from '../figureSet.js'
 import { finishedSinceStart } from './finishedSinceStart.js'
 import { milestoneForecastView } from './milestoneForecastView.js'
 import { spentStated } from './spentStated.js'
 import type { TeamContext } from './teamContext.js'
+
+/** The token kinds, in the order the screen lists them. */
+const TOKEN_KINDS: readonly TokenKind[] = ['input', 'output', 'cacheWrite', 'cacheRead']
 
 /**
  * Seam B: the figure set the export gives out (spec #627), from the forecast the Milestone forecast view is built from,
@@ -34,6 +37,11 @@ export async function figureSet(team: TeamContext): Promise<FigureSet | undefine
  */
 function costFigures(cost: CostShown | undefined): Figure[] {
   if (cost?.kind !== 'costed') return []
+  return [...milestoneCostFigures(cost), ...ticketFigures(cost.measuredTickets ?? [])]
+}
+
+/** The cost at each level, and spent so far as the screen states it, with its measured tickets. */
+function milestoneCostFigures(cost: Extract<CostShown, { kind: 'costed' }>): Figure[] {
   const costs = cost.costs.map(({ percent, dollars, moreThan }): Figure => ({ figure: 'cost', percent, dollars, ...(moreThan && { moreThan }) }))
   if (cost.billing === 'subscription') return [...costs, { figure: 'spentSoFar', dollars: cost.spent }]
   const stated = spentStated(cost)
@@ -43,4 +51,15 @@ function costFigures(cost: CostShown | undefined): Figure[] {
     { figure: 'spentSoFar', percent: stated.at.percent, dollars: stated.at.dollars },
     { figure: 'ticketsFinishedWithUsage', count: stated.spent.measured },
   ]
+}
+
+/**
+ * Each finished ticket measured for a metered setup (#630), as the costing gives it: a row per token kind of its
+ * tokens, and one of their price where its setup's model has every price.
+ */
+function ticketFigures(tickets: readonly MeasuredTicket[]): Figure[] {
+  return tickets.flatMap(({ ticket, setup, tokens, dollars }): Figure[] => [
+    ...TOKEN_KINDS.map((tokenKind): Figure => ({ figure: 'ticketUsage', ticket, setup, tokenKind, tokens: tokens[tokenKind] })),
+    ...(dollars === undefined ? [] : [{ figure: 'ticketUsagePriced', ticket, setup, dollars } as const]),
+  ])
 }

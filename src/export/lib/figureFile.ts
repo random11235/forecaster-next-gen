@@ -1,4 +1,4 @@
-import type { Figure, FigureSet } from '../../forecast/figureSet.js'
+import type { Figure, FigureSet, TokenKind } from '../../forecast/figureSet.js'
 import { EXPORTED_FIGURES } from './figures.js'
 
 /** The file a figure set downloads as: its name, and its CSV. */
@@ -7,7 +7,10 @@ export interface FigureFile {
   csv: string
 }
 
-const HEADER = ['when', 'team', 'milestone', 'figure', 'confidence_level', 'value', 'unit', 'qualifier']
+const HEADER = ['when', 'team', 'milestone', 'figure', 'confidence_level', 'value', 'unit', 'qualifier', 'ticket', 'harness', 'model', 'effort', 'gen_ai.token.type']
+
+/** Each token kind as OpenTelemetry's `gen_ai.token.type` names it, the cache kinds as the usage ledger's names say them. */
+const TOKEN_TYPES: Record<TokenKind, string> = { input: 'input', output: 'output', cacheWrite: 'cache_write', cacheRead: 'cache_read' }
 
 /**
  * The figure set as a long-form CSV (RFC 4180, CRLF line ends): one figure per row, so a spreadsheet pivots it; named
@@ -17,7 +20,7 @@ export function figureFile(set: FigureSet): FigureFile {
   const rows = set.figures.map((figure) => {
     const { name, unit } = EXPORTED_FIGURES[figure.figure]
     const { level, value, qualifier } = cellsOf(figure)
-    return [set.at, text(set.team), text(set.milestone), name, level, value, unit, qualifier]
+    return [set.at, text(set.team), text(set.milestone), name, level, value, unit, qualifier, ...ticketCells(figure)]
   })
   const csv = [HEADER, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')
   return { name: `${slug(set.milestone)}-${set.day}.csv`, csv: `${csv}\r\n` }
@@ -35,10 +38,24 @@ function cellsOf(figure: Figure): { level: string; value: string; qualifier: str
       return { level: String(figure.percent), value: figure.dollars.toFixed(2), qualifier: figure.moreThan ? 'more_than' : '' }
     case 'spentSoFar':
       return { level: figure.percent === undefined ? '' : String(figure.percent), value: figure.dollars.toFixed(2), qualifier: 'estimated' }
+    case 'ticketUsage':
+      return { level: '', value: tokensSaid(figure.tokens), qualifier: '' }
+    case 'ticketUsagePriced':
+      return { level: '', value: figure.dollars.toFixed(2), qualifier: '' }
     default:
       return { level: '', value: String(figure.count), qualifier: '' }
   }
 }
+
+/** A per-ticket figure's ticket key, setup's harness, model and effort, and token kind cells; empty for a milestone's figure. */
+function ticketCells(figure: Figure): string[] {
+  if (figure.figure !== 'ticketUsage' && figure.figure !== 'ticketUsagePriced') return ['', '', '', '', '']
+  const { ticket, setup } = figure
+  return [text(ticket), setup.harness, setup.model, setup.effort, figure.figure === 'ticketUsage' ? TOKEN_TYPES[figure.tokenKind] : '']
+}
+
+/** Tokens, whole, or to two places where a ticket's share of a parent's usage leaves a fraction. */
+const tokensSaid = (tokens: number): string => String(Math.round(tokens * 100) / 100)
 
 /** A name from the tracker, which a spreadsheet would run as a formula if it starts as one: kept as text. */
 const text = (name: string): string => (/^[=+\-@\t\r]/.test(name) ? `'${name}` : name)

@@ -13,7 +13,7 @@ import type {
 } from '../../forecast/costingPort.js'
 import type { ModelPrices, StoredAgentSetup, TokenKind } from '../costStorage.js'
 import { measuredOf, nameOf, needsOf, usageRecordsOf, type Kept } from './agentSetups.js'
-import { bootstrapAverages, measuredInUse, pricedById, unspreadUsage, type TicketTokens } from './measuredUsage.js'
+import { bootstrapAverages, measuredFinished, measuredInUse, pricedById, unspreadUsage, type TicketTokens } from './measuredUsage.js'
 import { spentSoFar } from './spentSoFar.js'
 import { billedOver, DAYS_A_MONTH, daysBetween, planSaid, wholeSubscription, type Subscription } from './plans.js'
 import { byKind, pricesWhole, TOKEN_KINDS, usageWhole } from './typed.js'
@@ -109,6 +109,15 @@ export function costForecast(
     costedPriced.rates,
     monthsAt(trials, periods, COMPARED_AT).moreThan === true,
   )
+  // each of the milestone's finished tickets measured for a metered setup, at its model's prices, as spent so far prices them
+  const records = usageRecordsOf(kept, teamId)
+  const ticketsMeasured =
+    finished &&
+    measuredFinished(records, setups, finished, (each, tokens) => {
+      const prices = book.inUse(teamId, each.model)
+      return pricesWhole(prices) ? sum(billedByKind(byKind((kind) => prices[kind]), tokens)) : undefined
+    })
+  const tickets = ticketsMeasured && ticketsMeasured.length > 0 ? { measuredTickets: ticketsMeasured } : {}
   const others = { percent: COMPARED_AT, setups: compared }
   const rates = costedPriced.rates
   if (rates.billing === 'metered') {
@@ -117,7 +126,6 @@ export function costForecast(
     const { shown, perTrial } = meteredCost(draw, trials, draws)
     const log: CostLog = { version: COST_LOG_VERSION, setup, ...draw, costs: shown.costs }
     // the milestone's tickets only where it is connected, its read whole and reaching the start date
-    const records = usageRecordsOf(kept, teamId)
     const milestone = finished && { finished, open: open ?? [] }
     const priced =
       milestone &&
@@ -128,7 +136,7 @@ export function costForecast(
       })
     // none with no ticket finished yet and no shared usage not yet spread on its tickets
     const spent = priced && (priced.finished > 0 || priced.shared) ? priced : undefined
-    return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, ...(spent && { spent }), others }, ...warned, log: JSON.stringify(log) }
+    return { shown: { kind: 'costed', billing: 'metered', setup, ...shown, ...(spent && { spent }), others, ...tickets }, ...warned, log: JSON.stringify(log) }
   }
   const draw: SubscriptionDraw = { billing: 'subscription', seats: rates.seats, fee: rates.fee, ...periods, percentiles: [...percentiles] }
   const costs = subscriptionCosts(draw, trials)
@@ -146,6 +154,7 @@ export function costForecast(
       months,
       spent: billedOver(rates, daysBetween(startDate, context.today)),
       others,
+      ...tickets,
     },
     ...warned,
     log: JSON.stringify(log),

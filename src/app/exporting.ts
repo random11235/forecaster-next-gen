@@ -30,14 +30,14 @@ function renderExportScreen({ figures, names, file }: ExportView, sidebar: Sideb
     : 'No forecast to export yet: the <a href="/">Milestone forecast</a> says what it needs.'
   const main = `    <section class="brief" aria-label="What the file holds">
       <div class="heading"><h2>What the file holds</h2></div>
-      <p>One figure per row, as the Milestone forecast shows it today. A finish date beyond the horizon is left out, and tickets finished where the tracker doesn’t give them. With a costed setup, the cost at each confidence level and spent so far, marked estimated, in US dollars, and the finished tickets with usage comments; spent so far is left out where the forecast shows none. With no costed setup, or one that still needs something, there is no cost at all, never a cost of zero.</p>
+      <p>One figure per row, as the Milestone forecast shows it today. A finish date beyond the horizon is left out, and tickets finished where the tracker doesn’t give them. With a costed setup, the cost at each confidence level and spent so far, marked estimated, in US dollars, and the finished tickets with usage comments; spent so far is left out where the forecast shows none. With no costed setup, or one that still needs something, there is no cost at all, never a cost of zero. And each finished ticket measured for a metered agent setup: its usage by token kind and what that priced to at today’s prices, under the ticket’s key and the setup’s harness, model and effort.</p>
       <table class="compared">
         <thead><tr><th>Figure</th><th>What it is</th><th>Per</th><th>Unit</th></tr></thead>
         <tbody>
 ${rows}
         </tbody>
       </table>
-      <p>With each figure: ${names.map(escapeHtml).join(', ')}, and when it was forecast. Nothing else: no ticket’s title, person, computer or session.</p>
+      <p>With each figure: ${names.map(escapeHtml).join(', ')}, and when it was forecast. Nothing else: no ticket’s title, person, computer, session or branch.</p>
     </section>
     <section class="brief" aria-label="Download">
       <div class="heading"><h2>Download</h2></div>

@@ -1,10 +1,11 @@
 import { createRandom } from '../../engine/random.js'
-import type { MeasuredUsageShown, TokenKind } from '../../forecast/costingPort.js'
+import type { MeasuredTicket, MeasuredUsageShown, TokenKind } from '../../forecast/costingPort.js'
 import type { StoredAgentSetup, StoredTokenRange, StoredUsageRecords, UsageComment } from '../costStorage.js'
 import type { CostSettings } from './settings.js'
 import { countedOnce, mainModel, sameSetup, ticketSetup, type TicketSetup } from './countedComments.js'
 import { spread, summed, type Unspread } from './sharedUsage.js'
 import { byKind, KINDS } from './typed.js'
+import { ticketLink } from './ticketLink.js'
 
 // Measured usage (docs/design/cost.md, "Measured usage"): a setup's measured tickets, the finished tickets whose usage
 // comments, counted once (countedComments.ts), name its harness, model and effort alone, the harness version aside;
@@ -32,9 +33,11 @@ export const measuredTickets = (records: StoredUsageRecords | undefined, setup: 
  * newest finished first, with the setup they name; a parent's own comments on none.
  */
 function countedTickets(records: StoredUsageRecords | undefined) {
-  const { leaves } = spread(countedOnce(records?.tickets ?? []))
+  const read = records?.tickets ?? []
+  const urls = new Map(read.map(({ id, url }) => [id, url]))
+  const { leaves } = spread(countedOnce(read))
   const newestFirst = leaves.sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
-  return newestFirst.map(({ id, records: counted }) => ({ id, setup: ticketSetup(counted), tokens: summed(counted) }))
+  return newestFirst.map(({ id, records: counted }) => ({ id, url: urls.get(id), setup: ticketSetup(counted), tokens: summed(counted) }))
 }
 
 /** The parents read with no finished leaf, their records unspread (sharedUsage.ts): measured for no setup. */
@@ -48,10 +51,36 @@ const isSetup = (named: ReturnType<typeof ticketSetup>, setup: StoredAgentSetup)
  * counted once (countedComments.ts), name the setup alone, every comment and every model in it summed. A ticket of
  * mixed setups, or whose comments all name no effort, is measured for none.
  */
-const measuredById = (records: StoredUsageRecords | undefined, setup: StoredAgentSetup): { id: string; tokens: TicketTokens }[] =>
+const measuredById = (records: StoredUsageRecords | undefined, setup: StoredAgentSetup): { id: string; url?: string; tokens: TicketTokens }[] =>
   countedTickets(records)
     .filter(({ setup: named }) => isSetup(named, setup))
-    .map(({ id, tokens }) => ({ id, tokens }))
+    .map(({ id, url, tokens }) => ({ id, ...(url !== undefined && { url }), tokens }))
+
+/**
+ * The milestone's `finished` tickets measured for each metered setup of `setups`, in their order, each's newest finished
+ * first, by the ticket's key (where the tracker shows it, else its id) and the setup's names, priced by `priceOf` the
+ * setup's model, which gives none where its prices aren't whole (ticket #630). A ticket of mixed setups, or of none of
+ * them, and a record naming no ticket, are measured for none, so give none.
+ */
+export function measuredFinished(
+  records: StoredUsageRecords | undefined,
+  setups: readonly StoredAgentSetup[],
+  finished: readonly { id: string }[],
+  priceOf: (setup: StoredAgentSetup, tokens: TicketTokens) => number | undefined,
+): MeasuredTicket[] {
+  const milestone = new Set(finished.map(({ id }) => id))
+  return setups
+    .filter(({ plan }) => plan === 'metered')
+    .flatMap((setup) => {
+      const names = { harness: setup.harness, model: setup.model.id, effort: setup.effort }
+      return measuredById(records, setup)
+        .filter(({ id }) => milestone.has(id))
+        .map(({ id, url, tokens }): MeasuredTicket => {
+          const dollars = priceOf(setup, tokens)
+          return { ticket: url === undefined ? id : ticketLink(url).name, setup: names, tokens, ...(dollars !== undefined && { dollars }) }
+        })
+    })
+}
 
 /**
  * The tickets spent so far prices from their own comments while the setup is costed, by id: those measured for it, and

@@ -15,9 +15,11 @@ import type {
   CostWarning,
   FinishedTicket,
   KindShare,
+  MeasuredTicket,
   MeteredBreakdown,
   MeteredSpent,
   OtherSetupCost,
+  SetupNames,
   SubscriptionBreakdown,
 } from './lib/costShown.js'
 
@@ -33,9 +35,11 @@ export type {
   CostWarning,
   FinishedTicket,
   KindShare,
+  MeasuredTicket,
   MeteredBreakdown,
   MeteredSpent,
   OtherSetupCost,
+  SetupNames,
   SubscriptionBreakdown,
 }
 

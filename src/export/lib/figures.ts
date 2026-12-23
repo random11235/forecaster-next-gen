@@ -25,6 +25,18 @@ export const EXPORTED_FIGURES = {
     per: 'milestone',
     unit: 'tickets',
   },
+  ticketUsage: {
+    name: 'forecaster.ticket.token_usage',
+    said: 'Measured usage',
+    per: 'finished ticket’s key, token kind as gen_ai.token.type, agent setup’s harness, model and effort',
+    unit: 'tokens',
+  },
+  ticketUsagePriced: {
+    name: 'forecaster.ticket.usage_priced',
+    said: 'Measured usage priced, at today’s prices',
+    per: 'finished ticket’s key, agent setup’s harness, model and effort',
+    unit: 'USD',
+  },
 } as const satisfies Record<FigureKind, ExportedFigure>
 
 /** The names that travel with every figure. */

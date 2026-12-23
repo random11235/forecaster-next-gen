@@ -1,5 +1,9 @@
 // The figure set (spec #627): the milestone's figures as the forecast shown gives them, which forecast/ gathers and
 // export/ gives out. Types only, so export/ reaches it with `import type` and runs nothing of forecast/.
+import type { TokenKind } from './lib/costTerms.js'
+import type { SetupNames } from './lib/costShown.js'
+
+export type { SetupNames, TokenKind }
 
 /**
  * One figure of the forecast: a finish date at one confidence level, the tickets remaining, the tickets finished, and,
@@ -17,6 +21,10 @@ export type Figure =
   | { figure: 'spentSoFar'; percent?: number; dollars: number }
   /** How many of the tickets finished have usage comments of the costed setup, as spent so far counts them. */
   | { figure: 'ticketsFinishedWithUsage'; count: number }
+  /** One finished ticket's measured tokens of one kind, under its key (`#12`, `ABC-12`) and the metered setup it counts toward (#630). */
+  | { figure: 'ticketUsage'; ticket: string; setup: SetupNames; tokenKind: TokenKind; tokens: number }
+  /** What that ticket's measured tokens price to at today's prices, in US dollars, as spent so far prices them. */
+  | { figure: 'ticketUsagePriced'; ticket: string; setup: SetupNames; dollars: number }
 
 /** Which figure it is. */
 export type FigureKind = Figure['figure']
