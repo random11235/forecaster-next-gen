@@ -47,7 +47,11 @@ export interface Forecasting {
   rerunForecast(log: ForecastLog): Promise<Rerun>
   /** The figure set the export gives out, from the forecast the Milestone forecast view is built from; none without a forecast. */
   figureSet(): Promise<FigureSet | undefined>
-  /** The forecast ledger's history the export gives out: a figure set per logged forecast this version reads, oldest first, and how many it left out. */
+  /**
+   * The forecast ledger's history the export gives out: a figure set per logged forecast this version reads, oldest
+   * first, and how many it left out. It reads the ledger as it stands, logging nothing: call it after `figureSet`, which
+   * logs the forecast shown, for the history to hold it.
+   */
   figureHistory(): Promise<FigureHistory>
 }
 

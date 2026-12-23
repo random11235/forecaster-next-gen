@@ -44,7 +44,7 @@ export const EXPORTED_FIGURES = {
  * this version can't read them; no figure of a forecast, so in no figure set.
  */
 export const FORECASTS_LEFT_OUT = {
-  name: 'forecaster.history.forecasts_left_out',
+  name: 'forecaster.ledger.forecasts_left_out',
   said: 'Forecasts left out of the history, as this version can’t read them',
   per: 'milestone',
   unit: 'forecasts',

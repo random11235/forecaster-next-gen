@@ -20,7 +20,9 @@ const SET: FigureSet = {
 }
 
 /** The file's rows, split into cells: none of these hold a comma or a quote. */
-const rowsOf = (set: FigureSet | undefined, history?: FigureHistory) =>
+const NO_HISTORY: FigureHistory = { sets: [], leftOut: 0 }
+
+const rowsOf = (set: FigureSet | undefined, history = NO_HISTORY) =>
   exportView(set, history)
     .file?.csv.trimEnd()
     .split('\r\n')
@@ -53,12 +55,12 @@ describe('the figure file', () => {
   })
 
   test('is named for the milestone and the EM’s day it was forecast on; a name with no letter or digit, as milestone', () => {
-    expect(exportView(SET).file?.name).toBe('checkout-v2-2026-12-24.csv')
-    expect(exportView({ ...SET, milestone: '—' }).file?.name).toBe('milestone-2026-12-24.csv')
+    expect(exportView(SET, NO_HISTORY).file?.name).toBe('checkout-v2-2026-12-24.csv')
+    expect(exportView({ ...SET, milestone: '—' }, NO_HISTORY).file?.name).toBe('milestone-2026-12-24.csv')
   })
 
   test('quotes a name holding a comma or a quote, and keeps a spreadsheet from reading one as a formula', () => {
-    const csv = exportView({ ...SET, team: 'Shop, "core"', milestone: '=SUM(A1)', figures: [{ figure: 'ticketsRemaining', count: 3 }] }).file?.csv
+    const csv = exportView({ ...SET, team: 'Shop, "core"', milestone: '=SUM(A1)', figures: [{ figure: 'ticketsRemaining', count: 3 }] }, NO_HISTORY).file?.csv
 
     expect(csv?.split('\r\n')[1]).toBe(`2026-12-23T09:00:00Z,"Shop, ""core""",'=SUM(A1),forecaster.milestone.tickets_remaining,,3,tickets,,,,,,,6.1.0`)
   })
@@ -122,7 +124,7 @@ describe('the figure file', () => {
   })
 
   test('is none without a forecast', () => {
-    expect(exportView(undefined).file).toBeUndefined()
+    expect(exportView(undefined, NO_HISTORY).file).toBeUndefined()
   })
 })
 
@@ -153,7 +155,7 @@ describe('the forecast ledger’s history in the file', () => {
       '2026-12-23T09:00:00Z',
       'Shop',
       'Checkout v2',
-      'forecaster.history.forecasts_left_out',
+      'forecaster.ledger.forecasts_left_out',
       '',
       '2',
       'forecasts',
@@ -170,7 +172,7 @@ describe('the forecast ledger’s history in the file', () => {
   test('says so where the ledger couldn’t be read, with no count', () => {
     const rows = rowsOf(SET, { sets: [], leftOut: 0, ledgerUnreadable: true })
 
-    expect(rows?.at(-1)?.slice(3, 8)).toEqual(['forecaster.history.forecasts_left_out', '', '', 'forecasts', 'ledger_unreadable'])
+    expect(rows?.at(-1)?.slice(3, 8)).toEqual(['forecaster.ledger.forecasts_left_out', '', '', 'forecasts', 'ledger_unreadable'])
   })
 
   test('with no forecast today, is the file alone, named for its last forecast', () => {
@@ -185,13 +187,13 @@ describe('the forecast ledger’s history in the file', () => {
   })
 
   test('none left out and nothing logged, adds no row', () => {
-    expect(rowsOf(SET, { sets: [], leftOut: 0 })).toEqual(rowsOf(SET))
+    expect(rowsOf(SET, { sets: [], leftOut: 0 })?.length).toBe(1 + SET.figures.length)
   })
 })
 
 describe('what the page lists', () => {
   test('each figure the file can hold, by its name, and the names that travel with them', () => {
-    const { figures, names } = exportView(SET)
+    const { figures, names } = exportView(SET, NO_HISTORY)
 
     expect(figures.map(({ name }) => name)).toEqual([
       'forecaster.milestone.finish_date',
@@ -202,7 +204,7 @@ describe('what the page lists', () => {
       'forecaster.milestone.tickets_finished_with_usage',
       'forecaster.ticket.token_usage',
       'forecaster.ticket.usage_priced',
-      'forecaster.history.forecasts_left_out',
+      'forecaster.ledger.forecasts_left_out',
     ])
     expect(names).toEqual(['the team’s name', 'the milestone’s name', 'the release that made the forecast'])
   })

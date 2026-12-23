@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { ForecastLog, ForecastLogStamp, Ledger } from '../../ledger/ledger.js'
 import { isForecastResult, isSimulationCase } from './forecastLogJson.js'
 import type { Row } from './sqliteDatabase.js'
+import { readEach } from './readEach.js'
 import { isString, parseStored } from './storedJson.js'
 
 /*
@@ -52,6 +53,10 @@ export function forecastLogTable(db: DatabaseSync): Ledger {
 
     forecastLogs(teamId) {
       return selectAll.all(teamId).map(logIn)
+    },
+
+    readableForecastLogs(teamId) {
+      return readEach(selectAll.all(teamId), logIn)
     },
 
     lastForecastLog(teamId) {

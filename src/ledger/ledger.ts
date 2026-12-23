@@ -40,6 +40,12 @@ export type ForecastLogStamp = Omit<ForecastLog, 'simulationCase' | 'result'>
  */
 export type ForecastLogHeader = ForecastLogStamp & { caseHash: string }
 
+/** The team's logs this version can read, and how many of them it can't. */
+export interface ReadableForecastLogs {
+  logs: ForecastLog[]
+  unreadable: number
+}
+
 /**
  * The team's forecasts, logged one after another (docs/design/architecture-security.md): the app only ever adds one,
  * never changing one logged, as calibration means nothing if old forecasts can be edited; only the web build's bound
@@ -51,6 +57,11 @@ export interface Ledger {
   saveForecastLog(forecast: LoggedForecast): void
   /** The team's logged forecasts, oldest first; throws if one has a case or result this version can't read. */
   forecastLogs(teamId: string): ForecastLog[]
+  /**
+   * The team's logged forecasts this version can read, oldest first, and how many it can't, each case and result read
+   * alone, so one it can't read refuses none of the others; throws only where the ledger as a whole can't be read.
+   */
+  readableForecastLogs(teamId: string): ReadableForecastLogs
   /**
    * The team's last logged forecast's header, whatever its case: none when the team has logged none, or when its result
    * this version can't read gives no case hash.

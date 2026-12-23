@@ -21,6 +21,6 @@ export interface ExportView {
 export const FIGURES: readonly ExportedFigure[] = [...Object.values(EXPORTED_FIGURES), FORECASTS_LEFT_OUT]
 
 /** The Export page's view of today's figure set and the forecast ledger's history: no file where there is neither. */
-export function exportView(set: FigureSet | undefined, history: FigureHistory = { sets: [], leftOut: 0 }): ExportView {
+export function exportView(set: FigureSet | undefined, history: FigureHistory): ExportView {
   return { figures: FIGURES, names: TRAVELLING_NAMES, file: figureFile(set, history) }
 }

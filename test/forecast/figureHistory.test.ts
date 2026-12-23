@@ -120,6 +120,26 @@ describe('the hosted page’s history', () => {
     ])
   })
 
+  test('leaves out a forecast whose case browser storage can’t read, keeping the others, saying how many it left out', async () => {
+    const store = memoryStore()
+    const forecasting = inBrowser(store)
+    mediumGrowth(forecasting, { low: 1, high: 1 })
+    for (const remaining of ['10', '20']) {
+      await enter(forecasting, { startDate: '2026-09-01', ticketsRemaining: remaining }, RANGE('5'))
+      await forecasting.milestoneForecastView()
+    }
+    // as a later engine would log a case of a shape this version doesn't know
+    const ledger = JSON.parse(store.items.get('forecaster.ledger') ?? '{}')
+    ledger[TEAM].logs[0].simulationCase = { engineVersion: '3', shape: 'unknown' }
+    store.items.set('forecaster.ledger', JSON.stringify(ledger))
+
+    const { sets, leftOut } = await forecasting.figureHistory()
+    expect({ remaining: sets.map(({ figures }) => figures.find(({ figure }) => figure === 'ticketsRemaining')), leftOut }).toEqual({
+      remaining: [{ figure: 'ticketsRemaining', count: 20 }],
+      leftOut: 1,
+    })
+  })
+
   test('whose ledger browser storage can’t read gives no history, saying the ledger was unreadable, and doesn’t fail', async () => {
     const store = memoryStore()
     store.items.set('forecaster.ledger', 'not json')

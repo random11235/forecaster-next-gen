@@ -1,4 +1,4 @@
-import type { CostShown, MeasuredTicket } from '../costingPort.js'
+import type { CostAtPercent, CostShown, MeasuredTicket } from '../costingPort.js'
 import { APP_VERSION } from './appVersion.js'
 import { TOKEN_KIND_ORDER } from './costTerms.js'
 import type { Figure, FigureSet } from '../figureSet.js'
@@ -41,7 +41,7 @@ function costFigures(cost: CostShown | undefined): Figure[] {
 
 /** The cost at each level, and spent so far as the screen states it, with its measured tickets. */
 function milestoneCostFigures(cost: Extract<CostShown, { kind: 'costed' }>): Figure[] {
-  const costs = cost.costs.map(({ percent, dollars, moreThan }): Figure => ({ figure: 'cost', percent, dollars, ...(moreThan && { moreThan }) }))
+  const costs = cost.costs.map(costFigure)
   if (cost.billing === 'subscription') return [...costs, { figure: 'spentSoFar', dollars: cost.spent }]
   const stated = spentStated(cost)
   if (!stated) return costs
@@ -65,3 +65,6 @@ function ticketFigures(tickets: readonly MeasuredTicket[]): Figure[] {
 
 /** The team's name, as the export gives it; empty where the team isn't found. */
 export const teamNameOf = ({ storage, teamId }: TeamContext): string => storage.teams().find(({ id }) => id === teamId)?.name ?? ''
+
+/** The cost at one level as a figure, `moreThan` where it is. */
+export const costFigure = ({ percent, dollars, moreThan }: CostAtPercent): Figure => ({ figure: 'cost', percent, dollars, ...(moreThan && { moreThan }) })
