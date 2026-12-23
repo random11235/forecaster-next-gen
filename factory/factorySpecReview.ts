@@ -65,7 +65,7 @@ const instructions = (kind: ReviewKind, branch: string, base: string): string[] 
   'Report only what you would want fixed before the merge, or want the owner to decide. Check each finding in the code before you',
   'report it: a finding you could not confirm, say so. Leave out style, naming and praise.',
   '',
-  'End your reply with your review in a <review> block. It goes in the PR as it is, in GitHub Markdown: a list, the worst first,',
+  'End your reply with your review in a <review> block. It goes in the PR as plain text, in a code block, so write no Markdown: a list, the worst first,',
   'each item naming the file and line, what is wrong, and which tickets it lies between or what it exposes. With nothing to',
   'report, the block holds `No findings.` alone.',
 ]
@@ -102,7 +102,8 @@ const listed = (stat: string): string => {
 const latest = (commits: string): string => {
   const whole = commits.trim()
   if (whole.length <= MAX_COMMITS) return whole || 'none'
-  const from = whole.indexOf('\n', whole.length - MAX_COMMITS) + 1
+  const next = whole.indexOf('\n', whole.length - MAX_COMMITS)
+  const from = next === -1 ? whole.length - MAX_COMMITS : next + 1
   return `(The oldest commits are left out, to fit the prompt: the whole list is in ${COMMITS_PATH}.)\n${whole.slice(from)}`
 }
 
@@ -158,53 +159,22 @@ export type Reviewed = Record<ReviewKind, Answered>
 const MAX_REVIEW = Math.floor(MAX_BODY / 5)
 
 /**
- * A line of an agent's prose with what GitHub would act on made plain text, in a code span: an issue or URL after a
- * closing keyword, which would close it when the PR merges (the body has none, factory/factorySpecPullRequest.ts), and
- * a mention, which would notify someone. What is in a code span already is left as it is.
+ * An agent's text as a code block, in a fence longer than any run of backticks in it, so none of it is Markdown to
+ * GitHub: no heading above the section's, no comment hiding what follows, no mention that notifies, and no closing
+ * keyword that closes an issue when the PR merges (the body has none, factory/factorySpecPullRequest.ts). Picking
+ * the live parts out of Markdown instead means tracking fences as GitHub does, which a reply can be written to defeat.
  */
-const inert = (line: string): string =>
-  line
-    .split(/(`+[^`]*`+)/)
-    .map((part, at) =>
-      at % 2
-        ? part
-        : part
-            .replace(/\b((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+)((?:[\w.-]+\/[\w.-]+)?#\d+|https?:\/\/\S+)/gi, '$1`$2`')
-            .replace(/(?<![\w`/])@([\w-]+)/g, '`@$1`'),
-    )
-    .join('')
-
-/** A code fence's opening line: its marker, three or more backticks or tildes. */
-const FENCE = /^ {0,3}(`{3,}|~{3,})/
-
-/**
- * An agent's Markdown made safe to sit inside the section. Outside its code fences: headings are pushed below the
- * section's, whether written with `#` or underlined, a comment it opens is made plain text, so it can't hide what
- * follows, and closing keywords and mentions are made inert. A fence left open, as a cut leaves one, is closed.
- */
-function contained(markdown: string): string {
-  let open: string | undefined
-  const lines = markdown.split('\n').map((line, at, all) => {
-    const marker = FENCE.exec(line)?.[1]
-    if (open !== undefined) {
-      if (marker?.startsWith(open) && line.trim() === marker) open = undefined
-      return line
-    }
-    if (marker) {
-      open = marker
-      return line
-    }
-    if (/^ {0,3}(=+|-+)\s*$/.test(line) && /^\s*[^\s#>*+`~|-]/.test(all[at - 1] ?? '')) return `\\${line.trimStart()}`
-    return inert(line.replace(/^ {0,3}#{1,4}(?=\s|$)/, '####').replaceAll('<!--', '&lt;!--'))
-  })
-  return [...lines, ...(open === undefined ? [] : [open])].join('\n')
+function plain(text: string): string {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length))
+  const fence = '`'.repeat(Math.max(3, longest + 1))
+  return `${fence}text\n${text}\n${fence}`
 }
 
 const findings = (answered: Answered): string => {
   const review = 'stdout' in answered ? lastBlock(answered.stdout, 'review')?.trim() : undefined
   if (!review) return `This review did not finish: ${'why' in answered ? answered.why : 'the agent ended without a review'}. Review the whole diff for it.`
-  const cut = `\n\n(The review was cut here: it was ${review.length} characters.)`
-  return review.length > MAX_REVIEW ? contained(review.slice(0, MAX_REVIEW - cut.length).trimEnd()) + cut : contained(review)
+  if (review.length <= MAX_REVIEW) return plain(review)
+  return `${plain(review.slice(0, MAX_REVIEW).trimEnd())}\n\n(The review was cut here: it was ${review.length} characters.)`
 }
 
 /**
