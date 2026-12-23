@@ -10,7 +10,6 @@ import type { Team } from '../model/team.js'
 import type { Secrets } from '../secrets/secrets.js'
 import type { ExportSettingsStorage } from '../storage/storage.js'
 import type { Reply } from './appContext.js'
-import { FEEDBACK_REPO } from './feedbackRepo.js'
 import { EXPORT_PATH, escapeHtml, htmlPage, type Sidebar } from './html.js'
 
 /** The Export page, rendered from today's figure set and the forecast ledger's history; and, where the build sends, its forms. */
@@ -132,9 +131,8 @@ function sendSection(send: SendShown): string {
   const heading = `    <section class="brief" id="send" aria-label="Send to a metrics platform">
       <div class="heading"><h2>Send to a metrics platform</h2></div>`
   if (send.kind === 'notHere') {
-    const releases = FEEDBACK_REPO ? ` <a href="https://github.com/${escapeHtml(FEEDBACK_REPO)}/releases">Get the app</a>.` : ''
     return `${heading}
-      <p>Sending the figures to a metrics platform needs the installed app, the Forecaster run on your own computer: this page can only download them.${releases}</p>
+      <p>Sending the figures to a metrics platform needs the installed app, the Forecaster run on your own computer: this page can only download them.</p>
     </section>`
   }
   const attributes = ATTRIBUTES.map(
