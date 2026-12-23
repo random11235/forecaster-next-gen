@@ -164,7 +164,7 @@
           },
           "refId": "A",
           "expr": "last_over_time(forecaster_milestone_cost_USD{forecaster_team_name=\"$team\", forecaster_milestone_name=\"$milestone\"}[$carry])",
-          "legendFormat": "Cost at {{forecaster_confidence_level}}%",
+          "legendFormat": "Cost at {{forecaster_confidence_level}}% {{forecaster_qualifier}}",
           "instant": false,
           "range": true
         },

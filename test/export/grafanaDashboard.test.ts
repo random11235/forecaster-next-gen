@@ -25,8 +25,9 @@ const variableQueries = dashboard.templating.list
   .map(({ query }) => (typeof query === 'string' ? query : query.query))
 
 /**
- * A name as Prometheus stores what OTLP sends under it (its default translation, as Grafana Cloud's): dots as
- * underscores, and a unit suffix, but none for an annotation in braces.
+ * A name as Prometheus stores what OTLP sends under it, by its default translation (Grafana Cloud's too), as Prometheus
+ * 3.1's OTLP receiver was seen to store the export's figures (#635): dots as underscores, and a unit suffix, but none
+ * for an annotation in braces.
  */
 const SUFFIXES: Record<string, string> = { s: '_seconds', USD: '_USD' }
 const stored = (name: string, unit = ''): string => `${name.replaceAll('.', '_')}${SUFFIXES[unit] ?? ''}`
@@ -45,6 +46,11 @@ test('every figure the dashboard’s queries name is one the export sends', () =
   const named = [...panelQueries, ...variableQueries].flatMap(metricsIn)
   expect(named.length).toBeGreaterThan(0)
   expect(named.filter((metric) => !sentMetrics.includes(metric))).toEqual([])
+})
+
+test('every name the dashboard’s queries spell out is a figure or an attribute the export sends, selector or not', () => {
+  const spelt = [...panelQueries, ...variableQueries].flatMap((expr) => [...expr.matchAll(/\b(?:forecaster|gen_ai)_\w+/g)].map((match) => match[0]))
+  expect(spelt.filter((name) => !sentMetrics.includes(name) && !sentLabels.includes(name))).toEqual([])
 })
 
 test('every label the dashboard reads is an attribute the export sends, so no panel shows a person', () => {

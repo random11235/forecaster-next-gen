@@ -163,7 +163,7 @@ function dashboardSection(): string {
       <p>A ready-made dashboard of the figures sent: spent so far against the forecast cost, the finish date at each confidence level over time, tickets finished, usage by token kind, spent so far by agent setup, and the costliest finished tickets. Import it once: it serves every team and milestone sent.</p>
       <p><a href="${escapeHtml(href)}" download="forecaster-grafana-dashboard.json">Download the Grafana dashboard (JSON)</a></p>
       <ol>
-        <li>In Grafana, open Dashboards → New → Import, upload the file, and pick the Prometheus data source the figures arrive in.</li>
+        <li>In Grafana, open Dashboards → New → Import and upload the file. The dashboard reads your default Prometheus data source; pick the one the figures arrive in from its Data source variable if that is another.</li>
         <li>Pick a team and a milestone from the dashboard’s variables. Figures arrive only when the Milestone forecast is shown, so each panel carries the last value forward, for as long as its Carry variable says.</li>
         <li>The dashboard finds a team and a milestone by their names as labels, so the platform must keep the resource attributes <code>forecaster.team.name</code> and <code>forecaster.milestone.name</code> as labels: in Prometheus, list them under its <code>otlp.promote_resource_attributes</code> setting. Without them, the figures of different milestones fall on the same series.</li>
       </ol>
