@@ -38,6 +38,9 @@ const UNITS: Record<(typeof EXPORTED_FIGURES)[keyof typeof EXPORTED_FIGURES]['un
   USD: 'USD',
 }
 
+/** Each figure the push sends, by its name and the OTLP unit it is sent in: what a dashboard's queries are held against. */
+export const SENT_FIGURES: readonly { name: string; unit: string }[] = Object.values(EXPORTED_FIGURES).map(({ name, unit }) => ({ name, unit: UNITS[unit] }))
+
 type AnyValue = { stringValue: string } | { intValue: string }
 type KeyValue = { key: string; value: AnyValue }
 type DataPoint = { timeUnixNano: string; attributes: KeyValue[] } & ({ asInt: string } | { asDouble: number })

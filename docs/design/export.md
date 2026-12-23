@@ -1,6 +1,6 @@
 # Export
 
-Being built: spec [Export a milestone's figures to the team's metrics platform](https://github.com/random11235/forecaster-next-gen/issues/627). Built so far: the Export page and its file (#628), the cost figures in it (#629), each finished ticket's measured usage (#630), the forecast ledger's history (#631), sending to a metrics endpoint from the Export page's test (#633), and each time the Milestone forecast is shown (#634). The Grafana dashboard is still to come.
+Being built: spec [Export a milestone's figures to the team's metrics platform](https://github.com/random11235/forecaster-next-gen/issues/627). Built so far: the Export page and its file (#628), the cost figures in it (#629), each finished ticket's measured usage (#630), the forecast ledger's history (#631), sending to a metrics endpoint from the Export page's test (#633), each time the Milestone forecast is shown (#634), and the Grafana dashboard (#635).
 
 ## The module
 
@@ -55,6 +55,12 @@ Every figure is a gauge, named as in the table below, its data point at the inst
 | `forecaster.agent_setup.model`   | The agent setup’s model                          | figure   |
 | `forecaster.agent_setup.effort`  | The agent setup’s effort                         | figure   |
 | `gen_ai.token.type`              | The token kind of measured usage                 | figure   |
+
+## The Grafana dashboard
+
+One dashboard ships with the app (#635), as Grafana's JSON, in `src/export/lib/grafanaDashboard.json`: the Export page downloads it, in both builds, and says how to import it (Dashboards → New → Import). It reads the figures from the Prometheus data source they arrive in, picked on import, with the team and the milestone as its variables, so one import serves every team and milestone sent. Its panels are the prototype's: spent so far against the cost at each confidence level, the finish date at each confidence level over time, tickets finished (beside those with usage comments and those remaining), measured usage by token kind, measured usage priced by agent setup (the measured part of spent so far), and the ten costliest finished tickets. Every query carries the last value forward with `last_over_time`, for as long as its Carry variable says (30 days unless changed), as figures arrive only when the forecast is shown. No panel shows a person: no such name is sent.
+
+Its queries name the figures as Prometheus stores what OTLP sends, by its default translation, as Grafana Cloud's: dots as underscores, with a unit suffix, so `forecaster.milestone.finish_date` is `forecaster_milestone_finish_date_seconds`, `forecaster.milestone.cost` is `forecaster_milestone_cost_USD`, and a count or tokens, whose unit is an annotation, has none. It finds a team and a milestone by their names as labels, `forecaster_team_name` and `forecaster_milestone_name`, so the platform must promote those two resource attributes to labels (Prometheus's `otlp.promote_resource_attributes`); left on the resource, they reach only `target_info`, and the figures of different milestones fall on one series. `test/export/grafanaDashboard.test.ts` holds every figure its queries name against export/'s list of what the push sends, and every label it reads against the attributes sent.
 
 ## Figures
 

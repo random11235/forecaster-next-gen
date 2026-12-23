@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { EXPORT_FORMS, openAppExporting } from '../../src/app/exporting.js'
+import { demoSendFetch, EXPORT_FORMS, openAppExporting } from '../../src/app/exporting.js'
 import { route } from '../../src/app/routes.js'
 import { openWebApp } from '../../src/app/webApp.js'
 import { openForecasting } from '../../src/forecast/index.js'
@@ -195,5 +195,27 @@ describe('on the hosted page', () => {
     expect(section?.querySelector('input, form')).toBeNull()
     expect(posted.status).toBe(404)
     expect(exporting?.figuresShown).toBeUndefined()
+  })
+})
+
+describe('demo mode (#635)', () => {
+  test('sends to an endpoint on this computer, and takes a send to any other, sending it nowhere', async () => {
+    const reached: string[] = []
+    const fetch = demoSendFetch((async (url: string | URL | Request) => {
+      reached.push(String(url))
+      return new Response('{}', { status: 400 })
+    }) as typeof globalThis.fetch)
+
+    const answers = await Promise.all(
+      [
+        'http://127.0.0.1:9090/api/v1/otlp/v1/metrics',
+        'http://localhost:4318/v1/metrics',
+        'http://[::1]:4318/v1/metrics',
+        'https://otlp.example.com/v1/metrics',
+      ].map(async (url) => (await fetch(url, { method: 'POST' })).status),
+    )
+
+    expect(answers).toEqual([400, 400, 400, 200])
+    expect(reached).toEqual(['http://127.0.0.1:9090/api/v1/otlp/v1/metrics', 'http://localhost:4318/v1/metrics', 'http://[::1]:4318/v1/metrics'])
   })
 })

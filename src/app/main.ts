@@ -11,7 +11,7 @@ import { APP_VERSION, type Connecting } from '../forecast/index.js'
 import { openSqliteStorage, type SqliteStorage } from '../storage/sqliteStorage.js'
 import { systemClock } from './appContext.js'
 import { openAppCosting } from './costing.js'
-import { openAppExporting } from './exporting.js'
+import { demoSendFetch, openAppExporting } from './exporting.js'
 import { browserOpener, portFromEnv, startAppAndOpenBrowser } from './launch.js'
 import { githubTeams, jiraConnected, keyringAddon, launchRecording, type RecordingSwitch } from './recordingSwitch.js'
 import { FEEDBACK_REPO } from './feedbackRepo.js'
@@ -100,12 +100,11 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
 
 /**
  * The Export page, unless launched with `FORECASTER_EXPORT=off`, sending with `fetch` and its key in the team's
- * secrets; demo mode keeps the key in memory, as it does the connection's, and each send is taken, sent nowhere.
+ * secrets; demo mode keeps the key in memory, as it does the connection's, and sends only to an endpoint on this
+ * computer, each other send taken and sent nowhere.
  */
 const exporting =
-  process.env.FORECASTER_EXPORT === 'off'
-    ? undefined
-    : openAppExporting({ storage, secrets: connecting.secrets, fetch: demo ? async () => new Response('{}', { status: 200 }) : fetch })
+  process.env.FORECASTER_EXPORT === 'off' ? undefined : openAppExporting({ storage, secrets: connecting.secrets, fetch: demo ? demoSendFetch(fetch) : fetch })
 
 try {
   recording = await readyRecording()

@@ -4,7 +4,17 @@
 // unopened when launched with `FORECASTER_EXPORT=off`; the web build built with `--no-export` swaps this file for one
 // opening none (scripts/buildWeb.ts), so it holds no export code. Only the local server build sends (#633): it opens
 // the export on its settings, the team's secrets and `fetch`; the hosted page's says sending needs the installed app.
-import { ATTRIBUTES, exportView, openSending, type ExportView, type SendNoted, type SendStatus, type Tested, type TurnedOn } from '../export/exporting.js'
+import {
+  ATTRIBUTES,
+  exportView,
+  GRAFANA_DASHBOARD,
+  openSending,
+  type ExportView,
+  type SendNoted,
+  type SendStatus,
+  type Tested,
+  type TurnedOn,
+} from '../export/exporting.js'
 import type { FiguresShown, Forecasting } from '../forecast/index.js'
 import type { Team } from '../model/team.js'
 import type { Secrets } from '../secrets/secrets.js'
@@ -31,6 +41,17 @@ export interface AppSending {
   fetch: typeof globalThis.fetch
   /** Now, which each send is noted at; the system clock unless given. */
   now?: () => Date
+}
+
+/**
+ * What demo mode sends with: an endpoint on this computer is sent to with `fetch`, so a local collector or Prometheus
+ * can show the canned connector's figures (#635); a send to any other is taken, and sent nowhere.
+ */
+export function demoSendFetch(fetch: typeof globalThis.fetch): typeof globalThis.fetch {
+  return async (input, init) => {
+    const { hostname } = new URL(input instanceof Request ? input.url : String(input))
+    return ['127.0.0.1', 'localhost', '[::1]'].includes(hostname) ? fetch(input, init) : new Response('{}', { status: 200 })
+  }
 }
 
 /** Where the page's forms post. */
@@ -117,7 +138,8 @@ ${sendSection(send)}
     <section class="brief" aria-label="Download">
       <div class="heading"><h2>Download</h2></div>
       <p>${download}</p>
-    </section>`
+    </section>
+${dashboardSection()}`
   return htmlPage(
     '/',
     {
@@ -128,6 +150,24 @@ ${sendSection(send)}
     main,
     { sidebar, title: 'Export' },
   )
+}
+
+/**
+ * The Grafana dashboard that ships with the app (#635), downloaded as the file is, and how to import it: in both
+ * builds, as it needs no forecast, and the hosted page's figures reach a platform once the installed app sends them.
+ */
+function dashboardSection(): string {
+  const href = `data:application/json;charset=utf-8,${encodeURIComponent(GRAFANA_DASHBOARD)}`
+  return `    <section class="brief" id="grafana" aria-label="Grafana dashboard">
+      <div class="heading"><h2>Grafana dashboard</h2></div>
+      <p>A ready-made dashboard of the figures sent: spent so far against the forecast cost, the finish date at each confidence level over time, tickets finished, usage by token kind, spent so far by agent setup, and the costliest finished tickets. Import it once: it serves every team and milestone sent.</p>
+      <p><a href="${escapeHtml(href)}" download="forecaster-grafana-dashboard.json">Download the Grafana dashboard (JSON)</a></p>
+      <ol>
+        <li>In Grafana, open Dashboards → New → Import, upload the file, and pick the Prometheus data source the figures arrive in.</li>
+        <li>Pick a team and a milestone from the dashboard’s variables. Figures arrive only when the Milestone forecast is shown, so each panel carries the last value forward, for as long as its Carry variable says.</li>
+        <li>The dashboard finds a team and a milestone by their names as labels, so the platform must keep the resource attributes <code>forecaster.team.name</code> and <code>forecaster.milestone.name</code> as labels: in Prometheus, list them under its <code>otlp.promote_resource_attributes</code> setting. Without them, the figures of different milestones fall on the same series.</li>
+      </ol>
+    </section>`
 }
 
 /**

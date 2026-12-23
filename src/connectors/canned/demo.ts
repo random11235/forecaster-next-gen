@@ -90,6 +90,21 @@ const DEMO_COMMENTED: MarkedTicket[] = [
   { id: 'I_demo_314', url: 'https://github.com/shop-team/shop/issues/314', finishedAt: '2026-12-17T10:00:00Z', comments: [] },
 ]
 
+/**
+ * A milestone demo mode holds for the typed query `milestone:"Costed launch"` alone, to show per-ticket figures (#635):
+ * `DEMO_COMMENTED`'s finished issues, whose usage comments it reads, beside open ones.
+ */
+const DEMO_COSTED_QUERY = 'milestone:"Costed launch"'
+const DEMO_COSTED_READ: CannedFixture['reads'] = {
+  [DEMO_COSTED_QUERY]: {
+    incomplete: false,
+    tickets: [
+      ...DEMO_COMMENTED.flatMap(({ id, finishedAt }) => (finishedAt ? [{ id, finishedAt, choices: [DEMO_COSTED_QUERY] }] : [])),
+      ...Array.from({ length: 12 }, (_, at) => ({ id: `costed-launch-${String(at + 1).padStart(2, '0')}`, choices: [DEMO_COSTED_QUERY] })),
+    ],
+  },
+}
+
 /** The fixture. JSON types each choice's kind as any string, so `test/connectors/cannedConnector.test.ts` checks each is a kind. */
 const DEMO_FIXTURE = fixture as CannedFixture
 
@@ -102,7 +117,8 @@ const DEMO_FIXTURE = fixture as CannedFixture
  */
 export function demoConnector(connection: Connection, token: string): Connector {
   const failure = cuedFailure(connection, token)
-  if (!failure) return cannedConnector({ ...DEMO_FIXTURE, reads: { ...DEMO_FIXTURE.reads, ...DEMO_FAILED_READS }, commented: DEMO_COMMENTED })
+  if (!failure)
+    return cannedConnector({ ...DEMO_FIXTURE, reads: { ...DEMO_FIXTURE.reads, ...DEMO_COSTED_READ, ...DEMO_FAILED_READS }, commented: DEMO_COMMENTED })
   // a refused token or an unknown repo fails every call, as it would on the tracker
   return {
     milestoneChoices: async () => ({ ok: false, ...failure }),

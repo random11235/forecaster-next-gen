@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { openAppExporting } from '../../src/app/exporting.js'
+import { GRAFANA_DASHBOARD } from '../../src/export/exporting.js'
 import { route } from '../../src/app/routes.js'
 import { openWebApp } from '../../src/app/webApp.js'
 import pkg from '../../package.json' with { type: 'json' }
@@ -38,7 +39,7 @@ async function webApp(hosted: boolean) {
 
 /** The page's download link's file name, and its rows as the data URL holds them. */
 function download(html: string) {
-  const link = render(html).querySelector('a[download]')
+  const link = render(html).querySelector('a[download$=".csv"]')
   const href = link?.getAttribute('href') ?? ''
   return {
     name: link?.getAttribute('download'),
@@ -98,6 +99,18 @@ describe('on the hosted page', () => {
   })
 })
 
+describe('the Grafana dashboard (#635)', () => {
+  test('the Export page downloads the dashboard that ships with the app, and says how to import it', async () => {
+    const page = await (await webApp(true)).show({ method: 'GET', path: '/export' })
+    const section = render(page.html).querySelector('section[aria-label="Grafana dashboard"]')
+    const link = section?.querySelector('a[download="forecaster-grafana-dashboard.json"]')
+
+    expect(decodeURIComponent(link?.getAttribute('href')?.replace(/^data:application\/json;charset=utf-8,/, '') ?? '')).toBe(GRAFANA_DASHBOARD)
+    expect(section?.textContent).toContain('Dashboards → New → Import')
+    expect(section?.textContent).toContain('forecaster.team.name')
+  })
+})
+
 describe('the shared HTML file', () => {
   test('has no Export page, and the Milestone forecast screen links none', async () => {
     const app = await webApp(false)
@@ -116,8 +129,9 @@ describe('in the local server build', () => {
 
     expect(reply).toMatchObject({ kind: 'html', status: 200 })
     const html = reply.kind === 'html' ? reply.html : ''
-    expect(render(html).querySelector('a[download]')).toBeNull()
+    expect(render(html).querySelector('a[download$=".csv"]')).toBeNull()
     expect(html).toContain('No forecast to export yet')
+    expect(render(html).querySelector('a[download="forecaster-grafana-dashboard.json"]')).not.toBeNull()
   })
 })
 

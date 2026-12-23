@@ -6,11 +6,13 @@ import type { FigureHistory, FigureSet } from '../forecast/figureSet.js'
 import { EXPORTED_FIGURES, FORECASTS_LEFT_OUT, TRAVELLING_NAMES, type ExportedFigure } from './lib/figures.js'
 import { figureFile, type FigureFile } from './lib/figureFile.js'
 import { SENT_ATTRIBUTES, type SentAttribute } from './lib/otlp.js'
+import dashboard from './lib/grafanaDashboard.json' with { type: 'json' }
 
 export type { Figure, FigureHistory, FigureSet } from '../forecast/figureSet.js'
 export type { ExportedFigure } from './lib/figures.js'
 export type { FigureFile } from './lib/figureFile.js'
 export type { SentAttribute } from './lib/otlp.js'
+export { SENT_FIGURES } from './lib/otlp.js'
 export { openSending } from './lib/sending.js'
 export type {
   ExportSettingsStore,
@@ -38,6 +40,12 @@ export const FIGURES: readonly ExportedFigure[] = [...Object.values(EXPORTED_FIG
 
 /** Every attribute the push sends with the figures, on the resource or on a figure: the list the design doc's table of them is held against. */
 export const ATTRIBUTES: readonly SentAttribute[] = Object.values(SENT_ATTRIBUTES)
+
+/**
+ * The Grafana dashboard that ships with the app (#635), as Grafana's JSON, to import: its panels drawn from the figures
+ * the push sends, as Prometheus stores them, with the team and the milestone as its variables.
+ */
+export const GRAFANA_DASHBOARD: string = `${JSON.stringify(dashboard, null, 2)}\n`
 
 /** The Export page's view of today's figure set and the forecast ledger's history: no file where there is neither. */
 export function exportView(set: FigureSet | undefined, history: FigureHistory): ExportView {
