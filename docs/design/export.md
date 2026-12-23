@@ -1,6 +1,6 @@
 # Export
 
-Being built: spec [Export a milestone's figures to the team's metrics platform](https://github.com/random11235/forecaster-next-gen/issues/627). Built so far: the Export page and its file (#628), the cost figures in it (#629), each finished ticket's measured usage (#630), and the forecast ledger's history (#631). The push to a metrics endpoint and the Grafana dashboard are still to come.
+Being built: spec [Export a milestone's figures to the team's metrics platform](https://github.com/random11235/forecaster-next-gen/issues/627). Built so far: the Export page and its file (#628), the cost figures in it (#629), each finished ticket's measured usage (#630), and the forecast ledger's history (#631). The spec's other half, a push to a metrics endpoint and a Grafana dashboard, isn't in the app: the file is the only way figures leave it.
 
 ## The module
 
