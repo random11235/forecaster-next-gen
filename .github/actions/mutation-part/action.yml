@@ -1,0 +1,51 @@
+# One part of a mutation run (scripts/mutationParts.ts), for ci.yml's pull requests and mutation-static.yml's scheduled
+# run: runs `command` under a time limit, records how it ended in reports/mutation/part.json, and uploads that folder as
+# the artifact `mutation-part-<part>` for the merging job (scripts/mergeMutationReports.ts). It passes even when the run
+# fails or runs out of time, so the merging job's result is the run's one result, and its summary says which part.
+name: Mutation part
+description: Runs one part of a mutation run and uploads its report
+inputs:
+  part:
+    description: Which part this is, from 1
+    required: true
+  of:
+    description: How many parts the run has
+    required: true
+  mode:
+    description: changes (a pull request's) or static (the scheduled run's)
+    required: true
+  minutes:
+    description: The time limit for the run
+    required: true
+  command:
+    description: The command that runs Stryker, run by bash
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Mutation tests
+      shell: bash
+      env:
+        MUTATION_PART: ${{ inputs.part }}/${{ inputs.of }}
+        MUTATION_MODE: ${{ inputs.mode }}
+        MINUTES: ${{ inputs.minutes }}
+        COMMAND: ${{ inputs.command }}
+      # Stops itself inside the job's time limit, so the part still records that it ran out of time: GitHub reports a
+      # job its timeout kills only as cancelled. timeout signals Stryker's workers too, as its group, and exits 124, or 137
+      # when it had to kill them a minute later.
+      run: |
+        set -o pipefail
+        mkdir -p reports/mutation
+        status=0
+        timeout --kill-after=1m "${MINUTES}m" bash -c "$COMMAND" 2>&1 | tee reports/mutation/mutation.txt || status=$?
+        case "$status" in 0) outcome=completed ;; 124 | 137) outcome=timed-out ;; *) outcome=failed ;; esac
+        printf '{"outcome":"%s","seconds":%d,"minutes":%d}\n' "$outcome" "$SECONDS" "$MINUTES" > reports/mutation/part.json
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: mutation-part-${{ inputs.part }}
+        # the merging job writes one HTML report of them all
+        path: |
+          reports/mutation/
+          !reports/mutation/*.html
+        retention-days: 1

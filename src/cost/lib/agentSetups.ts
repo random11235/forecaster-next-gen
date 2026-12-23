@@ -8,7 +8,7 @@ import type {
   CostSubmitted,
   SetupNeed,
 } from '../../forecast/costingPort.js'
-import type { CostStorage, ModelPrices, ModelRef, StoredAgentSetup } from '../costStorage.js'
+import type { CostStorage, ModelPrices, ModelRef, StoredAgentSetup, StoredUsageRecords } from '../costStorage.js'
 import { effortOf, either, HARNESSES, isHarness } from './harnesses.js'
 import type { PriceBook } from './priceBook.js'
 import { planSaid, readPlan, subscriptionForm, wholeSubscription } from './plans.js'
@@ -16,6 +16,7 @@ import { byKind, pricesWhole, readPrices, readUsage, shown, TOKEN_KINDS, usageWh
 import { readRecords, recordsShown } from './usageRecords.js'
 import { measuredInUse, measuredShown, measuredTickets, type TicketTokens } from './measuredUsage.js'
 import type { CostSettings } from './settings.js'
+import { withLedger, type LedgerUsage } from './ledgerUsage.js'
 
 /** The most agent setups a team can have. */
 export const MAX_SETUPS = 20
@@ -31,11 +32,16 @@ export interface Kept {
   book: PriceBook
   now: () => string
   settings: CostSettings
+  /** This computer's ledger, as the call's context handed it; none where it handed none. */
+  ledger?: LedgerUsage
 }
 
+/** The usage records last read from the tracker, each ticket with this computer's ledger's lines on it beside them. */
+export const usageRecordsOf = ({ storage, ledger }: Kept, teamId: string): StoredUsageRecords | undefined => withLedger(storage.usageRecords(teamId), ledger)
+
 /** The setup's measured tickets, as the records last read give them: the newest finished, up to the most used. */
-export const measuredOf = ({ storage, settings }: Kept, teamId: string, setup: StoredAgentSetup): TicketTokens[] =>
-  measuredTickets(storage.usageRecords(teamId), setup, settings.measuredUsage.tickets)
+export const measuredOf = (kept: Kept, teamId: string, setup: StoredAgentSetup): TicketTokens[] =>
+  measuredTickets(usageRecordsOf(kept, teamId), setup, kept.settings.measuredUsage.tickets)
 
 /** The Agent setups screen: the team's setups, the one `opening` asks for open, or the first; or Add a setup's form. */
 export function agentSetupsView(kept: Kept, context: CostContext, opening: AgentSetupsOpening = {}, again?: ShownAgain): AgentSetupsView {
@@ -43,7 +49,7 @@ export function agentSetupsView(kept: Kept, context: CostContext, opening: Agent
   const { teamId } = context
   const setups = storage.agentSetups(teamId)
   // the records read once, each setup's measured tickets drawn from them as asked for
-  const usageRecords = storage.usageRecords(teamId)
+  const usageRecords = usageRecordsOf(kept, teamId)
   const measured = (setup: StoredAgentSetup) => measuredTickets(usageRecords, setup, settings.measuredUsage.tickets)
   const inUse = (setup: StoredAgentSetup) => measuredInUse(setup, measured(setup), settings)
   const harnesses = Object.entries(HARNESSES).map(([harness, { name, efforts, provider }]) => ({ harness, name, efforts, provider }))
@@ -62,7 +68,7 @@ export function agentSetupsView(kept: Kept, context: CostContext, opening: Agent
     needs: needs(setup),
   }))
   const lastFetch = book.lastFetch(teamId)
-  const records = recordsShown(storage, context, setups)
+  const records = recordsShown(usageRecords, context, setups, kept.ledger)
   const view: AgentSetupsView = {
     setups: rows,
     harnesses,

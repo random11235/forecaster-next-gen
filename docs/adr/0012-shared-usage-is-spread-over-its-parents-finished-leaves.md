@@ -8,7 +8,7 @@ Under `/implement-spec`, the orchestrator's turns run on the spec's branch (`spe
 
 ## The rule
 
-No code does this yet. The build implements it and writes it into [`cost-usage-records.md`](../design/cost-usage-records.md), [`cost-setups.md`](../design/cost-setups.md) and [`cost-drawing.md`](../design/cost-drawing.md), with ADRs 0009 to 0011.
+Built by spec [#489](https://github.com/random11235/forecaster-next-gen/issues/489), and written into [`cost-usage-records.md`](../design/cost-usage-records.md), [`cost-setups.md`](../design/cost-setups.md) and [`cost-drawing.md`](../design/cost-drawing.md), with ADRs 0009 to 0011.
 
 - **Shared usage** is every usage record on a parent: a spec, an epic, or any ticket with children, on GitHub its sub-issues, on Jira its child issues. Jira's epics are a team's specs there, so the rule isn't GitHub's alone. A parent's records are read whether it is finished or not. The branch rule doesn't change: a branch naming a spec records on the spec.
 - **Deduped first.** All the records read, a parent's and its leaves' alike, go through [ADR 0011](0011-each-response-is-counted-once-whichever-recorder-saw-it.md)'s reading rule and #451's (a run id counted once) before anything is spread. A run posted on both a leaf and a parent of it counts on the leaf, whichever was finished last, since the leaf names the work more closely.

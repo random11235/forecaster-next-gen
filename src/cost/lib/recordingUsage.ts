@@ -1,14 +1,16 @@
-import type { RecordingUsageView } from '../../forecast/costingPort.js'
-import { USAGE_RECORD_MARKER, writeUsageRecord } from '../usageRecord.js'
+import type { CostContext, RecordingUsageView } from '../../forecast/costingPort.js'
+import { USAGE_COMMENT_MARKER_V1, writeUsageComment } from '../usageRecord.js'
 import { HARNESSES } from './harnesses.js'
+import type { CostStorage, StoredUsageRecords } from '../costStorage.js'
 
 /**
  * The Recording usage page: the recorder records headless Claude Code runs, so the page names its harness and effort
- * levels, and shows a record as the recorder writes it.
+ * levels, and shows a record as the recorder writes it; and, where the context reads the tracker, when the CI
+ * step last recorded, from the `ci` stamp on the usage comments it posted (#609).
  */
-export function recordingUsageView(): RecordingUsageView {
+export function recordingUsageView(storage: CostStorage, context: CostContext): RecordingUsageView {
   const { name, efforts, provider } = HARNESSES.claudeCode
-  const example = writeUsageRecord({
+  const example = writeUsageComment({
     version: 1,
     runId: '6f1c2b9e-3d4a-4e8b-9a51-0c7d2e8f4b13',
     timestamp: '2026-12-06T09:00:00Z',
@@ -17,5 +19,19 @@ export function recordingUsageView(): RecordingUsageView {
     effort: 'high',
     models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input: 512, output: 41207, cacheWrite: 84211, cacheRead: 2311870 } }],
   })
-  return { marker: USAGE_RECORD_MARKER, harness: { harness: 'claudeCode', name, efforts, provider }, example }
+  const view = { marker: USAGE_COMMENT_MARKER_V1, harness: { harness: 'claudeCode', name, efforts, provider }, example }
+  if (!context.readMarked) return view
+  const ciLast = lastCiRecord(storage.usageRecords(context.teamId))
+  return { ...view, ...(ciLast !== undefined && { ciLast }) }
+}
+
+/** The latest timestamp of a usage comment the CI step posted, stamped `ci`, among the records read; none where none is. */
+function lastCiRecord(records: StoredUsageRecords | undefined): string | undefined {
+  let last: string | undefined
+  for (const ticket of records?.tickets ?? []) {
+    for (const record of ticket.records) {
+      if (record.version === 2 && record.recorder === 'ci' && (last === undefined || Date.parse(record.timestamp) > Date.parse(last))) last = record.timestamp
+    }
+  }
+  return last
 }

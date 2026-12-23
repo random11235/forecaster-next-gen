@@ -3,9 +3,41 @@
 // `openForecasting`. A build or a launch without cost hands none, and the handle offers no cost at all.
 
 import type { Failure } from '../model/failure.js'
-import type { MarkedTicket } from '../model/markedTicket.js'
+import type { MarkedTicket, TicketByRef } from '../model/markedTicket.js'
+import type { SetupNeed, TokenKind } from './lib/costTerms.js'
+import type {
+  CostAtPercent,
+  CostedSetup,
+  CostForecast,
+  CostRerun,
+  CostShown,
+  CostTrial,
+  CostWarning,
+  FinishedTicket,
+  KindShare,
+  MeteredBreakdown,
+  MeteredSpent,
+  OtherSetupCost,
+  SubscriptionBreakdown,
+} from './lib/costShown.js'
 
-export type { MarkedTicket }
+export type { MarkedTicket, TicketByRef }
+export type { SetupNeed, TokenKind }
+export type {
+  CostAtPercent,
+  CostedSetup,
+  CostForecast,
+  CostRerun,
+  CostShown,
+  CostTrial,
+  CostWarning,
+  FinishedTicket,
+  KindShare,
+  MeteredBreakdown,
+  MeteredSpent,
+  OtherSetupCost,
+  SubscriptionBreakdown,
+}
 
 /**
  * The tracker's finished tickets with marked comments, newest finished first, as the team's connection reads them; or
@@ -15,6 +47,9 @@ export type { MarkedTicket }
 export type MarkedTicketsRead =
   | { ok: true; tickets: readonly MarkedTicket[]; incomplete: boolean }
   | { ok: false; failure: Failure['failure'] | 'keychainFailed' | 'notConnected' | 'notRead' }
+
+/** The tickets read by ref, as the team's connection reads them; or why they couldn't be, as for marked tickets. */
+export type TicketsByRefRead = { ok: true; tickets: readonly TicketByRef[] } | Extract<MarkedTicketsRead, { ok: false }>
 
 /**
  * What each call of the costing is made with, which the team's handle adds: the team, today, the EM's date, and, in
@@ -28,16 +63,23 @@ export interface CostContext {
   today: string
   /** Reads the connection's finished tickets with comments opening with `marker`; none in the browser build, which reads no tracker. */
   readMarked?: (marker: string) => Promise<MarkedTicketsRead>
+  /**
+   * Reads the connection's tickets by ref (a GitHub issue's number, a Jira issue's key), whatever their comments, so a
+   * ticket whose only usage is in this computer's ledger counts; none in the browser build.
+   */
+  readTickets?: (refs: readonly string[]) => Promise<TicketsByRefRead>
+  /**
+   * This computer's ledger (spec #489, "Counted at once"): each usage record's line as written, read through
+   * recording/ by app/'s wiring, which cost/ reads, groups by ticket and counts with the tracker's usage comments;
+   * none where nothing is recorded here, as in the browser build.
+   */
+  ledger?: () => Promise<readonly string[]>
+  /**
+   * The run ids in this computer's export log (#606): the usage comments its ledger's lines were exported as, which
+   * cost/ counts nowhere beside the lines, as they already count; none where nothing is recorded here.
+   */
+  exported?: () => Promise<readonly string[]>
 }
-
-/** The four kinds of token a model bills, each at its own price. */
-export type TokenKind = 'input' | 'output' | 'cacheWrite' | 'cacheRead'
-
-/**
- * What a setup needs before it can be costed: metered, usage per ticket, all four ranges, and its model's four prices;
- * a subscription, its seats and its fee per seat a month.
- */
-export type SetupNeed = 'usage' | 'prices' | 'seatsAndFee'
 
 /** How a setup is paid for: per token, at its model's prices; or by subscription, seats × a fee per seat a month. */
 export type PlanChoice = 'metered' | 'subscription'
@@ -216,8 +258,8 @@ export interface TicketLink {
 
 /**
  * The usage records last read from the tracker, as Agent setups says them: when they were read, none before the
- * first; why a read since failed; how many runs' records match no setup; and the records that couldn't be read, with
- * the tickets they are on.
+ * first; why a read since failed; how many runs' records match no setup; how many tickets were worked with mixed
+ * setups; how many runs are left unspread; and the records that couldn't be read, with the tickets they are on.
  */
 export interface RecordsShown {
   readAt?: string
@@ -226,6 +268,12 @@ export interface RecordsShown {
   unmatched: number
   /** Those runs grouped by harness, model and effort, each offered as a new setup, the most runs first. */
   unmatchedSetups: readonly UnmatchedSetup[]
+  /** Finished tickets whose comments span more than one harness, main model or effort: measured for no setup. */
+  mixed: number
+  /** Runs on a parent, such as a spec, with no finished leaf to spread them over (ADR 0012): in no setup's measured usage yet. */
+  unspread: number
+  /** This computer's ledger lines naming no ticket: in no ticket's measured usage or spent so far; none with no ledger handed. */
+  noTicket?: number
   unreadable: { count: number; tickets: readonly TicketLink[] }
 }
 
@@ -263,19 +311,6 @@ export type CostEdit =
 /** A cost edit saved, and how the Agent setups screen opens next; or refused, with that screen to show again, as typed. */
 export type CostSubmitted = { saved: true; opening: AgentSetupsOpening } | { saved: false; view: AgentSetupsView }
 
-/** One trial of the forecast, as the engine keeps it: its grown remaining work, fractions kept, and the period it finished in, none beyond the horizon. */
-export interface CostTrial {
-  remaining: number
-  finishPeriod: number | null
-}
-
-/** One of the milestone's finished tickets, as its query's read gives it: its id, as the tracker's marked comments give it too, and when it finished. */
-export interface FinishedTicket {
-  id: string
-  /** The UTC instant of its last finish. */
-  finishedAt: string
-}
-
 /** The forecast shown, to cost: its trials, the case they come from, and the milestone's finished tickets. */
 export interface CostForecastInput {
   context: CostContext
@@ -293,107 +328,12 @@ export interface CostForecastInput {
    * spent so far; none where the milestone isn't connected, or its read is incomplete or doesn't reach the start date.
    */
   finished?: readonly FinishedTicket[]
-}
-
-/**
- * What the costed setup bills, at one confidence level: no more than `dollars` in `percent`% of the trials; or, where
- * the level lands on a trial beyond the horizon, a subscription costed to the horizon, more than `dollars`.
- */
-export interface CostAtPercent {
-  percent: number
-  dollars: number
-  moreThan?: true
-}
-
-/** One kind of token's share of the cost, from 0 to 1, by the name the screen gives it. */
-export interface KindShare {
-  kind: TokenKind
-  name: string
-  share: number
-}
-
-/** The costed setup, by its number and name, with its pricing plan as the forecast says it: `metered`, or `subscription · 4 seats × $100/mo, prorated`. */
-export interface CostedSetup {
-  id: number
-  name: string
-  plan: string
-}
-
-/**
- * Another of the team's setups, beside the costed one: how much more (or, negative, less) it would bill than the costed
- * setup at the level they are compared at, each read as its own percentile over the same trials and draws; or what it
- * needs first.
- */
-export type OtherSetupCost =
-  /** `toHorizon`: a subscription, this or the costed one, billed only to the horizon, as the level lands beyond it. */
-  { kind: 'differs'; setup: CostedSetup; dollars: number; toHorizon?: true } | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
-
-/** What a metered costed setup's cost comes from: split by token kind, and per ticket. */
-export interface MeteredBreakdown {
-  billing: 'metered'
-  /** Each kind's share of the cost, averaged across the trials; they sum to 1, or are all 0 when nothing bills. */
-  split: KindShare[]
   /**
-   * In US dollars: the middle trial's; and the typed ranges' low and high, priced, or, measured, the 5th to 95th
-   * percentile of the trials' averages.
+   * The ids of the milestone's open tickets, as the same read gives them, given with `finished`: spent so far prices
+   * their shares of shared usage not yet spread (ADR 0012), as it does its finished tickets'.
    */
-  perTicket: { typical: number; low: number; high: number }
-  /** Usage per ticket measured: from how many tickets; none where typed. */
-  measured?: { tickets: number }
-  /** What the milestone's finished tickets have cost so far, estimated; none where the forecast is given no finished tickets, or none are finished yet. */
-  spent?: MeteredSpent
+  open?: readonly string[]
 }
-
-/**
- * A metered setup's spent so far, estimated: the `finished` tickets, the `measured` ones among them, whose records are
- * the setup's, at their own tokens at today's prices, and the rest at their count × each trial's cost per ticket, read
- * at each confidence level as the cost's own percentile.
- */
-export interface MeteredSpent {
-  costs: CostAtPercent[]
-  finished: number
-  measured: number
-}
-
-/** What a subscription's cost comes from: seats × fee per seat a month × the months to the finish at `months.percent`%, prorated. */
-export interface SubscriptionBreakdown {
-  billing: 'subscription'
-  seats: number
-  /** Per seat a month, in US dollars, as of `feeAsOf` (`YYYY-MM-DD`, none if not typed). */
-  fee: number
-  feeAsOf?: string
-  /** The months from the start date to the end of the period the trial at `percent`% finishes in; to the horizon, and `moreThan`, beyond it. */
-  months: { percent: number; months: number; moreThan?: true }
-  /** What the team has paid so far, estimated: seats × fee × the months from the start date to today. */
-  spent: number
-}
-
-/** The cost beside the forecast: what the costed setup bills at each level, and what that comes from; or what it needs first. */
-export type CostShown =
-  | ({
-      kind: 'costed'
-      setup: CostedSetup
-      costs: CostAtPercent[]
-      /** Every other setup of the team's, in the list's order, against the costed one at `percent`%: 85%. */
-      others: { percent: number; setups: OtherSetupCost[] }
-    } & (MeteredBreakdown | SubscriptionBreakdown))
-  | { kind: 'needs'; setup: CostedSetup; needs: readonly SetupNeed[] }
-
-/**
- * What the forecast warns of about the prices it is costed at, as of when they were last fetched (the instant): a
- * model's prices stale, a model models.dev no longer lists, and a failed fetch while any is stale.
- */
-export type CostWarning = { kind: 'stale' | 'delisted'; model: string; asOf: string } | { kind: 'fetchFailed'; reason: string }
-
-/** What a costing gives for the forecast shown: the cost to show, what to warn of, and, costed, its log for the ledger, cost/'s own versioned JSON. */
-export interface CostForecast {
-  shown: CostShown
-  warnings?: CostWarning[]
-  log?: string
-}
-
-/** A logged cost re-run on the same trials: what it comes to now, and whether that is what was logged; or a log of a version this costing can't read. */
-export type CostRerun = { kind: 'rerun'; costs: CostAtPercent[]; same: boolean } | { kind: 'otherVersion'; loggedWith: string; running: string }
 
 /** The Recording usage page: how a headless Claude Code run records its usage on its ticket, for measured usage. */
 export interface RecordingUsageView {
@@ -403,14 +343,19 @@ export interface RecordingUsageView {
   harness: HarnessChoice
   /** A record as the recorder posts it, a comment on the ticket. */
   example: string
+  /**
+   * When the CI step last recorded: the latest usage comment stamped `ci` among the records read from the tracker; none
+   * where none is, or the context reads no tracker.
+   */
+  ciLast?: string
 }
 
 /** What the team's handle asks of a costing: each a call passed on to it, with the context added. */
 export interface CostingPort {
   /** The Agent setups screen, as `opening` asks. */
   agentSetupsView(context: CostContext, opening?: AgentSetupsOpening): Promise<AgentSetupsView>
-  /** The Recording usage page, the same for every team. */
-  recordingUsageView(): Promise<RecordingUsageView>
+  /** The Recording usage page: the recorder, the same for every team, and when the team's CI step last recorded. */
+  recordingUsageView(context: CostContext): Promise<RecordingUsageView>
   /** A change on the Agent setups screen, saved as it is made, or refused. */
   submit(context: CostContext, edit: CostEdit): Promise<CostSubmitted>
   /** Reads the usage records through the context's reader, with the milestone's reads; nothing without one. */

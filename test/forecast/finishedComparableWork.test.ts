@@ -26,10 +26,13 @@ const LIKE: Choice = { kind: 'label', name: 'checkout-like', query: 'label:"chec
 // comparable work finished in weeks 3–5 of the 8, on their Tuesdays: the last on 13 Oct
 const LIKE_FINISHED = finishedInWeeks([0, 0, 2, 3, 4, 0, 0, 0], 'like')
 
+const MILESTONE_OWN = finishedInWeeks([0, 0, 0, 0, 0, 0, 0, 1])
+
 let team: ForecastingForTest
 
 beforeEach(async () => {
-  team = await forecastingForTest({ fixture: checkoutFixture([{ id: 'o1' }, ...finishedInWeeks([0, 0, 1, 0, 0, 0, 0, 0])]) })
+  // the milestone's own finished one ticket, in the last week: 1 week of its own, so comparable work giving more is the basis
+  team = await forecastingForTest({ fixture: checkoutFixture([{ id: 'o1' }, ...MILESTONE_OWN]) })
   await team.submit({ form: 'connection', edit: CONNECTIONS.github })
   team.fixture.milestoneChoices = [
     { kind: 'milestone', choices: [CHECKOUT], pastLimit: false },
@@ -146,15 +149,65 @@ describe('the milestone query finishing tickets before comparable work began (#5
     await comparableWork(LIKE_LATE)
   })
 
-  test('the window is comparable work’s 3 periods; short of 4, with no Read again', async () => {
+  // comparable work gives 3 periods, the milestone's own 8 from its first finished ticket: the milestone's own is the basis (#636)
+  test('the milestone’s own 8 periods are the basis, not comparable work’s 3, and it says why', async () => {
     expect(await reading()).toMatchObject({
-      counts: [8, 13, 31],
-      firstFinished: 'From the first finished ticket, 27 Oct.',
-      lastFinished: 'To the last finished ticket, 3 Nov: comparable work has no open tickets.',
+      counts: [3, 0, 11, 2, 0, 0, 0, 0],
+      fellBack: 'Pace is the milestone’s own: comparable work (checkout-like) gives 3 sprints, fewer than its own 8.',
+      lastFinished: undefined,
     })
-    expect(await team.milestoneForecastView()).toMatchObject({
-      kind: 'problems',
-      problems: [{ input: 'pace', message: 'GitHub’s pace: 3 sprints. The forecast needs at least 4. Type counts, or switch pace to the range.' }],
+    expect(await team.milestoneForecastView()).toMatchObject({ kind: 'forecast', pace: { source: 'tracker', counts: [3, 0, 11, 2, 0, 0, 0, 0] } })
+  })
+})
+
+describe('comparable work giving too few weeks to forecast from (#636)', () => {
+  const problems = async () => {
+    const view = await team.milestoneForecastView()
+    return view.kind === 'problems' ? view.problems.map(({ message }) => message) : []
+  }
+
+  test('already holding the milestone’s finished tickets, it doesn’t offer to add the milestone', async () => {
+    // finished in weeks 6–8, the last of them the milestone's own ticket
+    await comparableWork([...finishedInWeeks([0, 0, 0, 0, 0, 2, 3, 0], 'like'), ...MILESTONE_OWN])
+
+    expect(await problems()).toEqual([
+      'Pace comes only from comparable work (checkout-like), which gives 3 weeks. The forecast needs at least 4. Type counts, or switch pace to the range.',
+    ])
+  })
+
+  test('with its query edited by hand, it is named by no pick', async () => {
+    team.fixture.reads['parent-issue:shop-team/shop#152'] = { tickets: LIKE_FINISHED, incomplete: false }
+    team.at(READ_AT)
+    await team.submit({ form: 'stepQuery', step: 'comparableWork', edit: { kind: 'editQuery', query: 'parent-issue:shop-team/shop#152' } })
+
+    expect(await problems()).toEqual([
+      'Pace comes only from comparable work, which gives 3 weeks. The forecast needs at least 4. To count this milestone’s own finished tickets, add it to comparable work. Or type counts, or switch pace to the range.',
+    ])
+  })
+})
+
+describe('comparable work giving fewer weeks than the milestone’s own (#636)', () => {
+  // the milestone finished in each of the 8 weeks
+  const OWN = finishedInWeeks([3, 5, 4, 6, 5, 4, 7, 6], 'm')
+
+  beforeEach(async () => {
+    team.fixture.reads[CHECKOUT.query] = { tickets: [{ id: 'o1' }, ...OWN], incomplete: false }
+    await readAgain(team, READ_AT)
+  })
+
+  test('pace is the milestone’s own, and says why', async () => {
+    await comparableWork(LIKE_FINISHED)
+
+    expect(await reading()).toMatchObject({
+      counts: [3, 5, 4, 6, 5, 4, 7, 6],
+      fellBack: 'Pace is the milestone’s own: comparable work (checkout-like) gives 3 weeks, fewer than its own 8.',
     })
+    expect(await team.milestoneForecastView()).toMatchObject({ kind: 'forecast', pace: { source: 'tracker', counts: [3, 5, 4, 6, 5, 4, 7, 6] } })
+  })
+
+  test('giving as many weeks as the milestone’s own, comparable work is the basis', async () => {
+    await comparableWork(finishedInWeeks([1, 2, 1, 2, 1, 2, 1, 2], 'like'))
+
+    expect(await reading()).toMatchObject({ counts: [1, 2, 1, 2, 1, 2, 1, 2], fellBack: undefined })
   })
 })

@@ -10,9 +10,12 @@ import { FORECAST_SCREEN_SCRIPT } from './milestoneForecastScreen.js'
 import { INPUTS_SCREEN_SCRIPTS } from './inputsScreen.js'
 import { AGENT_SETUPS_SCRIPT, AGENT_SETUPS_STYLE } from './agentSetupsScreen.js'
 import { FORECAST_COST_STYLE } from './lib/forecastCost.js'
-import { RECORDING_USAGE_STYLE } from './lib/recordingUsage.js'
+import { RECORDING_USAGE_SCRIPT, RECORDING_USAGE_STYLE } from './lib/recordingUsage.js'
 
-const SCRIPTS: readonly string[] = [FORECAST_SCREEN_SCRIPT, ...INPUTS_SCREEN_SCRIPTS, AGENT_SETUPS_SCRIPT]
+/** No page of the app's shows in another's frame, where a click could be led onto its buttons: the Worker's policy, and the local server's (launch.ts). */
+export const FRAME_ANCESTORS = "frame-ancestors 'none'"
+
+const SCRIPTS: readonly string[] = [FORECAST_SCREEN_SCRIPT, ...INPUTS_SCREEN_SCRIPTS, AGENT_SETUPS_SCRIPT, RECORDING_USAGE_SCRIPT]
 const STYLES: readonly string[] = [...SHELL_STYLES, FORECAST_COST_STYLE, AGENT_SETUPS_STYLE, RECORDING_USAGE_STYLE]
 
 /** The CSP source allowing an inline script or style that holds exactly `code`. */
@@ -48,7 +51,7 @@ function contentSecurityPolicy(bundle: string): string {
     'font-src data:',
     "connect-src 'self' https://models.dev/api.json",
     "form-action 'self' https://github.com",
-    "frame-ancestors 'none'",
+    FRAME_ANCESTORS,
     "base-uri 'none'",
   ].join('; ')
 }

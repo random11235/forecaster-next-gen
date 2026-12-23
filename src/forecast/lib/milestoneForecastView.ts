@@ -230,7 +230,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
 
 /**
  * The forecast shown, run, and with a costing, its trials kept and passed on to it with the case they come from, and
- * the milestone's tickets finished since its start date, where it is connected; the result is the same either way, as
+ * the milestone's tickets finished since its start date and its open ones, where it is connected; the result is the same either way, as
  * cost draws on a stream of its own.
  */
 async function costedRun(
@@ -242,9 +242,9 @@ async function costedRun(
   const { result, trials } = simulateCase(simulationCase, { keepTrials: true })
   const { seed, startDate, periodDays, maxPeriods, percentiles } = simulationCase
   // spent so far counts from the milestone's start date, even where the forecast starts today, past it (#466)
-  const finished = finishedSinceStart(tracker, teamId, milestoneStart)
+  const milestone = finishedSinceStart(tracker, teamId, milestoneStart)
   const context = { teamId, today: at.today }
-  const cost = await costing.costForecast({ context, trials, seed, startDate, periodDays, maxPeriods, percentiles, ...(finished && { finished }) })
+  const cost = await costing.costForecast({ context, trials, seed, startDate, periodDays, maxPeriods, percentiles, ...milestone })
   return { result, ...(cost && { cost }) }
 }
 

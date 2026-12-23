@@ -1,15 +1,22 @@
 import { choiceKindOf } from '../model/choice.js'
-import type { CountsCleared, Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
+import type { AgentSetupsView, CountsCleared, Edit, Forecasting, InputsOpening, InputsScreen, NextScreen, Outcome, Place } from '../forecast/index.js'
 import { CONNECT_FORMS } from './connectSection.js'
 import {
   AGENT_SETUP_FORMS,
   agentSetupsOpening,
   agentSetupsPath,
   agentSetupsShown,
+  RECORDING_FORMS,
   RECORDING_USAGE_PATH,
   renderAgentSetupsScreen,
   renderRecordingUsageScreen,
+  POSTING_PATH,
+  REMOVE_DIALOG,
+  STATUS_PATH,
+  TURN_ON_DIALOG,
+  type TokenRefused,
 } from './agentSetupsScreen.js'
+import type { RecordingState, RecordingSwitch } from './recordingSwitch.js'
 import { AGENT_SETUPS_PATH, type Sidebar } from './html.js'
 import { renderHowItWorksScreen } from './howItWorksScreen.js'
 import { renderPrivacyScreen } from './privacyScreen.js'
@@ -37,9 +44,10 @@ import type { Reply, Request } from './appContext.js'
  * only where the handle connects a tracker (the local server build), and Agent setups at `/agent-setups`, with its
  * Recording usage page, only where it costs, its sidebar linking Agent setups on every screen. Each request makes one
  * call of the handle. Where the page is served with a backend (the Worker's, #543), `signIn` says whether the EM is signed in with GitHub, which
- * the Inputs screen shows.
+ * the Inputs screen shows. Where the app can change Claude Code's settings (the local server build), `recording` turns
+ * recording on and off from the Recording usage page.
  */
-export async function route(request: Request, forecasting: Forecasting, signIn?: SignIn): Promise<Reply> {
+export async function route(request: Request, forecasting: Forecasting, signIn?: SignIn, recording?: RecordingSwitch): Promise<Reply> {
   const { pathname, searchParams } = new URL(request.path, 'http://app')
   const opening = openingOf(searchParams)
   const sidebar: Sidebar = { agentSetups: forecasting.costs }
@@ -52,10 +60,17 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
     return { kind: 'html', status: 200, html: renderHowItWorksScreen(await forecasting.howItWorksView(), sidebar) }
   }
   if (request.method === 'GET' && pathname === AGENT_SETUPS_PATH && forecasting.costs) {
-    return { kind: 'html', status: 200, html: renderAgentSetupsScreen(await forecasting.agentSetupsView(agentSetupsOpening(searchParams))) }
+    return { kind: 'html', status: 200, html: await agentSetups(await forecasting.agentSetupsView(agentSetupsOpening(searchParams)), recording) }
   }
-  if (request.method === 'GET' && pathname === RECORDING_USAGE_PATH && forecasting.costs) {
-    return { kind: 'html', status: 200, html: renderRecordingUsageScreen(await forecasting.recordingUsageView()) }
+  if (pathname.startsWith(RECORDING_USAGE_PATH) && forecasting.costs) {
+    const reply = await recordingUsageReply(
+      { method: request.method, form: request.form ?? new URLSearchParams(), ...(request.address !== undefined && { address: request.address }) },
+      pathname,
+      searchParams,
+      forecasting,
+      recording,
+    )
+    if (reply) return reply
   }
   if (request.method === 'GET' && pathname === SCREEN_PATHS.inputs) return inputsReply(request, 200, await forecasting.inputsScreen(opening), shown)
   if (request.method === 'GET' && forecasting.connects) {
@@ -66,7 +81,104 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
   const posted = request.method === 'POST' ? postedForm(pathname, request.form ?? new URLSearchParams(), forecasting) : undefined
   if (!posted) return { kind: 'notFound' }
   const outcome = await forecasting.submit(posted, { ...opening, inPlace: request.saveInPlace === true })
+  // a connection made, changed or removed changes the tickets the recording hook may name
+  await recording?.teamsChanged()
+  if (outcome.kind === 'savedOnAgentSetups' || outcome.kind === 'refusedOnAgentSetups') {
+    const status = outcome.kind === 'savedOnAgentSetups' ? 200 : 400
+    return { kind: 'html', status, html: await agentSetups(outcome.view, recording), path: agentSetupsPath(agentSetupsShown(outcome.view)) }
+  }
   return outcomeReply(request, outcome, { capacityOpen: opening.capacityOpen === true, shown })
+}
+
+/** The Agent setups screen, saying whether recording is on; where that can't be read, it still shows. */
+async function agentSetups(view: AgentSetupsView, recording: RecordingSwitch | undefined): Promise<string> {
+  return renderAgentSetupsScreen(view, await recording?.status().catch(() => undefined))
+}
+
+/**
+ * The Recording usage page, its Turn on recording dialog open where the URL asks; or its forms, posted. A GET only ever
+ * shows the page: only the page's own POST turns recording on, posts or removes a usage comment
+ * (architecture-security.md); Remove's GET only asks. Each then goes back to the page, focused where its outcome shows;
+ * saving a recording token also posts what waits. A settings file or folder it couldn't write, or a token refused,
+ * answers with the page saying why. None for any other request.
+ */
+async function recordingUsageReply(
+  { method, form, address }: Pick<Request, 'method' | 'address'> & { form: URLSearchParams },
+  pathname: string,
+  searchParams: URLSearchParams,
+  forecasting: Forecasting,
+  recording: RecordingSwitch | undefined,
+): Promise<Reply | undefined> {
+  const page = async (
+    state: RecordingState | undefined,
+    dialogOpen: boolean,
+    { tokenRefused, removing, focused }: { tokenRefused?: TokenRefused; removing?: string; focused?: 'status' | 'posting' } = {},
+  ): Promise<string> => {
+    // the dialog counts the past sessions turning recording on would record, as it opens
+    const past = dialogOpen && state?.kind === 'off' ? await recording?.pastSessions() : undefined
+    // a folder the app can't write is said in place of what is waiting in it
+    const posting = state?.kind === 'unusable' ? undefined : await recording?.posting()
+    const disconnected = state?.kind === 'unusable' ? undefined : await recording?.disconnected()
+    const jira = recording?.jiraConnected() ?? false
+    const ciStep = await recording?.ciStep()
+    return renderRecordingUsageScreen({
+      view: await forecasting.recordingUsageView(),
+      ...(state && { recording: state }),
+      ...(past && { past }),
+      dialogOpen,
+      ...(focused && { focused }),
+      ...(posting && { posting }),
+      ...(disconnected && { disconnected }),
+      jira,
+      ...(tokenRefused && { tokenRefused }),
+      ...(removing !== undefined && { removing }),
+      ...(ciStep && { ciStep }),
+      ...(address !== undefined && { address }),
+    })
+  }
+  if (method === 'GET' && pathname === RECORDING_USAGE_PATH) {
+    const removing = searchParams.get(REMOVE_DIALOG) ?? undefined
+    const asked = `${pathname}?${searchParams.toString()}`
+    const focused = asked === STATUS_PATH ? 'status' : asked === POSTING_PATH ? 'posting' : undefined
+    return {
+      kind: 'html',
+      status: 200,
+      html: await page(await recording?.state(), searchParams.get(TURN_ON_DIALOG.name) === TURN_ON_DIALOG.value, {
+        ...(removing !== undefined && { removing }),
+        ...(focused && { focused }),
+      }),
+    }
+  }
+  if (method !== 'POST' || !recording) return undefined
+  if (pathname === RECORDING_FORMS.token) {
+    const team = form.get('team') ?? ''
+    const saved = await recording.saveToken({ team, token: form.get('token') ?? '' })
+    if (saved.status !== 'saved')
+      return {
+        kind: 'html',
+        status: 400,
+        html: await page(await recording.state(), false, { tokenRefused: { team, why: saved.why } }),
+        path: RECORDING_USAGE_PATH,
+      }
+    // what waited for the token posts with it; one that fails leaves it waiting, as the page then says
+    await recording.postNow().catch(() => undefined)
+  } else if (pathname === RECORDING_FORMS.stop) {
+    const state = await recording.stop()
+    if (state.notStopped !== undefined) return { kind: 'html', status: 400, html: await page(state, false), path: RECORDING_USAGE_PATH }
+    return { kind: 'redirect', location: STATUS_PATH }
+  } else if (pathname === RECORDING_FORMS.dismiss) {
+    await recording.dismiss()
+    return { kind: 'redirect', location: STATUS_PATH }
+  } else if (pathname === RECORDING_FORMS.postNow) await recording.postNow()
+  else if (pathname === RECORDING_FORMS.postAgain) await recording.postAgain(form.get('runId') ?? '')
+  else if (pathname === RECORDING_FORMS.remove) await recording.remove(form.get('runId') ?? '')
+  else if (pathname === RECORDING_FORMS.turnOn) {
+    const state = await recording.turnOn()
+    if (state.kind === 'unreadable' || state.kind === 'unusable')
+      return { kind: 'html', status: 400, html: await page(state, true), path: RECORDING_USAGE_PATH }
+    return { kind: 'redirect', location: STATUS_PATH }
+  } else return undefined
+  return { kind: 'redirect', location: POSTING_PATH }
 }
 
 /** What every screen is shown with: the sidebar, and on the Inputs screen whether the EM is signed in, where it can be. */
@@ -144,10 +256,14 @@ function postedForm(pathname: string, form: URLSearchParams, { connects, costs }
 
 /**
  * What a submit comes to, answered: a redirect to the place it goes next, saved or, for setup's own forms, refused
- * there; or to the step asking to confirm going back to finding clears its query; saved in place, the Inputs screen,
- * or the Agent setups screen; or the screen to show again, refused.
+ * there; or to the step asking to confirm going back to finding clears its query; saved in place, the Inputs screen;
+ * or the screen to show again, refused. The Agent setups screen is `route`'s own.
  */
-function outcomeReply(request: Request, outcome: Outcome, { capacityOpen, shown }: { capacityOpen: boolean; shown: Shown }): Reply {
+function outcomeReply(
+  request: Request,
+  outcome: Exclude<Outcome, { kind: 'savedOnAgentSetups' | 'refusedOnAgentSetups' }>,
+  { capacityOpen, shown }: { capacityOpen: boolean; shown: Shown },
+): Reply {
   const { sidebar } = shown
   switch (outcome.kind) {
     case 'saved':
@@ -162,10 +278,6 @@ function outcomeReply(request: Request, outcome: Outcome, { capacityOpen, shown 
       const path = capacityOpen ? CAPACITY_OPEN_PATH : SCREEN_PATHS.forecast
       return { kind: 'html', status: 400, html: renderMilestoneForecastScreen(outcome.view, sidebar), path }
     }
-    case 'savedOnAgentSetups':
-      return { kind: 'html', status: 200, html: renderAgentSetupsScreen(outcome.view), path: agentSetupsPath(agentSetupsShown(outcome.view)) }
-    case 'refusedOnAgentSetups':
-      return { kind: 'html', status: 400, html: renderAgentSetupsScreen(outcome.view), path: agentSetupsPath(agentSetupsShown(outcome.view)) }
   }
 }
 

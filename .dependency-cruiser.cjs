@@ -109,9 +109,10 @@ module.exports = {
     },
     {
       name: 'secrets-only-from-app-and-forecast',
-      comment: 'Only app/ builds a Secrets and forecast/ takes the interface; nothing else imports secrets/.',
+      comment:
+        'Only app/ builds a Secrets and forecast/ takes the interface, and recording/ keeps the recording token (its own rule); nothing else imports secrets/.',
       severity: 'error',
-      from: { path: `^${R}/`, pathNot: `^${R}/(app|forecast|secrets)/` },
+      from: { path: `^${R}/`, pathNot: `^${R}/(app|forecast|secrets|recording)/` },
       to: { path: `^${R}/secrets/` },
     },
     {
@@ -124,10 +125,10 @@ module.exports = {
     {
       name: 'web-page-loads-no-secrets',
       comment:
-        "The browser build's page script (app/webMain.ts) reaches nothing in secrets/ but the interface, secrets/secrets.ts, which holds only types (verbatimModuleSyntax makes an import of it an `import type`), so the page loads nothing from secrets/.",
+        "The browser build's page script (app/webMain.ts) reaches nothing in secrets/ but the interfaces, secrets/secrets.ts and secrets/keychain.ts, which hold only types (verbatimModuleSyntax makes an import of them an `import type`), and the recording token's item, secrets/recordingToken.ts, which loads no keychain and is reached only through the Recording usage page's types; so the page loads nothing from secrets/.",
       severity: 'error',
       from: { path: `^${R}/app/webMain\\.ts$` },
-      to: { path: `^${R}/secrets/`, pathNot: `^${R}/secrets/secrets\\.ts$`, reachable: true },
+      to: { path: `^${R}/secrets/`, pathNot: `^${R}/secrets/(secrets|keychain|recordingToken)\\.ts$`, reachable: true },
     },
     {
       name: 'package-json-only-from-app-version',
@@ -164,9 +165,10 @@ module.exports = {
     },
     {
       name: 'cost-only-from-app-wiring',
-      comment: "Only app/'s wiring (app/costing.ts) imports cost/, and storage/ the interface it implements; nothing else in src/.",
+      comment:
+        "Only app/'s wiring (app/costing.ts) imports cost/, storage/ the interface it implements, and recording/ the usage record's format (its own rule); nothing else in src/.",
       severity: 'error',
-      from: { path: `^${R}/`, pathNot: [`^${R}/cost/`, `^${R}/app/costing\\.ts$`, `^${R}/storage/`] },
+      from: { path: `^${R}/`, pathNot: [`^${R}/cost/`, `^${R}/app/costing\\.ts$`, `^${R}/storage/`, `^${R}/recording/`] },
       to: { path: `^${R}/cost/` },
     },
     {
@@ -189,6 +191,28 @@ module.exports = {
       severity: 'error',
       from: { path: '^scripts/' },
       to: { path: `^${R}/cost/`, pathNot: `^${R}/cost/usageRecord\\.ts$` },
+    },
+    // recording/ (spec #489, "One recording module") reads transcripts and keeps the ledger. It writes lines in cost/'s
+    // format, keeps the recording token through secrets/'s item for it alone, posts usage comments through the
+    // connectors' comment posting alone, and only the hook and the CI step
+    // (scripts/) and the app reach it.
+    {
+      name: 'recording-imports-only-usage-record',
+      comment:
+        "recording/ imports nothing from the rest of src/ but the usage record's format, cost/usageRecord.ts, the recording token's keychain item, secrets/recordingToken.ts, and the connectors' comment posting, connectors/postComment.ts.",
+      severity: 'error',
+      from: { path: `^${R}/recording/` },
+      to: {
+        path: `^${R}/`,
+        pathNot: [`^${R}/recording/`, `^${R}/cost/usageRecord\\.ts$`, `^${R}/secrets/recordingToken\\.ts$`, `^${R}/connectors/postComment\\.ts$`],
+      },
+    },
+    {
+      name: 'recording-only-from-app',
+      comment: 'Only app/ imports recording/ in src/; scripts/ (the hook) may too.',
+      severity: 'error',
+      from: { path: `^${R}/`, pathNot: [`^${R}/(app|recording)/`] },
+      to: { path: `^${R}/recording/` },
     },
     // backend/ (ADR-0008; spec #399) runs in the Worker, apart from the page: it holds the EM's GitHub tokens, so it
     // reaches the app only for model/'s types and constants, and GitHub only through the endpoints the connector names.

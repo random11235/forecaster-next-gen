@@ -33,7 +33,8 @@ function wordsMatch(name: string, text: string): boolean {
  * A search finds the choices whose names have a word starting with each word searched for, ignoring case.
  * A query the fixture doesn't hold matches nothing. A read leaves out tickets finished before `finishedSince`, as a
  * real connector does. Marked tickets are those of `commented` with a comment opening with the marker, newest finished
- * first, up to the cap, each with only those comments.
+ * first, up to the cap, each with only those comments. A ticket by ref is one of `commented` whose url ends with the
+ * ref, whatever its comments.
  */
 export function cannedConnector(fixture: CannedFixture): Required<Connector> {
   return {
@@ -60,8 +61,20 @@ export function cannedConnector(fixture: CannedFixture): Required<Connector> {
       const tickets = canned
         .map((ticket) => ({ ...ticket, comments: ticket.comments.filter((body) => body.trimStart().startsWith(marker)) }))
         .filter(({ comments }) => comments.length > 0)
-        .sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
-      return { ok: true, tickets: tickets.slice(0, cap), incomplete: false }
+      // as the trackers' connectors give them: the finished newest first, up to the cap; then the open parents, past it
+      const finished = tickets.filter((ticket): ticket is MarkedTicket & { finishedAt: string } => ticket.finishedAt !== undefined)
+      finished.sort((a, b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))
+      const open = tickets.filter(({ finishedAt }) => finishedAt === undefined)
+      return { ok: true, tickets: [...finished.slice(0, cap), ...open], incomplete: false }
+    },
+    ticketsByRef: async (refs) => {
+      const canned = fixture.commented ?? []
+      if (!Array.isArray(canned)) return { ok: false, ...canned }
+      const tickets = refs.flatMap((ref) => canned.filter(({ url }) => url.endsWith(`/${ref}`)))
+      return {
+        ok: true,
+        tickets: tickets.map(({ id, url, finishedAt, leaves }) => ({ id, url, ...(finishedAt !== undefined && { finishedAt }), ...(leaves && { leaves }) })),
+      }
     },
   }
 }

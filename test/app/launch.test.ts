@@ -1,8 +1,9 @@
+import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, test } from 'vitest'
 import { APP_VERSION } from '../../src/forecast/index.js'
 import { request as httpRequest } from 'node:http'
 import { networkInterfaces } from 'node:os'
-import { portFromEnv, startAppAndOpenBrowser, type RunningApp } from '../../src/app/launch.js'
+import { browserOpener, portFromEnv, startAppAndOpenBrowser, type RunningApp } from '../../src/app/launch.js'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import type { QueryTarget, Storage } from '../../src/storage/storage.js'
 import { CHECKOUT, TEAM } from '../trackerScenario.js'
@@ -183,6 +184,16 @@ describe('version and live reload', () => {
 })
 
 // Any page the EM's browser opens can reach localhost: a cross-site form can POST to it, and a rebound domain can read it.
+test.each(['/', '/not-a-page', '/live'])('%s can’t be shown in another site’s frame, where a click could be led onto its buttons', async (path) => {
+  app = await startOnFreePort()
+
+  const response = await fetch(new URL(path, app.url))
+  await response.body?.cancel()
+
+  expect(response.headers.get('content-security-policy')).toBe("frame-ancestors 'none'")
+  expect(response.headers.get('x-frame-options')).toBe('DENY')
+})
+
 describe('refuses requests from other sites', () => {
   /** A milestone typed on the Inputs screen, as its form posts it. */
   const MILESTONE = { name: 'Launch', startDate: '2026-11-02', ticketsRemaining: '30' }
@@ -367,5 +378,52 @@ describe('PORT', () => {
 
   test.each(['abc', '5180.5', '-1', '65536', ' 80'])('refuses PORT=%j, naming the bad value', (value) => {
     expect(() => portFromEnv(value)).toThrow(`PORT must be a whole number from 0 to 65535, not "${value}".`)
+  })
+})
+
+// How main.ts opens the browser on the app's URL: the platform's own opener, detached, its failure ignored, as the URL is
+// printed anyway.
+describe('the browser', () => {
+  const URL_ = 'http://127.0.0.1:5180/'
+
+  /** A spawn that records what it was asked to run, and the children it gave. */
+  function spawned() {
+    const runs: { command: string; args: readonly string[]; detached: boolean | undefined; unref: boolean }[] = []
+    const children: EventEmitter[] = []
+    const spawn = (command: string, args: readonly string[], options: { detached?: boolean }) => {
+      const run = { command, args, detached: options.detached, unref: false }
+      runs.push(run)
+      const child = Object.assign(new EventEmitter(), { unref: () => void (run.unref = true) })
+      children.push(child)
+      return child
+    }
+    return { runs, children, spawn }
+  }
+
+  test.each([
+    ['darwin', 'open', [URL_]],
+    ['win32', 'rundll32', ['url.dll,FileProtocolHandler', URL_]],
+    ['linux', 'xdg-open', [URL_]],
+  ] as const)('on %s, the URL is opened with %s, detached', (platform, command, args) => {
+    const { runs, spawn } = spawned()
+
+    browserOpener({}, platform, spawn)(URL_)
+
+    expect(runs).toEqual([{ command, args, detached: true, unref: true }])
+  })
+
+  test('an opener that fails to start throws nothing', () => {
+    const { children, spawn } = spawned()
+    browserOpener({}, 'linux', spawn)(URL_)
+
+    expect(() => children[0]?.emit('error', new Error('spawn xdg-open ENOENT'))).not.toThrow()
+  })
+
+  test('FORECASTER_NO_BROWSER, as the smoke test sets it, opens none', () => {
+    const { runs, spawn } = spawned()
+
+    browserOpener({ FORECASTER_NO_BROWSER: '1' }, 'darwin', spawn)(URL_)
+
+    expect(runs).toEqual([])
   })
 })

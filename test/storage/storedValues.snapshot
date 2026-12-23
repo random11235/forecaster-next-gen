@@ -17,3 +17,4 @@ Harness (agent_setups.harness): claudeCode, codex
 Effort (agent_setups.effort): minimal, low, medium, high, xhigh, max
 PricingPlan (agent_setups.plan): metered, subscription
 UsageSource (agent_setups.usage_source): typed, measured
+UsageCommentV2.recorder (usage_record_reads.tickets): ci

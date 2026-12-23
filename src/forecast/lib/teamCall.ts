@@ -124,6 +124,7 @@ function listingOnce(connecting: Connecting, readAt: string, handed: Listed | un
           searchChoices: (kind, text) => connector.searchChoices(kind, text),
           read: (query, finishedSince) => connector.read(query, finishedSince),
           ...(connector.markedTickets && { markedTickets: connector.markedTickets.bind(connector) }),
+          ...(connector.ticketsByRef && { ticketsByRef: connector.ticketsByRef.bind(connector) }),
         }
       },
     },

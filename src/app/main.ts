@@ -1,31 +1,25 @@
 import { spawn } from 'node:child_process'
+import { homedir } from 'node:os'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { demoConnector } from '../connectors/canned.js'
 import { githubConnector } from '../connectors/github.js'
 import { jiraConnector } from '../connectors/jira.js'
-import { openKeychainSecrets } from '../secrets/keychainSecrets.js'
-import { openMemorySecrets } from '../secrets/memorySecrets.js'
-import type { Connecting } from '../forecast/index.js'
+import { openKeychainSecrets, osKeychain } from '../secrets/keychainSecrets.js'
+import { memoryKeychain, openMemorySecrets } from '../secrets/memorySecrets.js'
+import { APP_VERSION, type Connecting } from '../forecast/index.js'
 import { openSqliteStorage, type SqliteStorage } from '../storage/sqliteStorage.js'
 import { systemClock } from './appContext.js'
 import { openAppCosting } from './costing.js'
-import { portFromEnv, startAppAndOpenBrowser } from './launch.js'
+import { browserOpener, portFromEnv, startAppAndOpenBrowser } from './launch.js'
+import { githubTeams, jiraConnected, keyringAddon, launchRecording, type RecordingSwitch } from './recordingSwitch.js'
+import { FEEDBACK_REPO } from './feedbackRepo.js'
 
 /** The one local SQLite file, in `data/` at the repo root (beside `dist/`). */
 const DEFAULT_DATA_FILE = fileURLToPath(new URL('../../data/forecaster.db', import.meta.url))
 
-/** Opens the URL in the default browser. If that fails the URL is still printed, so the EM can open it by hand. */
-function openBrowser(url: string): void {
-  // On Windows, `cmd /c start "" <url>` is mangled by Node's argument quoting; rundll32 takes the URL as one plain argument.
-  const [command, args] =
-    process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]]
-  const child = spawn(command, args, { stdio: 'ignore', detached: true })
-  child.on('error', () => {})
-  child.unref()
-}
-
-/** Set by the smoke test, so running it doesn't open a browser. */
-const browserOpener = process.env.FORECASTER_NO_BROWSER ? () => {} : openBrowser
+/** The browser the app opens on its URL, unless the smoke test asks for none. */
+const openBrowser = browserOpener(process.env, process.platform, spawn)
 
 let port: number
 try {
@@ -61,10 +55,58 @@ const connecting: Connecting = demo
 if (demo) console.log('Demo mode: tickets come from the canned connector and its synthetic fixture.')
 
 /** Costing, unless launched with `FORECASTER_COST=off`: then no screen shows cost, and the cost store is never opened. */
-const costing = process.env.FORECASTER_COST === 'off' ? undefined : openAppCosting(storage, fetch, systemClock())
+/** Recording, once launch has readied it: its ledger is counted by the costing from then on. */
+let recording: RecordingSwitch | undefined
+const costing =
+  process.env.FORECASTER_COST === 'off'
+    ? undefined
+    : openAppCosting(
+        storage,
+        fetch,
+        systemClock(),
+        async () => (recording ? recording.lines() : []),
+        async () => (recording ? recording.exported() : []),
+      )
+
+/**
+ * Recording, where the app costs: the hook's script and addon rewritten into the data folder, and the teams whose
+ * GitHub repos a session's branch can name. Where that fails, the app still starts, and the page says recording needs the app.
+ */
+async function readyRecording(): Promise<RecordingSwitch | undefined> {
+  if (!costing) return undefined
+  try {
+    return await launchRecording({
+      dataFolder: dirname(dataFile),
+      env: process.env,
+      home: homedir(),
+      node: process.execPath,
+      sources: { script: fileURLToPath(new URL('../sessionEndHook.js', import.meta.url)), addon: keyringAddon() },
+      teams: () => githubTeams(storage),
+      jiraConnected: () => jiraConnected(storage),
+      // demo mode keeps recording tokens in memory, as it does the connection's
+      keychain: demo ? memoryKeychain() : osKeychain,
+      connectionToken: (teamId) => connecting.secrets.token(teamId),
+      clock: systemClock(),
+      ciRecorder: { file: fileURLToPath(new URL('../ciRecorder.js', import.meta.url)), repo: FEEDBACK_REPO, version: APP_VERSION },
+      // demo mode posts usage comments to no tracker: each is accepted, as the canned connector's reads answer
+      ...(demo && { transport: async () => new Response('{}', { status: 201 }) }),
+    })
+  } catch (error) {
+    console.error(`Forecaster couldn’t get recording ready: ${String(error)}`)
+    return undefined
+  }
+}
 
 try {
-  const app = await startAppAndOpenBrowser({ port, openBrowser: browserOpener, storage, connecting, ...(costing && { costing }) })
+  recording = await readyRecording()
+  const app = await startAppAndOpenBrowser({
+    port,
+    openBrowser,
+    storage,
+    connecting,
+    ...(costing && { costing }),
+    ...(recording && { recording }),
+  })
   console.log(`Forecaster running at ${app.url} (Ctrl+C to stop)`)
   const stop = (): void =>
     void app.close().then(() => {

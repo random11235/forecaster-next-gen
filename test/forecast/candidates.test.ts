@@ -170,7 +170,11 @@ describe('a candidate’s read', () => {
   })
 
   test('with too few periods of the milestone’s own to compare, listed by median, slowest first', async () => {
-    await startOn('2026-10-29')
+    // the milestone's own finished in its last 2 weeks alone
+    const ownTwoWeeks = { tickets: [{ id: 'm-open1' }, ...finishedIn('m', [0, 0, 0, 0, 0, 3, 2])], incomplete: false }
+    team = await forecastingForTest({ fixture: { ...FIXTURE, reads: { ...FIXTURE.reads, [checkout.query]: ownTwoWeeks } }, connected: true, setupOpen: true })
+    await startOn('2026-10-01')
+    await pickIn('milestone', checkout)
 
     const candidates = await (await open()).read([bug, docs, payments, rewards])
 

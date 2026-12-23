@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { cannedConnector, demoConnector, type CannedFixture } from '../../src/connectors/canned.js'
-import type { Choice, Failure } from '../../src/connectors/connector.js'
+import type { Choice, Failure, MarkedTicket } from '../../src/connectors/connector.js'
 import type { Connection } from '../../src/model/connection.js'
 
 // The canned connector: what Seam B tests read tickets through, with no tracker, token or network.
@@ -115,7 +115,7 @@ describe("canned connector's search of choices", () => {
 
 describe("canned connector's read of marked comments", () => {
   const MARKER = 'Forecaster usage record v1'
-  const COMMENTED: CannedFixture['commented'] = [
+  const COMMENTED: MarkedTicket[] = [
     { id: 'T1', url: 'https://tracker.example/T1', finishedAt: '2026-11-01T10:00:00Z', comments: ['Looks good', `${MARKER}\n{}`] },
     { id: 'T2', url: 'https://tracker.example/T2', finishedAt: '2026-11-20T10:00:00Z', comments: [`  ${MARKER}\n{}`] },
     { id: 'T3', url: 'https://tracker.example/T3', finishedAt: '2026-11-25T10:00:00Z', comments: [`The ${MARKER} is in the docs.`] },
@@ -142,12 +142,53 @@ describe("canned connector's read of marked comments", () => {
     expect(result.ok && result.tickets.map(({ id }) => id)).toEqual(['T2', 'T4'])
   })
 
+  test('gives an open parent with the marker after the finished ones, past the cap, as the trackers do', async () => {
+    const parent: MarkedTicket = {
+      id: 'P1',
+      url: 'https://tracker.example/P1',
+      leaves: [{ id: 'T4', finishedAt: '2026-11-10T10:00:00Z' }],
+      comments: [`${MARKER}\n{}`],
+    }
+    const result = await cannedConnector({ ...FIXTURE, commented: [parent, ...COMMENTED] }).markedTickets(MARKER, 2)
+
+    expect(result.ok && result.tickets.map(({ id }) => id)).toEqual(['T2', 'T4', 'P1'])
+  })
+
   test('with no commented tickets in its fixture gives an empty list, not a failure', async () => {
     expect(await cannedConnector(FIXTURE).markedTickets(MARKER, 10)).toEqual({ ok: true, tickets: [], incomplete: false })
   })
 
   test.each(FAILURES)('returns $failure on cue', async (failure) => {
     expect(await cannedConnector({ ...FIXTURE, commented: failure }).markedTickets(MARKER, 10)).toEqual({ ok: false, ...failure })
+  })
+})
+
+describe('a canned read of tickets by ref', () => {
+  const COMMENTED: MarkedTicket[] = [
+    { id: 'T1', url: 'https://tracker.example/T1', finishedAt: '2026-11-01T10:00:00Z', comments: [] },
+    { id: 'T4', url: 'https://tracker.example/T4', finishedAt: '2026-11-10T10:00:00Z', comments: ['Looks good'] },
+  ]
+
+  test('gives the commented tickets whose urls end with the refs, whatever their comments, in the refs’ order', async () => {
+    const result = await cannedConnector({ ...FIXTURE, commented: COMMENTED }).ticketsByRef(['T4', 'T9', 'T1'])
+
+    expect(result).toEqual({
+      ok: true,
+      tickets: [
+        { id: 'T4', url: 'https://tracker.example/T4', finishedAt: '2026-11-10T10:00:00Z' },
+        { id: 'T1', url: 'https://tracker.example/T1', finishedAt: '2026-11-01T10:00:00Z' },
+      ],
+    })
+  })
+
+  test('gives a parent its leaves', async () => {
+    const parent = { id: 'P1', url: 'https://tracker.example/P1', leaves: [{ id: 'T4' }] }
+
+    expect(await cannedConnector({ ...FIXTURE, commented: [{ ...parent, comments: [] }] }).ticketsByRef(['P1'])).toEqual({ ok: true, tickets: [parent] })
+  })
+
+  test.each(FAILURES)('returns $failure on cue', async (failure) => {
+    expect(await cannedConnector({ ...FIXTURE, commented: failure }).ticketsByRef(['T1'])).toEqual({ ok: false, ...failure })
   })
 })
 
@@ -221,5 +262,6 @@ describe("demo mode's connector, refusing on cue", () => {
     expect(await connector.searchChoices('epic', 'payment')).toEqual({ ok: false, failure })
     expect(await connector.read('milestone:"Synthetic launch"', '2026-01-01T00:00:00Z')).toEqual({ ok: false, failure })
     expect(await connector.markedTickets?.('Forecaster usage record v1', 10)).toEqual({ ok: false, failure })
+    expect(await connector.ticketsByRef?.(['313'])).toEqual({ ok: false, failure })
   })
 })

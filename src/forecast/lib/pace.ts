@@ -1,10 +1,9 @@
 import type { ForecastSettings } from './settings.js'
 import { cadenceOverLimit, inUseOf, notesOf, type ChosenPace, type PaceInUse, type PaceNote, type PaceWarning } from './paceInUse.js'
 import { readingOf, type PaceReading } from './paceReading.js'
-import { inUseWindow, type TrackerWindow } from './paceWindow.js'
+import { inUseSides, inUseWindow, type TrackerWindow } from './paceWindow.js'
 import {
   latestIncomplete,
-  sideBySide,
   type DatedCounts,
   type PaceCalendar,
   type PaceClock,
@@ -30,7 +29,7 @@ export {
 
 // Pace, worked out in one place (#243): `paceOf` is the way in, and this file the only import pace's callers use.
 // Behind it, its sibling files: the reads counted per period side by side (periodCounts.ts), the pace window of each
-// basis (paceWindow.ts) and what it says (windowSaid.ts), the tracker's reading (paceReading.ts), and the pace in use and its notes (paceInUse.ts). Reading a query
+// basis (paceWindow.ts) and what it says (paceWindowLines.ts), the tracker's reading (paceReading.ts), and the pace in use and its notes (paceInUse.ts). Reading a query
 // is not pace: it has its own entry point, `forecast/queryRead.ts`.
 
 /**
@@ -137,7 +136,7 @@ const NOT_MEASURED: CountedPace = { counts: undefined, window: undefined, sideBy
 
 /** Pace as the saved reads measure it, with the connected `tracker`'s reading (none without a tracker). */
 function measuredFrom(saved: SavedPaceReads, tracker: string | undefined, of: ReadCalendar): CountedPace {
-  const sides = sideBySide(saved, of)
+  const sides = inUseSides(saved, of)
   const window = sides && inUseWindow(sides.counts, sides.sides, of.paceWindow.skippedPeriods)
   const reading = sides && window && tracker !== undefined ? readingOf(saved, { ...sides, window }, tracker, of) : undefined
   return { counts: sides?.counts, window, sideBySide: sides?.sides, reading, incomplete: !reading && latestIncomplete(saved) }

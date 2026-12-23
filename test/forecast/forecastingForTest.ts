@@ -65,6 +65,8 @@ export interface ForecastingForTestOptions {
   signIn?: boolean
   /** Costing, with the real costing on a price source that lists nothing, or on the one given; none unless given, as a build without cost. */
   costing?: boolean | PriceSource
+  /** A costing of the test's own in place of the real one, to see what the handle calls it with. */
+  costingPort?: CostingPort
 }
 
 /** The team's handle itself, and what the test arranges, reads and moves it with. */
@@ -105,9 +107,11 @@ export async function forecastingForTest(options: ForecastingForTestOptions = {}
   const fails: Fails = {}
   const connecting = options.browser ? undefined : failing(cannedConnecting(storage, secrets, fixture, calls, options.signIn), fails)
   const moving = movingClock(clock)
-  const costing: CostingPort | undefined = options.costing
-    ? openCosting({ storage: storage.costStore(), prices: options.costing === true ? listingNothing : options.costing, clock: moving.clock })
-    : undefined
+  const costing: CostingPort | undefined =
+    options.costingPort ??
+    (options.costing
+      ? openCosting({ storage: storage.costStore(), prices: options.costing === true ? listingNothing : options.costing, clock: moving.clock })
+      : undefined)
   const open = (with_: ForecastSettings, using: Connecting | undefined) =>
     openForecasting({ storage, ...(using && { connecting: using }), clock: moving.clock, settings: with_, ...(costing && { costing }) })
   const team: ForecastingForTest = Object.assign(open(settings, connecting), {
@@ -200,6 +204,7 @@ function cannedConnecting(storage: TeamStorage, secrets: Secrets, fixture: Canne
           }
         },
         markedTickets: (marker, cap) => (calls.marked.push({ marker, cap }), canned.markedTickets(marker, cap)),
+        ticketsByRef: (refs) => canned.ticketsByRef(refs),
       }
     },
   }

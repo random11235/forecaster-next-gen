@@ -6,8 +6,6 @@ import {
   type ChoicesOfKind,
   type Connector,
   type FailedCall,
-  type MarkedRead,
-  type MarkedTicket,
   type ReadResult,
   type SearchedChoices,
   type Ticket,
@@ -37,6 +35,9 @@ import {
   type Wait,
 } from '../remote.js'
 import { GITHUB_API, GITHUB_HEADERS, githubPaths } from './endpoints.js'
+import { epicQuery, everyIssue as everyIssueOf, numberOf, PAGE, SUB_ISSUE_LEVELS, type Issue, type SearchResponse } from './issueSearch.js'
+import { githubMarkedTickets } from './markedTickets.js'
+import { githubTicketsByRef } from './ticketsByRef.js'
 
 /**
  * The GitHub connector. It reads through GitHub's REST API: issue search, rather than GraphQL's, because only REST
@@ -54,16 +55,8 @@ import { GITHUB_API, GITHUB_HEADERS, githubPaths } from './endpoints.js'
  * Each ticket read says which of the choices its query names it matches, from the labels and milestone search gives
  * with it and the picked epic it is beneath, so each pick is counted from the one read (#518).
  *
- * Marked tickets are found by issue search on comments (`in:comments`), closed issues only, every page up to the 1,000
- * search gives, sorted newest closed first; then their comments are read, a few issues at a time, keeping those opening with the
- * marker, until the cap has tickets that have one; each issue's comments are read oldest first.
+ * Marked tickets are found by issue search on comments, with each parent's leaves (`markedTickets.ts`).
  */
-
-const PAGE = 100
-/** How many issues' comments a read of marked comments asks for at once. */
-const COMMENT_READS = 5
-/** The most results search gives for one query, however many it finds. */
-const SEARCH_CAP = 1000
 
 /**
  * Search wraps the query as `repo:… is:issue no:sub-issue (query) (…)`; a qualifier naming where to look would reach past the repo.
@@ -82,14 +75,6 @@ function searchDate(since: string): string {
  */
 const TOP_LEVEL_EPICS = 'is:issue is:open has:sub-issue no:parent-issue'
 
-/**
- * The qualifier reading an epic's tickets: the repo named in full, as search's short forms (`parent-issue:#N`,
- * `parent-issue:N`) match nothing, with no error.
- */
-function epicQuery(repo: string, number: number): string {
-  return `parent-issue:${repo}#${number}`
-}
-
 // Each kind's choice is built here and nowhere else, so a choice listed and the same one searched for read alike.
 
 /** An epic's choice: named by its title, and read by its sub-issues. */
@@ -107,9 +92,6 @@ function milestoneChoice(title: string): Choice {
   return { kind: 'milestone', name: title, query: `milestone:"${title}"` }
 }
 
-/** How many levels down a picked epic's sub-epics are looked for: as deep as GitHub nests sub-issues. */
-const EPIC_LEVELS = 8
-
 /**
  * Each picked epic a query names, as its choice reads it: `parent-issue:` with the repo in full, not negated and not
  * in quotes. A quoted value is matched too, with no epic number, so a term inside quotes is kept as written.
@@ -117,25 +99,6 @@ const EPIC_LEVELS = 8
 function pickedEpics(repo: string): PickedEpics {
   const escaped = repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return pickedEpicsPattern(new RegExp(`"[^"]*"|(?<=^|[\\s(])parent-issue:${escaped}#(\\d+)(?=$|[\\s)])`, 'i'))
-}
-
-/** A searched issue's number, from the URL GitHub gives for it. */
-function numberOf(issueUrl: string): number {
-  return Number(issueUrl.slice(issueUrl.lastIndexOf('/') + 1))
-}
-
-type Issue = {
-  node_id: string
-  number: number
-  title: string
-  state: 'open' | 'closed'
-  closed_at: string | null
-  /** Where GitHub shows the issue. */
-  html_url: string
-  /** Only on a sub-issue. */
-  parent_issue_url?: string | null
-  labels?: { name: string }[]
-  milestone?: { title: string } | null
 }
 
 /** A query expanded for its picked epics, with each epic found by the picked epic it is beneath (a picked epic beneath itself). */
@@ -149,12 +112,6 @@ function choicesOf(repo: string, query: string, { labels, milestone, parent_issu
   const named = [...(labels ?? []).map(({ name }) => labelChoice(name).query), ...(milestone ? [milestoneChoice(milestone.title).query] : [])]
   const epic = parent_issue_url ? pickedAbove.get(numberOf(parent_issue_url)) : undefined
   return [...named.filter((choice) => query.includes(choice)), ...(epic === undefined ? [] : [epicQuery(repo, epic)])]
-}
-
-interface SearchResponse {
-  total_count: number
-  incomplete_results: boolean
-  items: Issue[]
 }
 
 interface ErrorResponse {
@@ -295,27 +252,8 @@ export function githubConnector(
   const SEARCHES: ChoiceSearches = { epic: searchedEpics, label: searchedLabels, milestone: searchedMilestones }
 
   /**
-   * Every issue search finds for `q`, page by page, up to the 1,000 it gives: past that, or when search says it timed
-   * out, they are incomplete. `order`, a search order's parameters ending in `&`, or none for search's own.
-   */
-  async function everyIssue(q: string, order = ''): Promise<{ ok: true; issues: Issue[]; incomplete: boolean } | FailedCall> {
-    const issues: Issue[] = []
-    let incomplete = false
-    for (let page = 1; ; page++) {
-      const found = await search(q, `${order}per_page=${PAGE}&page=${page}`)
-      if (!found.ok) return found
-      const results = found.value
-      issues.push(...results.items)
-      incomplete ||= results.incomplete_results
-      const read = (page - 1) * PAGE + results.items.length
-      if (results.items.length < PAGE || read >= results.total_count) return { ok: true, issues, incomplete }
-      if (read >= SEARCH_CAP) return { ok: true, issues, incomplete: true }
-    }
-  }
-
-  /**
    * `query` with each picked epic it names read as itself or any of its sub-epics, found level by level, one search a
-   * level, at most `EPIC_LEVELS`. Incomplete when a level's search was.
+   * level, at most `SUB_ISSUE_LEVELS`. Incomplete when a level's search was.
    */
   async function expanded(query: string): Promise<ExpandedEpics | FailedCall> {
     const picked = pickedEpics(repo)
@@ -325,7 +263,7 @@ export function githubConnector(
     const pickedAbove = new Map(epics.map((epic) => [epic, epic]))
     let incomplete = false
     let level = epics
-    for (let depth = 0; depth < EPIC_LEVELS && level.length > 0; depth++) {
+    for (let depth = 0; depth < SUB_ISSUE_LEVELS && level.length > 0; depth++) {
       const found = await everyIssue(`repo:${repo} is:issue has:sub-issue (${level.map((epic) => epicQuery(repo, epic)).join(' OR ')})`)
       if (!found.ok) return found
       incomplete ||= found.incomplete
@@ -344,49 +282,12 @@ export function githubConnector(
     return { ok: true, query: withSubEpics, incomplete, pickedAbove }
   }
 
-  /**
-   * Every comment of issue `number` opening with `marker`, its body only, page by page, oldest first; none for an issue
-   * gone since search found it (deleted or moved).
-   */
-  async function markedComments(number: number, marker: string): Promise<Got<string[]>> {
-    const bodies: string[] = []
-    for (let page = 1; ; page++) {
-      const comments = await get<{ body?: string | null }[]>(`${githubPaths.issueComments(repo, number)}?per_page=${PAGE}&page=${page}`)
-      if (!comments.ok) return comments.failure === 'notFound' ? got([]) : comments
-      for (const { body } of comments.value) if (typeof body === 'string' && body.trimStart().startsWith(marker)) bodies.push(body)
-      if (comments.value.length < PAGE) return got(bodies)
-    }
-  }
-
-  /** The closed issues with a comment opening with `marker`, newest closed first, at most `cap`: search finds them, their comments say which. */
-  async function markedTickets(marker: string, cap: number): Promise<MarkedRead> {
-    // search quotes in double quotes, with no escapes, so the marker is searched for without any
-    const phrase = marker.replace(/"/g, ' ').trim()
-    // search can't order by when an issue closed: most recently updated first, the 1,000 it gives hold the newest
-    // closed, as closing or commenting updates an issue
-    const found = await everyIssue(`repo:${repo} is:issue is:closed in:comments "${phrase}"`, 'sort=updated&order=desc&')
-    if (!found.ok) return found
-    const closed = found.issues
-      .filter((issue): issue is Issue & { closed_at: string } => issue.closed_at !== null)
-      .sort((a, b) => Date.parse(b.closed_at) - Date.parse(a.closed_at) || b.number - a.number)
-    const tickets: MarkedTicket[] = []
-    // a few issues' comments at a time, newest closed first, until the cap has tickets
-    for (let at = 0; at < closed.length && tickets.length < cap; at += COMMENT_READS) {
-      const batch = closed.slice(at, at + COMMENT_READS)
-      const read = await Promise.all(batch.map((issue) => markedComments(issue.number, marker)))
-      for (const [index, issue] of batch.entries()) {
-        const comments = read[index]
-        if (!comments?.ok) return comments ?? { ok: false, failure: 'unavailable' }
-        // search matches the words anywhere in a comment: only one opening with the marker counts
-        if (comments.value.length > 0 && tickets.length < cap)
-          tickets.push({ id: issue.node_id, url: issue.html_url, finishedAt: issue.closed_at, comments: comments.value })
-      }
-    }
-    return { ok: true, tickets, incomplete: found.incomplete }
-  }
+  /** Every issue search finds for `q`, `order` as `everyIssue` takes it. */
+  const everyIssue = (q: string, order?: string) => everyIssueOf(search, q, order)
 
   return {
-    markedTickets,
+    markedTickets: githubMarkedTickets(repo, get, search),
+    ticketsByRef: githubTicketsByRef(repo, get, search),
     searchChoices: searchChoicesIn(SEARCHES),
 
     // Three requests, and one more for each full list.

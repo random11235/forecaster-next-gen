@@ -77,7 +77,7 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
     },
     rerunForecast: async (log) => rerunForecast(log, options.costing),
     agentSetupsView: async (opening) => costing(options.costing).agentSetupsView(costContext(call()), opening),
-    recordingUsageView: async () => costing(options.costing).recordingUsageView(),
+    recordingUsageView: async () => costing(options.costing).recordingUsageView(costContext(call())),
   }
 }
 

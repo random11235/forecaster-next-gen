@@ -5,7 +5,7 @@
 **Milestone**: the body of work the EM forecasts a finish date for.
 _Avoid_: project, release, epic
 
-**Start date** (of a milestone): the day the EM says work on the milestone starts, which the forecast counts from instead of today until it has gone by; once it has, the forecast counts from today, as tickets remaining are today's. Periods are laid from it. With the milestone's own pace basis, only the periods since it count; comparable work's count before it too.
+**Start date** (of a milestone): the day the EM says work on the milestone starts, which the forecast counts from instead of today until it has gone by; once it has, the forecast counts from today, as tickets remaining are today's. Periods are laid from it. Pace counts finished tickets whenever they finished, before it too.
 
 **Tickets remaining** (of a milestone): the whole tickets left to do: the open leaves its tracker query matches now, when the team has a connection, else the count the EM types.
 
@@ -66,14 +66,27 @@ _Avoid_: default setup, active setup
 **Usage per ticket** (of an agent setup): the tokens of each kind (input, output, cache write, cache read) a milestone's tickets take on average to build with it, given as a range for each kind. It is an average, not any one ticket's usage: a heavy ticket and a light one even out, but the average itself is uncertain. It belongs to the setup, not the ticket, since harness, model and effort each change it.
 _Avoid_: cost per ticket (that is usage priced)
 
-**Usage record**: one line in a developer's computer's ledger, giving the tokens of each kind one model response used, with its harness, model, effort (or none), when it happened and the ticket its branch names, or none. A record with no ticket counts as usage on that computer alone and is never posted; a ticket's records reach it summed as **Usage comments**.
+**Usage record**: one line in a developer's computer's ledger, giving the tokens of each kind one model response used (or, where a step of it ran on another model, such as an advisor's, one model's share of it), with its harness, model, effort (or none), when it happened and the ticket its branch names, or none. A record with no ticket counts as usage on that computer alone and is never posted; a ticket's records reach it summed as **Usage comments**.
 _Avoid_: ledger entry, usage log, telemetry
+
+**Ledger** (of a developer's computer): every **Usage record** that computer recorded, one per model response and model, kept by the month each response happened in and only ever added to. It is the memory of which responses were recorded: a response already in it is never recorded again, whichever session or recorder sees it next.
+_Avoid_: outbox (what waits to post), forecast ledger (the team's logged forecasts), usage log
+
+**Cursor** (of a session): how far into its transcripts the recording of a session has read. Each recording of the session reads only past it, and moves it on past what was read.
+
+**Held turn**: a response in a transcript that recording can't read, because a field it reads is missing or isn't what it expects. It isn't guessed at or skipped: the session's **Cursor** stops before it, and each later recording tries it again, so a release that reads it records it while the transcript is still on disk. A subagent's turns are held too where its meta file can't tell which worktree branch it ran on. Not a line that isn't JSON, which is skipped and counted as lost.
+
+**Sweep**: the app's recording of the sessions still on disk with responses past their **Cursor**, as when a session's end never ran its hook, under the same rules as the hook.
 
 **Usage comment**: a comment on a ticket giving the tokens of each kind one run, or one part of a session, used per model on that ticket, with its harness, model, effort (or none) and run id: summed from that session's **Usage records**, or a whole run from the command-line recorder; a comment for a whole run stands only where no part of its session has one. A **Finished** ticket's comments, and on the computer that wrote them its **Usage records** not yet posted, summed with any shares of its parents' **Shared usage**, are its measured usage, counted toward the **Agent setup** they match exactly, or toward none where they span more than one model (each comment's being the one it used most tokens of) or effort, a comment naming no effort judged by its model alone; a finished ticket with neither is unmeasured, never zero.
 _Avoid_: usage record (one ledger line), record (alone), usage post
 
-**Outbox** (of a developer's computer): the **Usage comments** written on that computer and not yet posted to their tickets, which that computer's app counts straight away, together with each session's cursor and every response recorded, so no response is recorded twice, and what went wrong at the last post, for the Recording usage page.
+**Outbox** (of a developer's computer): the **Export queue**, the **Export log**, and what went wrong at each poster's last try, and each ticket that refused its comment, for the Recording usage page. Which responses were recorded is the records' own memory, not the outbox's.
 _Avoid_: queue, spool, pending comments
+
+**Export queue** (of a developer's computer): the **Usage comments** exported from that computer's **Usage records** and waiting to post to their tickets, oldest first. A comment leaves it only when its ticket accepts it, or the developer removes it from the page.
+
+**Export log** (of a developer's computer): beside each month of its **Ledger**, each **Usage comment** that month's records were exported as: its run id and the records it summed. A record named in it is never exported again, and this computer counts a comment it names nowhere beside its records.
 
 **Recording token** (of a developer, for a team): the token the recording hook and the app post **Usage comments** from the **Outbox** with, to the connected repo's or Jira project's tickets, kept in the OS keychain apart from the connection's own token, which never posts. It has the narrowest grant the tracker offers that lets it comment: on GitHub a fine-grained token for that one repo with Issues write, on Jira a scoped API token that can comment, never `gh`'s sign-in ([ADR 0014](docs/adr/0014-the-hook-holds-only-a-recording-token-and-reads-only-usage.md)).
 _Avoid_: write token, posting token
@@ -98,7 +111,7 @@ _Avoid_: integration, sync, account
 **Milestone query**: the query, in the connected tracker's own language (a GitHub search, or JQL on Jira), that picks out a milestone's tickets within the team's connection. The milestone is whatever it matches now, so it picks tickets by what they belong to (epics, milestones, fix versions), not by a state they move through, such as a triage label. The EM writes it by picking epics, labels and milestones (fix versions on Jira), joined with OR, or by editing it by hand; a picked epic stands for every leaf beneath it, through any sub-epics.
 _Avoid_: selector, filter, scope
 
-**Comparable work** (of a milestone): recent work like the milestone's in type, capacity and ambiguity, picked out by a second, optional query the EM writes as the milestone query is written. Once added, it is the pace basis: pace comes from its finished tickets alone, and the milestone's own count only if the EM picks the milestone in it. With none finished in the periods read, the milestone's own is the basis instead, and the pace says so. Once its latest read has no open tickets, as when it is a closed epic, its pace stops at the period of its last finished ticket: the quiet periods after it aren't counted. KTLO usually isn't comparable work.
+**Comparable work** (of a milestone): recent work like the milestone's in type, capacity and ambiguity, picked out by a second, optional query the EM writes as the milestone query is written. Once added, it is the pace basis when its pace window holds at least as many periods as the milestone's own: pace comes from its finished tickets alone, and the milestone's own count only if the EM picks the milestone in it. Giving fewer, or none finished in the periods read, the milestone's own is the basis instead, and the pace says so. Once its latest read has no open tickets, as when it is a closed epic, its pace stops at the period of its last finished ticket: the quiet periods after it aren't counted. KTLO usually isn't comparable work.
 _Avoid_: reference class, team throughput
 
 **Setup draft** (of a team): what the EM has chosen in the setup steps and not yet applied: queries and their reads, kept apart from the saved ones until "Use these", and thrown away by Cancel. While setup is open, the steps show it; the Milestone forecast screen never does.

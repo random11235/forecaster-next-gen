@@ -1,0 +1,47 @@
+# Mutation tests the static mutants of all of src/, which pull requests leave out (scripts/mutationParts.ts, #625): a
+# static mutant changes code that runs as a module loads, so Stryker runs every test on it. Weekly on main, or by hand
+# (Actions, "Mutation testing, static mutants", Run workflow). Shared out across four machines like a pull request's
+# run; the last job makes their reports one, lists the survivors in its summary and uploads `mutation-report`.
+name: Mutation testing, static mutants
+
+on:
+  schedule:
+    - cron: '23 4 * * 0' # Sunday 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  part:
+    name: static mutants part ${{ matrix.part }} of 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 320 # the run's 300 minutes, and the setup and upload around it, under GitHub's 360
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/mutation-part
+        with:
+          part: ${{ matrix.part }}
+          of: 4
+          mode: static
+          minutes: 300
+          command: npx stryker run
+
+  mutation-static:
+    needs: part
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup # mutation-testing-elements, for the HTML report
+      - uses: ./.github/actions/mutation-merge
+        with:
+          of: 4
+          mode: static
+          heading: Mutation testing (the static mutants of all of src/, which pull requests leave out)

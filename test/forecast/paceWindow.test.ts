@@ -6,7 +6,8 @@ import { checkoutFixture, CHECKOUT, CONNECTIONS, forecastingForTest, pick, skip,
 
 // The pace window (#520): every pace the app shows of a basis, on any screen, is over its window. The Inputs screen,
 // the Comparable work step and the candidate chips read one window: up to the 8 most recent whole periods from the
-// first in which the basis finished a ticket, to its last once it has ended, passing over the periods skipped.
+// first in which the basis finished a ticket, to its last once it has ended, passing over the periods skipped. Comparable
+// work is the basis only when its window holds at least as many periods as the milestone's own (#636).
 
 // In the team's first setup, so the Comparable work step shows its pace. Thursday 12 Nov; the last 8 whole weeks the fixed reach (#516) reads, the current one, of 9 Nov, left out
 const READ_AT = '2026-11-12T09:00:00Z'
@@ -18,9 +19,9 @@ const OWN = [0, 0, 1, 2, 0, 3, 1, 2]
 // Epic #152, closed: its tickets finished from the week of 21 Sep to the week of 12 Oct, and none open.
 const EPIC: Choice = { kind: 'epic', name: '#152 Checkout', query: 'parent:152' }
 const EPIC_COUNTS = [0, 2, 1, 3, 1, 0, 0, 0]
-// Label search, open: quiet until the week of 5 Oct.
+// Label search, open: quiet until the week of 28 Sep, as the milestone's own is, so it gives as many weeks.
 const SEARCH: Choice = { kind: 'label', name: 'search', query: 'label:"search"' }
-const SEARCH_COUNTS = [0, 0, 0, 2, 1, 1, 0, 2]
+const SEARCH_COUNTS = [0, 0, 2, 0, 1, 1, 0, 2]
 
 let team: ForecastingForTest
 
@@ -59,7 +60,7 @@ async function chip(choice: Choice): Promise<CandidateRead | undefined> {
 describe('a candidate’s chip', () => {
   test('an open one counts from its first finished ticket, not the quiet periods before it', async () => {
     expect(await chip(SEARCH)).toMatchObject({
-      strip: { counts: [2, 1, 1, 0, 2], starts: WEEKS.slice(3) },
+      strip: { counts: [2, 0, 1, 1, 0, 2], starts: WEEKS.slice(2) },
       median: 1,
       finished: 6,
     })
@@ -78,7 +79,7 @@ describe('a candidate’s chip', () => {
   test('passes over the milestone’s skipped periods, as its pace would', async () => {
     await skip(team, ['2026-10-12'], READ_AT)
 
-    expect(await chip(SEARCH)).toMatchObject({ strip: { counts: [2, 1, 0, 2], starts: [WEEKS[3], WEEKS[5], WEEKS[6], WEEKS[7]] }, finished: 5 })
+    expect(await chip(SEARCH)).toMatchObject({ strip: { counts: [2, 0, 1, 0, 2], starts: [WEEKS[2], WEEKS[3], WEEKS[5], WEEKS[6], WEEKS[7]] }, finished: 5 })
   })
 
   test('a candidate whose finished tickets all fall before the window finished nothing in it', async () => {
@@ -116,6 +117,10 @@ describe('the milestone’s own, beside comparable work', () => {
 
 describe('one window, on every screen', () => {
   test('a closed epic as comparable work: the Inputs screen, the step and its chip count the same periods', async () => {
+    // the milestone's own 3 weeks, fewer than the epic's 4, so the epic is the pace basis (#636)
+    team.fixture.reads[CHECKOUT.query] = { tickets: [...open(1), ...finishedInWeeks([0, 0, 0, 0, 0, 3, 1, 2], 'm')], incomplete: false }
+    await team.submit({ form: 'stepQuery', step: 'milestone', edit: { kind: 'removePick', query: CHECKOUT.query } })
+    await pick(team, READ_AT)
     await pick(team, READ_AT, EPIC, 'comparableWork')
 
     expect(await stepPace()).toMatchObject({ inUse: { from: 'comparableWork', median: 1.5, low: 1, high: 3 } })
@@ -174,6 +179,8 @@ describe('comparable work’s pace stays in its own span', () => {
     const first = finishedWeeks[0]!
     const last = openTickets > 0 ? READ_WEEKS[READ_WEEKS.length - 1]! : finishedWeeks[finishedWeeks.length - 1]!
     const counted = shown?.periods.filter((period) => !period.skipped) ?? []
+    // the milestone's own is the basis when it gives more periods than the epic (#636)
+    if (step?.inUse?.from === 'milestone') return expect(own?.strip.counts.length ?? 0).toBeLessThan(counted.length)
     for (const { start } of counted) expect(start >= first && start <= last, `${start} is outside ${first}–${last}`).toBe(true)
     expect(own?.strip.starts).toEqual(counted.map(({ start }) => start))
     expect(own?.strip.counts).toEqual(shown?.counts)

@@ -1,20 +1,11 @@
 import { AsyncEntry } from '@napi-rs/keyring'
+import type { Keychain, KeychainItem } from './keychain.js'
 import type { Secrets } from './secrets.js'
 
-/** One keychain item, as `@napi-rs/keyring`'s `AsyncEntry` reads and writes it. */
-export interface KeychainItem {
-  setPassword(password: string): Promise<void>
-  /** The item's password, or null when there is no such item. */
-  getPassword(): Promise<string | null>
-  /** True when an item was deleted, false when there was none. */
-  deletePassword(): Promise<boolean>
-}
-
-/** Opens the keychain item for a service and account. */
-export type Keychain = (service: string, account: string) => KeychainItem
+export type { Keychain, KeychainItem }
 
 /** The OS keychain: the macOS Keychain, the Windows Credential Manager, or the Secret Service on Linux. */
-const osKeychain: Keychain = (service, account) => new AsyncEntry(service, account)
+export const osKeychain: Keychain = (service, account) => new AsyncEntry(service, account)
 
 /** The keychain service the app keeps tracker tokens under; each team's is the item whose account is the team's ID. */
 export const TOKEN_SERVICE = 'forecaster-tracker-token'
