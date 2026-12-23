@@ -34,8 +34,9 @@ describe('the figure file', () => {
     ])
   })
 
-  test('is named for the milestone and the day it was forecast', () => {
+  test('is named for the milestone and the day it was forecast; a name with no letter or digit, as milestone', () => {
     expect(exportView(SET).file?.name).toBe('checkout-v2-2026-12-23.csv')
+    expect(exportView({ ...SET, milestone: '—' }).file?.name).toBe('milestone-2026-12-23.csv')
   })
 
   test('quotes a name holding a comma or a quote, and keeps a spreadsheet from reading one as a formula', () => {
