@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 6.1.0 (2026-12-23)
+
+- With too few weeks from comparable work, the message says pace comes only from it, and how to count the milestone's own finished tickets (#636, PR #637)
+
 ## 6.0.0 (2026-12-23)
 
 - The Recording usage page now fits one screen. It shows whether recording is on and posting to tickets, and the rest stays closed until you open it. Agent setups now says at the top whether recording is on. If it's off, there's a button to turn it on. If something is wrong, the page says what it is. The page's dialogs work from the keyboard, a refused token takes you back to its field, and saving a token posts what is waiting (#489, PR #621)
