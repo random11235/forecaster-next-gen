@@ -110,7 +110,7 @@ module.exports = {
     {
       name: 'secrets-only-from-app-and-forecast',
       comment:
-        'Only app/ builds a Secrets (a team's named secrets, today its tracker token) and forecast/ takes the interface, and recording/ keeps the recording token (its own rule); nothing else imports secrets/.',
+        'Only app/ builds a Secrets (a team’s named secrets, today its tracker token) and forecast/ takes the interface, and recording/ keeps the recording token (its own rule); nothing else imports secrets/.',
       severity: 'error',
       from: { path: `^${R}/`, pathNot: `^${R}/(app|forecast|secrets|recording)/` },
       to: { path: `^${R}/secrets/` },
