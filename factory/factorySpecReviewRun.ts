@@ -20,7 +20,7 @@ import { buildOutcome } from './factoryOutcome.ts'
 import type { Answered } from './factoryQuestion.ts'
 import { readOnlyAgent, runInSandbox } from './factorySandcastle.ts'
 import { refusedPath } from './factoryTree.ts'
-import { DIFFS_DIR, diffPath, fileDiffs, STAT_PATH, REVIEWS, reviewPrompt, reviewSection, type Reviewed } from './factorySpecReview.ts'
+import { DIFFS_DIR, diffPath, fileDiffs, STAT_PATH, COMMITS_PATH, REVIEWS, reviewPrompt, reviewSection, type Reviewed } from './factorySpecReview.ts'
 import type { Spec, Ticket } from './factoryTicket.ts'
 
 const config = factoryConfig()
@@ -50,12 +50,13 @@ if (!refused) {
   mkdirSync(join(specDir, DIFFS_DIR))
   fileDiffs(changes.diff).forEach((each, at) => writeFileSync(join(specDir, diffPath(at)), `${each}\n`))
   writeFileSync(join(specDir, STAT_PATH), changes.stat)
+  writeFileSync(join(specDir, COMMITS_PATH), changes.commits)
   mkdirSync(join(specDir, '.git/info'), { recursive: true })
   appendFileSync(join(specDir, '.git/info/exclude'), `${DIFFS_DIR}\n`)
 }
 
 // Written after each review, so one that finished still reaches the PR if the step is stopped during the next
-const reviewed = Object.fromEntries(REVIEWS.map(({ kind }) => [kind, { why: 'the job was stopped before it ran' }])) as Reviewed
+const reviewed = Object.fromEntries(REVIEWS.map(({ kind }) => [kind, { why: 'the job was stopped before it finished' }])) as Reviewed
 const write = (): void => writeFileSync(join(outDir, 'review.md'), `${reviewSection(reviewed, branch, env('RUN_URL'))}\n`)
 write()
 for (const { kind } of REVIEWS) {

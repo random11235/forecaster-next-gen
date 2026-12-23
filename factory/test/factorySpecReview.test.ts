@@ -185,6 +185,34 @@ test('a branch that changes more files than a prompt can list has the list cut, 
   expect(Buffer.byteLength(shellWord(prompt))).toBeLessThanOrEqual(MAX_PROMPT_BYTES)
   expect(prompt).toContain('(The list is cut here, to fit the prompt: the whole of it is in .factory-review/changed-files.txt.)')
   expect(prompt).toContain(
-    'too many to name: the diff of the file at line n of .factory-review/changed-files.txt is in .factory-review/<n, as four digits>.diff.)',
+    'too many to name: the diff of the file at line n of .factory-review/changed-files.txt is in .factory-review/<n, as four digits or more>.diff.)',
   )
+})
+
+test('code in a review is left as written: a mention or a closing keyword in a code span or a fence is already inert', () => {
+  const stdout =
+    '<review>\n- Run `npm i @types/node`, as `// fixes #12` says, and tell @bob.\n\n~~~ts\n@Component() // closes #3\n```\n# still code\n~~~\n\n# After\n</review>'
+  const section = reviewSection({ tickets: { stdout }, security: { stdout: '<review>No findings.</review>' } }, 'spec/9', RUN)
+
+  expect(section).toContain(
+    '- Run `npm i @types/node`, as `// fixes #12` says, and tell `@bob`.\n\n~~~ts\n@Component() // closes #3\n```\n# still code\n~~~\n\n#### After\n\n### Security',
+  )
+})
+
+test('a rule after a list or a heading stays a rule, and a fence of tildes cut open is closed with tildes', () => {
+  const stdout = `<review>\n- one\n---\n\n~~~\n${'x\n'.repeat(MAX_BODY / 2)}~~~\n</review>`
+  const section = reviewSection({ tickets: { stdout }, security: { stdout: '<review>No findings.</review>' } }, 'spec/9', RUN)
+
+  expect(section).toContain('- one\n---\n\n~~~\nx\n')
+  expect(section).toMatch(/x\n~~~\n\n\(The review was cut here/)
+})
+
+test('a branch with more commits than a prompt can list keeps the newest, and says where the whole list is', () => {
+  const commits = Array.from({ length: 3000 }, (_, i) => `abc${String(i).padStart(4, '0')} Commit number ${i} of a very long spec`).join('\n')
+  const prompt = reviewPrompt('tickets', spec(), { ...changes(file('src/a.ts')), commits })
+
+  expect(Buffer.byteLength(shellWord(prompt))).toBeLessThanOrEqual(MAX_PROMPT_BYTES)
+  expect(prompt).toContain('<commits>\n(The oldest commits are left out, to fit the prompt: the whole list is in .factory-review/commits.txt.)\nabc')
+  expect(prompt).toContain('abc2999 Commit number 2999 of a very long spec\n</commits>')
+  expect(prompt).not.toContain('abc0000 ')
 })
