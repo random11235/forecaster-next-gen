@@ -77,8 +77,8 @@ describe('on the hosted page', () => {
     expect(download(page.html)).toEqual({
       name: 'checkout-v2-2026-08-24.csv',
       rows: [
-        'when,team,milestone,figure,confidence_level,value,unit,qualifier',
-        '2026-08-24T09:00:00Z,My team,"Checkout, v2",forecaster.milestone.tickets_remaining,,10,tickets,',
+        'when,team,milestone,figure,confidence_level,value,unit,qualifier,ticket,harness,model,effort,gen_ai.token.type',
+        '2026-08-24T09:00:00Z,My team,"Checkout, v2",forecaster.milestone.tickets_remaining,,10,tickets,,,,,,',
       ],
     })
   })

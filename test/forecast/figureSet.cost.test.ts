@@ -79,7 +79,9 @@ describe('with a metered costed setup, the figure set', () => {
 
     const figures = (await forecasting.figureSet())?.figures ?? []
 
-    expect(figures.slice(figures.findIndex(({ figure }) => figure === 'ticketsFinished'))).toEqual([
+    const milestone = figures.filter(({ figure }) => figure !== 'ticketUsage' && figure !== 'ticketUsagePriced')
+
+    expect(milestone.slice(milestone.findIndex(({ figure }) => figure === 'ticketsFinished'))).toEqual([
       { figure: 'ticketsFinished', count: 2 },
       ...cost.costs.map(({ percent, dollars }) => ({ figure: 'cost', percent, dollars })),
       { figure: 'spentSoFar', percent: 85, dollars: spent?.dollars },
