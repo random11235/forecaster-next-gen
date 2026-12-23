@@ -4,7 +4,7 @@ Each folder here is a **module**: `app/`, `backend/`, `connectors/`, `cost/`, `e
 
 ## Layout
 
-- A module's **entry points** are the files at its root, such as `connectors/github.ts` or `storage/sqliteStorage.ts`. `engine/` and `forecast/` each have one, `index.ts`, which says all the module offers (`engine/` has a second, `random.ts`, for its reference vectors' test, and `forecast/` two more, `costingPort.ts`, the types-only port `cost/` implements, and `figureSet.ts`, the types-only figure set `export/` gives out).
+- A module's **entry points** are the files at its root, such as `connectors/github.ts` or `storage/sqliteStorage.ts`. `engine/` and `forecast/` each have one, `index.ts`, which says all the module offers (`engine/` has a second, `random.ts`, for its reference vectors' test, and `forecast/` two more, `costingPort.ts`, the types-only port `cost/` implements, and `figureSet.ts`, types only: the figure set `export/` gives out, and `FiguresShown`, the port `export/` is handed it through on each showing of the Milestone forecast).
 - Its implementation lives in **subfolders**, such as `forecast/lib/`, `storage/lib/` or a connector's own folder (`connectors/github/`). A subfolder is private to its module.
 
 `backend/` is the web build's backend, run by the Cloudflare Worker for `/api/*` (ADR-0008): `backend.ts` opens it on what it is given, `worker.ts` wires Cloudflare's to it, and `migrations/` holds its D1 schema. It imports only `model/` and the GitHub endpoints the connector names, and nothing in `src/` imports it: the page reaches it over HTTP.

@@ -71,20 +71,24 @@ export interface Sending {
   statusOf(teamId: string): SendStatus
 }
 
+/** What came of a send made: taken, or failed. */
+type Sent = Extract<Tested, { kind: 'taken' | 'failed' }>
+
 /** How long a send waits for the platform's answer before giving it up. */
 const WAIT_MS = 10_000
 
 /** A team's export, its settings in `store`, its key in `secrets`, sending with `fetch`. */
 export function openSending({ store, secrets, fetch, now = () => new Date() }: SendingOptions): Sending {
   const statuses = new Map<string, SendStatus>()
-  const note = (teamId: string, sent: Tested): Tested => {
-    if (sent.kind !== 'taken' && sent.kind !== 'failed') return sent
-    const noted = { at: now().toISOString(), said: sent.said }
-    statuses.set(teamId, { ...statuses.get(teamId), [sent.kind]: noted })
+  // noted only while the export is on, so a send still waiting when it is turned off leaves no status behind
+  const note = (teamId: string, kind: keyof SendStatus, said: string): void => {
+    if (store.exportEndpoint(teamId) !== undefined) statuses.set(teamId, { ...statuses.get(teamId), [kind]: { at: now().toISOString(), said } })
+  }
+  const sendOn = async (teamId: string, endpoint: string, set: FigureSet): Promise<Sent> => {
+    const sent = await send(fetch, endpoint, await secrets.read(teamId, 'exportKey'), set)
+    note(teamId, sent.kind, sent.said)
     return sent
   }
-  const sendOn = async (teamId: string, endpoint: string, set: FigureSet): Promise<Tested> =>
-    note(teamId, await send(fetch, endpoint, await secrets.read(teamId, 'exportKey'), set))
   return {
     switchOf(teamId) {
       const endpoint = store.exportEndpoint(teamId)
@@ -130,7 +134,7 @@ export function openSending({ store, secrets, fetch, now = () => new Date() }: S
         if (endpoint !== undefined) await sendOn(teamId, endpoint, set)
       } catch (error) {
         // secrets/ says what failed and for which team, never the secret; `send` itself never throws
-        note(teamId, { kind: 'failed', why: 'unreachable', said: (error as Error).message })
+        note(teamId, 'failed', (error as Error).message)
       }
     },
 
@@ -148,7 +152,7 @@ function refusalOf(endpoint: string): string | undefined {
 }
 
 /** The figure set posted to the endpoint's `/v1/metrics`, the key the Authorization header's value, waiting `WAIT_MS` for the answer. */
-async function send(fetch: typeof globalThis.fetch, endpoint: string, key: string | undefined, set: FigureSet): Promise<Tested> {
+async function send(fetch: typeof globalThis.fetch, endpoint: string, key: string | undefined, set: FigureSet): Promise<Sent> {
   const url = new URL(endpoint)
   url.pathname = `${url.pathname.replace(/\/+$/, '')}/v1/metrics`
   const { host } = url

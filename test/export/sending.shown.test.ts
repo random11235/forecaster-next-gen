@@ -159,6 +159,20 @@ describe('the status', () => {
     expect(sending.statusOf(TEAM).failed?.said).toBe('otlp.example.com refused the figures: it answered HTTP 401. Check the key.')
   })
 
+  test('notes no send still waiting when the export is turned off', async () => {
+    let answer: (response: Response) => void = () => {}
+    const { sending, sent } = opened([async () => new Promise<Response>((resolve) => (answer = resolve))])
+    await sending.turnOn(TEAM, { endpoint: ENDPOINT, key: KEY })
+
+    const waiting = sending.sendShown(TEAM, SET)
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    await sending.turnOff(TEAM)
+    answer(new Response('{}'))
+    await waiting
+
+    expect(sending.statusOf(TEAM)).toEqual({})
+  })
+
   test('is each team’s own, and forgotten when the export is turned off', async () => {
     const { sending } = opened()
     await sending.turnOn(TEAM, { endpoint: ENDPOINT, key: KEY })
