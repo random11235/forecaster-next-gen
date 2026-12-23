@@ -47,3 +47,16 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
 - Later on 2026-12-23 Ralph asked for #627 to be labelled `ready-for-agent`, which the EA did; the factory started on #628 and had reached #629 within the hour.
 - On 2026-12-23 Ralph asked for an issue stating layout C as the target. The EA filed [#639](https://github.com/random11235/forecaster-next-gen/issues/639), labelled `enhancement` only, so neither triage nor the factory acts on it. It lists what he decided and six calls left open (agent cost against the glossary's Cost, "agreed amount", cost per finished ticket, the strip's four figures, a team with no costed setup, the share of tickets agents build). The prototype was still on no `prototype/` branch that day.
 - A fact for later: on 2026-12-23 a repository rule refused a direct push to `main` ("Changes must be made through a pull request"), so this page went up as [PR #638](https://github.com/random11235/forecaster-next-gen/pull/638) from `docs/wiki-forecast-page-look`.
+
+## PR #653 assessed (2026-12-23)
+
+- On 2026-12-23 the factory had built all eight tickets on `spec/627` and opened [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653). Ralph said he was unsure what the work delivered, was concerned it added risk for little gain, and was tempted to leave it on its branch semi-permanently. He had not decided that day.
+- A subagent merged `origin/main` (`506052c9`) into the branch as `fa9f606d`, with no conflicts, and rewrote the PR body. `npm run check` and `npm run coverage:folders` passed locally on it.
+- Its findings, as of `random11235/forecaster-next-gen@fa9f606d`:
+  - The work delivered a CSV download in both builds and an opt-in OTLP push from the installed app. With export off, showing the forecast made no network request (checked by hand against a local listener).
+  - The main risk was migration step 25 (`src/storage/lib/migrations.ts`, the `export_settings` table). `src/storage/sqliteStorage.ts` refused a file from a newer schema, so a revert after release would fail, and `changes/633.md` set a major bump (6.2.0 to 7.0.0).
+  - The tracker token's keychain service was unchanged, so there was no secrets migration.
+  - Lesser points: in the installed app the figure set was built on every showing, outside the `try` in `src/forecast/lib/forecasting.ts`; `src/export/lib/sending.ts` accepted `http` endpoints; the whole-spec review from [PR #652](https://github.com/random11235/forecaster-next-gen/pull/652) never ran on it, because the PR opened before [#652](https://github.com/random11235/forecaster-next-gen/pull/652) merged; the eight tickets were already closed though nothing was on `main`.
+- A split was judged practical: the branch cut at `8fbfec6e` held tickets [#628](https://github.com/random11235/forecaster-next-gen/issues/628) to [#631](https://github.com/random11235/forecaster-next-gen/issues/631) (file download only: no migration, no Secrets change, no network send). That slice was not built or checked that day.
+- The cost of parking: the next migration step on `main` would also be numbered 25 and force a hand renumber.
+- The EA's view, given to Ralph that day: lean towards merging the download half and parking or dropping the push half.
