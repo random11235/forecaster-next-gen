@@ -1,13 +1,14 @@
 /**
  * The names a team's secrets are kept under. Each is one secret per team: `trackerToken`, the token its tracker is
- * read with. A later secret, such as the export's endpoint key, is one more name, and needs no new method.
+ * read with; `exportKey`, the key its export sends to the metrics endpoint with (#633). A later secret is one more
+ * name, and needs no new method.
  */
-export type SecretName = 'trackerToken'
+export type SecretName = 'trackerToken' | 'exportKey'
 
 /**
  * Where a team's secrets are kept, keyed by team and name: the OS keychain in the local server build
  * (`openKeychainSecrets`), in memory in tests (`openMemorySecrets`). The browser build has none. Nothing else holds
- * them: the tracker token goes from here to the connector when the connector is built. No error or log from here
+ * them: the tracker token goes from here to the connector when the connector is built, and the export key to the export's sender when it sends. No error or log from here
  * includes a secret.
  */
 export interface Secrets {

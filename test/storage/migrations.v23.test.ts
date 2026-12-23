@@ -23,7 +23,7 @@ describe('step 24: a data file from schema version 23, from before read tickets 
     opened.saveRead(query, next)
 
     expect(open(file).savedRead(query)).toStrictEqual(next)
-    expect(versionOf(file)).toBe(24)
+    expect(versionOf(file)).toBe(25)
   })
 
   test('keeps an open setup draft’s reads outdated too, so “Use these” saves them outdated', () => {

@@ -2,13 +2,14 @@ import { describe, expect, test } from 'vitest'
 import { standInRepo } from './boundariesRepo.ts'
 
 // The rules for export/ (docs/design/architecture-dependency-rules.md): it can be left out of a build, so only app/'s
-// wiring imports it, and its one input is the figure set, whose types alone it reaches. Each shown to bite on an import
+// wiring imports it, and its one input is the figure set, whose types alone it reaches, as it does the Secrets interface. Each shown to bite on an import
 // breaking it in a stand-in repo, and to let through what it allows.
 const repo = standInRepo()
 
-/** export/ as it stands, beside the files it may reach: the figure set's types, and model/. */
+/** export/ as it stands, beside the files it may reach: the figure set's types, the Secrets interface, and model/. */
 const exportModule = {
   'src/forecast/figureSet.ts': 'export type FigureSet = number\n',
+  'src/secrets/secrets.ts': 'export type Secrets = number\n',
   'src/model/team.ts': 'export const team = 1\n',
   'src/export/exporting.ts': 'export const exportView = 1\n',
 }
@@ -28,12 +29,13 @@ function expectBreaks(rule: string, files: Record<string, string>): void {
 }
 
 describe('export/', () => {
-  test("importing model/ and the figure set's types passes; so does app/'s wiring importing export/", () => {
+  test("importing model/, the figure set's types and the Secrets interface passes; so does app/'s wiring importing export/", () => {
     const { code, output } = lintWith({
       'src/export/lib/file.ts': [
         "import { team } from '../../model/team.ts'",
         "import type { FigureSet } from '../../forecast/figureSet.ts'",
-        'export const file = (set: FigureSet) => set + team',
+        "import type { Secrets } from '../../secrets/secrets.ts'",
+        'export const file = (set: FigureSet, secrets: Secrets) => set + secrets + team',
         '',
       ].join('\n'),
       'src/app/exporting.ts': "import { exportView } from '../export/exporting.ts'\nexport const page = exportView\n",
@@ -47,17 +49,20 @@ describe('export/', () => {
     ["forecast/'s handle", 'src/forecast/index.ts'],
     ['storage/', 'src/storage/storage.ts'],
     ['cost/', 'src/cost/index.ts'],
-    ['secrets/', 'src/secrets/secrets.ts'],
+    ["secrets/' keychain", 'src/secrets/keychainSecrets.ts'],
     ['app/', 'src/app/html.ts'],
   ])('importing %s fails, even as types', (_, file) => {
-    expectBreaks('export-imports-only-model-and-figure-set', {
+    expectBreaks('export-imports-only-model-figure-set-and-secrets', {
       [file]: 'export type Other = number\n',
       'src/export/lib/file.ts': `import type { Other } from '../../${file.slice(4)}'\nexport type File = Other\n`,
     })
   })
 
-  test('importing the figure set but for its types fails', () => {
-    expectBreaks('export-figure-set-types-only', { 'src/export/lib/file.ts': "import '../../forecast/figureSet.ts'\nexport const file = 1\n" })
+  test.each([
+    ['the figure set', 'forecast/figureSet.ts'],
+    ['the Secrets interface', 'secrets/secrets.ts'],
+  ])('importing %s but for its types fails', (_, file) => {
+    expectBreaks('export-figure-set-and-secrets-types-only', { 'src/export/lib/file.ts': `import '../../${file}'\nexport const file = 1\n` })
   })
 })
 

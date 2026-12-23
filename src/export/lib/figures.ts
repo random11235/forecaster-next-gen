@@ -1,4 +1,4 @@
-import type { FigureKind } from '../../forecast/figureSet.js'
+import type { FigureKind, TokenKind } from '../../forecast/figureSet.js'
 
 /** One figure the export gives out: its name, what it is and per what, and the unit its value is in. */
 export interface ExportedFigure {
@@ -52,3 +52,6 @@ export const FORECASTS_LEFT_OUT = {
 
 /** The names that travel with every figure. */
 export const TRAVELLING_NAMES: readonly string[] = ['the team’s name', 'the milestone’s name', 'the release that made the forecast']
+
+/** Each token kind as OpenTelemetry's `gen_ai.token.type` names it, the cache kinds as the usage ledger's names say them. */
+export const TOKEN_TYPES: Record<TokenKind, string> = { input: 'input', output: 'output', cacheWrite: 'cache_write', cacheRead: 'cache_read' }

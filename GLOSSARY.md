@@ -105,7 +105,7 @@ _Avoid_: rate card, cost per token
 
 ## Exporting figures
 
-**Export** (of a team): the milestone's figures as the Milestone forecast shows them (its finish date at each confidence level, tickets remaining, tickets finished), with the names that tell them apart, given out for a spreadsheet or a metrics platform the team runs, as a file downloaded from the Export page. It carries figures, never a ticket's title, a person, a computer or a session. Not the **Export queue** or **Export log**, where a developer's **Usage records** are exported as **Usage comments** to their tickets.
+**Export** (of a team): the milestone's figures as the Milestone forecast shows them (its finish date at each confidence level, tickets remaining, tickets finished), with the names that tell them apart, given out for a spreadsheet or a metrics platform the team runs, as a file downloaded from the Export page, and, once the EM turns it on in the installed app, sent to the platform's endpoint. It carries figures, never a ticket's title, a person, a computer or a session. Not the **Export queue** or **Export log**, where a developer's **Usage records** are exported as **Usage comments** to their tickets.
 _Avoid_: dashboard, report
 
 ## Connecting a tracker

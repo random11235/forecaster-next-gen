@@ -1,6 +1,6 @@
 # Export
 
-Being built: spec [Export a milestone's figures to the team's metrics platform](https://github.com/random11235/forecaster-next-gen/issues/627). Built so far: the Export page and its file (#628), the cost figures in it (#629), each finished ticket's measured usage (#630), and the forecast ledger's history (#631). The push to a metrics endpoint and the Grafana dashboard are still to come.
+Being built: spec [Export a milestone's figures to the team's metrics platform](https://github.com/random11235/forecaster-next-gen/issues/627). Built so far: the Export page and its file (#628), the cost figures in it (#629), each finished ticket's measured usage (#630), the forecast ledger's history (#631), and sending to a metrics endpoint from the Export page's test (#633). Sending each time the Milestone forecast is shown, and the Grafana dashboard, are still to come.
 
 ## The module
 
@@ -10,7 +10,7 @@ Being built: spec [Export a milestone's figures to the team's metrics platform](
 
 ## The Export page
 
-Reached from the Milestone forecast screen ("Export these figures"), not the sidebar, in the local server build and on the hosted page. The shared HTML file has none. It lists what the file holds, each figure by its name, and downloads the file.
+Reached from the Milestone forecast screen ("Export these figures"), not the sidebar, in the local server build and on the hosted page. The shared HTML file has none. It lists what the file holds, each figure by its name, and downloads the file. Its Send section, in the local server build, turns sending on and off and tests it, beside the names that leave ([Sending](#sending)); on the hosted page it shows no endpoint or key and says sending needs the installed app.
 
 ## The file
 
@@ -31,6 +31,28 @@ The file starts with the forecast ledger's history (#631): a set of rows for eac
 A forecast this version can't read, as one another engine ran, one whose case or result storage can't read (`Ledger.readableForecastLogs` reads each log alone), or one whose cost log another version of the costing wrote, is left out, and a last row, `forecaster.ledger.forecasts_left_out`, says how many were, as of the last forecast. Where storage can't read the ledger at all, there is no history, and that row has no value and the qualifier `ledger_unreadable`. Neither fails the download. The hosted page's ledger is bounded, dropping its oldest forecasts past its limit, so its file holds the forecasts the ledger keeps.
 
 With no forecast today but some logged, the file is the history alone, named for its last forecast.
+
+## Sending
+
+From the installed app alone, an EM sends the figures to the metrics platform the team runs, as OpenTelemetry's OTLP over HTTP with JSON bodies ([ADR 0015](../adr/0015-the-export-pushes-otlp.md)). The export is off until they turn it on, and nothing is sent while it is off. Turning it on takes the endpoint, an `http` or `https` address, kept with the export's settings in the SQLite file (`export_settings`), and its key, kept in the OS keychain as the team's named secret `exportKey`. An endpoint that is no such address, or carries a user or password, is refused, the form shown again with it as typed and the key blank, as no page holds the key. Turning it off deletes the key and forgets the endpoint. `export/` sends (`openSending`), on the settings store, the team's `Secrets` and a `fetch` `app/` hands it; the key goes from `secrets/` to the request and appears in no log, error, page or stored setting.
+
+**Send a test** sends today's figure set, as the Milestone forecast shows it now, as one POST to the endpoint with `/v1/metrics` added to its path, with `Content-Type: application/json` and the key as the `Authorization` header's value, as typed (Grafana Cloud's is `Basic` and its token; none is sent where the key was left blank). The page says what came of it: the platform took the figures (a 2xx, its `partialSuccess` rejecting none); it refused them, with its HTTP status, or refused some; it couldn't be reached; or it didn't answer within 10 seconds, when the request is given up. A redirect is refused, not followed. No message holds the key, or the fetch's own error.
+
+Every figure is a gauge, named as in the table below, its data point at the instant the forecast was made (`timeUnixNano`). A finish date is the Unix seconds of its day's start in UTC (`asInt`, unit `s`); a count is whole (`asInt`, `{ticket}`); an amount is in US dollars to the cent (`asDouble`, `USD`); measured usage is in tokens (`asDouble`, `{token}`). What the file leaves out, the push leaves out. Figures arrive only when the app sends them, so a panel built on them should carry the last value forward. The attributes, `export/`'s one list of them (`src/export/lib/otlp.ts`), which `test/export/figureNames.test.ts` holds this table against:
+
+| Attribute                        | What it is                                       | On       |
+| -------------------------------- | ------------------------------------------------ | -------- |
+| `service.name`                   | The sender, always forecaster                    | resource |
+| `service.version`                | The release that made the forecast               | resource |
+| `forecaster.team.name`           | The team’s name                                  | resource |
+| `forecaster.milestone.name`      | The milestone’s name                             | resource |
+| `forecaster.confidence_level`    | The confidence level, a percent                  | figure   |
+| `forecaster.qualifier`           | estimated, or more_than, as the file’s qualifier | figure   |
+| `forecaster.ticket.key`          | The finished ticket’s key                        | figure   |
+| `forecaster.agent_setup.harness` | The agent setup’s harness                        | figure   |
+| `forecaster.agent_setup.model`   | The agent setup’s model                          | figure   |
+| `forecaster.agent_setup.effort`  | The agent setup’s effort                         | figure   |
+| `gen_ai.token.type`              | The token kind of measured usage                 | figure   |
 
 ## Figures
 

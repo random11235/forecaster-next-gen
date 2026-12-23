@@ -56,8 +56,8 @@ const TEST_SEAMS: Record<string, readonly string[]> = {
   // recording/ (spec #489): reading transcripts into the ledger, through its entry point, on a real temp folder (#601);
   // its recording tokens in a keychain held in memory, the fake openRecording is handed in the OS keychain's place (#605).
   recording: ['recording/recording.js', 'secrets/memorySecrets.js'],
-  // The export seam (spec #627): export/'s entry point, driven with hand-written figure sets.
-  export: ['export/exporting.js'],
+  // The export seam (spec #627): export/'s entry point, driven with hand-written figure sets; its key in openMemorySecrets (#633).
+  export: ['export/exporting.js', 'secrets/memorySecrets.js'],
   // The app as it launches, local server or web build, with what it is built on, and the version its footer shows; the
   // routes the local server answers with, and the web build's page script, which its page's tests answer and run
   // in-process (#237); each screen's render function, which its component test calls with a view (#236); and the

@@ -9,13 +9,15 @@ import { setupTables } from './lib/setupTables.js'
 import { overSetupDraft, type TeamQueriesWithDraft } from './lib/setupDraft.js'
 import { openDatabase, type Transaction } from './lib/sqliteDatabase.js'
 import { teamTables } from './lib/teamTables.js'
-import type { ConnectedStorage, TeamQueryStorage } from './storage.js'
+import { exportSettingsTable } from './lib/exportSettingsTable.js'
+import type { ConnectedStorage, ExportSettingsStorage, TeamQueryStorage } from './storage.js'
 
 /**
  * The local server build's storage: everything, and the team's connection, saved reads, milestone query and comparable
  * work's, and how its setup was closed; and, when asked, the cost store. Browser storage keeps the same (`ConnectedStorage`).
+ * And, as only this build sends the export, the export's settings.
  */
-export type SqliteStorage = ConnectedStorage
+export type SqliteStorage = ConnectedStorage & ExportSettingsStorage
 
 /**
  * Opens (creating if needed) the SQLite file at `file`. `':memory:'` keeps everything in memory. Each part of it is
@@ -34,6 +36,7 @@ export function openSqliteStorage(file: string): SqliteStorage {
     ...milestoneQueryTables(db),
     ...setupTables(db, transaction),
     ...forecastLogTable(db),
+    ...exportSettingsTable(db),
     close() {
       db.close()
     },

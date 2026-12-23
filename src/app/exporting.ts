@@ -2,29 +2,90 @@
 // page it renders from export/'s view. Reached from the Milestone forecast screen, not the sidebar, in the local server
 // build and on the hosted page; the shared HTML file opens none, so it has no Export page. The local server leaves it
 // unopened when launched with `FORECASTER_EXPORT=off`; the web build built with `--no-export` swaps this file for one
-// opening none (scripts/buildWeb.ts), so it holds no export code.
-import { exportView, type ExportView } from '../export/exporting.js'
+// opening none (scripts/buildWeb.ts), so it holds no export code. Only the local server build sends (#633): it opens
+// the export on its settings, the team's secrets and `fetch`; the hosted page's says sending needs the installed app.
+import { ATTRIBUTES, exportView, openSending, type ExportView, type Tested, type TurnedOn } from '../export/exporting.js'
 import type { Forecasting } from '../forecast/index.js'
-import { escapeHtml, htmlPage, type Sidebar } from './html.js'
+import type { Team } from '../model/team.js'
+import type { Secrets } from '../secrets/secrets.js'
+import type { ExportSettingsStorage } from '../storage/storage.js'
+import type { Reply } from './appContext.js'
+import { FEEDBACK_REPO } from './feedbackRepo.js'
+import { EXPORT_PATH, escapeHtml, htmlPage, type Sidebar } from './html.js'
 
-/** The Export page, rendered from today's figure set and the forecast ledger's history. */
+/** The Export page, rendered from today's figure set and the forecast ledger's history; and, where the build sends, its forms. */
 export interface Exporting {
   page(forecasting: Forecasting, sidebar: Sidebar): Promise<string>
+  /** The page's forms posted: turning the export on or off, and its test. None for another path, or in a build that doesn't send. */
+  post(pathname: string, form: URLSearchParams, forecasting: Forecasting, sidebar: Sidebar): Promise<Reply | undefined>
 }
 
-/** The export, as both builds open it but for the shared HTML file; none in a build without it. */
-export function openAppExporting(): Exporting | undefined {
+/** What the local server build sends with: its settings, beside the team it exports for, the team's secrets, and `fetch`. */
+export interface AppSending {
+  storage: ExportSettingsStorage & { teams(): Team[] }
+  secrets: Secrets
+  fetch: typeof globalThis.fetch
+}
+
+/** Where the page's forms post. */
+export const EXPORT_FORMS = { turnOn: `${EXPORT_PATH}/turn-on`, turnOff: `${EXPORT_PATH}/turn-off`, test: `${EXPORT_PATH}/test` } as const
+
+/** Where the page shows its Send section, which each of its forms goes back to. */
+const SEND_PATH = `${EXPORT_PATH}#send`
+
+/** What the Send section shows: that the build doesn't send; or the switch, with what came of the last form posted. */
+type SendShown =
+  | { kind: 'notHere' }
+  | { kind: 'here'; on: false; refused?: Extract<TurnedOn, { kind: 'refused' }> }
+  | { kind: 'here'; on: true; endpoint: string; tested?: Tested; notOff?: string }
+
+/** The export, as both builds open it but for the shared HTML file, sending where `sending` is given; none in a build without it. */
+export function openAppExporting(sending?: AppSending): Exporting | undefined {
+  const opened = sending && openSending({ store: sending.storage, secrets: sending.secrets, fetch: sending.fetch })
+  // the team the handle forecasts for, which opening it added on first launch
+  const teamId = (): string => sending?.storage.teams()[0]?.id ?? ''
+  const shown = (): SendShown => {
+    if (!opened) return { kind: 'notHere' }
+    const at = opened.switchOf(teamId())
+    return at.on ? { kind: 'here', on: true, endpoint: at.endpoint } : { kind: 'here', on: false }
+  }
+  // today's first, which logs the forecast shown, so the history holds it
+  const page = async (forecasting: Forecasting, sidebar: Sidebar, send: SendShown): Promise<string> => {
+    const today = await forecasting.figureSet()
+    return renderExportScreen(exportView(today, await forecasting.figureHistory()), send, sidebar)
+  }
   return {
-    // today's first, which logs the forecast shown, so the history holds it
-    page: async (forecasting, sidebar) => {
-      const today = await forecasting.figureSet()
-      return renderExportScreen(exportView(today, await forecasting.figureHistory()), sidebar)
+    page: (forecasting, sidebar) => page(forecasting, sidebar, shown()),
+    post: async (pathname, form, forecasting, sidebar) => {
+      if (!opened) return undefined
+      const html = async (status: number, send: SendShown): Promise<Reply> => ({
+        kind: 'html',
+        status,
+        html: await page(forecasting, sidebar, send),
+        path: EXPORT_PATH,
+      })
+      if (pathname === EXPORT_FORMS.turnOn) {
+        const turned = await opened.turnOn(teamId(), { endpoint: form.get('endpoint') ?? '', key: form.get('key') ?? '' })
+        return turned.kind === 'on' ? { kind: 'redirect', location: SEND_PATH } : html(400, { kind: 'here', on: false, refused: turned })
+      }
+      if (pathname === EXPORT_FORMS.turnOff) {
+        const turned = await opened.turnOff(teamId())
+        if (turned.kind === 'off') return { kind: 'redirect', location: SEND_PATH }
+        const now = shown()
+        return html(400, now.kind === 'here' && now.on ? { ...now, notOff: turned.why } : now)
+      }
+      if (pathname === EXPORT_FORMS.test) {
+        const tested = await opened.test(teamId(), await forecasting.figureSet())
+        const now = shown()
+        return html(200, now.kind === 'here' && now.on ? { ...now, tested } : now)
+      }
+      return undefined
     },
   }
 }
 
-/** The Export page: what the file holds, each figure by its name, and the download, or why there is none yet. */
-function renderExportScreen({ figures, names, file }: ExportView, sidebar: Sidebar): string {
+/** The Export page: what leaves, each figure by its name; sending it, or that it needs the installed app; and the download, or why there is none yet. */
+function renderExportScreen({ figures, names, file }: ExportView, send: SendShown, sidebar: Sidebar): string {
   const rows = figures
     .map(
       ({ name, said, per, unit }) =>
@@ -45,6 +106,7 @@ ${rows}
       </table>
       <p>With each figure: ${names.map(escapeHtml).join(', ')}, and when it was forecast. Nothing else: no ticket’s title, person, computer, session or branch.</p>
     </section>
+${sendSection(send)}
     <section class="brief" aria-label="Download">
       <div class="heading"><h2>Download</h2></div>
       <p>${download}</p>
@@ -54,9 +116,75 @@ ${rows}
     {
       context: 'Milestone forecast',
       heading: 'Export',
-      lede: 'Download the milestone’s figures, to chart them in a spreadsheet or the metrics platform your team runs.',
+      lede: 'Download the milestone’s figures, to chart them in a spreadsheet, or send them to the metrics platform your team runs.',
     },
     main,
     { sidebar, title: 'Export' },
   )
+}
+
+/**
+ * The Send section: in a build that doesn't send, that it needs the installed app, and no endpoint or key. Otherwise the
+ * switch, beside what leaves: off, the form turning it on with the endpoint and its key, the endpoint as typed where it
+ * was refused, the key never put back into the page; on, the endpoint, the test and turning it off, and what the test said.
+ */
+function sendSection(send: SendShown): string {
+  const heading = `    <section class="brief" id="send" aria-label="Send to a metrics platform">
+      <div class="heading"><h2>Send to a metrics platform</h2></div>`
+  if (send.kind === 'notHere') {
+    const releases = FEEDBACK_REPO ? ` <a href="https://github.com/${escapeHtml(FEEDBACK_REPO)}/releases">Get the app</a>.` : ''
+    return `${heading}
+      <p>Sending the figures to a metrics platform needs the installed app, the Forecaster run on your own computer: this page can only download them.${releases}</p>
+    </section>`
+  }
+  const attributes = ATTRIBUTES.map(
+    ({ key, said, on }) => `          <tr><td><code>${escapeHtml(key)}</code></td><td>${escapeHtml(said)}</td><td>${on}</td></tr>`,
+  ).join('\n')
+  const leaves = `      <p>It sends today’s figures in the table above, each a gauge under its name, as OpenTelemetry’s OTLP over HTTP, to the endpoint’s <code>/v1/metrics</code>, with these names and nothing else:</p>
+      <table class="compared">
+        <thead><tr><th>Name</th><th>What it is</th><th>On</th></tr></thead>
+        <tbody>
+${attributes}
+        </tbody>
+      </table>`
+  if (!send.on) {
+    const refusal = send.refused ? `\n          <p class="error" role="alert">${escapeHtml(send.refused.why)}</p>` : ''
+    return `${heading}
+      <p><b>Off.</b> Nothing is sent until you turn it on.</p>
+${leaves}
+        <form method="post" action="${EXPORT_FORMS.turnOn}">${refusal}
+          <div class="fields">
+            <label class="wide">Endpoint <input type="url" name="endpoint" value="${escapeHtml(send.refused?.endpoint ?? '')}" placeholder="https://otlp-gateway.example.com/otlp" required autocomplete="off"></label>
+            <label class="wide">Key <input type="password" name="key" value="" placeholder="sent as the Authorization header, never shown again" autocomplete="off"></label>
+          </div>
+          <p class="note">The key is kept in this computer’s keychain and sent as the <code>Authorization</code> header’s value, as your platform gives it (Grafana Cloud’s is <code>Basic</code> and its token); leave it blank for a collector that wants none. The endpoint is kept with the export’s settings.</p>
+          <div class="actions"><button type="submit" class="primary">Turn on</button></div>
+        </form>
+    </section>`
+  }
+  const tested = send.tested ? testedHtml(send.tested) : ''
+  const notOff = send.notOff ? `\n      <p class="error" role="alert">${escapeHtml(send.notOff)}</p>` : ''
+  return `${heading}
+      <p><b>On</b>, sending to <code>${escapeHtml(send.endpoint)}</code>.</p>${tested}${notOff}
+${leaves}
+        <form method="post" action="${EXPORT_FORMS.test}">
+          <div class="actions"><button type="submit" class="primary">Send a test</button></div>
+        </form>
+        <form method="post" action="${EXPORT_FORMS.turnOff}">
+          <p class="note">Turning it off deletes the key from the keychain and forgets the endpoint.</p>
+          <div class="actions"><button type="submit">Turn off</button></div>
+        </form>
+    </section>`
+}
+
+/** What the test said: the platform took the figures, or what went wrong; or that there was no forecast to send. */
+function testedHtml(tested: Tested): string {
+  switch (tested.kind) {
+    case 'taken':
+      return `\n      <p class="note" role="status">✓ ${escapeHtml(tested.said)}</p>`
+    case 'failed':
+      return `\n      <p class="error" role="alert">${escapeHtml(tested.said)}</p>`
+    default:
+      return `\n      <p class="note" role="status">No forecast to send yet: the <a href="/">Milestone forecast</a> says what it needs.</p>`
+  }
 }

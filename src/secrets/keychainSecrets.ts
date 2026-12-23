@@ -13,6 +13,7 @@ export const osKeychain: Keychain = (service, account) => new AsyncEntry(service
  */
 const KEPT: Record<SecretName, { service: string; said: string }> = {
   trackerToken: { service: 'forecaster-tracker-token', said: 'tracker token' },
+  exportKey: { service: 'forecaster-export-key', said: 'metrics endpoint’s key' },
 }
 
 /**

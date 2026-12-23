@@ -98,8 +98,14 @@ async function readyRecording(): Promise<RecordingSwitch | undefined> {
   }
 }
 
-/** The Export page, unless launched with `FORECASTER_EXPORT=off`. */
-const exporting = process.env.FORECASTER_EXPORT === 'off' ? undefined : openAppExporting()
+/**
+ * The Export page, unless launched with `FORECASTER_EXPORT=off`, sending with `fetch` and its key in the team's
+ * secrets; demo mode keeps the key in memory, as it does the connection's, and each send is taken, sent nowhere.
+ */
+const exporting =
+  process.env.FORECASTER_EXPORT === 'off'
+    ? undefined
+    : openAppExporting({ storage, secrets: connecting.secrets, fetch: demo ? async () => new Response('{}', { status: 200 }) : fetch })
 
 try {
   recording = await readyRecording()

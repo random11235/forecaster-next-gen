@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect } from 'vitest'
 import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
-import type { CostStoring, MilestoneQueryStorage, SavedReadStorage, SetupStorage, Storage } from '../../src/storage/storage.js'
+import type { CostStoring, ExportSettingsStorage, MilestoneQueryStorage, SavedReadStorage, SetupStorage, Storage } from '../../src/storage/storage.js'
 import { stepWriteProblems, topLevelDescribe } from './migrationStep.js'
 import { TEAM } from './pastSchemas.js'
 
@@ -13,8 +13,8 @@ import { TEAM } from './pastSchemas.js'
 // `describe('step N: …')` fails unless it writes a file, and each at version N - 1 (stepWriteProblems in
 // migrationStep.ts).
 
-/** What these tests read back from a migrated file: its inputs, and the milestone's query and saved reads. */
-export type Opened = Storage & CostStoring & MilestoneQueryStorage & SavedReadStorage & SetupStorage
+/** What these tests read back from a migrated file: its inputs, the milestone’s query and saved reads, and the export’s endpoint. */
+export type Opened = Storage & CostStoring & MilestoneQueryStorage & SavedReadStorage & SetupStorage & ExportSettingsStorage
 
 export const AN_ISO_TIMESTAMP = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/)
 

@@ -12,7 +12,7 @@ const TEAMS = ['team', 'other']
 
 async function keychainAnswers(): Promise<boolean> {
   try {
-    const secrets = openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } })
+    const secrets = openKeychainSecrets({ services: { trackerToken: TEST_SERVICE, exportKey: `${TEST_SERVICE}-export` } })
     await secrets.save('probe', 'trackerToken', 'probe')
     await secrets.delete('probe', 'trackerToken')
     return true
@@ -25,12 +25,15 @@ const keychain = await keychainAnswers()
 if (!keychain) console.warn('No OS keychain answers here: the keychain cases of the Secrets contract are skipped.')
 
 const subjects: [string, () => Secrets][] = [['in memory', () => openMemorySecrets()]]
-if (keychain) subjects.push(['the OS keychain', () => openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } })])
+if (keychain) subjects.push(['the OS keychain', () => openKeychainSecrets({ services: { trackerToken: TEST_SERVICE, exportKey: `${TEST_SERVICE}-export` } })])
 
 afterAll(async () => {
   if (!keychain) return
-  const secrets = openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } })
-  for (const team of TEAMS) await secrets.delete(team, 'trackerToken')
+  const secrets = openKeychainSecrets({ services: { trackerToken: TEST_SERVICE, exportKey: `${TEST_SERVICE}-export` } })
+  for (const team of TEAMS) {
+    await secrets.delete(team, 'trackerToken')
+    await secrets.delete(team, 'exportKey')
+  }
 })
 
 describe.each(subjects)('Secrets contract: %s', (_name, open) => {
@@ -78,13 +81,25 @@ describe.each(subjects)('Secrets contract: %s', (_name, open) => {
 
     expect(await secrets.read('other', 'trackerToken')).toBe('jira_token_other')
   })
+
+  test("secrets are kept by name: a team's export key and tracker token are each its own, deleted alone", async () => {
+    const secrets = open()
+    await secrets.save('team', 'trackerToken', 'github_pat_one')
+    await secrets.save('team', 'exportKey', 'Basic b3RscA==')
+
+    await secrets.delete('team', 'trackerToken')
+
+    expect(await secrets.read('team', 'exportKey')).toBe('Basic b3RscA==')
+  })
 })
 
 test('the keychain keeps tokens across openings, as a restart does', async () => {
   if (!keychain) return
-  await openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } }).save('team', 'trackerToken', 'github_pat_kept')
+  await openKeychainSecrets({ services: { trackerToken: TEST_SERVICE, exportKey: `${TEST_SERVICE}-export` } }).save('team', 'trackerToken', 'github_pat_kept')
 
-  expect(await openKeychainSecrets({ services: { trackerToken: TEST_SERVICE } }).read('team', 'trackerToken')).toBe('github_pat_kept')
+  expect(await openKeychainSecrets({ services: { trackerToken: TEST_SERVICE, exportKey: `${TEST_SERVICE}-export` } }).read('team', 'trackerToken')).toBe(
+    'github_pat_kept',
+  )
 })
 
 describe("the tracker token's keychain item, as earlier releases kept it", () => {
@@ -116,4 +131,12 @@ describe("the tracker token's keychain item, as earlier releases kept it", () =>
 
     expect(await keychain(EARLIER_SERVICE, 'team').getPassword()).toBeNull()
   })
+})
+
+test("the export key is kept under its own keychain service, the team's ID as the item's account", async () => {
+  const keychain = memoryKeychain()
+
+  await openKeychainSecrets({ keychain }).save('team', 'exportKey', 'Basic b3RscA==')
+
+  expect(await keychain('forecaster-export-key', 'team').getPassword()).toBe('Basic b3RscA==')
 })

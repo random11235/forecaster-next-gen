@@ -47,7 +47,7 @@ import type { Reply, Request } from './appContext.js'
  * call of the handle. Where the page is served with a backend (the Worker's, #543), `signIn` says whether the EM is signed in with GitHub, which
  * the Inputs screen shows. Where the app can change Claude Code's settings (the local server build), `recording` turns
  * recording on and off from the Recording usage page. Where the build exports (`exporting`: the local server build and
- * the hosted page, not the shared HTML file), the Export page at `/export`.
+ * the hosted page, not the shared HTML file), the Export page at `/export`, and, where it sends (the local server build), its forms.
  */
 export async function route(request: Request, forecasting: Forecasting, signIn?: SignIn, recording?: RecordingSwitch, exporting?: Exporting): Promise<Reply> {
   const { pathname, searchParams } = new URL(request.path, 'http://app')
@@ -58,6 +58,10 @@ export async function route(request: Request, forecasting: Forecasting, signIn?:
     return { kind: 'html', status: 200, html: renderMilestoneForecastScreen(await forecasting.milestoneForecastView(opening), sidebar) }
   }
   if (request.method === 'GET' && pathname === EXPORT_PATH && exporting) return { kind: 'html', status: 200, html: await exporting.page(forecasting, sidebar) }
+  if (request.method === 'POST' && pathname.startsWith(`${EXPORT_PATH}/`) && exporting) {
+    const reply = await exporting.post(pathname, request.form ?? new URLSearchParams(), forecasting, sidebar)
+    if (reply) return reply
+  }
   if (request.method === 'GET' && pathname === PRIVACY_PATH) return { kind: 'html', status: 200, html: renderPrivacyScreen(sidebar) }
   if (request.method === 'GET' && pathname === '/how-it-works') {
     return { kind: 'html', status: 200, html: renderHowItWorksScreen(await forecasting.howItWorksView(), sidebar) }

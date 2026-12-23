@@ -445,4 +445,12 @@ ALTER TABLE saved_read_tickets ADD COLUMN choices TEXT;
 ALTER TABLE previous_read_tickets ADD COLUMN choices TEXT;
 ALTER TABLE setup_draft_read_tickets ADD COLUMN choices TEXT;
 `,
+  // 25: each team's export settings (#633): the metrics endpoint its export sends to, a row only while the export is on.
+  // The endpoint's key is a secret, kept in the OS keychain, never here.
+  `
+CREATE TABLE export_settings (
+  team_id TEXT PRIMARY KEY REFERENCES teams(id),
+  endpoint TEXT NOT NULL
+);
+`,
 ]

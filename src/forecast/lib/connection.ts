@@ -37,9 +37,16 @@ export function signInConnecting(connecting: Omit<Connecting, 'secrets' | 'signI
   return { ...connecting, secrets: SIGN_IN_SECRETS, signIn: true }
 }
 
-/** Keeps no token, saving and deleting alike doing nothing: the stand-in is what every team's connector is built with. */
+/**
+ * Keeps no secret, saving and deleting alike doing nothing: the stand-in tracker token is what every team's connector
+ * is built with, and there is no other secret.
+ */
 const keepNothing = async (): Promise<void> => undefined
-const SIGN_IN_SECRETS: Secrets = { save: keepNothing, read: async () => 'signed in with GitHub', delete: keepNothing }
+const SIGN_IN_SECRETS: Secrets = {
+  save: keepNothing,
+  read: async (_teamId, name) => (name === 'trackerToken' ? 'signed in with GitHub' : undefined),
+  delete: keepNothing,
+}
 
 /** Why GitHub refused the web build's read: the EM's sign-in, not a token they typed (#545). */
 const SIGN_IN_AGAIN =
