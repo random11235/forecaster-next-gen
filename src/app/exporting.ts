@@ -152,7 +152,7 @@ ${attributes}
 ${leaves}
         <form method="post" action="${EXPORT_FORMS.turnOn}">${refusal}
           <div class="fields">
-            <label class="wide">Endpoint <input type="url" name="endpoint" value="${escapeHtml(send.refused?.endpoint ?? '')}" placeholder="https://otlp-gateway.example.com/otlp" required autocomplete="off"></label>
+            <label class="wide">Endpoint <input type="text" inputmode="url" name="endpoint" value="${escapeHtml(send.refused?.endpoint ?? '')}" placeholder="https://otlp-gateway.example.com/otlp" required autocomplete="off"></label>
             <label class="wide">Key <input type="password" name="key" value="" placeholder="sent as the Authorization header, never shown again" autocomplete="off"></label>
           </div>
           <p class="note">The key is kept in this computer’s keychain and sent as the <code>Authorization</code> header’s value, as your platform gives it (Grafana Cloud’s is <code>Basic</code> and its token); leave it blank for a collector that wants none. The endpoint is kept with the export’s settings.</p>
