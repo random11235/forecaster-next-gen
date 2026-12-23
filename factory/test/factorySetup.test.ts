@@ -32,7 +32,7 @@ test('the values a job sets where it cannot read the config are the config’s',
   const factory = read('factory.yml')
 
   const timeouts = all(factory, /^ {4}timeout-minutes: (\d+) # ([A-Z_]+)$/gm)
-  expect(timeouts.map(([, name]) => name)).toEqual(['JOB_MINUTES', 'CHECK_MINUTES', 'ASK_MINUTES', 'TRIAGE_MINUTES'])
+  expect(timeouts.map(([, name]) => name)).toEqual(['REVIEW_MINUTES', 'JOB_MINUTES', 'CHECK_MINUTES', 'ASK_MINUTES', 'TRIAGE_MINUTES'])
   for (const [minutes, name] of timeouts) expect(minutes).toBe(env[name ?? ''])
   const labels = all(factory, /github\.event\.label\.name == '([^']*)'/g).flat()
   expect(labels.filter((label) => label !== env.TRIAGE_LABEL)).toEqual(Array(3).fill(env.TRIGGER_LABEL))
@@ -59,6 +59,15 @@ test("triage's agent step reads its timeout from the config, leaving the job 15 
   expect(factory).toContain('        timeout-minutes: ${{ fromJSON(env.TRIAGE_AGENT_MINUTES) }}')
   expect(Number(env.TRIAGE_AGENT_MINUTES)).toBeGreaterThan(0)
   expect(Number(env.TRIAGE_AGENT_MINUTES)).toBeLessThanOrEqual(Number(env.TRIAGE_MINUTES) - 15)
+})
+
+test("the whole-spec review's agent step reads its timeout from the config, leaving the job 15 minutes", () => {
+  const env = workflowEnv()
+  const factory = readFileSync(new URL('factory.yml', DIR), 'utf8')
+
+  expect(job(factory, 'review')).toContain('        timeout-minutes: ${{ fromJSON(env.REVIEW_AGENT_MINUTES) }}')
+  expect(Number(env.REVIEW_AGENT_MINUTES)).toBeGreaterThan(0)
+  expect(Number(env.REVIEW_AGENT_MINUTES)).toBeLessThanOrEqual(Number(env.REVIEW_MINUTES) - 15)
 })
 
 // Every comment triage makes opens with /triage's AI disclaimer, the config's, after the factory's hidden mark: the plan
