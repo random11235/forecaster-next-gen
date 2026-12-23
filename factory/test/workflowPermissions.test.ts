@@ -96,7 +96,7 @@ test("the whole-spec review's job can write nothing, and holds no token but the 
   ])
   expect(steps.find((step) => step.includes('factorySpecReviewRun.ts'))).toMatch(/\n {8}run: node factory\/factorySpecReviewRun\.ts$/m)
   expect(review).toContain('git clone --quiet --no-checkout -c core.hooksPath=/dev/null')
-  expect(review).not.toMatch(/-C "\$tree" (?!rev-parse|rev-list|checkout|diff)/)
+  expect(review).not.toMatch(/-C "\$tree" (?!rev-parse|rev-list|checkout|diff|log)/)
 })
 
 // A failed or skipped review never stops the spec's PR: propose runs whatever came of it, and takes the section only
@@ -104,8 +104,9 @@ test("the whole-spec review's job can write nothing, and holds no token but the 
 test("propose opens the spec's PR however the review ended, and reads only the section the review job scrubbed", () => {
   const propose = factoryJobText('propose')
 
-  expect(propose).toContain("    needs: [gate, review]\n    if: ${{ !cancelled() && needs.gate.outputs.propose == 'true' }}\n")
-  expect(propose).toContain('if [ -n "$DIGEST" ] && echo "$DIGEST  $section" | sha256sum -c --quiet; then export REVIEW_MD="$section"; fi')
+  expect(propose).toContain("    needs: [gate, review]\n    if: always() && needs.gate.outputs.propose == 'true'\n")
+  expect(propose).toMatch(/uses: actions\/download-artifact@\S+\n {8}if: needs\.review\.outputs\.section != ''\n {8}continue-on-error: true/)
+  expect(propose).toContain('if [ -n "$DIGEST" ] && echo "$DIGEST  $section" | sha256sum -c --quiet; then export REVIEW_MD="$section"\n')
   expect(propose.indexOf('sha256sum -c')).toBeLessThan(propose.indexOf('node factory/factorySpecOpen.ts'))
 })
 
