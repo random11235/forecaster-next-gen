@@ -25,7 +25,11 @@ const record = (runId: string, used: Tokens, change: Partial<UsageCommentV1> = {
 
 /** Issue `number`, finished on day `number` of December 2026. */
 const finished = (number: number): FinishedTicket => ({ id: `I_${number}`, finishedAt: new Date(Date.UTC(2026, 11, number, 10)).toISOString() })
-const marked = (number: number, comments: string[]): MarkedTicket => ({ ...finished(number), url: `https://github.com/shop-team/shop/issues/${number}`, comments })
+const marked = (number: number, comments: string[]): MarkedTicket => ({
+  ...finished(number),
+  url: `https://github.com/shop-team/shop/issues/${number}`,
+  comments,
+})
 
 const range = (low: number, high = low) => ({ low: String(low), high: String(high) })
 const inputs = (low: number, high = low) => ({ input: range(low, high), output: range(0), cacheWrite: range(0), cacheRead: range(0) })
@@ -39,7 +43,12 @@ const OPUS_MEDIUM = { harness: 'claudeCode', model: 'claude-opus-5-5', effort: '
 /** A costing costed with setup 1, Claude Code · claude-opus-5-5 · medium at $1 a million, after `more` edits, with `records` read. */
 async function costedWith(records: MarkedTicket[], more: CostEdit[] = []): Promise<CostingForTest> {
   const costing = costingForTest()
-  const edits: CostEdit[] = [ADD_OPUS, { kind: 'setPrices', setup: 1, prices: DOLLAR }, { kind: 'setUsage', setup: 1, usage: inputs(1_000_000) }, { kind: 'costWith', setup: 1 }]
+  const edits: CostEdit[] = [
+    ADD_OPUS,
+    { kind: 'setPrices', setup: 1, prices: DOLLAR },
+    { kind: 'setUsage', setup: 1, usage: inputs(1_000_000) },
+    { kind: 'costWith', setup: 1 },
+  ]
   for (const edit of [...edits, ...more]) await costing.submit(costing.context, edit)
   costing.marked = { ok: true, tickets: records, incomplete: false }
   await costing.readRecords(costing.context)
@@ -68,7 +77,9 @@ describe('each finished ticket’s measured usage', () => {
 
     const { measuredTickets } = await shown(costing, [finished(1), finished(2)])
 
-    expect(measuredTickets).toEqual([{ ticket: '#1', setup: OPUS_MEDIUM, tokens: { input: 2_000_000, output: 2_000_000, cacheWrite: 0, cacheRead: 0 }, dollars: 10 }])
+    expect(measuredTickets).toEqual([
+      { ticket: '#1', setup: OPUS_MEDIUM, tokens: { input: 2_000_000, output: 2_000_000, cacheWrite: 0, cacheRead: 0 }, dollars: 10 },
+    ])
   })
 
   test('names another metered setup’s tickets under that setup, priced at its model’s prices', async () => {

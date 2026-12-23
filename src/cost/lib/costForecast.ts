@@ -115,7 +115,14 @@ export function costForecast(
     finished &&
     measuredFinished(records, setups, finished, (each, tokens) => {
       const prices = book.inUse(teamId, each.model)
-      return pricesWhole(prices) ? sum(billedByKind(byKind((kind) => prices[kind]), tokens)) : undefined
+      return pricesWhole(prices)
+        ? sum(
+            billedByKind(
+              byKind((kind) => prices[kind]),
+              tokens,
+            ),
+          )
+        : undefined
     })
   const tickets = ticketsMeasured && ticketsMeasured.length > 0 ? { measuredTickets: ticketsMeasured } : {}
   const others = { percent: COMPARED_AT, setups: compared }

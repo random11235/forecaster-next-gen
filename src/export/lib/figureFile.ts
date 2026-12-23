@@ -7,7 +7,21 @@ export interface FigureFile {
   csv: string
 }
 
-const HEADER = ['when', 'team', 'milestone', 'figure', 'confidence_level', 'value', 'unit', 'qualifier', 'ticket', 'harness', 'model', 'effort', 'gen_ai.token.type']
+const HEADER = [
+  'when',
+  'team',
+  'milestone',
+  'figure',
+  'confidence_level',
+  'value',
+  'unit',
+  'qualifier',
+  'ticket',
+  'harness',
+  'model',
+  'effort',
+  'gen_ai.token.type',
+]
 
 /** Each token kind as OpenTelemetry's `gen_ai.token.type` names it, the cache kinds as the usage ledger's names say them. */
 const TOKEN_TYPES: Record<TokenKind, string> = { input: 'input', output: 'output', cacheWrite: 'cache_write', cacheRead: 'cache_read' }

@@ -45,7 +45,11 @@ const METERED: CostEdit[] = [
   { kind: 'setPrices', setup: 1, prices: { input: '1.37', output: '1', cacheWrite: '1', cacheRead: '1' } },
   { kind: 'costWith', setup: 1 },
 ]
-const SUBSCRIPTION: CostEdit[] = [ADD, { kind: 'setPlan', setup: 1, plan: 'subscription', seats: '3', fee: '33.33', feeAsOf: '2026-11-01' }, { kind: 'costWith', setup: 1 }]
+const SUBSCRIPTION: CostEdit[] = [
+  ADD,
+  { kind: 'setPlan', setup: 1, plan: 'subscription', seats: '3', fee: '33.33', feeAsOf: '2026-11-01' },
+  { kind: 'costWith', setup: 1 },
+]
 
 /** A team connected to GitHub, its milestone started on `START` with 30 tickets at 3–8 a week, `commented` read, set up with `edits`. */
 async function team({ edits = METERED, commented = [F2] }: { edits?: CostEdit[]; commented?: MarkedTicket[] } = {}): Promise<ForecastingForTest> {
