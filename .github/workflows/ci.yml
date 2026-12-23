@@ -92,8 +92,8 @@ jobs:
   # Mutation tests only the lines of source a pull request adds or changes (scripts/mutateDiff.ts), shared out across four
   # machines, each with 45 minutes (scripts/mutationParts.ts, #625). Each part passes, whatever its run did; the
   # `mutation` job below makes their reports one and is the pull request's one result. It reports the score and the
-  # survivors (scripts/mergeMutationReports.ts), and fails only if a part is missing: its machine failed, Stryker
-  # couldn't run, or it ran out of time. The uploaded report keeps mutation.json and targets.json for counting survivors
+  # survivors (scripts/mergeMutationReports.ts), and fails only if a part is missing (its machine failed, Stryker
+  # couldn't run, or it ran out of time) or the parts disagree on which ran which mutant. The uploaded report keeps mutation.json and targets.json for counting survivors
   # across pull requests. Static mutants, which run every test, are left to mutation-static.yml's scheduled run. A push
   # to main has no branch to diff, so this runs on pull requests alone.
   mutation-part:

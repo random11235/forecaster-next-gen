@@ -1,6 +1,6 @@
 # Makes a mutation run's parts (./.github/actions/mutation-part) one (scripts/mergeMutationReports.ts): writes its
 # summary under `heading` in the job summary, uploads the one report as the artifact `mutation-report`, and fails when a
-# part is missing, ran out of time or failed, giving no score.
+# part is missing, ran out of time or failed, or the parts disagree on which ran which mutant, giving no score.
 name: Mutation merge
 description: Merges the parts of a mutation run into one report and summary
 inputs:
