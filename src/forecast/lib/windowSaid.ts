@@ -50,32 +50,16 @@ const BOUND_SAID: Record<TrackerWindowBound, (facts: BoundFacts) => BoundSaid> =
     firstFinished: `From the first finished ticket, ${dayMonth(window.starts[0]!)}.`,
   }),
   // the fixed reach, not the tracker's history, bounds it: skips reach the window past it (#516)
-  reach: ({ period, window, sides }) => {
-    const periods = counted(window.counts.length, period)
-    if (finishedBeforeStart(sides) !== undefined) return { periods: `${periods} · since the start date`, bars: true }
-    return { periods: `${periods} · the read reaches back to ${periodOf(period, window.starts[0]!)}`, bars: true }
-  },
+  reach: ({ period, window }) => ({
+    periods: `${counted(window.counts.length, period)} · the read reaches back to ${periodOf(period, window.starts[0]!)}`,
+    bars: true,
+  }),
   // with nothing finished there are no bars
-  nothingFinished: ({ tracker, period, counts, sides }) => {
-    const before = finishedBeforeStart(sides)
-    if (before === undefined) {
-      return {
-        periods: `nothing finished in the ${counted(counts.counts.length, period)} ${tracker} reads`,
-        bars: false,
-        problem: `${tracker} has no finished tickets in the ${period}s it read, so there is no pace. Type counts, or switch pace to the range.`,
-      }
-    }
-    // what finished before the start date is said, not hidden: it isn't that the tracker finished nothing (#405)
-    const ended = counts.counts.length > 0
-    const finishedBefore = before === 0 ? '' : `: the ${counted(before, 'ticket')} ${tracker} finished before it ${before === 1 ? 'doesn’t' : 'don’t'} count`
-    // comparable work that finished nothing is already added, so it isn't offered again
-    const advice = `${sides.comparableWork === undefined ? 'Add comparable work, type counts' : 'Type counts'}, or switch pace to the range.`
-    return {
-      periods: `${ended ? `nothing finished in the ${counted(counts.counts.length, period)} since the start date` : `no ${period} since the start date has ended`} · ${tracker} finished ${before === 0 ? 'none' : before} before it`,
-      bars: false,
-      problem: `The milestone’s own pace counts only the ${period}s since its start date, and ${ended ? 'nothing finished in them' : 'none has ended yet'}${finishedBefore}. ${advice}`,
-    }
-  },
+  nothingFinished: ({ tracker, period, counts }) => ({
+    periods: `nothing finished in the ${counted(counts.counts.length, period)} ${tracker} reads`,
+    bars: false,
+    problem: `${tracker} has no finished tickets in the ${period}s it read, so there is no pace. Type counts, or switch pace to the range.`,
+  }),
   // with every period skipped, the bars show the gaps to count again
   everySkipped: ({ tracker, period }) => ({
     periods: `every ${period} skipped`,
@@ -90,15 +74,6 @@ const BOUND_SAID: Record<TrackerWindowBound, (facts: BoundFacts) => BoundSaid> =
 }
 
 /**
- * With the milestone's own pace, which counts only the periods since its start date, the tickets its read finished in
- * the periods it reaches before that date; none when pace is comparable work's, or the read reaches none before it.
- */
-function finishedBeforeStart(sides: SideBySide): number | undefined {
-  if (sides.from !== 'milestone' || sides.beforeStart === 0) return undefined
-  return sides.milestone.counts.slice(0, sides.beforeStart).reduce((sum, count) => sum + count, 0)
-}
-
-/**
  * The skipped periods the window reaches back past, and what it counts instead: "2 skipped (12 Oct, 19 Oct), reaching
  * back to w/c 31 Aug"; short of 8 as they reach it past the fixed reach (`reach`, not the start date), the shortfall:
  * "…, reaching past the 26 weeks read, so pace counts 6 of 8", or else "…, and GitHub has no earlier weeks to count
@@ -106,7 +81,7 @@ function finishedBeforeStart(sides: SideBySide): number | undefined {
  */
 export function skippedLine(
   skipped: DatedCounts,
-  { window, bound, sides }: Pick<TrackerWindow, 'bound'> & { window: DatedCounts; sides: SideBySide },
+  { window, bound }: Pick<TrackerWindow, 'bound'> & { window: DatedCounts },
   period: PeriodName,
   tracker: string,
 ): string | undefined {
@@ -115,7 +90,7 @@ export function skippedLine(
   const first = window.starts[0]
   if (first === undefined) return `${which}, so no ${period}s count`
   const short = window.starts.length < TRACKER_PERIODS
-  if (short && bound === 'reach' && finishedBeforeStart(sides) === undefined) {
+  if (short && bound === 'reach') {
     return `${which}, reaching past the ${counted(REACH_DAYS / 7, 'week')} read, so pace counts ${window.starts.length} of ${TRACKER_PERIODS}`
   }
   if (short) return `${which}, and ${tracker} has no earlier ${period}s to count instead`

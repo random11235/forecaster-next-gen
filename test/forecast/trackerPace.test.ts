@@ -210,7 +210,8 @@ describe('the window', () => {
       tickets: finishedInWeeks([0, 0, 0, 0, 2, 3, 2, 3]).map((ticket) => ({ ...ticket, id: `like-${ticket.id}` })),
       incomplete: false,
     }
-    await following(finishedInWeeks([0, 0, 1, 0, 0, 0, 0, 0]))
+    // the milestone's own 2 weeks, fewer than comparable work's 4, so comparable work is the basis (#636)
+    await following(finishedInWeeks([0, 0, 0, 0, 0, 0, 1, 0]))
     await pick(scenario.team, READ_AT, like, 'comparableWork')
 
     expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
@@ -231,7 +232,7 @@ describe('the window', () => {
     expect(scenario.team.calls.since).toEqual([])
     expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
       counts: [2, 8, 10, 12, 14],
-      line: '5 sprints · since the start date · read 12 Nov 09:00',
+      line: '5 sprints · read 12 Nov 09:00',
     })
   })
 
@@ -244,23 +245,8 @@ describe('the window', () => {
     })
   })
 
-  test('with nothing finished in the weeks read, there is no pace to follow', async () => {
+  test('with nothing finished in the weeks read, there is no pace to follow, and it says so of the weeks GitHub reads', async () => {
     await following([])
-
-    expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({
-      periods: [],
-      counts: [],
-      line: 'nothing finished in the 10 weeks since the start date · GitHub finished none before it · read 12 Nov 09:00',
-    })
-    expect(await forecast()).toMatchObject({
-      kind: 'problems',
-      problems: [{ input: 'pace', message: expect.stringContaining('nothing finished in them') }],
-    })
-  })
-
-  test('with nothing finished in the weeks read, all since the start date, it says so of the weeks GitHub reads', async () => {
-    await following([])
-    await submit({ kind: 'setMilestone', name: 'Checkout v2', startDate: '2026-04-06', ticketsRemaining: '30' })
 
     // the read reaches back to Thursday 14 May, whole from the week of 18 May up to the current week, of 9 Nov
     expect(readingShown((await inputs()).milestone.trackerPace)).toMatchObject({

@@ -76,22 +76,37 @@ export function trackerWindow(pace: DatedCounts, ends: ComparableWorkEnds | unde
   return { periods, skipped: skips, bound, endsOn: endsIn?.day, start: periods.starts[0], end: periods.starts.at(-1) }
 }
 
+/**
+ * The reads side by side as pace uses them (`sideBySide`): from comparable work only when its window counts at least as
+ * many periods as the milestone's own would, so finished tickets the milestone has are never left out for a shorter
+ * basis (#636); passed over, how many it counts is said beside the milestone's own.
+ */
+export function inUseSides(saved: SavedPaceReads, of: ReadCalendar): { counts: DatedCounts; sides: SideBySide } | undefined {
+  const comparable = sideBySide(saved, of)
+  if (comparable?.sides.from !== 'comparableWork') return comparable
+  const own = sideBySide(saved, of, 'milestone')
+  if (own?.sides.from !== 'milestone') return comparable
+  const skipped = of.paceWindow.skippedPeriods
+  const comparablePeriods = trackerWindow(comparable.counts, comparable.sides.comparableWorkEnds, skipped).periods.counts.length
+  const ownPeriods = trackerWindow(own.counts, undefined, skipped).periods.counts.length
+  return comparablePeriods >= ownPeriods ? comparable : { ...own, sides: { ...own.sides, comparableWorkPeriods: comparablePeriods } }
+}
+
 /** The window of the basis pace is in use from (`sideBySide`'s `counts`), as the reads side by side end it. */
 export function inUseWindow(counts: DatedCounts, sides: Pick<SideBySide, 'comparableWorkEnds'>, skipped: readonly string[]): TrackerWindow {
   return trackerWindow(counts, sides.comparableWorkEnds, skipped)
 }
 
 /**
- * The milestone's own pace window, from the team's saved reads: over the periods since its start date, in the
- * periods its read reaches, as when pace is its own, whichever read pace comes from. None while the milestone query's
+ * The milestone's own pace window, from the team's saved reads: over the periods its read reaches, whatever its start
+ * date (#636), as when pace is its own, whichever read pace comes from. None while the milestone query's
  * read is incomplete, or before the milestone has a start date.
  */
 export function milestoneOwnWindow(saved: SavedPaceReads, of: ReadCalendar): TrackerWindow | undefined {
   const sides = sideBySide(saved, of)?.sides
   if (!sides?.milestone) return undefined
-  // since its start date, in the periods its read reaches
-  const from = Math.max(sides.beforeStart, sides.unread)
-  const own = { counts: sides.milestone.counts.slice(from), starts: sides.milestone.starts.slice(from) }
+  // in the periods its read reaches
+  const own = { counts: sides.milestone.counts.slice(sides.unread), starts: sides.milestone.starts.slice(sides.unread) }
   return trackerWindow(own, undefined, of.paceWindow.skippedPeriods)
 }
 

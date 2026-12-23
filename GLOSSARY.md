@@ -5,7 +5,7 @@
 **Milestone**: the body of work the EM forecasts a finish date for.
 _Avoid_: project, release, epic
 
-**Start date** (of a milestone): the day the EM says work on the milestone starts, which the forecast counts from instead of today until it has gone by; once it has, the forecast counts from today, as tickets remaining are today's. Periods are laid from it. With the milestone's own pace basis, only the periods since it count; comparable work's count before it too.
+**Start date** (of a milestone): the day the EM says work on the milestone starts, which the forecast counts from instead of today until it has gone by; once it has, the forecast counts from today, as tickets remaining are today's. Periods are laid from it. Pace counts finished tickets whenever they finished, before it too.
 
 **Tickets remaining** (of a milestone): the whole tickets left to do: the open leaves its tracker query matches now, when the team has a connection, else the count the EM types.
 
@@ -111,7 +111,7 @@ _Avoid_: integration, sync, account
 **Milestone query**: the query, in the connected tracker's own language (a GitHub search, or JQL on Jira), that picks out a milestone's tickets within the team's connection. The milestone is whatever it matches now, so it picks tickets by what they belong to (epics, milestones, fix versions), not by a state they move through, such as a triage label. The EM writes it by picking epics, labels and milestones (fix versions on Jira), joined with OR, or by editing it by hand; a picked epic stands for every leaf beneath it, through any sub-epics.
 _Avoid_: selector, filter, scope
 
-**Comparable work** (of a milestone): recent work like the milestone's in type, capacity and ambiguity, picked out by a second, optional query the EM writes as the milestone query is written. Once added, it is the pace basis: pace comes from its finished tickets alone, and the milestone's own count only if the EM picks the milestone in it. With none finished in the periods read, the milestone's own is the basis instead, and the pace says so. Once its latest read has no open tickets, as when it is a closed epic, its pace stops at the period of its last finished ticket: the quiet periods after it aren't counted. KTLO usually isn't comparable work.
+**Comparable work** (of a milestone): recent work like the milestone's in type, capacity and ambiguity, picked out by a second, optional query the EM writes as the milestone query is written. Once added, it is the pace basis when its pace window holds at least as many periods as the milestone's own: pace comes from its finished tickets alone, and the milestone's own count only if the EM picks the milestone in it. Giving fewer, or none finished in the periods read, the milestone's own is the basis instead, and the pace says so. Once its latest read has no open tickets, as when it is a closed epic, its pace stops at the period of its last finished ticket: the quiet periods after it aren't counted. KTLO usually isn't comparable work.
 _Avoid_: reference class, team throughput
 
 **Setup draft** (of a team): what the EM has chosen in the setup steps and not yet applied: queries and their reads, kept apart from the saved ones until "Use these", and thrown away by Cancel. While setup is open, the steps show it; the Milestone forecast screen never does.

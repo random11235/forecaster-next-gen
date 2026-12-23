@@ -23,7 +23,7 @@ export function paceHtml(pace: ComparableWorkPace | undefined): string {
   const top = Math.max(1, ...counted.flatMap((period) => [ownCount(period.own) ?? 0, period.comparableWork ?? 0]))
   const periods = pace.periods.map((period) => periodHtml(period, top)).join('\n')
   const own = pace.periods.some((period) => ownCount(period.own) !== undefined)
-  const legend = `${comparing ? '<i class="comparable"></i> comparable work ' : ''}${own ? '<i class="own"></i> the milestone’s own' : ''}${pace.periods.some((period) => period.own?.kind === 'beforeStart') ? ' <i class="before"></i> before it started' : ''}${pace.periods.some((period) => period.skipped) ? ' <span class="gap">–</span> skipped' : ''}`
+  const legend = `${comparing ? '<i class="comparable"></i> comparable work ' : ''}${own ? '<i class="own"></i> the milestone’s own' : ''}${pace.periods.some((period) => period.skipped) ? ' <span class="gap">–</span> skipped' : ''}`
   return `
           <div class="step-pace">
             <p class="headline">${escapeHtml(pace.said.inUse)} <small>${escapeHtml(pace.said.from ?? '')}</small></p>${overLimit}${delta}
@@ -39,22 +39,21 @@ const PAIR_HEIGHT = 80
 
 /**
  * One period's pair of bars: comparable work's, when it has a query, beside the milestone's own, when its read is
- * complete and reaches the period, hatched before it started; a gap in their place when the EM skipped it, its counts
+ * complete and reaches the period; a gap in their place when the EM skipped it, its counts
  * still in its title.
  */
 function periodHtml({ start, own, comparableWork, skipped }: PairedPeriod, top: number): string {
   const milestone = ownCount(own)
-  const beforeStart = own?.kind === 'beforeStart'
   const bar = (count: number, kind: string): string => `<i class="${kind}" style="height:${Math.max(2, Math.round((count / top) * PAIR_HEIGHT))}px"></i>`
   const said = `${dayMonth(start)}: ${[
     ...(comparableWork === undefined ? [] : [`comparable work ${comparableWork}`]),
     ...(milestone === undefined ? [] : [`the milestone’s own ${milestone}`]),
     ...(own?.kind === 'notRead' ? ['the milestone’s own not read'] : []),
-  ].join(', ')}${beforeStart ? ', before it started' : ''}${skipped ? ', skipped' : ''}`
+  ].join(', ')}${skipped ? ', skipped' : ''}`
   const bars = skipped
     ? '<i class="bar gap"></i>'
-    : `${comparableWork === undefined ? '' : bar(comparableWork, 'comparable')}${milestone === undefined ? '' : bar(milestone, beforeStart ? 'before' : 'own')}`
-  return `              <li class="period${beforeStart ? ' before' : ''}${skipped ? ' skipped' : ''}" title="${escapeHtml(said)}"><span class="two">${bars}</span><span class="when">${escapeHtml(dayMonth(start))}</span></li>`
+    : `${comparableWork === undefined ? '' : bar(comparableWork, 'comparable')}${milestone === undefined ? '' : bar(milestone, 'own')}`
+  return `              <li class="period${skipped ? ' skipped' : ''}" title="${escapeHtml(said)}"><span class="two">${bars}</span><span class="when">${escapeHtml(dayMonth(start))}</span></li>`
 }
 
 /** The milestone's own count a period shows as a bar: none where its read doesn't reach, or without one. */
