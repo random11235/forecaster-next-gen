@@ -8,8 +8,8 @@ export type SecretName = 'trackerToken' | 'exportKey'
 /**
  * Where a team's secrets are kept, keyed by team and name: the OS keychain in the local server build
  * (`openKeychainSecrets`), in memory in tests (`openMemorySecrets`). The browser build has none. Nothing else holds
- * them: the tracker token goes from here to the connector when the connector is built, and the export key to the export's sender when it sends. No error or log from here
- * includes a secret.
+ * them: the tracker token goes from here to the connector when the connector is built, and the export key to the
+ * export's sender when it sends. No error or log from here includes a secret.
  */
 export interface Secrets {
   /** Saves the team's secret of that name, replacing the one it has. */

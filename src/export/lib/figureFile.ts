@@ -72,7 +72,9 @@ function cellsOf(figure: Figure): { level: string; value: string; qualifier: str
       return { level: '', value: tokensSaid(figure.tokens), qualifier: '' }
     case 'ticketUsagePriced':
       return { level: '', value: figure.dollars.toFixed(2), qualifier: '' }
-    default:
+    case 'ticketsRemaining':
+    case 'ticketsFinished':
+    case 'ticketsFinishedWithUsage':
       return { level: '', value: String(figure.count), qualifier: '' }
   }
 }

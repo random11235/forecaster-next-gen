@@ -9,7 +9,7 @@ Each folder here is a **module**: `app/`, `backend/`, `connectors/`, `cost/`, `e
 
 `backend/` is the web build's backend, run by the Cloudflare Worker for `/api/*` (ADR-0008): `backend.ts` opens it on what it is given, `worker.ts` wires Cloudflare's to it, and `migrations/` holds its D1 schema. It imports only `model/` and the GitHub endpoints the connector names, and nothing in `src/` imports it: the page reaches it over HTTP.
 
-`export/` gives out the milestone's figures (spec #627, [`docs/design/export.md`](../docs/design/export.md)): its entry point `exporting.ts` gives the Export page's view of a figure set, which `forecast/` gathers. It imports only `model/` and the figure set's types, and only `app/exporting.ts` imports it.
+`export/` gives out the milestone's figures (spec #627, [`docs/design/export.md`](../docs/design/export.md)): its entry point `exporting.ts` gives the Export page's view of a figure set, which `forecast/` gathers. It also sends them to a metrics endpoint (#633). It imports only `model/`, the figure set's types and the `Secrets` interface, and only `app/exporting.ts` imports it.
 
 `recording/` reads Claude Code's transcripts into this computer's ledger of usage records, in a folder of the app's data folder (spec #489): its entry point `recording.ts` is what the hook in `scripts/` and `app/` reach it through. It imports only `cost/usageRecord.ts`, the line's format, `secrets/recordingToken.ts`, the recording token's keychain item, opened on the keychain its caller hands it, and `connectors/postComment.ts`, which posts its usage comments.
 

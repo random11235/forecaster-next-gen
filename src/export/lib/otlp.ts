@@ -78,7 +78,9 @@ function valueOf(figure: Figure): { asInt: string } | { asDouble: number } {
       return { asDouble: Math.round(figure.dollars * 100) / 100 }
     case 'ticketUsage':
       return { asDouble: Math.round(figure.tokens * 100) / 100 }
-    default:
+    case 'ticketsRemaining':
+    case 'ticketsFinished':
+    case 'ticketsFinishedWithUsage':
       return { asInt: String(figure.count) }
   }
 }
@@ -99,7 +101,9 @@ function attributesOf(figure: Figure): KeyValue[] {
       const named = [text(ticket.key, figure.ticket), text(harness.key, setup.harness), text(model.key, setup.model), text(effort.key, setup.effort)]
       return figure.figure === 'ticketUsage' ? [...named, text(tokenType.key, TOKEN_TYPES[figure.tokenKind])] : named
     }
-    default:
+    case 'ticketsRemaining':
+    case 'ticketsFinished':
+    case 'ticketsFinishedWithUsage':
       return []
   }
 }
