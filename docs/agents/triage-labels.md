@@ -19,6 +19,8 @@ Size every issue against one ticket before writing its brief. It is **spec-sized
 - **`/triage` with the maintainer**: after step 3 (Verify), say it's spec-sized and why, with the decision it needs. Once the maintainer agrees, grill it (step 4), then run `/to-spec`, and close the issue as not planned with a comment linking the spec.
 - **The factory's triage**, with no maintainer to ask: `ready-for-human`, its comment opening `Spec-sized: run /to-spec`, then a draft Problem Statement and Solution from the user's side (`factory/triageBatch.ts`).
 
+A ticket that must change a file under `.github/` gets `ready-for-human`, in triage and when writing a spec's tickets: the factory doesn't push such a change, so it refuses the build after the agent has done the work ([`factory.md`](factory.md)).
+
 ## Feedback goes through triage
 
 An issue the app's Feedback form opens carries `feedback` (the factory config's `FEEDBACK_LABEL`) and `needs-triage`. The factory's gate (`factory/factoryGate.ts`) builds it only once triage's brief is on it, a comment opening with the brief mark that `github-actions[bot]` wrote: labelled or dispatched without one, it builds nothing, and gets a factory comment saying so. To build one as it stands, take `feedback` off, then label it `ready-for-agent`.

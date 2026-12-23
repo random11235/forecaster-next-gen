@@ -196,6 +196,7 @@ const triagePrompt = (numbers: string, files: TriageFiles, disclaimer: string): 
     "  - security (tokens, `secrets/`, connectors, the local server's checks)",
     '  - a storage migration, or a change to the forecast ledger',
     "  - a change to how a screen looks or works that the design docs don't already cover",
+    "  - a change under `.github/`: the factory doesn't push one, so its build would be refused after the agent's work",
     '  - an issue whose intent is still unclear after reading the code',
     '  - an issue that conflicts with an open ticket, an ADR or a design doc, naming what it conflicts with',
     "- The batch file's `open_issues` lists the other open issues the owner and collaborators opened, by number, title and labels: check each issue against them for a conflict with an open ticket, and link the ones it relates to. An issue duplicating one of them goes to `ready-for-human`, naming it: `duplicate_of` names only an issue in the batch.",

@@ -58,4 +58,17 @@ describe("the factory's PR for a spec whose tickets are all in", () => {
     expect(body).toContain('Once it merges, the factory closes spec #40 and its 2 tickets, and deletes `spec/40`')
     expect(body).toMatch(new RegExp(`\n\nOpened by the factory in run ${RUN}\\.\n$`))
   })
+
+  test("ends with the factory's review of the whole spec, or that it didn't run, before the run that opened it", () => {
+    const review = '## Review of the whole spec\n\n### Security\n\nNo findings.\n'
+
+    expect(specPullRequestWith(SPEC, [ticket(41)], RUN, 'npm test', review).body).toMatch(
+      new RegExp(
+        `as closing keywords stop at 10 issues\\.\n\n## Review of the whole spec\n\n### Security\n\nNo findings\\.\n\nOpened by the factory in run ${RUN}\\.\n$`,
+      ),
+    )
+    expect(specPullRequest(SPEC, [ticket(41)], RUN).body).toContain(
+      `## Review of the whole spec\n\nThe factory's reviews of \`spec/40\` as a whole, between tickets and for security, did not run: run ${RUN} says why.`,
+    )
+  })
 })

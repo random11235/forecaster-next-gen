@@ -5,7 +5,7 @@ type Mutant = MutationReport['files'][string]['mutants'][number]
 
 /** A mutant as Stryker's JSON report gives it, on one line. */
 function mutant(line: number, status: Mutant['status'], mutatorName = 'ConditionalExpression', replacement = 'true'): Mutant {
-  return { mutatorName, replacement, status, location: { start: { line, column: 5 }, end: { line, column: 9 } } }
+  return { id: String(line), mutatorName, replacement, status, location: { start: { line, column: 5 }, end: { line, column: 9 } } }
 }
 
 /** Stryker's JSON report of one file, with `lines` lines of source. */

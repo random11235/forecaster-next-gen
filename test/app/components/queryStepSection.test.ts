@@ -178,7 +178,7 @@ describe('a query step, its query open for editing', () => {
 describe('the Comparable work step', () => {
   const pace: ComparableWorkPace = {
     periods: [
-      { start: '2026-10-26', own: { kind: 'beforeStart', count: 0 }, comparableWork: 4 },
+      { start: '2026-10-26', own: { kind: 'counted', count: 1 }, comparableWork: 4 },
       { start: '2026-11-02', own: { kind: 'counted', count: 3 }, comparableWork: 6 },
     ],
     picks: [{ query: payments.query, strip: [4, 6], finished: 10, onlyHere: 2 }],
@@ -212,11 +212,11 @@ describe('the Comparable work step', () => {
     const page = comparable({ picks: [payments], query: payments.query, pace })
 
     expect(text(page)).toMatch(
-      /^5 a week pace, from comparable work ↑ 2 a week faster than the milestone’s own so far 26 Oct 2 Nov comparable work the milestone’s own before it started/,
+      /^5 a week pace, from comparable work ↑ 2 a week faster than the milestone’s own so far 26 Oct 2 Nov comparable work the milestone’s own payments/,
     )
     expect(
       allByRole(byRole(page, 'list', { name: 'Tickets finished each period, oldest first' }), 'listitem').map((period) => period.getAttribute('title')),
-    ).toEqual(['26 Oct: comparable work 4, the milestone’s own 0, before it started', '2 Nov: comparable work 6, the milestone’s own 3'])
+    ).toEqual(['26 Oct: comparable work 4, the milestone’s own 1', '2 Nov: comparable work 6, the milestone’s own 3'])
     const chip = byRole(page, 'listitem', { name: /^payments label/ })
     expect(accessibleName(byRole(chip, 'img'))).toBe('Finished each period: 4, 6')
     expect(text(chip)).toBe('payments label 10 finished, +2 only here ×')
@@ -246,7 +246,7 @@ describe('the Comparable work step', () => {
 
     const periods = allByRole(byRole(page, 'list', { name: 'Tickets finished each period, oldest first' }), 'listitem')
     expect(periods.map((period) => period.getAttribute('title'))).toEqual([
-      '26 Oct: comparable work 4, the milestone’s own 0, before it started',
+      '26 Oct: comparable work 4, the milestone’s own 1',
       '2 Nov: comparable work 6, the milestone’s own 3, skipped',
     ])
     expect(all(periods[1]!, '.bar').map((bar) => bar.className)).toEqual(['bar gap'])

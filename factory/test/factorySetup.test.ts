@@ -32,7 +32,7 @@ test('the values a job sets where it cannot read the config are the config’s',
   const factory = read('factory.yml')
 
   const timeouts = all(factory, /^ {4}timeout-minutes: (\d+) # ([A-Z_]+)$/gm)
-  expect(timeouts.map(([, name]) => name)).toEqual(['JOB_MINUTES', 'CHECK_MINUTES', 'ASK_MINUTES', 'TRIAGE_MINUTES'])
+  expect(timeouts.map(([, name]) => name)).toEqual(['REVIEW_MINUTES', 'JOB_MINUTES', 'CHECK_MINUTES', 'ASK_MINUTES', 'TRIAGE_MINUTES'])
   for (const [minutes, name] of timeouts) expect(minutes).toBe(env[name ?? ''])
   const labels = all(factory, /github\.event\.label\.name == '([^']*)'/g).flat()
   expect(labels.filter((label) => label !== env.TRIAGE_LABEL)).toEqual(Array(3).fill(env.TRIGGER_LABEL))
@@ -43,6 +43,15 @@ test('the values a job sets where it cannot read the config are the config’s',
 
 // A step's timeout-minutes can read env, but a job's can't, and GitHub's expressions do no arithmetic: so each step
 // that runs an agent reads its own config value, which leaves the job time to upload the logs once the agent stops
+// On spec #489 a build passed the factory's check and then failed CI's, which also measures coverage.
+test("the check the factory runs on a build's commits covers what CI's check job fails a PR on", () => {
+  const ci = readFileSync(new URL('ci.yml', DIR), 'utf8')
+  const check = workflowEnv().CHECK_COMMAND ?? ''
+
+  expect(check.split(' && ')).toEqual(['npm run check:ci', 'npm run coverage:folders'])
+  for (const script of ['check:ci', 'coverage:folders']) expect(ci).toMatch(new RegExp(`npm run (--silent )?${script}\\b`))
+})
+
 test("triage's agent step reads its timeout from the config, leaving the job 15 minutes", () => {
   const env = workflowEnv()
   const factory = readFileSync(new URL('factory.yml', DIR), 'utf8')
@@ -50,6 +59,15 @@ test("triage's agent step reads its timeout from the config, leaving the job 15 
   expect(factory).toContain('        timeout-minutes: ${{ fromJSON(env.TRIAGE_AGENT_MINUTES) }}')
   expect(Number(env.TRIAGE_AGENT_MINUTES)).toBeGreaterThan(0)
   expect(Number(env.TRIAGE_AGENT_MINUTES)).toBeLessThanOrEqual(Number(env.TRIAGE_MINUTES) - 15)
+})
+
+test("the whole-spec review's agent step reads its timeout from the config, leaving the job 15 minutes", () => {
+  const env = workflowEnv()
+  const factory = readFileSync(new URL('factory.yml', DIR), 'utf8')
+
+  expect(job(factory, 'review')).toContain('        timeout-minutes: ${{ fromJSON(env.REVIEW_AGENT_MINUTES) }}')
+  expect(Number(env.REVIEW_AGENT_MINUTES)).toBeGreaterThan(0)
+  expect(Number(env.REVIEW_AGENT_MINUTES)).toBeLessThanOrEqual(Number(env.REVIEW_MINUTES) - 15)
 })
 
 // Every comment triage makes opens with /triage's AI disclaimer, the config's, after the factory's hidden mark: the plan

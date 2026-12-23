@@ -9,8 +9,8 @@ import { forecastingForTest, type ForecastingForTest, submitInputs } from './for
 
 // Today, Thursday 12 Nov, 09:00, when each read is made: it reaches back the fixed 26 weeks, to 09:00 on Thursday 14 May.
 
-// The weeks both reads reach whole, from the milestone's start on Thursday 1 Oct: the weeks of 17 and 24 Sep, before
-// it started, then six of its own; the current week, of 12 Nov, is left out.
+// The weeks both reads reach whole, laid from the milestone's start on Thursday 1 Oct: the weeks of 17 and 24 Sep,
+// then six more; the current week, of 12 Nov, is left out.
 const WEEKS = ['2026-09-17', '2026-09-24', '2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22', '2026-10-29', '2026-11-05']
 
 /** Tickets finished `counts[i]` times in the week starting `WEEKS[i]`, on its Friday, with ids `prefix1`, `prefix2`… */
@@ -28,7 +28,7 @@ const idle: Choice = { kind: 'label', name: 'idle', query: 'label:"idle"' }
 const shared: Choice = { kind: 'label', name: 'shared', query: 'label:"shared"' }
 const older: Choice = { kind: 'label', name: 'older', query: 'label:"older"' }
 
-// the milestone's own: 0 before it started, then 3.5 a week over its six weeks
+// the milestone's own: none finished in the first two weeks, then 3.5 a week over six
 const OWN = [0, 0, 3, 4, 3, 4, 3, 4]
 const SLOW = [2, 2, 2, 1, 2, 2, 1, 2]
 const FAST = [5, 5, 6, 5, 6, 5, 6, 5]
@@ -85,6 +85,13 @@ const forgetAsked = () => void asked.splice(0)
 /** The tracker's read of `query` from now on answering `read`. */
 const reading = (query: string, read: CannedFixture['reads'][string]) => void (team.fixture.reads[query] = read)
 
+/** The milestone query's read from now on finishing `counts[i]` in the week of `WEEKS[i]`, read again. */
+async function milestoneFinishing(counts: number[]): Promise<void> {
+  reading(checkout.query, { tickets: [{ id: 'm-open' }, ...finished('m', counts)], incomplete: false })
+  await removeFrom('milestone', checkout)
+  await pickIn('milestone', checkout)
+}
+
 /** The pace the Comparable work step's view leads with. */
 async function paceOf(): Promise<ComparableWorkPace | undefined> {
   const { step } = await team.inputsScreen({ step: 'comparableWork' })
@@ -126,7 +133,7 @@ describe('the pace in use', () => {
   })
 
   test('with under 3 periods of its own, the milestone has too few to compare', async () => {
-    await startOn('2026-10-29')
+    await milestoneFinishing([0, 0, 0, 0, 0, 0, 3, 4])
     await addComparable(slow)
 
     expect(await paceOf()).toMatchObject({
@@ -137,7 +144,7 @@ describe('the pace in use', () => {
   })
 
   test('with 3 periods of its own, the milestone is compared', async () => {
-    await startOn('2026-10-22')
+    await milestoneFinishing([0, 0, 0, 0, 0, 4, 3, 4])
     await addComparable(slow)
 
     expect(await paceOf()).toMatchObject({ comparison: { versus: { kind: 'slower', by: 2 }, ownMedian: 4 } })
@@ -205,28 +212,36 @@ describe('the milestone query’s read incomplete', () => {
   })
 })
 
-/** The milestone's own count in a period, as the step labels it: before its start date, or counted. */
-function own(count: number | undefined, beforeStart: boolean) {
-  return { kind: beforeStart ? 'beforeStart' : 'counted', count }
-}
+/** The milestone's own count in a period, as the step labels it, whatever its start date (#636). */
+const own = (count: number | undefined) => ({ kind: 'counted', count })
 
 describe('the periods paired', () => {
-  test('comparable work beside the milestone’s own in each period, those before the milestone started marked', async () => {
+  test('comparable work beside the milestone’s own in each period, before its start date too (#636)', async () => {
     await addComparable(slow)
 
-    expect((await paceOf())?.periods).toEqual(WEEKS.map((start, at) => ({ start, own: own(OWN[at], at <= 1), comparableWork: SLOW[at] })))
+    expect((await paceOf())?.periods).toEqual(WEEKS.map((start, at) => ({ start, own: own(OWN[at]), comparableWork: SLOW[at] })))
   })
 
   test('with no comparable-work query, the milestone’s own alone, over its own pace window', async () => {
-    expect((await paceOf())?.periods).toEqual(WEEKS.slice(2).map((start, at) => ({ start, own: own(OWN[at + 2], false) })))
+    expect((await paceOf())?.periods).toEqual(WEEKS.slice(2).map((start, at) => ({ start, own: own(OWN[at + 2]) })))
   })
 
   test('over the pace window: comparable work that has ended stops at its last finished ticket’s week', async () => {
+    // the milestone's own 5 weeks, from 8 Oct, no more than comparable work's 5
+    const ownCounts = [0, 0, 0, 3, 4, 3, 4, 3]
+    await milestoneFinishing(ownCounts)
     await addComparable(shared)
 
     // shared finished 2 in the week of 17 Sep and 1 in the week of 15 Oct, none since
     const counts = [2, 0, 0, 0, 1]
-    expect((await paceOf())?.periods).toEqual(WEEKS.slice(0, 5).map((start, at) => ({ start, own: own(OWN[at], at <= 1), comparableWork: counts[at] })))
+    expect((await paceOf())?.periods).toEqual(WEEKS.slice(0, 5).map((start, at) => ({ start, own: own(ownCounts[at]), comparableWork: counts[at] })))
+  })
+
+  test('comparable work giving fewer periods than the milestone’s own is passed over for it (#636)', async () => {
+    await addComparable(shared)
+
+    // shared's 5 weeks to 15 Oct, the milestone's own 6 from 1 Oct
+    expect(await paceOf()).toMatchObject({ inUse: { from: 'milestone', median: 3.5 } })
   })
 
   test('a skipped week the pace window reaches back past is marked, as a gap', async () => {
@@ -234,7 +249,7 @@ describe('the periods paired', () => {
     await team.submit({ form: 'skip', edit: { kind: 'skip', periods: ['2026-10-15'] } })
 
     expect((await paceOf())?.periods).toEqual(
-      WEEKS.map((start, at) => ({ start, own: own(OWN[at], at <= 1), comparableWork: SLOW[at], ...(at === 4 && { skipped: true }) })),
+      WEEKS.map((start, at) => ({ start, own: own(OWN[at]), comparableWork: SLOW[at], ...(at === 4 && { skipped: true }) })),
     )
   })
 

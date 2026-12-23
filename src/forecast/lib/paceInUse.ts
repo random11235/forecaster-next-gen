@@ -136,7 +136,14 @@ function trackerPaceNotes(
   if (!reading) return problem(`${tracker} hasn’t read the milestone’s finished tickets yet. Pick them in the Milestone step, or ${instead.toLowerCase()}`)
   // its bound leaves no periods counted: nothing finished, or every period skipped
   if (reading.said.problem) return problem(reading.said.problem)
-  const counting = `${tracker}’s pace: ${reading.said.periods}${inUse === reading.window.counts.length ? '' : `, ${counted(inUse, period)} counted`}.`
+  const periods = `${reading.said.periods}${inUse === reading.window.counts.length ? '' : `, ${counted(inUse, period)} counted`}`
+  const counting = `${tracker}’s pace: ${periods}.`
+  // short of itself, not by the EM's pace action: comparable work is why, so it says so (#636)
+  if (reading.comparableWork && reading.window.counts.length < forForecast) {
+    const { named, leavesOutOwn } = reading.comparableWork
+    const advice = leavesOutOwn ? `To count this milestone’s own finished tickets, add it to comparable work. Or ${instead.toLowerCase()}` : instead
+    return problem(`Pace comes only from ${named}, which gives ${periods}. The forecast needs at least ${forForecast}. ${advice}`)
+  }
   if (inUse < forForecast) return problem(`${counting} The forecast needs at least ${forForecast}. ${instead}`)
   if (inUse >= reliable) return { problems: [], warnings: [] }
   return {
