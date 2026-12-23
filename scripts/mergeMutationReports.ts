@@ -96,7 +96,10 @@ export function mergeParts(parts: (PartRun | undefined)[], mode: 'changes' | 'st
   return { ok: true, summary: [times, '', mutationSummary(merged.report, targets)].join('\n'), report: merged.report }
 }
 
-/** Stryker's HTML report of `report`, as its html reporter writes it, from the report app it ships. */
+/**
+ * Stryker's HTML report of `report`, as its html reporter writes it, from the report app it ships: package.json pins
+ * mutation-testing-elements to the version @stryker-mutator/core depends on.
+ */
 function html(report: MutationReport): string {
   const app = readFileSync(createRequire(import.meta.url).resolve('mutation-testing-elements/dist/mutation-test-elements.js'), 'utf8')
   const json = JSON.stringify(report).replace(/</g, '<"+"')
