@@ -78,8 +78,8 @@ env:
   REPO: ${{ github.repository }}
   BASE: ${{ github.event.repository.default_branch }}
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-  # Every read of GitHub goes through it, which rides out a 5xx or a network error, and no write does (#479): the default
-  # branch's, which each job that reads checks out first (factory/test/ghReadCalls.test.ts)
+  # The wrapper every read of GitHub goes through, and no write: it rides out a 5xx or a network error (#479). Each job
+  # that reads checks out the default branch's copy first (factory/test/ghReadCalls.test.ts).
   GH_READ: ${{ github.workspace }}/factory/ghRead.sh
   # The factory's config: every repo-specific value it uses, with its default, written here alone. The scripts read them
   # through factory/factoryConfig.ts, which fails on one left unset. A job's `if` and `timeout-minutes`, and the
@@ -1206,7 +1206,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELAY_RUN: ${{ github.event.workflow_run.id }}
         run: |
-          gh run download "$RELAY_RUN" --repo "$REPO" --name review-comment --dir "$RUNNER_TEMP/relay"
+          "$GH_READ" run download "$RELAY_RUN" --repo "$REPO" --name review-comment --dir "$RUNNER_TEMP/relay"
           id=$(head -c 32 "$RUNNER_TEMP/relay/comment-id" | tr -d '\n')
           if ! [[ "$id" =~ ^[0-9]+$ ]]; then echo "::error::the relay named no comment id"; exit 1; fi
           "$GH_READ" api "repos/$REPO/pulls/comments/$id" > "$RUNNER_TEMP/review-comment.json"

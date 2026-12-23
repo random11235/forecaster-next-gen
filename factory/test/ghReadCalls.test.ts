@@ -48,12 +48,12 @@ const calls = (): Call[] =>
 
 /**
  * Whether a call only reads: a `gh api` GET (no method but GET, no fields, no input), a GraphQL query (no mutation),
- * `gh pr view`, `gh pr list` or `gh issue view`.
+ * `gh pr view`, `gh pr list`, `gh issue view`, or `gh run download`, which writes only to the runner's disk.
  */
 const reads = ({ text }: Call): boolean => {
   if (/^api graphql /.test(text)) return !/\bmutation\b/.test(text)
   if (/^api /.test(text)) return !/\s(-X|--method)\s+(?!GET\b)|\s--input\s|\s(-[fF]|--field|--raw-field)\s/.test(text)
-  return /^(pr view|pr list|issue view) /.test(text)
+  return /^(pr view|pr list|issue view|run download) /.test(text)
 }
 
 test('the scan finds the workflow’s calls of gh, reads and writes', () => {

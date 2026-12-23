@@ -8,7 +8,7 @@
 set -u
 
 # What gh's stderr says on a transient failure, its one definition
-transient='HTTP 5[0-9][0-9]|connection reset|connection refused|no such host|timeout|unexpected EOF'
+transient='HTTP 5[0-9][0-9]|connection reset|connection refused|timeout|timed out|network is unreachable|no such host|server misbehaving|name resolution|EOF$'
 delays=(5 15)
 out=$(mktemp)
 err=$(mktemp)

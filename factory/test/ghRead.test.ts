@@ -94,6 +94,11 @@ test.each([
   'Get "https://api.github.com/repos/o/r": net/http: TLS handshake timeout',
   'Get "https://api.github.com/repos/o/r": dial tcp 140.82.0.1:443: i/o timeout',
   'Get "https://api.github.com/repos/o/r": unexpected EOF',
+  'Get "https://api.github.com/repos/o/r": EOF',
+  'Get "https://api.github.com/repos/o/r": dial tcp 140.82.0.1:443: connect: connection timed out',
+  'Get "https://api.github.com/repos/o/r": dial tcp 140.82.0.1:443: connect: network is unreachable',
+  'Get "https://api.github.com/repos/o/r": dial tcp: lookup api.github.com on 127.0.0.53:53: server misbehaving',
+  'error connecting to api.github.com: Temporary failure in name resolution',
 ])('a network error retries: %s', (err) => {
   const result = run([{ out: '', err: `${err}\n`, status: 1 }, ok('{}')])
 
