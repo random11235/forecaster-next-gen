@@ -64,7 +64,6 @@ export const SETUP_STEPS_STYLE = `    /* The Connect step: a tracker's fields sh
     ol.pairs i, .step-pace .legend i { display: block; width: 11px; }
     .step-pace .comparable, .chip .strip i { background: var(--bar); }
     .step-pace .own { background: var(--ink); }
-    .step-pace i.before { background: repeating-linear-gradient(45deg, var(--border) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--border); }
     ol.pairs i.gap { width: 24px; height: 2px; background: var(--hairline); }
     .step-pace .legend { font-size: 12px; color: var(--muted); }
     .step-pace .legend .gap { margin-left: 8px; }
