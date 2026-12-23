@@ -65,13 +65,13 @@ function cellsOf(figure: Figure): { level: string; value: string; qualifier: str
 function ticketCells(figure: Figure): string[] {
   if (figure.figure !== 'ticketUsage' && figure.figure !== 'ticketUsagePriced') return ['', '', '', '', '']
   const { ticket, setup } = figure
-  return [text(ticket), setup.harness, setup.model, setup.effort, figure.figure === 'ticketUsage' ? TOKEN_TYPES[figure.tokenKind] : '']
+  return [text(ticket), text(setup.harness), text(setup.model), text(setup.effort), figure.figure === 'ticketUsage' ? TOKEN_TYPES[figure.tokenKind] : '']
 }
 
 /** Tokens, whole, or to two places where a ticket's share of a parent's usage leaves a fraction. */
 const tokensSaid = (tokens: number): string => String(Math.round(tokens * 100) / 100)
 
-/** A name from the tracker, which a spreadsheet would run as a formula if it starts as one: kept as text. */
+/** A name from the tracker or a typed setup, which a spreadsheet would run as a formula if it starts as one: kept as text. */
 const text = (name: string): string => (/^[=+\-@\t\r]/.test(name) ? `'${name}` : name)
 
 /** A cell, quoted where it holds a comma, a quote or a line end. */

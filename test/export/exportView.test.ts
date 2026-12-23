@@ -83,7 +83,7 @@ describe('the figure file', () => {
     ])
   })
 
-  test('gives each ticket’s usage by token kind and its price under its key and setup, the kind as gen_ai.token.type', () => {
+  test('gives each ticket’s usage by gen_ai.token.type and its price, under its key and setup', () => {
     const setup = { harness: 'claudeCode', model: 'claude-opus-5-5', effort: 'medium' }
     const rows = rowsOf({
       ...SET,

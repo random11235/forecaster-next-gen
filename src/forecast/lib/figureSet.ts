@@ -1,12 +1,10 @@
-import type { CostShown, MeasuredTicket, TokenKind } from '../costingPort.js'
+import type { CostShown, MeasuredTicket } from '../costingPort.js'
+import { TOKEN_KIND_ORDER } from './costTerms.js'
 import type { Figure, FigureSet } from '../figureSet.js'
 import { finishedSinceStart } from './finishedSinceStart.js'
 import { milestoneForecastView } from './milestoneForecastView.js'
 import { spentStated } from './spentStated.js'
 import type { TeamContext } from './teamContext.js'
-
-/** The token kinds, in the order the screen lists them. */
-const TOKEN_KINDS: readonly TokenKind[] = ['input', 'output', 'cacheWrite', 'cacheRead']
 
 /**
  * Seam B: the figure set the export gives out (spec #627), from the forecast the Milestone forecast view is built from,
@@ -59,7 +57,7 @@ function milestoneCostFigures(cost: Extract<CostShown, { kind: 'costed' }>): Fig
  */
 function ticketFigures(tickets: readonly MeasuredTicket[]): Figure[] {
   return tickets.flatMap(({ ticket, setup, tokens, dollars }): Figure[] => [
-    ...TOKEN_KINDS.map((tokenKind): Figure => ({ figure: 'ticketUsage', ticket, setup, tokenKind, tokens: tokens[tokenKind] })),
+    ...TOKEN_KIND_ORDER.map((tokenKind): Figure => ({ figure: 'ticketUsage', ticket, setup, tokenKind, tokens: tokens[tokenKind] })),
     ...(dollars === undefined ? [] : [{ figure: 'ticketUsagePriced', ticket, setup, dollars } as const]),
   ])
 }

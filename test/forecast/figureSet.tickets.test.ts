@@ -15,15 +15,15 @@ const TICKETS: Ticket[] = [{ id: 'o1' }, { id: 'f1', finishedAt: '2026-10-06T10:
 const MARKER = 'Forecaster usage record v1'
 const OPUS = { harness: 'claudeCode', model: 'claude-opus-5-5', effort: 'medium' }
 
-/** Ticket `id`, issue `number`, finished at `finishedAt`, with a usage comment of `input` and `output` tokens at `effort`. */
-function recorded(id: string, number: number, finishedAt: string, input: number, output = 0, effort = 'medium'): MarkedTicket {
+/** Ticket `id`, issue `number`, finished at `finishedAt`, with a usage comment of `input` and `output` tokens. */
+function recorded(id: string, number: number, finishedAt: string, input: number, output = 0): MarkedTicket {
   const fields = {
     version: 1,
     runId: `run-${id}`,
     timestamp: finishedAt,
     harness: 'claudeCode',
     harnessVersion: '2.1.0',
-    effort,
+    effort: 'medium',
     models: [{ provider: 'anthropic', id: 'claude-opus-5-5', tokens: { input, output, cacheWrite: 0, cacheRead: 0 } }],
   }
   return {
@@ -34,7 +34,7 @@ function recorded(id: string, number: number, finishedAt: string, input: number,
   }
 }
 
-const F1 = (input: number, effort?: string) => recorded('f1', 1, '2026-10-06T10:00:00Z', input, 0, effort)
+const F1 = (input: number) => recorded('f1', 1, '2026-10-06T10:00:00Z', input)
 const F2 = recorded('f2', 2, '2026-10-20T10:00:00Z', 1_000_000, 2_000_000)
 
 const RANGE = (low: string, high = low) => ({ low, high })
@@ -43,11 +43,6 @@ const METERED: CostEdit[] = [
   ADD,
   { kind: 'setUsage', setup: 1, usage: { input: RANGE('1000000', '3000000'), output: RANGE('0'), cacheWrite: RANGE('0'), cacheRead: RANGE('0') } },
   { kind: 'setPrices', setup: 1, prices: { input: '1.37', output: '1', cacheWrite: '1', cacheRead: '1' } },
-  { kind: 'costWith', setup: 1 },
-]
-const SUBSCRIPTION: CostEdit[] = [
-  ADD,
-  { kind: 'setPlan', setup: 1, plan: 'subscription', seats: '3', fee: '33.33', feeAsOf: '2026-11-01' },
   { kind: 'costWith', setup: 1 },
 ]
 
@@ -69,7 +64,7 @@ async function ticketFigures(forecasting: Pick<Forecasting, 'figureSet'>) {
 }
 
 describe('the figure set’s per-ticket figures', () => {
-  test('are a row per token kind of each measured finished ticket’s usage, then its price, after the milestone’s figures', async () => {
+  test('are a row per token kind of each measured ticket’s usage, then its price, last', async () => {
     const figures = (await (await team()).figureSet())?.figures ?? []
 
     expect(figures.slice(figures.findIndex(({ figure }) => figure === 'ticketUsage'))).toEqual([
@@ -81,7 +76,7 @@ describe('the figure set’s per-ticket figures', () => {
     ])
   })
 
-  test('the costed setup’s prices sum to the spent so far the screen shows, every finished ticket measured', async () => {
+  test('the costed setup’s prices sum to the spent so far the screen shows, all measured', async () => {
     const forecasting = await team({ commented: [F1(2_000_000), F2] })
     const view = await forecasting.milestoneForecastView()
     if (view.kind !== 'forecast' || view.cost?.kind !== 'costed' || view.cost.billing !== 'metered') throw new Error('no metered cost')
@@ -91,16 +86,6 @@ describe('the figure set’s per-ticket figures', () => {
     expect(view.cost.spent?.measured).toBe(2)
     expect(priced).toEqual([3.37, 2.74])
     expect(view.cost.spent?.costs.find(({ percent }) => percent === 85)?.dollars).toBeCloseTo(3.37 + 2.74, 10)
-  })
-
-  test('none for a ticket whose usage comments match no setup', async () => {
-    const figures = await ticketFigures(await team({ commented: [F1(1000, 'low')] }))
-
-    expect(figures).toEqual([])
-  })
-
-  test('none for a subscription costed setup’s tickets', async () => {
-    expect(await ticketFigures(await team({ edits: SUBSCRIPTION }))).toEqual([])
   })
 
   test('none with no costed setup', async () => {

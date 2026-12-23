@@ -71,7 +71,7 @@ async function shown(costing: CostingForTest, finishedTickets?: readonly Finishe
 }
 
 describe('each finished ticket’s measured usage', () => {
-  test('is each measured ticket’s tokens of each kind and their price at today’s prices, under its key and setup', async () => {
+  test('is each measured ticket’s tokens by kind and their price today, under its key and setup', async () => {
     const costing = await costedWith([marked(1, [record('run-1', tokens(1_000_000)), record('run-2', tokens(1_000_000, 2_000_000))])])
     await costing.submit(costing.context, { kind: 'setPrices', setup: 1, prices: { ...DOLLAR, input: '4' } })
 
@@ -96,28 +96,19 @@ describe('each finished ticket’s measured usage', () => {
     ])
   })
 
-  test('the costed setup’s prices sum to spent so far’s measured part', async () => {
-    const costing = await costedWith([marked(1, [record('run-1', tokens(1_250_000, 500_000))]), marked(2, [record('run-2', tokens(3_000_000))])])
-
-    const shownCost = await shown(costing, [finished(1), finished(2)])
-    if (shownCost.billing !== 'metered') throw new Error('not metered')
-
-    const sum = (shownCost.measuredTickets ?? []).reduce((total, { dollars }) => total + (dollars ?? 0), 0)
-    expect(shownCost.spent?.measured).toBe(2)
-    expect(shownCost.spent?.costs.map(({ dollars }) => dollars)).toEqual([sum, sum, sum])
-    expect(sum).toBeCloseTo(4.75)
-  })
-
-  test('leaves out a ticket whose records match no setup, a finished ticket not the milestone’s, and an unmeasured one', async () => {
+  test('leaves out a ticket of no setup, one not the milestone’s, and an unmeasured one', async () => {
     const costing = await costedWith([marked(1, [record('run-1', tokens(1), { effort: 'low' })]), marked(3, [record('run-3', tokens(1))])])
 
     expect((await shown(costing, [finished(1), finished(2)])).measuredTickets).toBeUndefined()
   })
 
-  test('leaves out a ticket worked with mixed setups', async () => {
-    const costing = await costedWith([marked(1, [record('run-1', tokens(1)), record('run-2', tokens(1), { effort: 'high' })])], [ADD_HIGH])
+  test('names a ticket worked with mixed setups under the costed setup, which spent so far prices it toward', async () => {
+    const costing = await costedWith([marked(1, [record('run-1', tokens(1_000_000)), record('run-2', tokens(2_000_000), { effort: 'high' })])], [ADD_HIGH])
 
-    expect((await shown(costing, [finished(1)])).measuredTickets).toBeUndefined()
+    const { measuredTickets, ...cost } = await shown(costing, [finished(1)])
+
+    expect(measuredTickets).toEqual([{ ticket: '#1', setup: OPUS_MEDIUM, tokens: tokens(3_000_000), dollars: 3 }])
+    expect(cost.billing === 'metered' && cost.spent?.costs.map(({ dollars }) => dollars)).toEqual([3, 3, 3])
   })
 
   test('leaves out a ledger line naming no ticket', async () => {

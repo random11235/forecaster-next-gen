@@ -51,30 +51,33 @@ const isSetup = (named: ReturnType<typeof ticketSetup>, setup: StoredAgentSetup)
  * counted once (countedComments.ts), name the setup alone, every comment and every model in it summed. A ticket of
  * mixed setups, or whose comments all name no effort, is measured for none.
  */
-const measuredById = (records: StoredUsageRecords | undefined, setup: StoredAgentSetup): { id: string; url?: string; tokens: TicketTokens }[] =>
+const measuredById = (records: StoredUsageRecords | undefined, setup: StoredAgentSetup): { id: string; tokens: TicketTokens }[] =>
   countedTickets(records)
     .filter(({ setup: named }) => isSetup(named, setup))
-    .map(({ id, url, tokens }) => ({ id, ...(url !== undefined && { url }), tokens }))
+    .map(({ id, tokens }) => ({ id, tokens }))
 
 /**
  * The milestone's `finished` tickets measured for each metered setup of `setups`, in their order, each's newest finished
  * first, by the ticket's key (where the tracker shows it, else its id) and the setup's names, priced by `priceOf` the
- * setup's model, which gives none where its prices aren't whole (ticket #630). A ticket of mixed setups, or of none of
- * them, and a record naming no ticket, are measured for none, so give none.
+ * setup's model, which gives none where its prices aren't whole (ticket #630). The `costed` setup's are those spent so
+ * far prices from their own tokens, a ticket worked with mixed setups among them, so their prices sum to its measured
+ * part. A ticket of none of the setups, or of mixed setups with no setup costed, and a record naming no ticket, give none.
  */
 export function measuredFinished(
   records: StoredUsageRecords | undefined,
   setups: readonly StoredAgentSetup[],
+  costed: StoredAgentSetup,
   finished: readonly { id: string }[],
   priceOf: (setup: StoredAgentSetup, tokens: TicketTokens) => number | undefined,
 ): MeasuredTicket[] {
   const milestone = new Set(finished.map(({ id }) => id))
+  const counted = countedTickets(records)
   return setups
     .filter(({ plan }) => plan === 'metered')
     .flatMap((setup) => {
       const names = { harness: setup.harness, model: setup.model.id, effort: setup.effort }
-      return measuredById(records, setup)
-        .filter(({ id }) => milestone.has(id))
+      return counted
+        .filter(({ id, setup: named }) => milestone.has(id) && (isSetup(named, setup) || (setup === costed && named === 'mixed')))
         .map(({ id, url, tokens }): MeasuredTicket => {
           const dollars = priceOf(setup, tokens)
           return { ticket: url === undefined ? id : ticketLink(url).name, setup: names, tokens, ...(dollars !== undefined && { dollars }) }

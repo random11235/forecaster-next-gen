@@ -113,8 +113,8 @@ export function costForecast(
   const records = usageRecordsOf(kept, teamId)
   const ticketsMeasured =
     finished &&
-    measuredFinished(records, setups, finished, (each, tokens) => {
-      const prices = book.inUse(teamId, each.model)
+    measuredFinished(records, setups, costed, finished, (metered, tokens) => {
+      const prices = book.inUse(teamId, metered.model)
       return pricesWhole(prices)
         ? sum(
             billedByKind(
