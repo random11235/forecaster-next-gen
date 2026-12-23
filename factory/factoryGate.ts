@@ -5,7 +5,8 @@
 //
 // A run starts on the trigger label, or on a workflow_dispatch naming the issue (#364): triage's, as a label added with
 // GITHUB_TOKEN starts no workflow but a dispatch does, or a spec's next run, which `publish` chains (#338). Either is
-// checked as a label is: a closed issue, a spec's ticket, labelled on its own, and a ticket with an open PR are skipped.
+// checked as a label is: a closed issue and a ticket with an open PR are skipped, and a spec's ticket, labelled on its
+// own, is refused, with a comment pointing at its spec, as a log line told nobody (#489's tickets were labelled so).
 // A dispatch builds only an issue that carries the trigger label, and is refused, with a comment, one that doesn't. A
 // chained run, one hop or more along, is the exception: `tell` takes the label off a spec as its chain starts, so a
 // chained run needs none, and builds only a spec.
@@ -71,7 +72,10 @@ export function admit(response: IssueResponse, pulls: readonly OpenPull[], trigg
   if (each.state !== 'OPEN') return { kind: 'skip', notice: `${n} is closed: nothing to build.` }
   if (each.parent) {
     const spec = `#${each.parent.number}`
-    return { kind: 'skip', notice: `${n} is a ticket of ${spec}: label the spec, ${spec}, ${label} to build its next ticket.` }
+    return {
+      kind: 'refuse',
+      say: `${n} is a ticket of the spec ${spec}, which the factory builds in order: label the spec, ${spec}, ${label} to build its next ticket`,
+    }
   }
   const isSpec = each.subIssuesSummary.total > 0
   const chained = trigger.event === 'workflow_dispatch' && trigger.hop > 0
