@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest'
-import type { FigureSet } from '../../src/forecast/figureSet.js'
 import { openForecasting, type CostEdit, type Forecasting } from '../../src/forecast/index.js'
 import { memoryStore } from '../memoryStore.js'
 import { forecastingForTest, mediumGrowth, NOW, TEAM, type ForecastingForTest } from './forecastingForTest.js'
@@ -9,6 +8,8 @@ import { enter } from './forecastViewScenario.js'
 // Seam B: the figure sets of the forecast ledger's history (ticket #631), one per forecast logged, on a ledger written
 // by showing forecasts: each its finish dates and tickets remaining as the forecast shown then gave them, and, where it
 // was costed, its cost at each level as logged, stamped with when it was logged and the release that made it.
+
+type FigureSet = NonNullable<Awaited<ReturnType<Forecasting['figureSet']>>>
 
 const RANGE = (low: string, high = low) => ({ low, high })
 const COSTED: CostEdit[] = [

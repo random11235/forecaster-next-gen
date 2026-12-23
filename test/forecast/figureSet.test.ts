@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Ticket } from '../../src/connectors/connector.js'
+import pkg from '../../package.json' with { type: 'json' }
 import type { Forecasting } from '../../src/forecast/index.js'
 import { CHECKOUT, checkoutFixture, forecastingForTest, pick } from './forecastingForTest.js'
 import { enter, newTeam } from './forecastViewScenario.js'
@@ -27,6 +28,7 @@ describe('the figure set', () => {
       day: '2026-08-24',
       team: 'My team',
       milestone: 'Checkout v2',
+      release: pkg.version,
       figures: [
         { figure: 'finishDate', percent: 50, date: '2027-03-02' },
         { figure: 'finishDate', percent: 70, date: '2027-03-23' },
