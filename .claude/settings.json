@@ -12,6 +12,17 @@
         ]
       }
     ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/eaAfterCompaction.sh"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

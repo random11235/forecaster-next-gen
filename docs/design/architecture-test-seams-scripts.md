@@ -10,6 +10,7 @@ None of `test/scripts/` is a forecasting seam. Each test file tests one script, 
 - **`prePush.test.ts`** runs the pre-push hook (`.husky/pre-push`) in a stand-in clone whose `npm run check` passes or fails, given the refs pushed on stdin as git gives them.
 - **`worktree.test.ts`** runs `scripts/worktree.ts`, `npm run worktree`, in a clone of a bare remote, with a stand-in `npm` on `PATH` that makes `.husky/_` as husky's install does.
 - **`requireHooks.test.ts`** runs `scripts/requireHooks.ts`, Claude Code's PreToolUse hook, on the Bash call Claude Code gives it on stdin, in a repo whose `core.hooksPath` is `.husky/_` and a worktree of it without one.
+- **`eaAfterCompaction.test.ts`** runs `scripts/eaAfterCompaction.sh`, Claude Code's SessionStart hook for a compaction, on a transcript the test writes, in a stand-in project folder holding an EA wiki.
 - **`changeFiles.test.ts`** tests `changeFileProblems` in `scripts/changeFiles.ts`, the change-file check `check:static` runs, on a branch's files at its base and head. `scripts/bumpFloors.ts` is tested through it, with the `MIGRATIONS` source built by `test/migrationsSource.ts`, which `test/storage/storedValues.test.ts` shares.
 - **`mergeBase.test.ts`** tests `scripts/mergeBase.ts`, how those checks find the commit they diff from.
 - **`lintBoundaries.test.ts`** and **`lintBoundaries.layering.test.ts`** run the module-boundary check (`scripts/lintBoundaries.ts`) over the real repo and over the stand-in repos of `test/scripts/boundariesRepo.ts`.

@@ -2,6 +2,11 @@
 
 The EA keeps what it learns about this project here, as a record. Each page dates its claims. A claim about code cites its commit in `random11235/forecaster-next-gen`.
 
+## Owed
+
+- [owed](owed.md): every debt still open between the EA and Ralph. Read it first.
+- [owed-settled](owed-settled.md): the debts settled, and what settled each.
+
 ## Preferences
 
 - [wiki-location](wiki-location.md): where the wiki lives, and why.

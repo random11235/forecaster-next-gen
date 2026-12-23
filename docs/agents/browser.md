@@ -45,4 +45,4 @@ agent-browser close
 
 ## Screenshots
 
-A demo's screenshots still follow [`demos.md`](demos.md). `agent-browser set viewport 1280 800` and then `agent-browser screenshot <path>` captures a state that needs clicks or typing to reach. Before shooting, check the fonts have loaded: `agent-browser eval 'document.fonts.status'` answers `loaded`.
+A demo's screenshots still follow [`demos.md`](demos.md). `agent-browser set viewport 1280 800` and then `agent-browser screenshot <path>` captures a state that needs clicks or typing to reach. Before shooting, check the fonts have loaded: `agent-browser eval 'document.fonts.status'` answers `loaded`. Read a screenshot as the small copy step 4 of `demos.md` makes.
