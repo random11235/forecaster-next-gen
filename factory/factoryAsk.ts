@@ -7,7 +7,8 @@
 // Into OUT_DIR it writes `reply.md`, the comment to post: the agent's answer, or why there is none. Into LOG_DIR go the
 // agent's stream-json (`transcript.jsonl`) and Sandcastle's log. The other inputs are environment variables too:
 // CLAUDE_CODE_OAUTH_TOKEN, GITHUB_EVENT_PATH, or REVIEW_COMMENT_JSON for a question asked on a line, ISSUE_JSON,
-// COMMENTS_JSON, REVIEW_COMMENTS_JSON (a PR's comments on lines of its diff, empty for an issue), PRS_JSON, RUN_URL, and
+// COMMENTS_JSON, REVIEW_COMMENTS_JSON (a PR's comments on lines of its diff, empty for an issue), REVIEWS_JSON (a PR's
+// reviews, empty for an issue), PRS_JSON, RUN_URL, and
 // for a spec or a spec's ticket SPEC_JSON and SPEC_COMMENTS_JSON: the spec and its comments, which hold its decision log.
 
 import { execFileSync } from 'node:child_process'
@@ -26,6 +27,7 @@ import {
   type PullRequest,
   type ReviewComment,
 } from './factoryQuestion.ts'
+import type { Review } from './factoryReview.ts'
 import { readOnlyAgent, runInSandbox } from './factorySandcastle.ts'
 import type { Ticket } from './factoryTicket.ts'
 
@@ -52,7 +54,8 @@ try {
   const commits = execFileSync('git', ['log', `-n${config.askCommits}`, '--date=short', '--format=%h %ad %s'], { encoding: 'utf8' })
   const comments = [...json<Comment[][]>('COMMENTS_JSON').flat(), ...json<Comment[][]>('REVIEW_COMMENTS_JSON').flat()]
   const spec = process.env.SPEC_JSON ? { issue: json<Ticket>('SPEC_JSON'), comments: json<Comment[][]>('SPEC_COMMENTS_JSON').flat() } : undefined
-  const prompt = questionPrompt(event, json<Issue>('ISSUE_JSON'), comments, json<PullRequest[]>('PRS_JSON'), commits, config, spec)
+  const reviews = json<Review[][]>('REVIEWS_JSON').flat()
+  const prompt = questionPrompt(event, json<Issue>('ISSUE_JSON'), comments, reviews, json<PullRequest[]>('PRS_JSON'), commits, config, spec)
   const ran = await runInSandbox({
     name: `question-${event.issue.number}`,
     prompt,

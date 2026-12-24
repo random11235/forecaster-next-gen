@@ -1207,8 +1207,10 @@ jobs:
           gh api "repos/$REPO/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
           gh api --paginate --slurp "repos/$REPO/issues/$ISSUE/comments" > "$RUNNER_TEMP/comments.json"
           echo '[]' > "$RUNNER_TEMP/review-comments.json"
+          echo '[]' > "$RUNNER_TEMP/reviews.json"
           if [ -n "$IS_PR" ]; then
             gh api --paginate --slurp "repos/$REPO/pulls/$ISSUE/comments" > "$RUNNER_TEMP/review-comments.json"
+            gh api --paginate --slurp "repos/$REPO/pulls/$ISSUE/reviews" > "$RUNNER_TEMP/reviews.json"
           fi
           if [ -n "$IS_PR" ]; then prs=$ISSUE
           else
@@ -1240,6 +1242,7 @@ jobs:
           ISSUE_JSON: ${{ runner.temp }}/issue.json
           COMMENTS_JSON: ${{ runner.temp }}/comments.json
           REVIEW_COMMENTS_JSON: ${{ runner.temp }}/review-comments.json
+          REVIEWS_JSON: ${{ runner.temp }}/reviews.json
           REVIEW_COMMENT_JSON: ${{ github.event_name == 'workflow_run' && format('{0}/review-comment.json', runner.temp) || '' }}
           PRS_JSON: ${{ runner.temp }}/prs.json
           OUT_DIR: ${{ runner.temp }}/factory-out
