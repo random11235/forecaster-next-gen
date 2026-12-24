@@ -39,6 +39,11 @@ export interface FigureSet {
   milestone: string
   /** The release that made the forecast, package.json's version. */
   release: string
+  /**
+   * The forecast log this is the forecast of, by its place in the team's ledger: a logged forecast's own, and, for the
+   * forecast as it stands, the log the ledger kept of it, the last, by the rule it logs by. None where it kept none.
+   */
+  logId?: number
   figures: readonly Figure[]
 }
 

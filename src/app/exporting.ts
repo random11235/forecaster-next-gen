@@ -15,7 +15,7 @@ export interface Exporting {
 /** The export, as both builds open it but for the shared HTML file; none in a build without it. */
 export function openAppExporting(): Exporting | undefined {
   return {
-    // today's first, which logs the forecast shown, so the history holds it
+    // today's first, which logs the forecast shown and names its log, so the file gives it once, as today's
     page: async (forecasting, sidebar) => {
       const today = await forecasting.figureSet()
       return renderExportScreen(exportView(today, await forecasting.figureHistory()), sidebar)
@@ -36,7 +36,7 @@ function renderExportScreen({ figures, names, file }: ExportView, sidebar: Sideb
     : 'No forecast to export yet: the <a href="/">Milestone forecast</a> says what it needs.'
   const main = `    <section class="brief" aria-label="What the file holds">
       <div class="heading"><h2>What the file holds</h2></div>
-      <p>One figure per row, as the Milestone forecast shows it today, after the same for every forecast in the forecast ledger, oldest first, each with when it was logged: its finish dates, tickets remaining and, where it was costed, its cost at each confidence level. Spent so far and the per-ticket figures are today’s alone. A forecast this version can’t read is left out, and the file says how many were. A finish date beyond the horizon is left out, and tickets finished where the tracker doesn’t give them. With a costed setup, the cost at each confidence level and spent so far, marked estimated, in US dollars, and the finished tickets with usage comments; spent so far is left out where the forecast shows none. With no costed setup, or one that still needs something, there is no cost at all, never a cost of zero. And each finished ticket measured for a metered agent setup: its usage by token kind and what that priced to at today’s prices, under the ticket’s key and the setup’s harness, model and effort.</p>
+      <p>One figure per row, as the Milestone forecast shows it today, after the same for every earlier forecast in the forecast ledger, oldest first, each with when it was logged: its finish dates, tickets remaining and, where it was costed, its cost at each confidence level. Spent so far and the per-ticket figures are today’s alone. A forecast this version can’t read is left out, and the file says how many were. A finish date beyond the horizon is left out, and tickets finished where the tracker doesn’t give them. With a costed setup, the cost at each confidence level and spent so far, marked estimated, in US dollars, and the finished tickets with usage comments; spent so far is left out where the forecast shows none. With no costed setup, or one that still needs something, there is no cost at all, never a cost of zero. And each finished ticket measured for a metered agent setup: its usage by token kind and what that priced to at today’s prices, under the ticket’s key and the setup’s harness, model and effort.</p>
       <table class="compared">
         <thead><tr><th>Figure</th><th>What it is</th><th>Per</th><th>Unit</th></tr></thead>
         <tbody>

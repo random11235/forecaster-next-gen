@@ -3,7 +3,7 @@ import { APP_VERSION } from './appVersion.js'
 import { TOKEN_KIND_ORDER } from './costTerms.js'
 import type { Figure, FigureSet } from '../figureSet.js'
 import { finishedSinceStart } from './finishedSinceStart.js'
-import { milestoneForecastView } from './milestoneForecastView.js'
+import { shownForecast } from './milestoneForecastView.js'
 import { spentStated } from './spentStated.js'
 import type { TeamContext } from './teamContext.js'
 
@@ -11,10 +11,11 @@ import type { TeamContext } from './teamContext.js'
  * Seam B: the figure set the export gives out (spec #627), from the forecast the Milestone forecast view is built from,
  * as that view: its finish date at each confidence level, but one beyond the horizon, and its tickets remaining; and
  * the milestone's tickets finished since its start date, where the tracker gives them, as spent so far counts them;
- * and, with a costed setup, the view's cost figures (#629). None where the view has no forecast.
+ * and, with a costed setup, the view's cost figures (#629); with the id of the log the ledger kept of that forecast, so
+ * the history's set of it isn't given beside it. None where the view has no forecast.
  */
 export async function figureSet(team: TeamContext): Promise<FigureSet | undefined> {
-  const view = await milestoneForecastView(team)
+  const { view, logId } = await shownForecast(team)
   const startDate = team.storage.milestoneInputs(team.teamId)?.startDate
   if (view.kind !== 'forecast' || startDate === undefined) return undefined
   const finished = finishedSinceStart(team.tracker, team.teamId, startDate)
@@ -25,7 +26,7 @@ export async function figureSet(team: TeamContext): Promise<FigureSet | undefine
     ...costFigures(view.cost),
   ]
   const teamName = teamNameOf(team)
-  return { at: team.at.readAt, day: team.at.today, team: teamName, milestone: view.name, release: APP_VERSION, figures }
+  return { at: team.at.readAt, day: team.at.today, team: teamName, milestone: view.name, release: APP_VERSION, ...(logId !== undefined && { logId }), figures }
 }
 
 /**

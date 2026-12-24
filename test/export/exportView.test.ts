@@ -148,6 +148,48 @@ describe('the forecast ledger’s history in the file', () => {
     ])
   })
 
+  test('gives the forecast that is today’s once, as today’s figures, after the earlier ones', () => {
+    const [first, last] = [logged('2026-12-01T10:00:00Z', '6.0.0', 40), logged('2026-12-08T10:00:00Z', '6.1.0', 30)]
+    const history: FigureHistory = {
+      sets: [
+        { ...first, logId: 1 },
+        { ...last, logId: 2 },
+      ],
+      leftOut: 0,
+    }
+    const rows = rowsOf({ ...SET, logId: 2, figures: [{ figure: 'ticketsRemaining', count: 30 }] }, history)
+
+    expect(rows?.slice(1).map((row) => [row[0], row[5]])).toEqual([
+      ['2026-12-01T10:00:00Z', '40'],
+      ['2026-12-23T09:00:00Z', '30'],
+    ])
+  })
+
+  test('keeps an earlier forecast with today’s figures, as it is another forecast', () => {
+    const history: FigureHistory = {
+      sets: [
+        { ...logged('2026-12-01T10:00:00Z', '6.1.0', 30), logId: 1 },
+        { ...logged('2026-12-08T10:00:00Z', '6.1.0', 35), logId: 2 },
+        { ...logged('2026-12-15T10:00:00Z', '6.1.0', 30), logId: 3 },
+      ],
+      leftOut: 0,
+    }
+    const rows = rowsOf({ ...SET, logId: 3, figures: [{ figure: 'ticketsRemaining', count: 30 }] }, history)
+
+    expect(rows?.slice(1).map((row) => [row[0], row[5]])).toEqual([
+      ['2026-12-01T10:00:00Z', '30'],
+      ['2026-12-08T10:00:00Z', '35'],
+      ['2026-12-23T09:00:00Z', '30'],
+    ])
+  })
+
+  test('keeps the ledger’s last forecast where today’s isn’t it, as where the ledger didn’t log today’s', () => {
+    const history: FigureHistory = { sets: [{ ...logged('2026-12-08T10:00:00Z', '6.1.0', 30), logId: 2 }], leftOut: 0 }
+    const rows = rowsOf({ ...SET, figures: [{ figure: 'ticketsRemaining', count: 30 }] }, history)
+
+    expect(rows?.slice(1).map((row) => row[0])).toEqual(['2026-12-08T10:00:00Z', '2026-12-23T09:00:00Z'])
+  })
+
   test('says how many forecasts it left out, as of today’s forecast, after its figures', () => {
     const rows = rowsOf({ ...SET, figures: [] }, { ...HISTORY, leftOut: 2 })
 

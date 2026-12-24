@@ -29,6 +29,7 @@ describe('the figure set', () => {
       team: 'My team',
       milestone: 'Checkout v2',
       release: pkg.version,
+      logId: 1,
       figures: [
         { figure: 'finishDate', percent: 50, date: '2027-03-02' },
         { figure: 'finishDate', percent: 70, date: '2027-03-23' },

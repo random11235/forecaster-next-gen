@@ -30,11 +30,13 @@ const TOKEN_TYPES: Record<TokenKind, string> = { input: 'input', output: 'output
 /**
  * The forecast ledger's history, oldest first, then today's figure set, as a long-form CSV (RFC 4180, CRLF line ends):
  * one figure per row, so a spreadsheet pivots it; then how many forecasts the history left out, where it left any out
- * or couldn't read the ledger. Named for the milestone and the day of the last forecast, in the EM's time zone; none
- * with no forecast at all.
+ * or couldn't read the ledger. Each forecast is given once: the history's set of the log today's set names is today's
+ * forecast as logged, so it is left to today's, which holds every figure. Named for the milestone and the day of the
+ * last forecast, in the EM's time zone; none with no forecast at all.
  */
 export function figureFile(today: FigureSet | undefined, history: FigureHistory): FigureFile | undefined {
-  const sets = today ? [...history.sets, today] : history.sets
+  const earlier = today?.logId === undefined ? history.sets : history.sets.filter(({ logId }) => logId !== today.logId)
+  const sets = today ? [...earlier, today] : earlier
   const last = sets.at(-1)
   if (!last) return undefined
   const rows = [...sets.flatMap(rowsOf), ...leftOutRows(last, history)]

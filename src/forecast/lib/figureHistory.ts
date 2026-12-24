@@ -23,7 +23,7 @@ export async function figureHistory(team: TeamContext): Promise<FigureHistory> {
     const costs = await loggedCosts(team, log)
     if (costs === 'unread') continue
     const figures = [...forecastFigures(log), ...costs.map(costFigure)]
-    sets.push({ at: log.createdAt, day: dayOf(log.createdAt), team: teamName, milestone: log.milestoneName, release: log.appVersion, figures })
+    sets.push({ at: log.createdAt, day: dayOf(log.createdAt), team: teamName, milestone: log.milestoneName, release: log.appVersion, logId: log.id, figures })
   }
   return { sets, leftOut: read.logs.length + read.unreadable - sets.length }
 }

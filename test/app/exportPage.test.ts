@@ -93,8 +93,17 @@ describe('on the hosted page', () => {
     })
     const { rows } = download((await app.show({ method: 'GET', path: '/export' })).html)
 
-    expect(rows.slice(1).map((row) => /tickets_remaining,,(\d+),/.exec(row)?.[1])).toEqual(['10', '20', '20'])
-    expect(rows.slice(1, 3).every((row) => /^\d{4}-\d{2}-\d{2}T[\d:.]+Z,/.test(row) && !row.startsWith('2026-08-24T09:00:00Z'))).toBe(true)
+    expect(rows.slice(1).map((row) => /tickets_remaining,,(\d+),/.exec(row)?.[1])).toEqual(['10', '20'])
+    expect(rows.slice(1, 2).every((row) => /^\d{4}-\d{2}-\d{2}T[\d:.]+Z,/.test(row) && !row.startsWith('2026-08-24T09:00:00Z'))).toBe(true)
+  })
+
+  test('the forecast shown is in the file once, as today’s, however often it was shown', async () => {
+    const app = await webApp(true)
+    await app.show({ method: 'GET', path: '/' })
+    await app.show({ method: 'GET', path: '/export' })
+    const { rows } = download((await app.show({ method: 'GET', path: '/export' })).html)
+
+    expect(rows.slice(1)).toEqual([`2026-08-24T09:00:00Z,My team,"Checkout, v2",forecaster.milestone.tickets_remaining,,10,tickets,,,,,,,${pkg.version}`])
   })
 })
 

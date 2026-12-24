@@ -147,18 +147,23 @@ export interface CapacityShown {
  * costing's cost of them is placed in the view as it gives it, and logged beside the case; the runs it is only compared
  * with are never costed.
  */
-export async function milestoneForecastView(team: TeamContext, { capacityOpen = false }: CapacityShown = {}): Promise<MilestoneForecastView> {
+export async function milestoneForecastView(team: TeamContext, shown: CapacityShown = {}): Promise<MilestoneForecastView> {
+  return (await shownForecast(team, shown)).view
+}
+
+/** The Milestone forecast screen, and, where it shows a forecast the ledger kept, the id of the log that is it. */
+export async function shownForecast(team: TeamContext, { capacityOpen = false }: CapacityShown = {}): Promise<{ view: MilestoneForecastView; logId?: number }> {
   const { storage, teamId, settings, tracker } = team
   const { today } = team.at
   const saved = storage.milestoneInputs(teamId)
-  if (!saved) return { kind: 'empty' }
+  if (!saved) return { view: { kind: 'empty' } }
   const measured = measureSaved(tracker, teamId)
   const milestone = milestonePace(saved, settings, today, measured)
   const { inUse } = milestone
   const assessment = assessMilestone(saved, today, milestone, measured)
   if (!assessment.forecastable) {
     const applied = paceActionApplied(saved, inUse)
-    return { kind: 'problems', name: saved.name, problems: assessment.problems, ...(applied && { paceApplied: applied }) }
+    return { view: { kind: 'problems', name: saved.name, problems: assessment.problems, ...(applied && { paceApplied: applied }) } }
   }
 
   const { pace } = assessment
@@ -173,7 +178,13 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
   const simulationCase = milestoneCase(forecastInputs, pace, growth, settings, on ? factors : undefined)
   const { result, cost } = await costedRun(team, simulationCase, assessment.inputs.startDate)
   // the forecast shown, logged; the runs it is compared with below are not shown, so not logged
-  logForecast(storage, { teamId, milestoneName: forecastInputs.name, simulationCase, result, ...(cost?.log !== undefined && { costLog: cost.log }) })
+  const logId = logForecast(storage, {
+    teamId,
+    milestoneName: forecastInputs.name,
+    simulationCase,
+    result,
+    ...(cost?.log !== undefined && { costLog: cost.log }),
+  })
   const { periodDays, maxPeriods, percentiles } = simulationCase
   // at usual capacity from the same seed, so the two differ by capacity alone
   const atUsual = on && factors ? simulateCase(milestoneCase(forecastInputs, pace, growth, settings, undefined)) : undefined
@@ -192,7 +203,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
           }),
         )
       : undefined
-  return {
+  const view: MilestoneForecastView = {
     kind: 'forecast',
     name: forecastInputs.name,
     ticketsRemaining: forecastInputs.ticketsRemaining,
@@ -226,6 +237,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     ...(cost && { cost: cost.shown }),
     ...(cost?.warnings && { costWarnings: cost.warnings }),
   }
+  return { view, ...(logId !== undefined && { logId }) }
 }
 
 /**

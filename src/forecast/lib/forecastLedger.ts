@@ -1,5 +1,5 @@
 import { ENGINE_VERSION, simulateCase, type ForecastResult } from '../../engine/index.js'
-import type { ForecastLog, Ledger, LoggedForecast } from '../../ledger/ledger.js'
+import type { ForecastLog, ForecastLogHeader, Ledger, LoggedForecast } from '../../ledger/ledger.js'
 import type { CostingPort, CostRerun } from '../costingPort.js'
 import { APP_VERSION } from './appVersion.js'
 
@@ -23,19 +23,29 @@ export async function rerunForecast(log: ForecastLog, costing: CostingPort | und
   return { kind: 'rerun', result, cost: await costing.rerunCost(log.costLog, trials) }
 }
 
+/** A forecast as it is shown, before the ledger stamps it with this release. */
+type ShownForecast = Omit<LoggedForecast, 'appVersion'>
+
 /**
  * Logs the forecast the team is shown in its ledger, made by this release, unless it is the one last logged: the same
  * case run by the same release, with the same cost, gives the same result, so showing it again adds nothing to explain
- * or check.
+ * or check. Gives the id of the log that is this forecast, the last one either way; none where the ledger kept none of
+ * it, as one browser storage can't read.
  */
-export function logForecast(ledger: Ledger, forecast: Omit<LoggedForecast, 'appVersion'>): void {
+export function logForecast(ledger: Ledger, forecast: ShownForecast): number | undefined {
   const last = ledger.lastForecastLog(forecast.teamId)
-  if (
-    last?.caseHash === forecast.result.caseHash &&
-    last.appVersion === APP_VERSION &&
-    last.milestoneName === forecast.milestoneName &&
-    last.costLog === forecast.costLog
-  )
-    return
+  if (isLogOf(last, forecast)) return last.id
   ledger.saveForecastLog({ ...forecast, appVersion: APP_VERSION })
+  const saved = ledger.lastForecastLog(forecast.teamId)
+  return isLogOf(saved, forecast) ? saved.id : undefined
+}
+
+/** Whether the log is of this forecast: the same case, run by this release for the same milestone, with the same cost. */
+function isLogOf(log: ForecastLogHeader | undefined, forecast: ShownForecast): log is ForecastLogHeader {
+  return (
+    log?.caseHash === forecast.result.caseHash &&
+    log.appVersion === APP_VERSION &&
+    log.milestoneName === forecast.milestoneName &&
+    log.costLog === forecast.costLog
+  )
 }

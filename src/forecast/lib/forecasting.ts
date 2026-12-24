@@ -45,7 +45,10 @@ export interface Forecasting {
   recordingUsageView(): Promise<RecordingUsageView>
   /** A logged forecast re-run from its case alone, to check it gives the result the EM was shown; or why it isn't. */
   rerunForecast(log: ForecastLog): Promise<Rerun>
-  /** The figure set the export gives out, from the forecast the Milestone forecast view is built from; none without a forecast. */
+  /**
+   * The figure set the export gives out, from the forecast the Milestone forecast view is built from, naming the log the
+   * ledger kept of it (`logId`); none without a forecast.
+   */
   figureSet(): Promise<FigureSet | undefined>
   /**
    * The forecast ledger's history the export gives out: a figure set per logged forecast this version reads, oldest
