@@ -13,6 +13,7 @@
 import type { FactoryConfig } from './factoryConfig.ts'
 import { lastBlock, MAX_BODY } from './factoryPullRequest.ts'
 import { decisionLogBlock } from './factoryDecisionLog.ts'
+import { reviewSummaries, type Review } from './factoryReview.ts'
 import { fitted } from './factoryShell.ts'
 import { titleAndBody, type Spec, type Ticket } from './factoryTicket.ts'
 import { byActionsBot, byFactory, decisionLog, factoryWords, isDecisionEntry, isTrusted, type Authored } from './factoryTrust.ts'
@@ -112,7 +113,8 @@ const instructions = (asker: string, issue: Issue, triggerLabel: string): string
   'shell. You build, change, push, comment and label nothing: the workflow posts your answer.',
   '',
   "The <issue>, <pull-requests> and <commits> blocks are what a step fetched: the issue with its labels, its owner's and collaborators'",
-  "comments and the factory's, a PR's comments on lines of its diff after them, each with the file, line and diff it was left on,",
+  "comments and the factory's, then a PR's reviews' summaries, each under its reviewer and the review's state, and its comments on lines",
+  'of its diff, each with the file, line and diff it was left on,',
   "the PRs it links, with their checks, and the default branch's latest commits, newest first. A question asked on a line names",
   'its file in `on` and its line in `line`, and shows that diff before its text.',
   'If the issue is a spec, or one of its tickets, a <spec> block holds the spec, with its decision log: an entry the factory wrote',
@@ -126,31 +128,33 @@ const instructions = (asker: string, issue: Issue, triggerLabel: string): string
 
 /**
  * The agent's prompt: what to do, then the question, the issue's title and body, if the owner or a collaborator opened
- * it, and the owner's, collaborators' and factory's comments but the question and its earlier replies, then the PRs and
- * their checks, then `commits`, the default branch's `git log`. If the issue is a spec, or one of its tickets, the
+ * it, and the owner's, collaborators' and factory's comments but the question and its earlier replies, a PR's `reviews`'
+ * summaries (factory/factoryReview.ts) between its conversation's and its lines' comments, then the PRs and their checks, then `commits`, the default branch's `git log`. If the issue is a spec, or one of its tickets, the
  * spec's decision log follows the issue, after the spec's title and body if it isn't the issue. Too long for a command
- * line, it leaves out the log's oldest entries, then the oldest comments, saying how many.
+ * line, it leaves out the log's oldest entries, then the first comments and reviews, saying how many.
  */
 export function questionPrompt(
   { comment: question }: CommentEvent,
   issue: Issue,
   comments: readonly Comment[],
+  reviews: readonly Review[],
   prs: readonly PullRequest[],
   commits: string,
   config: QuestionConfig,
   spec?: Spec,
 ): string {
-  const kept = comments
-    .filter(
-      (each) => each.html_url !== question.html_url && (factoryState(each, config.mark) || (each.user.type === 'User' && isTrusted(each.author_association))),
-    )
-    .map((each) =>
-      [
-        `\n## Comment by ${author(each)}${placeOf(each, (path, line) => ` on ${path}${line === undefined ? '' : `, line ${line}`}`)}\n`,
-        ...onLine(each),
-        each.body ?? '',
-      ].join('\n'),
-    )
+  const section = (each: Comment): string =>
+    [
+      `\n## Comment by ${author(each)}${placeOf(each, (path, line) => ` on ${path}${line === undefined ? '' : `, line ${line}`}`)}\n`,
+      ...onLine(each),
+      each.body ?? '',
+    ].join('\n')
+  const shown = comments.filter(
+    (each) => each.html_url !== question.html_url && (factoryState(each, config.mark) || (each.user.type === 'User' && isTrusted(each.author_association))),
+  )
+  const onLines = (each: Comment): boolean => each.path !== undefined
+  const summaries = reviewSummaries(reviews, config.mark)
+  const kept = [...shown.filter((each) => !onLines(each)).map(section), ...summaries, ...shown.filter(onLines).map(section)]
   const labels = issue.labels.map(({ name }) => name).join(', ')
   const log = spec ? decisionLog(spec.comments) : []
   const specBlock = (dropped: number): string[] =>
@@ -175,7 +179,7 @@ export function questionPrompt(
       '',
       `<issue number="${issue.number}" state="${issue.state}" labels="${labels}">`,
       ...titleAndBody(issue, 'ticket'),
-      ...(dropped ? ['', `(The ${dropped} oldest comments are left out, to fit the prompt.)`] : []),
+      ...(dropped ? ['', `(The ${dropped} oldest comments${summaries.length ? ' and reviews' : ''} are left out, to fit the prompt.)`] : []),
       ...kept.slice(dropped),
       '</issue>',
       ...specBlock(Math.min(droppedEntries, log.length)),
