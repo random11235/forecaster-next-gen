@@ -8,7 +8,7 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
 
 ## The parked issues
 
-- Three open issues carried `parked` on 2026-12-24: [#645](https://github.com/random11235/forecaster-next-gen/issues/645), [#479](https://github.com/random11235/forecaster-next-gen/issues/479) and [#478](https://github.com/random11235/forecaster-next-gen/issues/478). None could run in the factory.
+- Three open issues carried `parked` on 2026-12-24: [#645](https://github.com/random11235/forecaster-next-gen/issues/645), [#479](https://github.com/random11235/forecaster-next-gen/issues/479) and [#478](https://github.com/random11235/forecaster-next-gen/issues/478). None could run in the factory. (Superseded later on 2026-12-24 for [#479](https://github.com/random11235/forecaster-next-gen/issues/479) and [#478](https://github.com/random11235/forecaster-next-gen/issues/478): both were built by hand and lost `parked`. See "The two `.github/` tickets built by hand (2026-12-24)" below.)
 
 ## The coverage failure
 
@@ -44,7 +44,7 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
 
 ## Left open on 2026-12-24
 
-- Ralph had decided nothing on any of these when this page was written on 2026-12-24.
+- Ralph had decided nothing on any of these when this page was written on 2026-12-24. (Superseded later on 2026-12-24 for [#479](https://github.com/random11235/forecaster-next-gen/issues/479) and [#478](https://github.com/random11235/forecaster-next-gen/issues/478): Ralph said to build them locally. See "The two `.github/` tickets built by hand (2026-12-24)" below.)
 - The sandbox cause was not proven, and no issue was raised for it on that date. (Superseded later on 2026-12-24: [#661](https://github.com/random11235/forecaster-next-gen/issues/661) was raised and a cause posted on it. See "Diagnosed (2026-12-24)" below.)
 
 ## Diagnosed (2026-12-24)
@@ -69,6 +69,37 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
   - A test skipped by its environment dropped coverage with no message naming it.
   - `npm run worktree` refused a branch that already existed locally.
 - Ralph had not chosen a fix when this section was written on 2026-12-24.
+
+## The two `.github/` tickets built by hand (2026-12-24)
+
+- On 2026-12-24 Ralph said to start local builds of [#479](https://github.com/random11235/forecaster-next-gen/issues/479) and [#478](https://github.com/random11235/forecaster-next-gen/issues/478). Two subagents built them that day, in parallel worktrees. Every finding in this section is theirs, as of 2026-12-24, unless it says otherwise.
+- [#478](https://github.com/random11235/forecaster-next-gen/issues/478) went up as [PR #662](https://github.com/random11235/forecaster-next-gen/pull/662) at 03:13 UTC. As of `random11235/forecaster-next-gen@930b43a6`:
+  - Three added lines in the ask job of `factory.yml` fetched `pulls/<n>/reviews`.
+  - A new `factory/factoryReview.ts` held `reviewSummaries`, which [#477](https://github.com/random11235/forecaster-next-gen/issues/477) could reuse.
+  - `questionPrompt` rendered `## Review by @login (STATE)` between the conversation and the line comments.
+  - It had no change file, because `factory/` was not the app.
+  - The local `npm run check` and `coverage:folders` passed, and CI was green. It was not merged when this section was written on 2026-12-24.
+- [#479](https://github.com/random11235/forecaster-next-gen/issues/479) went up as [PR #663](https://github.com/random11235/forecaster-next-gen/pull/663) at 03:14 UTC. As of `random11235/forecaster-next-gen@8e9f402b`:
+  - All 36 read-only `gh` calls in `factory.yml` went through `factory/ghRead.sh`: 3 tries, waiting 5s then 15s, on a 5xx or a network error only. Writes stayed bare.
+  - Two tests for it sat in `factory/test/`.
+  - It adopted two commits from a git bundle in the `ticket` artifact of the factory's second parked run, which had parked only for [#661](https://github.com/random11235/forecaster-next-gen/issues/661)'s cause.
+  - It added one fix (`8e9f402b`): a `--jq` parse error ending "unexpected EOF" had been retried as a dropped connection.
+  - `gate` and `triage-list` checked out before the sender check; `tell`, `start` and `park` gained `contents: read`; `gh run download` was wrapped too.
+  - The local checks passed, and CI was green. It was not merged when this section was written on 2026-12-24.
+  - The workflow's shell had never run on that date, since factory runs used `main`'s copy of `factory.yml`.
+- The two PRs conflicted in the ask job's fetch step, as of `930b43a6` and `8e9f402b`. The second to merge had to wrap [PR #662](https://github.com/random11235/forecaster-next-gen/pull/662)'s new read in `ghRead.sh`.
+- Labels on 2026-12-24: on both issues `parked` was removed and `in-progress` added. [#479](https://github.com/random11235/forecaster-next-gen/issues/479) kept `ready-for-human`.
+
+### Facts for later
+
+- As of 2026-12-24 the factory had never pushed its parked branches to the remote, but a parked run's `ticket` artifact could hold a git bundle of the work.
+- With two build agents running at once on 2026-12-24 (load average 31), `npm run check` timed out twice in `lintBoundaries.layering.test.ts` and passed on a third run.
+- The [#478](https://github.com/random11235/forecaster-next-gen/issues/478) agent also saw one first-run failure that it did not identify, which passed on a rerun. Inferred, not proven: the same cause.
+- `toSorted` failed the typecheck's lib target on 2026-12-24; `930b43a6` sorted without it.
+
+### Lesson for the EA (2026-12-24)
+
+- Running two full builds in parallel on this machine made the test suite time out. Stagger them, or expect reruns.
 
 ## For the next session
 
