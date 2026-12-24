@@ -78,6 +78,9 @@ env:
   REPO: ${{ github.repository }}
   BASE: ${{ github.event.repository.default_branch }}
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  # The wrapper every read of GitHub goes through, and no write: it rides out a 5xx or a network error (#479). Each job
+  # that reads checks out the default branch's copy first (factory/test/ghReadCalls.test.ts).
+  GH_READ: ${{ github.workspace }}/factory/ghRead.sh
   # The factory's config: every repo-specific value it uses, with its default, written here alone. The scripts read them
   # through factory/factoryConfig.ts, which fails on one left unset. A job's `if` and `timeout-minutes`, and the
   # concurrency group, can't read env, so the few that need one name it in a comment, and
@@ -160,6 +163,12 @@ jobs:
       propose: ${{ steps.pick.outputs.propose }}
       say: ${{ steps.ticket.outputs.say || steps.pick.outputs.say }}
     steps:
+      # The gate's scripts run no code but the default branch's, and need nothing installed. Checked out first, as the
+      # sender's check reads through factory/ghRead.sh.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       # A dispatch by github-actions[bot] is a job's GITHUB_TOKEN's, with actions: write, which only this repo's own
       # workflows hold, publish's and triage's among them: a fork's PR gets a read-only token. Anyone else's dispatch is
       # checked as a label is.
@@ -174,7 +183,7 @@ jobs:
             echo "allowed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! permission=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .permission); then
+          if ! permission=$("$GH_READ" api "repos/$REPO/collaborators/$SENDER/permission" --jq .permission); then
             echo "::error::Couldn't read @$SENDER's permission on $REPO, so the factory can't tell whether to build #$ISSUE."
             exit 1
           fi
@@ -182,12 +191,6 @@ jobs:
             admin | write) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "::notice::@$SENDER started the run but has $permission permission, not admin or write: nothing to build." ;;
           esac
-      # The gate's scripts run no code but the default branch's, and need nothing installed
-      - if: steps.sender.outputs.allowed == 'true'
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
       - if: steps.sender.outputs.allowed == 'true'
         uses: actions/setup-node@v7
         with:
@@ -206,12 +209,12 @@ jobs:
           ISSUE_JSON: ${{ runner.temp }}/issue.json
           PULLS_JSON: ${{ runner.temp }}/pulls.json
         run: |
-          gh api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
+          "$GH_READ" api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
             query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { issue(number: $n) {
               number title state parent { number } subIssuesSummary { total } labels(first: 50) { nodes { name } }
               closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { number state } }
               comments(last: 100) { nodes { body author { __typename login } } } } } }' > "$ISSUE_JSON"
-          gh pr list --repo "$REPO" --state open --limit 500 --json number,headRefName > "$PULLS_JSON"
+          "$GH_READ" pr list --repo "$REPO" --state open --limit 500 --json number,headRefName > "$PULLS_JSON"
           node factory/factoryAdmit.ts
       # A spec holds at most 100 sub-issues.
       - name: Read the spec's tickets
@@ -222,7 +225,7 @@ jobs:
           NAME: ${{ github.event.repository.name }}
           SPEC_JSON: ${{ runner.temp }}/sub-issues.json
         run: |
-          gh api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
+          "$GH_READ" api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
             query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { issue(number: $n) {
               subIssues(first: 100) { nodes { number state labels(first: 50) { nodes { name } }
                 blockedBy(first: 50) { nodes { number state } }
@@ -274,7 +277,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          open=$(gh pr list --repo "$REPO" --state open --head "spec/$ISSUE" --base "$BASE" --json url,isCrossRepository \
+          open=$("$GH_READ" pr list --repo "$REPO" --state open --head "spec/$ISSUE" --base "$BASE" --json url,isCrossRepository \
             --jq '[.[] | select(.isCrossRepository | not) | .url][0] // ""')
           if [ -n "$open" ]; then echo "The spec's PR is open already, so it isn't reviewed again: $open"; exit 0; fi
           git config --global user.name 'github-actions[bot]'
@@ -291,8 +294,8 @@ jobs:
           git -C "$tree" log --reverse --format='%h %s' "origin/$BASE..HEAD" > "$RUNNER_TEMP/spec.commits"
           git -C "$tree" diff --numstat "origin/$BASE...HEAD" > "$RUNNER_TEMP/spec.stat"
           git -C "$tree" diff "origin/$BASE...HEAD" > "$RUNNER_TEMP/spec.diff"
-          gh api "repos/$REPO/issues/$ISSUE" > "$RUNNER_TEMP/spec.json"
-          gh api --paginate --slurp "repos/$REPO/issues/$ISSUE/comments" > "$RUNNER_TEMP/spec-comments.json"
+          "$GH_READ" api "repos/$REPO/issues/$ISSUE" > "$RUNNER_TEMP/spec.json"
+          "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$ISSUE/comments" > "$RUNNER_TEMP/spec-comments.json"
           echo "dir=$tree" >> "$GITHUB_OUTPUT"
       - if: steps.tree.outputs.dir != ''
         run: $INSTALL_COMMAND # on the Node installed above
@@ -380,14 +383,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          open=$(gh pr list --repo "$REPO" --state open --head "spec/$ISSUE" --base "$BASE" --json url,isCrossRepository \
+          open=$("$GH_READ" pr list --repo "$REPO" --state open --head "spec/$ISSUE" --base "$BASE" --json url,isCrossRepository \
             --jq '[.[] | select(.isCrossRepository | not) | .url][0] // ""')
           if [ -n "$open" ]; then printf 'had=true\npr=%s\n' "$open" >> "$GITHUB_OUTPUT"; exit 0; fi
           found=0
           git ls-remote --exit-code "$GITHUB_SERVER_URL/$REPO.git" "refs/heads/spec/$ISSUE" > /dev/null || found=$?
           if [ "$found" = 2 ]; then echo "missing=true" >> "$GITHUB_OUTPUT"
           elif [ "$found" != 0 ]; then echo "::error::Reading spec/$ISSUE failed"; exit 1
-          elif [ "$(gh api "repos/$REPO/compare/$BASE...spec/$ISSUE" --jq .ahead_by)" = 0 ]; then echo "empty=true" >> "$GITHUB_OUTPUT"
+          elif [ "$("$GH_READ" api "repos/$REPO/compare/$BASE...spec/$ISSUE" --jq .ahead_by)" = 0 ]; then echo "empty=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/download-artifact@v8
         if: needs.review.outputs.section != ''
@@ -408,8 +411,8 @@ jobs:
           if [ -n "$DIGEST" ] && echo "$DIGEST  $section" | sha256sum -c --quiet; then export REVIEW_MD="$section"
           else echo "::warning::The review's section isn't here, or isn't the one the review job wrote, so the PR's body says the reviews didn't run"
           fi
-          gh api "repos/$REPO/issues/$ISSUE" > "$SPEC_JSON"
-          gh api --paginate --slurp "repos/$REPO/issues/$ISSUE/sub_issues?per_page=100" > "$SUB_ISSUES_JSON"
+          "$GH_READ" api "repos/$REPO/issues/$ISSUE" > "$SPEC_JSON"
+          "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$ISSUE/sub_issues?per_page=100" > "$SUB_ISSUES_JSON"
           node factory/factorySpecOpen.ts
       - name: Open the PR
         id: open
@@ -436,9 +439,17 @@ jobs:
       || needs.gate.outputs.propose == 'true')
     runs-on: ubuntu-24.04
     permissions:
+      contents: read # to check out factory/ghRead.sh
       issues: write
       actions: write # to start the board sync
     steps:
+      # factory/ghRead.sh alone, the default branch's, for the read below
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: factory/ghRead.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Take the label off and comment
         env:
           GH_TOKEN: ${{ github.token }}
@@ -469,7 +480,7 @@ jobs:
           elif [ "$HOP" = 0 ]; then said="The factory is building #$TICKET on $BRANCH"
           else said="The factory is building #$TICKET on $BRANCH, its run $HOP chained since the spec was labelled"
           fi
-          if gh issue view "$ISSUE" --repo "$REPO" --json labels --jq '.labels[].name' | grep -qx "$TRIGGER_LABEL"; then
+          if "$GH_READ" issue view "$ISSUE" --repo "$REPO" --json labels --jq '.labels[].name' | grep -qx "$TRIGGER_LABEL"; then
             gh issue edit "$ISSUE" --repo "$REPO" --remove-label "$TRIGGER_LABEL"
           fi
           gh issue comment "$ISSUE" --repo "$REPO" --body "$MARK
@@ -484,12 +495,20 @@ jobs:
     if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-24.04
     permissions:
+      contents: read # to check out factory/ghRead.sh
       issues: write
       actions: write # to start the board sync
     env:
       TICKET: ${{ needs.gate.outputs.ticket }}
       BRANCH: ${{ needs.gate.outputs.branch }}
     steps:
+      # factory/ghRead.sh alone, the default branch's, for the read below
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: factory/ghRead.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       # Cycle time starts here (docs/agents/issue-tracker.md); a parked ticket labelled again is a new start. The trigger
       # label comes off, so taking it off and on again while this run or its PR is open can't build the ticket twice. A
       # spec's comes off its spec, in `tell`: a spec never gets in-progress, as an epic doesn't.
@@ -497,7 +516,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          labels=$(gh issue view "$TICKET" --repo "$REPO" --json labels --jq '.labels[].name')
+          labels=$("$GH_READ" issue view "$TICKET" --repo "$REPO" --json labels --jq '.labels[].name')
           remove=()
           for label in "$TRIGGER_LABEL" "$PARKED_LABEL"; do
             if grep -qx "$label" <<< "$labels"; then remove+=(--remove-label "$label"); fi
@@ -577,11 +596,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$REPO/issues/$TICKET" > "$RUNNER_TEMP/ticket.json"
-          gh api --paginate --slurp "repos/$REPO/issues/$TICKET/comments" > "$RUNNER_TEMP/comments.json"
+          "$GH_READ" api "repos/$REPO/issues/$TICKET" > "$RUNNER_TEMP/ticket.json"
+          "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$TICKET/comments" > "$RUNNER_TEMP/comments.json"
           if [ -n "$SPEC" ]; then
-            gh api "repos/$REPO/issues/$SPEC" > "$RUNNER_TEMP/spec.json"
-            gh api --paginate --slurp "repos/$REPO/issues/$SPEC/comments" > "$RUNNER_TEMP/spec-comments.json"
+            "$GH_READ" api "repos/$REPO/issues/$SPEC" > "$RUNNER_TEMP/spec.json"
+            "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$SPEC/comments" > "$RUNNER_TEMP/spec-comments.json"
             printf 'SPEC_JSON=%s\nSPEC_COMMENTS_JSON=%s\n' "$RUNNER_TEMP/spec.json" "$RUNNER_TEMP/spec-comments.json" >> "$GITHUB_ENV"
           fi
       - name: Note when the agent starts
@@ -891,6 +910,7 @@ jobs:
     if: always() && needs.gate.outputs.go == 'true' && needs.publish.result != 'success'
     runs-on: ubuntu-24.04
     permissions:
+      contents: read # to check out factory/ghRead.sh
       issues: write
       actions: write # to start the board sync, and a spec's next run past the parked ticket
     env:
@@ -898,6 +918,13 @@ jobs:
       BRANCH: ${{ needs.gate.outputs.branch }}
       SPEC: ${{ needs.gate.outputs.spec }}
     steps:
+      # factory/ghRead.sh alone, the default branch's, for the read below
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: factory/ghRead.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Park the ticket and comment why, with the run link
         id: park
         env:
@@ -994,7 +1021,7 @@ jobs:
           fi
           # --force: another ticket's park may create it at the same moment
           gh label create "$PARKED_LABEL" --force --repo "$REPO" --color B60205 --description "The factory failed to build it; label it $TRIGGER_LABEL again to retry"
-          labels=$(gh issue view "$TICKET" --repo "$REPO" --json labels --jq '.labels[].name')
+          labels=$("$GH_READ" issue view "$TICKET" --repo "$REPO" --json labels --jq '.labels[].name')
           remove=()
           for label in "$TRIGGER_LABEL" "$IN_PROGRESS_LABEL"; do
             if grep -qx "$label" <<< "$labels"; then remove+=(--remove-label "$label"); fi
@@ -1083,8 +1110,8 @@ jobs:
           SUB_ISSUES_JSON: ${{ runner.temp }}/sub-issues.json
           PLAN: ${{ runner.temp }}/plan
         run: |
-          gh api "repos/$REPO/issues/$SPEC" > "$SPEC_JSON"
-          gh api --paginate --slurp "repos/$REPO/issues/$SPEC/sub_issues?per_page=100" > "$SUB_ISSUES_JSON"
+          "$GH_READ" api "repos/$REPO/issues/$SPEC" > "$SPEC_JSON"
+          "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$SPEC/sub_issues?per_page=100" > "$SUB_ISSUES_JSON"
           node factory/factorySpecClose.ts plan
       # Each line of the plan is an issue, the spec last: its number, close or keep, and the labels to take off, or -.
       # gh reads from no stdin of the loop's, which reads the plan on fd 3.
@@ -1179,10 +1206,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELAY_RUN: ${{ github.event.workflow_run.id }}
         run: |
-          gh run download "$RELAY_RUN" --repo "$REPO" --name review-comment --dir "$RUNNER_TEMP/relay"
+          "$GH_READ" run download "$RELAY_RUN" --repo "$REPO" --name review-comment --dir "$RUNNER_TEMP/relay"
           id=$(head -c 32 "$RUNNER_TEMP/relay/comment-id" | tr -d '\n')
           if ! [[ "$id" =~ ^[0-9]+$ ]]; then echo "::error::the relay named no comment id"; exit 1; fi
-          gh api "repos/$REPO/pulls/comments/$id" > "$RUNNER_TEMP/review-comment.json"
+          "$GH_READ" api "repos/$REPO/pulls/comments/$id" > "$RUNNER_TEMP/review-comment.json"
       - name: Decide whether the comment asks a question
         id: asked
         env:
@@ -1204,15 +1231,15 @@ jobs:
           NAME: ${{ github.event.repository.name }}
           IS_PR: ${{ (github.event.issue.pull_request || github.event_name == 'workflow_run') && 'true' || '' }}
         run: |
-          gh api "repos/$REPO/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
-          gh api --paginate --slurp "repos/$REPO/issues/$ISSUE/comments" > "$RUNNER_TEMP/comments.json"
+          "$GH_READ" api "repos/$REPO/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
+          "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$ISSUE/comments" > "$RUNNER_TEMP/comments.json"
           echo '[]' > "$RUNNER_TEMP/review-comments.json"
           if [ -n "$IS_PR" ]; then
-            gh api --paginate --slurp "repos/$REPO/pulls/$ISSUE/comments" > "$RUNNER_TEMP/review-comments.json"
+            "$GH_READ" api --paginate --slurp "repos/$REPO/pulls/$ISSUE/comments" > "$RUNNER_TEMP/review-comments.json"
           fi
           if [ -n "$IS_PR" ]; then prs=$ISSUE
           else
-            found=$(gh api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
+            found=$("$GH_READ" api graphql -F n="$ISSUE" -f o="$OWNER" -f r="$NAME" -f query='
               query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { issue(number: $n) {
                 parent { number } subIssuesSummary { total }
                 closedByPullRequestsReferences(first: 20, includeClosedPrs: true) { nodes { number } } } } }' \
@@ -1221,12 +1248,12 @@ jobs:
             if [ "$parent" != none ]; then spec=$parent; elif [ "$subs" != 0 ]; then spec=$ISSUE; fi
           fi
           if [ -n "${spec:-}" ]; then
-            gh api "repos/$REPO/issues/$spec" > "$RUNNER_TEMP/spec.json"
-            gh api --paginate --slurp "repos/$REPO/issues/$spec/comments" > "$RUNNER_TEMP/spec-comments.json"
+            "$GH_READ" api "repos/$REPO/issues/$spec" > "$RUNNER_TEMP/spec.json"
+            "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$spec/comments" > "$RUNNER_TEMP/spec-comments.json"
             printf 'SPEC_JSON=%s\nSPEC_COMMENTS_JSON=%s\n' "$RUNNER_TEMP/spec.json" "$RUNNER_TEMP/spec-comments.json" >> "$GITHUB_ENV"
           fi
           for pr in $prs; do
-            gh pr view "$pr" --repo "$REPO" --json number,title,state,isDraft,url,headRefName,statusCheckRollup
+            "$GH_READ" pr view "$pr" --repo "$REPO" --json number,title,state,isDraft,url,headRefName,statusCheckRollup
           done | jq -s . > "$RUNNER_TEMP/prs.json"
       # Sandcastle's merge-to-head strategy merges back into the branch checked out, so check one out; the agent has no
       # tool to commit with, and the hooks npm ci set up have nothing to do here
@@ -1329,6 +1356,12 @@ jobs:
     outputs:
       issues: ${{ steps.batch.outputs.issues }}
     steps:
+      # The list's scripts run no code but the default branch's, and need nothing installed. Checked out first, as the
+      # sender's check reads through factory/ghRead.sh.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       # role_name, not permission: the triage role reads as `read` in permission
       - name: Check that whoever added the label has the triage role or above
         id: sender
@@ -1336,7 +1369,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SENDER: ${{ github.event.sender.login }}
         run: |
-          if ! role=$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .role_name); then
+          if ! role=$("$GH_READ" api "repos/$REPO/collaborators/$SENDER/permission" --jq .role_name); then
             echo "::error::Couldn't read @$SENDER's role on $REPO, so the factory can't tell whether to triage."
             exit 1
           fi
@@ -1344,12 +1377,6 @@ jobs:
             admin | maintain | write | triage) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "::notice::@$SENDER added $TRIAGE_LABEL with the $role role, below triage: nothing to triage." ;;
           esac
-      # The list's scripts run no code but the default branch's, and need nothing installed
-      - if: steps.sender.outputs.allowed == 'true'
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
       - if: steps.sender.outputs.allowed == 'true'
         uses: actions/setup-node@v7
         with:
@@ -1371,17 +1398,17 @@ jobs:
           EDITS_DIR: ${{ runner.temp }}/edits
           ROLES_JSON: ${{ runner.temp }}/roles.json
         run: |
-          gh api --paginate --slurp "repos/$REPO/issues?state=open&per_page=100" > "$OPEN_JSON"
+          "$GH_READ" api --paginate --slurp "repos/$REPO/issues?state=open&per_page=100" > "$OPEN_JSON"
           mkdir -p "$EVENTS_DIR" "$EDITS_DIR"
           for n in $(node factory/triageList.ts labelled); do
-            gh api --paginate --slurp "repos/$REPO/issues/$n/events?per_page=100" > "$EVENTS_DIR/$n.json"
-            gh api graphql -F n="$n" -f o="$OWNER" -f r="$NAME" --jq .data.repository.issue -f query='
+            "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$n/events?per_page=100" > "$EVENTS_DIR/$n.json"
+            "$GH_READ" api graphql -F n="$n" -f o="$OWNER" -f r="$NAME" --jq .data.repository.issue -f query='
               query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) {
                 issue(number: $n) { lastEditedAt editor { login } } } }' > "$EDITS_DIR/$n.json"
           done
           echo '{}' > "$ROLES_JSON"
           for login in $(node factory/triageList.ts labellers); do
-            if role=$(gh api "repos/$REPO/collaborators/$login/permission" --jq .role_name); then
+            if role=$("$GH_READ" api "repos/$REPO/collaborators/$login/permission" --jq .role_name); then
               jq --arg login "$login" --arg role "$role" '.[$login] = $role' "$ROLES_JSON" > "$ROLES_JSON.next"
               mv "$ROLES_JSON.next" "$ROLES_JSON"
             fi
@@ -1397,7 +1424,7 @@ jobs:
           OUT_DIR: ${{ runner.temp }}/triage-batch
         run: |
           mkdir -p "$COMMENTS_DIR"
-          for n in $ISSUES; do gh api --paginate --slurp "repos/$REPO/issues/$n/comments" > "$COMMENTS_DIR/$n.json"; done
+          for n in $ISSUES; do "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$n/comments" > "$COMMENTS_DIR/$n.json"; done
           node factory/triageList.ts prompt
       - if: steps.batch.outputs.issues != ''
         uses: actions/upload-artifact@v7
@@ -1550,7 +1577,7 @@ jobs:
                 jq -r .body <<< "$step" > "$RUNNER_TEMP/body.md"
                 gh api "repos/$REPO/issues/$n/comments" -F body=@"$RUNNER_TEMP/body.md" --silent ;;
               labels)
-                on=$(gh api "repos/$REPO/issues/$n" --jq '.labels[].name')
+                on=$("$GH_READ" api "repos/$REPO/issues/$n" --jq '.labels[].name')
                 jq -r '.remove[]' <<< "$step" | while read -r label; do
                   if grep -qxF "$label" <<< "$on"; then
                     gh api -X DELETE "repos/$REPO/issues/$n/labels/$(jq -rn --arg label "$label" '$label | @uri')" --silent
