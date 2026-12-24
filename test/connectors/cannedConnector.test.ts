@@ -244,6 +244,58 @@ describe("demo mode's connector", () => {
   })
 })
 
+describe("demo mode's milestone “Synthetic launch”", () => {
+  const REPO: Connection = { tracker: 'github', owner: 'shop-team', repo: 'shop' }
+
+  /** Each of the milestone's finished tickets, with the setup (model and effort) of each run its usage comments record. */
+  async function finishedWithRuns() {
+    const connector = demoConnector(REPO, 'any-token')
+    const read = await connector.read('milestone:"Synthetic launch"', '2026-01-01T00:00:00Z')
+    const marked = await connector.markedTickets?.('Forecaster usage record', 100)
+    if (!read.ok || !marked?.ok) throw new Error('the demo read failed')
+    return read.tickets
+      .filter(({ finishedAt }) => finishedAt !== undefined)
+      .map(({ id, finishedAt }) => {
+        const commented = marked.tickets.find((ticket) => ticket.id === id)
+        const runs = (commented?.comments ?? []).map((body) => JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1)))
+        return { id, finishedAt, commented, runs }
+      })
+  }
+
+  test('has finished tickets with usage comments, so spent so far and the export’s per-ticket figures show (spec #627)', async () => {
+    const finished = await finishedWithRuns()
+    const setups = finished.map(({ runs }) => [...new Set(runs.map((run) => `${run.models[0].id} ${run.effort}`))].sort())
+
+    expect(setups).toEqual([
+      // one with no usage comments, which spent so far estimates; one of another setup; six of one setup, enough to
+      // offer its measured usage; and one worked with mixed setups
+      [],
+      ['claude-sonnet-5-5 high'],
+      ...Array.from({ length: 6 }, () => ['claude-opus-5-5 medium']),
+      ['claude-opus-5-5 medium', 'claude-sonnet-5-5 high'],
+    ])
+  })
+
+  test('each commented one is the ticket the milestone reads, finished when it says, shown as an issue, its runs its own', async () => {
+    const commented = (await finishedWithRuns()).filter(({ commented }) => commented)
+    const runIds = commented.flatMap(({ runs }) => runs.map(({ runId }) => runId))
+
+    for (const { finishedAt, commented: ticket, runs } of commented) {
+      expect(ticket?.finishedAt).toBe(finishedAt)
+      expect(ticket?.url).toMatch(/^https:\/\/github\.com\/shop-team\/shop\/issues\/\d+$/)
+      for (const run of runs) expect(Date.parse(run.timestamp)).toBeLessThanOrEqual(Date.parse(finishedAt ?? ''))
+    }
+    expect(new Set(commented.map(({ commented: ticket }) => ticket?.url)).size).toBe(commented.length)
+    expect(new Set(runIds).size).toBe(runIds.length)
+  })
+
+  test('its tickets’ measured usage differs from ticket to ticket', async () => {
+    const tokens = (await finishedWithRuns()).flatMap(({ runs }) => runs.map((run) => run.models[0].tokens.cacheRead))
+
+    expect(new Set(tokens).size).toBeGreaterThan(5)
+  })
+})
+
 describe("demo mode's connector, refusing on cue", () => {
   test.each([
     ['the token `refused`', { tracker: 'github', owner: 'shop-team', repo: 'shop' }, 'refused', 'unauthorised'],

@@ -11,6 +11,9 @@ import { searchedChoiceList } from './searchedChoiceList.js'
 import { submit, type Edit, type Outcome, type SubmitOpening } from './submit.js'
 import { connected, openTeamCalls, type ForecastingOptions, type TeamCall } from './teamCall.js'
 import { costContext } from './usageRecordsRead.js'
+import type { FigureHistory, FigureSet } from '../figureSet.js'
+import { figureHistory } from './figureHistory.js'
+import { figureSet } from './figureSet.js'
 
 export type { Clock, ForecastingOptions } from './teamCall.js'
 export type { CapacityShown } from './milestoneForecastView.js'
@@ -42,6 +45,17 @@ export interface Forecasting {
   recordingUsageView(): Promise<RecordingUsageView>
   /** A logged forecast re-run from its case alone, to check it gives the result the EM was shown; or why it isn't. */
   rerunForecast(log: ForecastLog): Promise<Rerun>
+  /**
+   * The figure set the export gives out, from the forecast the Milestone forecast view is built from, naming the log the
+   * ledger kept of it (`logId`); none without a forecast.
+   */
+  figureSet(): Promise<FigureSet | undefined>
+  /**
+   * The forecast ledger's history the export gives out: a figure set per logged forecast this version reads, oldest
+   * first, and how many it left out. It reads the ledger as it stands, logging nothing: call it after `figureSet`, which
+   * logs the forecast shown, for the history to hold it.
+   */
+  figureHistory(): Promise<FigureHistory>
 }
 
 /**
@@ -76,6 +90,8 @@ export function openForecasting(options: ForecastingOptions): Forecasting {
       return openCandidates(connected(team), team.storage, team.teamId, team.at)
     },
     rerunForecast: async (log) => rerunForecast(log, options.costing),
+    figureSet: async () => figureSet(call()),
+    figureHistory: async () => figureHistory(call()),
     agentSetupsView: async (opening) => costing(options.costing).agentSetupsView(costContext(call()), opening),
     recordingUsageView: async () => costing(options.costing).recordingUsageView(costContext(call())),
   }

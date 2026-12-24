@@ -1,6 +1,6 @@
 # Forecast page look, and how cost sits on it
 
-A record of a discussion with Ralph on 2026-12-22 about how the Milestone forecast should look once it carries cost. Related: [staged-token-costing](staged-token-costing.md), [489-design-review](489-design-review.md).
+A record of a discussion with Ralph on 2026-12-22 about how the Milestone forecast should look once it carries cost. Related: [staged-token-costing](staged-token-costing.md), [489-design-review](489-design-review.md), [factory-coverage-parks](factory-coverage-parks.md).
 
 ## Sources
 
@@ -85,7 +85,7 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
   - The same-forecast test was `logForecast`'s own, pulled out as `isLogOf` in `src/forecast/lib/forecastLedger.ts`. The forecast view and `FigureSet` carried an optional `logId`, and `figureFile` in `src/export/lib/figureFile.ts` dropped the history set with today's `logId`.
   - A consequence, told to Ralph on 2026-12-24 and unanswered that day: an unchanged forecast's `when` was the instant the Export page was opened, not when the forecast was first logged.
 - The demo data:
-  - As of `random11235/forecaster-next-gen@65da92a4`, `DEMO_LAUNCH_RUNS` in `src/connectors/canned/demo.ts` gave 8 of the 9 finished tickets of the demo milestone "Synthetic launch" usage comments. They are the demo tracker's tickets 322 to 329: demo data, not GitHub issues, so they carry no links here. No production code changed for it.
+  - As of `random11235/forecaster-next-gen@65da92a4`, `DEMO_LAUNCH_RUNS` in `src/connectors/canned/demo.ts` gave 8 of the 9 finished tickets of the demo milestone "Synthetic launch" usage comments. They are the demo tracker's tickets 322 to 329: demo data, not GitHub issues, so they carry no links here. No production code changed for it. (Qualified on 2026-12-24: the review found that wording loose, since `src/connectors/canned/demo.ts` ships with the app; see "PR #656 reviewed" below.)
   - Seen by hand on 2026-12-24 in the installed build's demo mode: spent so far $14.88 at 85% ($10.56 for seven measured tickets, $0.98 of shared usage, $3.34 estimated for two unmeasured), 9 finished, 7 measured.
   - Finished tickets had not shown on 2026-12-23 because the demo recipe's start date (2026-11-02) was after all nine were finished. `docs/agents/demos.md` was changed to 2026-09-01 on the branch.
 - Not verified as of 2026-12-24: the hosted build's Export page (tests only), the file opened in a spreadsheet, and the file from a real tracker. No automated test covered the demo's per-ticket figures through costing.
@@ -98,3 +98,28 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
 - Left open for Ralph on 2026-12-24:
   - Merging [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656).
   - Whether tickets [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) stay closed while their work is parked on `spec/627` (draft [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653)).
+
+## PR #656 reviewed (2026-12-24)
+
+- On 2026-12-24 Ralph asked for a code review of [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656). A subagent ran `/code-review` under `docs/agents/review.md` at head `65da92a4` against the merge-base `458d74c7`. It was the PR's first full review: the whole-spec review of [PR #652](https://github.com/random11235/forecaster-next-gen/pull/652) had never run on it. Nobody ran the tests locally for the review; CI was green on the head.
+- The verdict: safe to merge as it stood. Standards: 0 high, 0 medium, 16 low. Spec: 0 high, 2 medium, 8 low.
+- The two mediums, both as of `random11235/forecaster-next-gen@65da92a4`:
+  - `src/forecast/lib/figureSet.ts:60`: `tickets_finished_with_usage` was the costed setup's measured count, not "finished tickets with usage comments" as [#629](https://github.com/random11235/forecaster-next-gen/issues/629) words it. In the demo, 8 tickets carried usage comments, the row said 7, and there were 8 per-ticket rows. The figure matched the screen and `docs/design/export.md`, and the decision log of [#627](https://github.com/random11235/forecaster-next-gen/issues/627) had already flagged the name.
+  - `src/export/lib/figureFile.ts:38-39`: after the dedupe, the last forecast's `when` was the instant the page was opened, not when the forecast was logged ([#631](https://github.com/random11235/forecaster-next-gen/issues/631)), so an unchanged forecast got a new `when` with each download. The PR body disclosed it.
+- Lows worth keeping, all as of `random11235/forecaster-next-gen@65da92a4`:
+  - The whole CSV went into a `data:` href, and the local ledger had no bound (`src/app/exporting.ts:35`). Chrome's limit was not verified.
+  - The file had no UTF-8 BOM, so Excel might garble non-ASCII text. The file had never been opened in a spreadsheet.
+  - The `ledger_unreadable` row never showed when there was no forecast that day.
+  - Reloading `/export` could log a forecast that was never shown.
+  - `GLOSSARY.md`'s Export entry listed only the three figures of [#628](https://github.com/random11235/forecaster-next-gen/issues/628), and "figure set" had no entry.
+- The PR body's claims, checked against the diff:
+  - "No migration step, no stored shape changed, no secret stored, nothing sent" held.
+  - Nothing from [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) had leaked in.
+  - "No production code changed" for the demo data was loose: `src/connectors/canned/demo.ts` ships with the app, though only demo mode reached it.
+- The reviewer's view, given on 2026-12-24: settle the two mediums before the push half ([PR #653](https://github.com/random11235/forecaster-next-gen/pull/653)) makes the file's names a contract.
+- Ralph had not decided on the merge when this was written on 2026-12-24.
+- On 2026-12-24 Ralph asked for a follow-up issue covering the review's two mediums only. The EA raised [#660](https://github.com/random11235/forecaster-next-gen/issues/660) that day, labelled `enhancement` only, so that neither triage nor the factory would act on it.
+- On 2026-12-24 a subagent found that [#632](https://github.com/random11235/forecaster-next-gen/issues/632), [#633](https://github.com/random11235/forecaster-next-gen/issues/633), [#634](https://github.com/random11235/forecaster-next-gen/issues/634) and [#635](https://github.com/random11235/forecaster-next-gen/issues/635) had been closed by `random11235`, not by the bot, about a minute after the factory's `merged into spec/627` comment. Whether they stay closed was still Ralph's to decide (see "PR #656 made ready" above). The same subagent's other findings are in [factory-coverage-parks](factory-coverage-parks.md).
+- Friction for later agents, met on 2026-12-24:
+  - `gh issue view --comments` returned the comments only, so the issue's body needed a second fetch.
+  - In zsh, `git show $R:path` failed; it needed `"${R}:path"`.

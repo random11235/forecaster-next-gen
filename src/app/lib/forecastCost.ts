@@ -1,4 +1,13 @@
-import type { CostAtPercent, CostShown, MeteredBreakdown, OtherSetupCost, SetupNeed, SubscriptionBreakdown, TokenKind } from '../../forecast/index.js'
+import {
+  spentStated,
+  type CostAtPercent,
+  type CostShown,
+  type MeteredBreakdown,
+  type OtherSetupCost,
+  type SetupNeed,
+  type SubscriptionBreakdown,
+  type TokenKind,
+} from '../../forecast/index.js'
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate } from '../html.js'
 import { focusableTrigger, tooltip } from './tooltip.js'
 
@@ -125,9 +134,10 @@ const SHARED_HOW_PRICED =
  * as a bill's "no more than", which would read as a chance of what was spent (#510): from how many finished tickets,
  * and how many of them are measured, with how it is estimated in a tooltip; nothing where the costing gives none.
  */
-function renderMeteredSpent({ spent, others }: Costed & MeteredBreakdown): string {
-  const at = spent?.costs.find(({ percent }) => percent === others.percent)
-  if (!spent || !at) return ''
+function renderMeteredSpent(cost: Costed & MeteredBreakdown): string {
+  const stated = spentStated(cost)
+  if (!stated) return ''
+  const { at, spent } = stated
   const tickets = `${spent.finished} finished ${spent.finished === 1 ? 'ticket' : 'tickets'}`
   // shared usage not yet spread: a parent's records, priced in shares over its leaves in the milestone (ADR 0012)
   const shared = spent.shared

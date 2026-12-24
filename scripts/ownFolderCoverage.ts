@@ -26,6 +26,7 @@ export const OWN_FOLDER_THRESHOLDS: Record<string, Coverage> = {
   cost: { statements: 100, branches: 100, functions: 100, lines: 100 },
   app: { statements: 96.28, branches: 90.86, functions: 98.17, lines: 95.91 },
   backend: { statements: 94.01, branches: 89.18, functions: 86.76, lines: 95.38 },
+  export: { statements: 100, branches: 100, functions: 100, lines: 100 },
   recording: { statements: 93.43, branches: 92.53, functions: 97.33, lines: 96.63 },
 }
 

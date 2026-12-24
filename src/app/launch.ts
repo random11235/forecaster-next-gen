@@ -7,6 +7,7 @@ import { SAVE_IN_PLACE } from './inputsScript.js'
 import { systemClock, type Reply, type Request } from './appContext.js'
 import { route } from './routes.js'
 import type { RecordingSwitch } from './recordingSwitch.js'
+import type { Exporting } from './exporting.js'
 
 /** Localhost only: the Forecaster is a local, single-user tool and is never reachable from the network. */
 const HOST = '127.0.0.1'
@@ -25,6 +26,8 @@ export interface LaunchOptions {
   clock?: Clock
   /** What the Recording usage page turns recording on and off with; without it, the page says recording needs the app. */
   recording?: RecordingSwitch
+  /** The Export page (spec #627); without it, there is none. */
+  exporting?: Exporting
 }
 
 /** The port the app starts on when PORT doesn't name one. */
@@ -73,13 +76,13 @@ export interface RunningApp {
 
 /** Starts the local server and opens the browser on the Milestone forecast screen. */
 export async function startAppAndOpenBrowser(options: LaunchOptions): Promise<RunningApp> {
-  const { storage, connecting, costing, recording, clock = systemClock() } = options
+  const { storage, connecting, costing, recording, exporting, clock = systemClock() } = options
   const forecasting = openForecasting({ storage, clock, ...(connecting && { connecting }), ...(costing && { costing }) })
   const server = createServer((request, response) => {
     // on every answer, refusals and errors too; X-Frame-Options says it to a browser too old for frame-ancestors
     response.setHeader('content-security-policy', FRAME_ANCESTORS)
     response.setHeader('x-frame-options', 'DENY')
-    serve(request, response, forecasting, recording).catch((error: unknown) => {
+    serve(request, response, forecasting, recording, exporting).catch((error: unknown) => {
       response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
       response.end(`Forecaster error: ${String(error)}`)
     })
@@ -108,7 +111,13 @@ export async function startAppAndOpenBrowser(options: LaunchOptions): Promise<Ru
 }
 
 /** Hands the request to the routes and writes their reply. */
-async function serve(request: IncomingMessage, response: ServerResponse, forecasting: Forecasting, recording?: RecordingSwitch): Promise<void> {
+async function serve(
+  request: IncomingMessage,
+  response: ServerResponse,
+  forecasting: Forecasting,
+  recording?: RecordingSwitch,
+  exporting?: Exporting,
+): Promise<void> {
   const method = request.method ?? 'GET'
   const refusal = refuseOtherSites(request, method)
   if (refusal) return refuse(response, refusal)
@@ -119,7 +128,7 @@ async function serve(request: IncomingMessage, response: ServerResponse, forecas
   const saveInPlace = request.headers[SAVE_IN_PLACE.header] === SAVE_IN_PLACE.value
   const address = `http://${HOST}:${request.socket.localPort}`
   const routed: Request = { method, path, address, ...(form && { form }), ...(saveInPlace && { saveInPlace }) }
-  send(response, await route(routed, forecasting, undefined, recording))
+  send(response, await route(routed, forecasting, undefined, recording, exporting))
 }
 
 /**

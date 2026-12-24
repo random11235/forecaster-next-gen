@@ -2,6 +2,13 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 6.3.0 (2026-12-24)
+
+- The Export page downloads the milestone forecast's figures as a CSV (#628, PR #656)
+- The exported file carries the cost at each confidence level, spent so far and the finished tickets with usage comments (#629, PR #656)
+- The exported file carries each finished ticket's measured usage by token kind, and what it priced to, under the ticket's key and its agent setup (#630, PR #656)
+- The exported file carries the forecast ledger's history: each earlier forecast's finish dates, tickets remaining and, where it was costed, its cost at each confidence level, stamped with when it was logged and the release that made it (#631, PR #656)
+
 ## 6.2.0 (2026-12-23)
 
 - Pace counts the milestone's own finished tickets whenever they finished, whatever its start date, and comes from comparable work only when it gives at least as many weeks; the pace says why when it doesn't (#636, PR #643)

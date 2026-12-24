@@ -1,4 +1,4 @@
-import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, TicketLink, UnmatchedSetup } from '../../forecast/costingPort.js'
+import type { CostContext, MarkedTicket, MarkedTicketsRead, RecordsShown, UnmatchedSetup } from '../../forecast/costingPort.js'
 import type { CostStorage, StoredAgentSetup, StoredRecordedTicket, StoredUsageRecords, UsageComment } from '../costStorage.js'
 import { ledgerUsage, type LedgerUsage } from './ledgerUsage.js'
 import { isTicketAt } from './usageComment.js'
@@ -6,6 +6,7 @@ import { readUsageComment, USAGE_COMMENT_MARKER_V1, USAGE_COMMENT_MARKER_V2 } fr
 import { HARNESSES } from './harnesses.js'
 import { countedOnce, mainModel } from './countedComments.js'
 import { mixedTickets, recordMatches, unspreadUsage } from './measuredUsage.js'
+import { ticketLink } from './ticketLink.js'
 
 // Usage comments read from the tracker (spec #451, "Reading records"; spec #489, "Run ids and reading records"):
 // through the context's reader, under both markers cost/ names, so the command-line recorder's comments and those
@@ -104,13 +105,6 @@ function recordedTicket({ id, url, finishedAt, comments, leaves }: MarkedTicket)
     else unreadable += 1
   }
   return { id, url, ...(finishedAt !== undefined && { finishedAt }), records, unreadable, ...(leaves && { leaves: leaves.map((leaf) => ({ ...leaf })) }) }
-}
-
-/** A ticket as a screen names it: `#12` for an issue numbered 12, else the last part of where it is shown (`ABC-12`). */
-function ticketLink(url: string): TicketLink {
-  const trimmed = url.replace(/\/+$/, '')
-  const last = trimmed.slice(trimmed.lastIndexOf('/') + 1)
-  return { url, name: /^\d+$/.test(last) ? `#${last}` : last }
 }
 
 /**

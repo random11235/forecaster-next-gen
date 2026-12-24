@@ -127,6 +127,8 @@ export type MilestoneForecastView =
       cost?: CostShown
       /** What the Warnings section warns of about the prices the cost is read at, as the costing gives it; none without. */
       costWarnings?: CostWarning[]
+      /** The forecast log the ledger kept of this forecast, by its place in the team's ledger; none where it kept none. */
+      logId?: number
     } & PaceActionRefused)
 
 /** A pace action the EM just submitted, refused: why, shown under the pace pattern, or alone with none to show. */
@@ -173,7 +175,13 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
   const simulationCase = milestoneCase(forecastInputs, pace, growth, settings, on ? factors : undefined)
   const { result, cost } = await costedRun(team, simulationCase, assessment.inputs.startDate)
   // the forecast shown, logged; the runs it is compared with below are not shown, so not logged
-  logForecast(storage, { teamId, milestoneName: forecastInputs.name, simulationCase, result, ...(cost?.log !== undefined && { costLog: cost.log }) })
+  const logId = logForecast(storage, {
+    teamId,
+    milestoneName: forecastInputs.name,
+    simulationCase,
+    result,
+    ...(cost?.log !== undefined && { costLog: cost.log }),
+  })
   const { periodDays, maxPeriods, percentiles } = simulationCase
   // at usual capacity from the same seed, so the two differ by capacity alone
   const atUsual = on && factors ? simulateCase(milestoneCase(forecastInputs, pace, growth, settings, undefined)) : undefined
@@ -225,6 +233,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     capacityLine: capacityLine(use),
     ...(cost && { cost: cost.shown }),
     ...(cost?.warnings && { costWarnings: cost.warnings }),
+    ...(logId !== undefined && { logId }),
   }
 }
 
