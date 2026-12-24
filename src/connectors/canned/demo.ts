@@ -21,13 +21,19 @@ const DEMO_FAILED_READS: CannedFixture['reads'] = {
   'repo:someone/else': { failure: 'outOfScope' },
 }
 
-/** A usage record's comment, as the recorder posts it, of a run `runId` of Claude Code at `effort` on `model`. */
-function demoRecord(runId: string, model: string, effort: string): string {
-  const tokens = { input: 42000, output: 18000, cacheWrite: 96000, cacheRead: 1100000 }
+/** The tokens of a usual run. */
+const DEMO_TOKENS = { input: 42000, output: 18000, cacheWrite: 96000, cacheRead: 1100000 }
+
+/**
+ * A usage record's comment, as the recorder posts it, of a run `runId` of Claude Code at `effort` on `model`: a usual
+ * run's tokens, or `percent` of them, at `timestamp`.
+ */
+function demoRecord(runId: string, model: string, effort: string, { timestamp = '2026-11-05T10:00:00Z', percent = 100 } = {}): string {
+  const tokens = Object.fromEntries(Object.entries(DEMO_TOKENS).map(([kind, count]) => [kind, (count * percent) / 100]))
   const fields = {
     version: 1,
     runId,
-    timestamp: '2026-11-05T10:00:00Z',
+    timestamp,
     harness: 'claudeCode',
     harnessVersion: '2.1.0',
     effort,
@@ -52,12 +58,59 @@ function demoCiRecord(ref: string): string {
   return `Forecaster usage record v2\n\n\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\`\n`
 }
 
+/** The fixture. JSON types each choice's kind as any string, so `test/connectors/cannedConnector.test.ts` checks each is a kind. */
+const DEMO_FIXTURE = fixture as CannedFixture
+
+const OPUS = ['claude-opus-5-5', 'medium'] as const
+const SONNET = ['claude-sonnet-5-5', 'high'] as const
+
+/**
+ * The runs on "Synthetic launch"'s finished tickets, by ticket: the issue it is shown as, and each run's model, effort
+ * and size, as a percent of a usual run's tokens. Six at Opus 5.5 medium, enough to offer that setup's measured usage;
+ * one at Sonnet 5.5 high; one worked with mixed setups; and its first ticket has none, so spent so far estimates it.
+ */
+const DEMO_LAUNCH_RUNS: Record<string, { issue: number; runs: (readonly [model: string, effort: string, percent: number])[] }> = {
+  'synthetic-launch-02': { issue: 322, runs: [[...SONNET, 70]] },
+  'synthetic-launch-03': { issue: 323, runs: [[...OPUS, 60]] },
+  'synthetic-launch-04': { issue: 324, runs: [[...OPUS, 140]] },
+  'synthetic-launch-05': { issue: 325, runs: [[...OPUS, 90]] },
+  'synthetic-launch-06': { issue: 326, runs: [[...OPUS, 210]] },
+  'synthetic-launch-07': { issue: 327, runs: [[...OPUS, 120]] },
+  'synthetic-launch-08': { issue: 328, runs: [[...OPUS, 80]] },
+  'synthetic-launch-09': {
+    issue: 329,
+    runs: [
+      [...OPUS, 110],
+      [...SONNET, 50],
+    ],
+  },
+}
+
+/**
+ * "Synthetic launch"'s finished tickets with their usage comments, each the ticket its milestone's read gives, finished
+ * when that says, its runs recorded that morning: so the Milestone forecast states spent so far from measured tickets,
+ * and the export gives each one's usage (spec #627).
+ */
+function demoLaunchCommented(): MarkedTicket[] {
+  const read = DEMO_FIXTURE.reads['milestone:"Synthetic launch"']
+  const tickets = read && 'tickets' in read ? read.tickets : []
+  return tickets.flatMap(({ id, finishedAt }): MarkedTicket[] => {
+    const launch = DEMO_LAUNCH_RUNS[id]
+    if (!launch || finishedAt === undefined) return []
+    const timestamp = `${finishedAt.slice(0, 10)}T08:00:00Z`
+    const comments = launch.runs.map(([model, effort, percent], run) =>
+      demoRecord(`demo-launch-${launch.issue}-${run + 1}`, model, effort, { timestamp, percent }),
+    )
+    return [{ id, url: `https://github.com/shop-team/shop/issues/${launch.issue}`, finishedAt, comments }]
+  })
+}
+
 /**
  * The finished issues demo mode's tracker holds comments on, for Agent setups' records: usage records of three runs,
  * one at Opus 5.5 medium beside one at Sonnet 5.5 high, so #310 was worked with mixed setups, and one comment opening
  * with the marker that holds no record; an open spec's shared usage; one whose usage the CI step posted, so the
- * Recording usage page says when CI last recorded once records are read (#609); and one with no comments, whose usage
- * is only in a ledger, read by ref (#604).
+ * Recording usage page says when CI last recorded once records are read (#609); one with no comments, whose usage
+ * is only in a ledger, read by ref (#604); and "Synthetic launch"'s finished tickets (`demoLaunchCommented`).
  */
 const DEMO_COMMENTED: MarkedTicket[] = [
   {
@@ -88,10 +141,8 @@ const DEMO_COMMENTED: MarkedTicket[] = [
   },
   { id: 'I_demo_313', url: 'https://github.com/shop-team/shop/issues/313', finishedAt: '2026-12-15T10:00:00Z', comments: [demoCiRecord('313')] },
   { id: 'I_demo_314', url: 'https://github.com/shop-team/shop/issues/314', finishedAt: '2026-12-17T10:00:00Z', comments: [] },
+  ...demoLaunchCommented(),
 ]
-
-/** The fixture. JSON types each choice's kind as any string, so `test/connectors/cannedConnector.test.ts` checks each is a kind. */
-const DEMO_FIXTURE = fixture as CannedFixture
 
 /**
  * Demo mode's connector: canned, from a committed synthetic fixture (made up for demos, holding no real team's data),
