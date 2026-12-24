@@ -68,10 +68,33 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
 - Merging [#656](https://github.com/random11235/forecaster-next-gen/pull/656) would not start the factory's `close` job: as of `random11235/forecaster-next-gen@506052c9`, `.github/workflows/factory.yml` gated the job on a head ref starting `spec/`, and `factory/factorySpecMerged.ts` required `^spec/([1-9]\d*)$`. Merging [#653](https://github.com/random11235/forecaster-next-gen/pull/653) would still close [#627](https://github.com/random11235/forecaster-next-gen/issues/627) and delete `spec/627`.
 - [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653) was converted to a draft on 2026-12-23, with a note at its top that the rest was parked on `spec/627`. No workflow listened for a draft conversion at `506052c9`.
 - Seen by hand on 2026-12-23, in the installed build's demo mode: the Export page, and a CSV with finish dates, tickets remaining, cost and the ledger's history.
-- Not seen by hand that day: spent so far, tickets finished and the per-ticket usage rows (the demo fixture's milestone tickets carried no usage), and the hosted build's Export page.
-- The latest forecast appeared twice in the CSV, as the ledger's last entry and as that day's. It was not fixed that day.
+- Not seen by hand that day: spent so far, tickets finished and the per-ticket usage rows (the demo fixture's milestone tickets carried no usage), and the hosted build's Export page. (Superseded in part on 2026-12-24: the first three were seen by hand in demo mode; the hosted build's Export page was not.)
+- The latest forecast appeared twice in the CSV, as the ledger's last entry and as that day's. It was not fixed that day. (Superseded on 2026-12-24: fixed in `65da92a4`; see "PR #656 made ready" below.)
 - Left for Ralph on 2026-12-23:
   - Tickets [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) were closed though their work was not on `main`.
-  - Whether to fix the duplicate row before merging [#656](https://github.com/random11235/forecaster-next-gen/pull/656).
+  - Whether to fix the duplicate row before merging [#656](https://github.com/random11235/forecaster-next-gen/pull/656). (Superseded on 2026-12-24: he asked for it to be fixed; see "PR #656 made ready" below.)
   - After [#656](https://github.com/random11235/forecaster-next-gen/pull/656) merges, `spec/627` would conflict with `main` only on `docs/design/export.md` (take `spec/627`'s side), and its migration step 25 would need renumbering if `main` added a step first.
-- A fact for later: on 2026-12-23 demo mode could not show spent so far or per-ticket rows for a milestone, so that part of the export could not be demoed without a real tracker.
+- A fact for later: on 2026-12-23 demo mode could not show spent so far or per-ticket rows for a milestone, so that part of the export could not be demoed without a real tracker. (Superseded on 2026-12-24: `65da92a4` on [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656) gave the demo milestone usage; not on `main` that day.)
+
+## PR #656 made ready (2026-12-24)
+
+- On 2026-12-24 Ralph asked for the duplicated row to be fixed and the demo data extended on [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656). A subagent merged `origin/main` into the branch as `947fc96d`, then pushed `ee5fd0ec`, `9fa08e88` and `65da92a4`. Every CI job was green on `65da92a4`. The PR was open and unmerged when the EA session ended that day.
+- The duplicate row:
+  - The decision log of [#631](https://github.com/random11235/forecaster-next-gen/issues/631) had called it deliberate ("the file holds both"). Ralph's instruction overrode that.
+  - As of `random11235/forecaster-next-gen@65da92a4`, each forecast was in the file once. Today's rows were the ones kept, because only they carried spent so far, tickets finished and the per-ticket rows.
+  - The same-forecast test was `logForecast`'s own, pulled out as `isLogOf` in `src/forecast/lib/forecastLedger.ts`. The forecast view and `FigureSet` carried an optional `logId`, and `figureFile` in `src/export/lib/figureFile.ts` dropped the history set with today's `logId`.
+  - A consequence, told to Ralph on 2026-12-24 and unanswered that day: an unchanged forecast's `when` was the instant the Export page was opened, not when the forecast was first logged.
+- The demo data:
+  - As of `random11235/forecaster-next-gen@65da92a4`, `DEMO_LAUNCH_RUNS` in `src/connectors/canned/demo.ts` gave 8 of the 9 finished tickets of the demo milestone "Synthetic launch" usage comments. They are the demo tracker's tickets 322 to 329: demo data, not GitHub issues, so they carry no links here. No production code changed for it.
+  - Seen by hand on 2026-12-24 in the installed build's demo mode: spent so far $14.88 at 85% ($10.56 for seven measured tickets, $0.98 of shared usage, $3.34 estimated for two unmeasured), 9 finished, 7 measured.
+  - Finished tickets had not shown on 2026-12-23 because the demo recipe's start date (2026-11-02) was after all nine were finished. `docs/agents/demos.md` was changed to 2026-09-01 on the branch.
+- Not verified as of 2026-12-24: the hosted build's Export page (tests only), the file opened in a spreadsheet, and the file from a real tracker. No automated test covered the demo's per-ticket figures through costing.
+- Facts for later, all as of 2026-12-24:
+  - Demo mode fetched prices live from models.dev, so its dollar figures differed by day.
+  - With the added runs, the Agent setups demo read nine more usage records, so the screenshots for tickets [#570](https://github.com/random11235/forecaster-next-gen/issues/570), [#599](https://github.com/random11235/forecaster-next-gen/issues/599), [#604](https://github.com/random11235/forecaster-next-gen/issues/604) and [#608](https://github.com/random11235/forecaster-next-gen/issues/608) no longer matched a fresh run.
+  - `spec/627` had its own demo milestone, "Costed launch" (from [#635](https://github.com/random11235/forecaster-next-gen/issues/635)), overlapping this one.
+  - A trial merge of `65da92a4` into `origin/spec/627` (`fa9f606d`) conflicted only on one sentence of `docs/design/export.md`.
+  - `npm run worktree` refused a branch that already existed locally. The subagent made the worktree with `git worktree add` and ran `npm ci` by hand.
+- Left open for Ralph on 2026-12-24:
+  - Merging [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656).
+  - Whether tickets [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) stay closed while their work is parked on `spec/627` (draft [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653)).

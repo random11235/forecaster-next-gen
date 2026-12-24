@@ -1,6 +1,6 @@
 # Ticketless work that stranded
 
-A record, written on 2026-12-23, of delegated work that had no issue, stalled on something only Ralph could unblock, and went unrecorded for two days. Related: [clean-worktrees](clean-worktrees.md), [index](index.md).
+A record, written on 2026-12-23, of delegated work that had no issue, stalled on something only Ralph could unblock, and went unrecorded for two days. Related: [clean-worktrees](clean-worktrees.md), [browser-check-flake](browser-check-flake.md), [index](index.md).
 
 ## What happened (2026-12-21)
 
@@ -32,9 +32,15 @@ A record, written on 2026-12-23, of delegated work that had no issue, stalled on
 
 - Later on 2026-12-23 Ralph ran `gh auth refresh -h github.com -s workflow`, and the token gained the `workflow` scope.
 - A subagent merged `origin/main` into the branch as `3a6ce79b` and pushed it over HTTPS with a one-off credential helper. `gh`'s git protocol was SSH on that date, and the SSH remote was left unchanged.
-- It opened [PR #655](https://github.com/random11235/forecaster-next-gen/pull/655), which was not merged that day. No ticket was raised, and the PR body says so. Ralph had not answered the offer to raise issues for ticketless work.
-- CI's `browser` job failed once on [#655](https://github.com/random11235/forecaster-next-gen/pull/655): `agent-browser find label Low fill 5 --exact` gave "Element not found" (`scripts/browserCheck.ts`). It passed on a rerun. The branch changed only workflow files. Recorded in case it recurs.
+- It opened [PR #655](https://github.com/random11235/forecaster-next-gen/pull/655), which was not merged that day. (Superseded on 2026-12-24: it merged; see "The branch merged" below.) No ticket was raised, and the PR body says so. Ralph had not answered the offer to raise issues for ticketless work.
+- CI's `browser` job failed once on [#655](https://github.com/random11235/forecaster-next-gen/pull/655): `agent-browser find label Low fill 5 --exact` gave "Element not found" (`scripts/browserCheck.ts`). It passed on a rerun. The branch changed only workflow files. Recorded in case it recurs. (Moved on 2026-12-24: it recurred, and [browser-check-flake](browser-check-flake.md) keeps the record.)
 - As of `random11235/forecaster-next-gen@3a6ce79b`, 56 other `uses:` lines stayed tag-pinned, 35 of them in `factory.yml`'s other jobs, all first-party.
+
+## The branch merged (2026-12-24)
+
+- [PR #655](https://github.com/random11235/forecaster-next-gen/pull/655) merged on 2026-12-24, as `random11235/forecaster-next-gen@1d74a198`.
+- The EA removed the worktree `.claude/worktrees/ci-pin-actions-by-sha` and the local branch that day.
+- Ralph had still not answered the offer to raise issues for ticketless work.
 
 ## Lesson for the EA (2026-12-23)
 
