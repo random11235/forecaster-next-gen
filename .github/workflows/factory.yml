@@ -1051,7 +1051,8 @@ jobs:
   # at 10 issues, so the PR's body has none and the factory closes them here, its sub-issues read page by page. Its
   # event, pull_request_target, runs the default branch's workflow with a token that can write, so the job checks out
   # only the default branch and runs none of the PR's code; a fork's PR, one into another branch and any but spec/<n>'s
-  # close nothing. A ticket merging into spec/<n> is a push, not a PR, so closes nothing either.
+  # close nothing. A ticket merging into spec/<n> is a push, not a PR, so closes nothing either. Its actions are pinned by
+  # full commit SHA, not a tag, so a moved tag can't run with its token.
   close:
     if: >-
       github.event_name == 'pull_request_target' && github.event.pull_request.merged
@@ -1062,11 +1063,11 @@ jobs:
       contents: write # to delete spec/<n>
       actions: write # to start the board sync
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_MAJOR }}
       - name: Check that the PR is a spec's, from this repo into the default branch
