@@ -64,6 +64,59 @@ A record, started on 2026-12-24, of the prototype for [#623](https://github.com/
 
 ## Left open on 2026-12-24
 
-- Ralph had not decided on the recommendation when this was written on 2026-12-24.
+- Ralph had not decided on the recommendation when this was written on 2026-12-24. (Superseded later on 2026-12-24: he said to write the spec for the what-if way in, and it was published as [#666](https://github.com/random11235/forecaster-next-gen/issues/666). See "The what-if way in specced (2026-12-24)" below.)
 - [#623](https://github.com/random11235/forecaster-next-gen/issues/623) stayed open that day, labelled `enhancement`, `ready-for-human` and `in-progress`.
 - The worktree at `.claude/worktrees/prototype-623-mcp-server` was still in place when this was written.
+
+## The what-if way in specced (2026-12-24)
+
+### What Ralph asked
+
+- Later on 2026-12-24 Ralph asked three things:
+  - What an MCP server costs to run. The EA's answer: nothing for the server; the cost was the client's model tokens, which the EA estimated and did not measure.
+  - What its non-functional limits are.
+  - What the what-if entry point was, and why it came next.
+- He then said to write its spec with the `to-spec` skill and to review it.
+
+### The draft and its review
+
+- A subagent drafted the spec on 2026-12-24. An independent reviewer then ran three rounds on it under `docs/agents/review.md`:
+
+| Round | High | Medium | Low |
+| --- | --- | --- | --- |
+| 1 | 1 | 5 | 7 |
+| 2 | 0 | 2 | 2 |
+| 3 | none unconditional | | |
+
+- The reviewer read code and ran none.
+- The high finding: free text from the tracker reached the result, as the pick names of comparable work in `PaceSaid.fellBack`.
+
+### The eight decisions Ralph confirmed
+
+On 2026-12-24 Ralph confirmed:
+
+1. Seam B only: the team's handle through `forecastingForTest`, plus a write-refusing storage and a count of token reads.
+2. It goes ahead though scenarios are a v1 non-goal, as an internal way in with no screen.
+3. A supplied pace range, where the counted pace was refused, forecasts with an assumed-range warning.
+4. Start date and cadence are excluded.
+5. It is not costed.
+6. An empty change set is allowed.
+7. It is stricter than the forms.
+8. Warnings and refusals come back as named kinds. He accepted the refactor this needs of the note-building code the screens share.
+
+### Published as #666
+
+- The EA published the spec on 2026-12-24 as [#666](https://github.com/random11235/forecaster-next-gen/issues/666), labelled `enhancement` only.
+- The `to-spec` skill says to label a spec `ready-for-agent`. The EA withheld that label, because it starts the factory and no tickets existed.
+- The spec suggested five tickets:
+  1. A three-step split, with no change in behaviour.
+  2. Notes built as kinds, with the screens' sentences unchanged.
+  3. `whatIf` for tickets remaining, with the side-effect proofs. After 1 and 2.
+  4. Pace. After 3.
+  5. Growth and capacity. After 3.
+- `to-tickets` had not been run when this section was written on 2026-12-24.
+
+### Open after the spec (2026-12-24)
+
+- "What-if" and the too-few-periods rule lacked glossary entries.
+- A tokenless MCP server would need a handle opened on saved reads alone.

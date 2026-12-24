@@ -15,4 +15,6 @@ The EA's interpretation, not something Ralph said: this applies whenever more th
 
 On 2026-12-24 Ralph also noted that posting to Slack or Discord might be an alternative. Nothing was set up that day; the session had no Slack or Discord tool.
 
-Related: [index](index.md).
+A naming lesson from later on 2026-12-24: the EA had named a workstream "TRIAGE", and kept the name while the factory built [#474](https://github.com/random11235/forecaster-next-gen/issues/474). Ralph asked how [#474](https://github.com/random11235/forecaster-next-gen/issues/474) could be dying in triage while it was in progress. What the EA adopted that day: a workstream's name must not be a stage of the process. See [factory-mutation-tickets](factory-mutation-tickets.md).
+
+Related: [factory-mutation-tickets](factory-mutation-tickets.md), [index](index.md).
