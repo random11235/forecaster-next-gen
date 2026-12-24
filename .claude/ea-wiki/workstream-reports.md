@@ -1,0 +1,18 @@
+# Report one workstream at a time
+
+On 2026-12-24, up to three subagents and a factory build were reporting into one EA thread. Ralph said it was hard to track multiple simultaneous interactions in the thread. He asked, as a question and not a request, whether agents could be spawned that he could query individually. The EA answered that subagents report only to the EA, which can put follow-up questions to a finished agent, and that separate sessions per workstream were the alternative.
+
+Ralph then asked: "report one workstream at a time under a fixed name and clear titling that I can easily locate in the thread."
+
+What the EA adopted that day:
+
+- Each workstream gets a fixed short name in capitals, used unchanged for its whole life. That day's were FACTORY-FIX, PR-662, TRIAGE, MCP-623, SPEC-641 and WIKI.
+- Every report is one message about one workstream. It opens with a heading of the name and a status word.
+- Results that land together are held and reported one at a time.
+- Each message ends with one short list of what is waiting on Ralph.
+
+The EA's interpretation, not something Ralph said: this applies whenever more than one workstream is live, not to a single-task session.
+
+On 2026-12-24 Ralph also noted that posting to Slack or Discord might be an alternative. Nothing was set up that day; the session had no Slack or Discord tool.
+
+Related: [index](index.md).
