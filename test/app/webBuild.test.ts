@@ -89,6 +89,13 @@ describe('the web build’s costing (spec #451)', () => {
   })
 })
 
+describe('the web build’s export (spec #627)', () => {
+  test('by default, it holds the Export page’s code; built with --no-export, none of it', async () => {
+    expect(html).toContain('forecaster.milestone.finish_date')
+    expect(await webPage(undefined, { exports: false })).not.toContain('forecaster.milestone.finish_date')
+  })
+})
+
 describe('the web build’s Send feedback (#371)', () => {
   test('a page built for a repo links its footer to that repo’s new-issue form, in a new tab, naming the version and the screen', async () => {
     const built = await webPage('a-fork/forecaster')

@@ -19,6 +19,7 @@ export { signInConnecting, type Connecting, type ConnectionEdit, type ConnectSte
 export type { CountsCleared } from './lib/countsCleared.js'
 export { DEFAULT_SETTINGS, type ForecastSettings } from './lib/settings.js'
 export { APP_VERSION } from './lib/appVersion.js'
+export { spentStated } from './lib/spentStated.js'
 // The port a costing implements (Seam D), and the Agent setups screen it gives.
 export type {
   AddSetupForm,
@@ -33,6 +34,7 @@ export type {
   CostShown,
   CostTrial,
   KindShare,
+  LoggedCosts,
   MeteredBreakdown,
   PlanChoice,
   SubscriptionBreakdown,

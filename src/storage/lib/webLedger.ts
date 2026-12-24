@@ -1,5 +1,6 @@
 import type { ForecastLog, ForecastLogStamp, Ledger } from '../../ledger/ledger.js'
 import { isForecastResult, isSimulationCase } from './forecastLogJson.js'
+import { readEach } from './readEach.js'
 import { checkStored, isListOf, isNumber, isObject, isRecordOf, isString, optional, type ShapeCheck } from './storedJson.js'
 import { held, readKey, storedAt, writeKey, type Kept, type KeyValueStore, type StoredKey } from './webStore.js'
 
@@ -78,6 +79,10 @@ export function webLedger(store: KeyValueStore | undefined): Ledger {
 
     forecastLogs(teamId) {
       return (held(read())[teamId]?.logs ?? []).map((log) => logOut(teamId, log))
+    },
+
+    readableForecastLogs(teamId) {
+      return readEach(held(read())[teamId]?.logs ?? [], (log) => logOut(teamId, log))
     },
 
     lastForecastLog(teamId) {

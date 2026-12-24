@@ -34,6 +34,7 @@ const EXCEPTIONS: Record<string, string> = {
   // Tests of unreadable stored data write what storage can't, through the one helper that writes the file straight.
   'storage/sqliteStraight.ts': 'writes and reads the SQLite file past storage, for the files below',
   'storage/storageContract.storedShape.test.ts': 'writes stored JSON of a shape this version does not read',
+  'storage/readableForecastLogs.test.ts': 'writes a logged case this version does not read',
   'storage/storageContract.unknownValues.test.ts': 'writes stored values this version does not know',
   'forecast/forecastLedger.unreadableResult.test.ts': 'writes a logged result this version does not read',
   // Reads the stored values themselves, which no storage function shows.

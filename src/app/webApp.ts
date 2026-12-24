@@ -4,6 +4,7 @@ import { openForecasting, type Clock, type Connecting, type CostingPort, type Fo
 import { systemClock, type Request } from './appContext.js'
 import { route } from './routes.js'
 import type { SignIn } from './signInSection.js'
+import type { Exporting } from './exporting.js'
 
 /**
  * A screen to show: its status, the whole page, and the path it is at, after any redirect; a failed post has none, so
@@ -34,6 +35,8 @@ export interface WebAppOptions {
    * GitHub's connector reading through the backend's proxy. None in the shared file, which has no setup steps.
    */
   connecting?: Connecting
+  /** The Export page, where the page is served with its backend (spec #627); none in the shared file, which has no export. */
+  exporting?: Exporting
 }
 
 /** A page with no screen of the app's: `title` and the paragraph `body`, already escaped. */
@@ -69,7 +72,7 @@ export function openWebApp(options: WebAppOptions): WebApp {
     async show(request) {
       if ('error' in opened) return failed(request, opened.error)
       try {
-        const reply = await route(request, opened.forecasting, options.signIn)
+        const reply = await route(request, opened.forecasting, options.signIn, undefined, options.exporting)
         switch (reply.kind) {
           case 'html':
             // a post answered with a page names the screen it shows

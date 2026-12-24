@@ -10,7 +10,7 @@ import {
   type PatternAction,
   type PeriodName,
 } from '../forecast/index.js'
-import { escapeHtml, formatDate, htmlPage, percentText, type PageHeader, type Sidebar } from './html.js'
+import { EXPORT_PATH, escapeHtml, formatDate, htmlPage, percentText, type PageHeader, type Sidebar } from './html.js'
 import { INPUT_LABELS } from './inputsScreen.js'
 import { renderPaceTrend } from './paceTrendGraph.js'
 import { capacitySentence, renderCapacity } from './lib/capacitySection.js'
@@ -85,7 +85,7 @@ export function renderMilestoneForecastScreen(view: MilestoneForecastView, sideb
         forecastHeader(view),
         `${renderNotes('Warnings', view.warnings, costWarningLines(view.costWarnings))}
     <div class="forecast-layout">
-      <div class="forecast-main">${renderForecast(view)}
+      <div class="forecast-main">${renderForecast(view, sidebar)}
       </div>${renderPaceSide(view)}
     </div>`,
         { sidebar, script: FORECAST_SCREEN_SCRIPT },
@@ -129,12 +129,12 @@ function headline(view: Forecast): PageHeader {
   }
 }
 
-function renderForecast(view: Forecast): string {
+function renderForecast(view: Forecast, { exports }: Sidebar): string {
   const dates = view.comparison ? renderComparison(view, view.comparison) : renderDates(view)
   return `    <section class="brief" aria-label="Forecast">
       <div class="heading"><h2>When it could finish</h2><a href="/inputs">Edit</a></div>
 ${dates}
-      <p class="note">Ambiguity: ${view.ambiguity.level}, growing ${view.ambiguity.low}–${view.ambiguity.high}×</p>
+      <p class="note">Ambiguity: ${view.ambiguity.level}, growing ${view.ambiguity.low}–${view.ambiguity.high}×</p>${exports ? `\n      <p class="note"><a href="${EXPORT_PATH}">Export these figures</a></p>` : ''}
     </section>${renderFinishGraph(view)}`
 }
 

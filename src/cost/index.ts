@@ -17,7 +17,7 @@ import type {
 import type { CostStorage } from './costStorage.js'
 import { agentSetupsView, submitCostEdit, type Kept } from './lib/agentSetups.js'
 import { ledgerUsage } from './lib/ledgerUsage.js'
-import { costForecast, rerunCost } from './lib/costForecast.js'
+import { costForecast, loggedCosts, rerunCost } from './lib/costForecast.js'
 import { openPriceBook } from './lib/priceBook.js'
 import { recordingUsageView } from './lib/recordingUsage.js'
 import { readRecords } from './lib/usageRecords.js'
@@ -83,5 +83,6 @@ export function openCosting({ storage, prices, clock, settings = DEFAULT_COST_SE
       return costForecast(await keptFor(input.context), input)
     },
     rerunCost: async (log, trials) => rerunCost(log, trials),
+    loggedCosts: async (log) => loggedCosts(log),
   }
 }
