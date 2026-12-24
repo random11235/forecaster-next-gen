@@ -107,7 +107,8 @@ test.each([
 
 test.each([
   ['a 4xx', { out: '', err: 'gh: Validation Failed (HTTP 422)\n', status: 1 }],
-  ['a --jq error', { out: '', err: 'failed to parse jq expression\n', status: 1 }],
+  // gh's own words for `--jq '.['`, which end as a dropped connection's do
+  ['a --jq error', { out: '', err: 'failed to parse jq expression (line 1, column 3)\n    .[\n      ^  unexpected EOF\n', status: 1 }],
   ['bad arguments', { out: '', err: 'unknown flag: --nope\n', status: 1 }],
 ])('%s fails on the first try', (_, failure) => {
   const result = run([failure, ok('never')])

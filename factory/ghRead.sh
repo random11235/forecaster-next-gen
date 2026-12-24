@@ -7,8 +7,9 @@
 # factory/test/ghReadCalls.test.ts pins that every read there goes through it, and no write does.
 set -u
 
-# What gh's stderr says on a transient failure, its one definition
-transient='HTTP 5[0-9][0-9]|connection reset|connection refused|timeout|timed out|network is unreachable|no such host|server misbehaving|name resolution|EOF$'
+# What gh's stderr says on a transient failure, its one definition. EOF only as a request's error (`Get "<url>": EOF`):
+# a --jq parse error ends in "unexpected EOF" too.
+transient='HTTP 5[0-9][0-9]|connection reset|connection refused|timeout|timed out|network is unreachable|no such host|server misbehaving|name resolution|": (unexpected )?EOF$'
 delays=(5 15)
 out=$(mktemp)
 err=$(mktemp)
