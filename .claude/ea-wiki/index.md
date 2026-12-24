@@ -7,6 +7,7 @@ The EA keeps what it learns about this project here, as a record. Each page date
 - [wiki-location](wiki-location.md): where the wiki lives, and why.
 - [clean-worktrees](clean-worktrees.md): remove stale worktrees without asking first.
 - [link-references](link-references.md): give every issue, PR or other numbered item as a link.
+- [workstream-reports](workstream-reports.md): report one workstream at a time, under a fixed name and a clear heading (2026-12-24).
 
 ## Discussions
 
