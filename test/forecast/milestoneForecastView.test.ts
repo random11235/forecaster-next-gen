@@ -52,6 +52,8 @@ describe('the forecast from what the EM enters', () => {
         past: [],
         form: { percent: '', from: '', to: '', onward: false, note: '' },
       },
+      // the first forecast the team's ledger logged
+      logId: 1,
     })
   })
 

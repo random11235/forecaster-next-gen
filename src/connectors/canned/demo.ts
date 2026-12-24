@@ -58,9 +58,6 @@ function demoCiRecord(ref: string): string {
   return `Forecaster usage record v2\n\n\`\`\`json\n${JSON.stringify(fields, null, 2)}\n\`\`\`\n`
 }
 
-/** The fixture. JSON types each choice's kind as any string, so `test/connectors/cannedConnector.test.ts` checks each is a kind. */
-const DEMO_FIXTURE = fixture as CannedFixture
-
 const OPUS = ['claude-opus-5-5', 'medium'] as const
 const SONNET = ['claude-sonnet-5-5', 'high'] as const
 
@@ -92,7 +89,7 @@ const DEMO_LAUNCH_RUNS: Record<string, { issue: number; runs: (readonly [model: 
  * and the export gives each one's usage (spec #627).
  */
 function demoLaunchCommented(): MarkedTicket[] {
-  const read = DEMO_FIXTURE.reads['milestone:"Synthetic launch"']
+  const read = (fixture as CannedFixture).reads['milestone:"Synthetic launch"']
   const tickets = read && 'tickets' in read ? read.tickets : []
   return tickets.flatMap(({ id, finishedAt }): MarkedTicket[] => {
     const launch = DEMO_LAUNCH_RUNS[id]
@@ -113,6 +110,7 @@ function demoLaunchCommented(): MarkedTicket[] {
  * is only in a ledger, read by ref (#604); and "Synthetic launch"'s finished tickets (`demoLaunchCommented`).
  */
 const DEMO_COMMENTED: MarkedTicket[] = [
+  ...demoLaunchCommented(),
   {
     id: 'I_demo_310',
     url: 'https://github.com/shop-team/shop/issues/310',
@@ -141,8 +139,10 @@ const DEMO_COMMENTED: MarkedTicket[] = [
   },
   { id: 'I_demo_313', url: 'https://github.com/shop-team/shop/issues/313', finishedAt: '2026-12-15T10:00:00Z', comments: [demoCiRecord('313')] },
   { id: 'I_demo_314', url: 'https://github.com/shop-team/shop/issues/314', finishedAt: '2026-12-17T10:00:00Z', comments: [] },
-  ...demoLaunchCommented(),
 ]
+
+/** The fixture. JSON types each choice's kind as any string, so `test/connectors/cannedConnector.test.ts` checks each is a kind. */
+const DEMO_FIXTURE = fixture as CannedFixture
 
 /**
  * Demo mode's connector: canned, from a committed synthetic fixture (made up for demos, holding no real team's data),

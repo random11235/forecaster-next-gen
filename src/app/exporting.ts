@@ -15,7 +15,7 @@ export interface Exporting {
 /** The export, as both builds open it but for the shared HTML file; none in a build without it. */
 export function openAppExporting(): Exporting | undefined {
   return {
-    // today's first, which logs the forecast shown and names its log, so the file gives it once, as today's
+    // today's first, which logs the forecast shown, so the history holds it
     page: async (forecasting, sidebar) => {
       const today = await forecasting.figureSet()
       return renderExportScreen(exportView(today, await forecasting.figureHistory()), sidebar)

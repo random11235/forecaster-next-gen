@@ -127,6 +127,8 @@ export type MilestoneForecastView =
       cost?: CostShown
       /** What the Warnings section warns of about the prices the cost is read at, as the costing gives it; none without. */
       costWarnings?: CostWarning[]
+      /** The forecast log the ledger kept of this forecast, by its place in the team's ledger; none where it kept none. */
+      logId?: number
     } & PaceActionRefused)
 
 /** A pace action the EM just submitted, refused: why, shown under the pace pattern, or alone with none to show. */
@@ -147,23 +149,18 @@ export interface CapacityShown {
  * costing's cost of them is placed in the view as it gives it, and logged beside the case; the runs it is only compared
  * with are never costed.
  */
-export async function milestoneForecastView(team: TeamContext, shown: CapacityShown = {}): Promise<MilestoneForecastView> {
-  return (await shownForecast(team, shown)).view
-}
-
-/** The Milestone forecast screen, and, where it shows a forecast the ledger kept, the id of the log that is it. */
-export async function shownForecast(team: TeamContext, { capacityOpen = false }: CapacityShown = {}): Promise<{ view: MilestoneForecastView; logId?: number }> {
+export async function milestoneForecastView(team: TeamContext, { capacityOpen = false }: CapacityShown = {}): Promise<MilestoneForecastView> {
   const { storage, teamId, settings, tracker } = team
   const { today } = team.at
   const saved = storage.milestoneInputs(teamId)
-  if (!saved) return { view: { kind: 'empty' } }
+  if (!saved) return { kind: 'empty' }
   const measured = measureSaved(tracker, teamId)
   const milestone = milestonePace(saved, settings, today, measured)
   const { inUse } = milestone
   const assessment = assessMilestone(saved, today, milestone, measured)
   if (!assessment.forecastable) {
     const applied = paceActionApplied(saved, inUse)
-    return { view: { kind: 'problems', name: saved.name, problems: assessment.problems, ...(applied && { paceApplied: applied }) } }
+    return { kind: 'problems', name: saved.name, problems: assessment.problems, ...(applied && { paceApplied: applied }) }
   }
 
   const { pace } = assessment
@@ -203,7 +200,7 @@ export async function shownForecast(team: TeamContext, { capacityOpen = false }:
           }),
         )
       : undefined
-  const view: MilestoneForecastView = {
+  return {
     kind: 'forecast',
     name: forecastInputs.name,
     ticketsRemaining: forecastInputs.ticketsRemaining,
@@ -236,8 +233,8 @@ export async function shownForecast(team: TeamContext, { capacityOpen = false }:
     capacityLine: capacityLine(use),
     ...(cost && { cost: cost.shown }),
     ...(cost?.warnings && { costWarnings: cost.warnings }),
+    ...(logId !== undefined && { logId }),
   }
-  return { view, ...(logId !== undefined && { logId }) }
 }
 
 /**

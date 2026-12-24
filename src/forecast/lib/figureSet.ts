@@ -3,7 +3,7 @@ import { APP_VERSION } from './appVersion.js'
 import { TOKEN_KIND_ORDER } from './costTerms.js'
 import type { Figure, FigureSet } from '../figureSet.js'
 import { finishedSinceStart } from './finishedSinceStart.js'
-import { shownForecast } from './milestoneForecastView.js'
+import { milestoneForecastView } from './milestoneForecastView.js'
 import { spentStated } from './spentStated.js'
 import type { TeamContext } from './teamContext.js'
 
@@ -15,7 +15,7 @@ import type { TeamContext } from './teamContext.js'
  * the history's set of it isn't given beside it. None where the view has no forecast.
  */
 export async function figureSet(team: TeamContext): Promise<FigureSet | undefined> {
-  const { view, logId } = await shownForecast(team)
+  const view = await milestoneForecastView(team)
   const startDate = team.storage.milestoneInputs(team.teamId)?.startDate
   if (view.kind !== 'forecast' || startDate === undefined) return undefined
   const finished = finishedSinceStart(team.tracker, team.teamId, startDate)
@@ -26,7 +26,15 @@ export async function figureSet(team: TeamContext): Promise<FigureSet | undefine
     ...costFigures(view.cost),
   ]
   const teamName = teamNameOf(team)
-  return { at: team.at.readAt, day: team.at.today, team: teamName, milestone: view.name, release: APP_VERSION, ...(logId !== undefined && { logId }), figures }
+  return {
+    at: team.at.readAt,
+    day: team.at.today,
+    team: teamName,
+    milestone: view.name,
+    release: APP_VERSION,
+    ...(view.logId !== undefined && { logId: view.logId }),
+    figures,
+  }
 }
 
 /**
