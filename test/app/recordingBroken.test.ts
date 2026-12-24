@@ -272,23 +272,20 @@ describe('the hook’s files', () => {
     const found = statSync(folder, { throwIfNoEntry: false })
     return found !== undefined && found.uid !== process.getuid?.() && (found.mode & 0o002) !== 0
   })
-  test.skipIf(shared === undefined)(
-    'one that can’t be tightened: the page says so, and opens the install step again',
-    async () => {
-      write(theirs())
-      const { post, get } = await launched()
-      await post(`${PAGE}/turn-on`)
-      rmSync(addon())
-      symlinkSync(shared ?? '', addon())
+  test.skipIf(shared === undefined)('one that can’t be tightened: the page says so, and opens the install step again', async () => {
+    write(theirs())
+    const { post, get } = await launched()
+    await post(`${PAGE}/turn-on`)
+    rmSync(addon())
+    symlinkSync(shared ?? '', addon())
 
-      const step = await get()
+    const step = await get()
 
-      expect(alerts(step).join(' ')).toContain(
-        `Other users of this computer can write to ${addon()}, so they could change what runs when your sessions end. Forecaster couldn’t fix this.`,
-      )
-      expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
-    },
-  )
+    expect(alerts(step).join(' ')).toContain(
+      `Other users of this computer can write to ${addon()}, so they could change what runs when your sessions end. Forecaster couldn’t fix this.`,
+    )
+    expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
+  })
 
   test.each([
     ['isn’t JSON', '{'],
