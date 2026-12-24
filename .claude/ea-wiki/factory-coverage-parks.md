@@ -15,10 +15,10 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
 - [#645](https://github.com/random11235/forecaster-next-gen/issues/645) and [#479](https://github.com/random11235/forecaster-next-gen/issues/479), unrelated tickets, both parked on 2026-12-23 with the same `coverage:folders` failure: `src/app/` functions at 98.13% against a threshold of 98.17%.
 - As of `random11235/forecaster-next-gen@26d97bc8`, the threshold was in `scripts/ownFolderCoverage.ts:27` (`functions: 98.17`), and the factory's `CHECK_COMMAND` in `.github/workflows/factory.yml:93` ran `npm run check:ci && npm run coverage:folders`.
 - Locally on `main` on 2026-12-24 the subagent got 98.27%, and CI had passed. `src/app` and `test/app` had not changed since: their last commit at `26d97bc8` was `edc0928d`.
-- Inferred, not proven: the factory's bwrap sandbox read lower than a local run or CI. What the inference rests on:
+- Inferred, not proven: the factory's bwrap sandbox read lower than a local run or CI. (Superseded later on 2026-12-24: the diagnosis found that the sandbox skipped one test, and did not read coverage lower. See "Diagnosed (2026-12-24)" below.) What the inference rests on:
   - [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644) had added `coverage:folders` to the factory's check.
   - The builds of `spec/627` had passed at 98.18%.
-- No issue tracked the failure on 2026-12-24.
+- No issue tracked the failure on 2026-12-24. (Superseded later on 2026-12-24: the EA raised [#661](https://github.com/random11235/forecaster-next-gen/issues/661). See "Diagnosed (2026-12-24)" below.)
 - The consequence, as of 2026-12-24: a factory build from `main` would park whatever the ticket.
 - [#646](https://github.com/random11235/forecaster-next-gen/issues/646), [#647](https://github.com/random11235/forecaster-next-gen/issues/647), [#648](https://github.com/random11235/forecaster-next-gen/issues/648), [#649](https://github.com/random11235/forecaster-next-gen/issues/649), [#650](https://github.com/random11235/forecaster-next-gen/issues/650) and [#651](https://github.com/random11235/forecaster-next-gen/issues/651) waited only on [#645](https://github.com/random11235/forecaster-next-gen/issues/645), through blocking edges, so spec [#641](https://github.com/random11235/forecaster-next-gen/issues/641) was stuck behind it.
 
@@ -45,7 +45,30 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
 ## Left open on 2026-12-24
 
 - Ralph had decided nothing on any of these when this page was written on 2026-12-24.
-- The sandbox cause was not proven, and no issue was raised for it on that date.
+- The sandbox cause was not proven, and no issue was raised for it on that date. (Superseded later on 2026-12-24: [#661](https://github.com/random11235/forecaster-next-gen/issues/661) was raised and a cause posted on it. See "Diagnosed (2026-12-24)" below.)
+
+## Diagnosed (2026-12-24)
+
+- On 2026-12-24 Ralph said to raise the coverage issue and start a diagnosis. The EA raised [#661](https://github.com/random11235/forecaster-next-gen/issues/661) that day, labelled `bug` only. A read-only subagent posted the cause on it at 03:02 UTC: [the diagnosis comment](https://github.com/random11235/forecaster-next-gen/issues/661#issuecomment-8018450699). Every finding in this section is that subagent's, as of 2026-12-24.
+- The cause, held with high confidence but not run inside bwrap itself: the sandbox skipped one test. It did not read coverage lower.
+  - As of `random11235/forecaster-next-gen@26d97bc8`, the test at `test/app/recordingBroken.test.ts:271`, added on 2026-12-21 by `4ed71d16` for [#607](https://github.com/random11235/forecaster-next-gen/issues/607), ran only where `/tmp` was world-writable and owned by another user.
+  - The factory's check ran in bwrap with `--tmpfs /tmp`, which the sandbox's own user owned, so the test skipped there.
+  - As of `26d97bc8` it was the only test in `test/app/` that covered `cantChange` (`src/app/lib/hookFiles.ts:147`). Without it, 685 of 697 functions became 684 of 697, and 98.27% became 98.13%.
+- The evidence:
+  - Both factory logs showed that test file at 31 tests with 1 skipped.
+  - CI on the same base (`506052c9`) showed none skipped, and 685 of 697 functions.
+  - Leaving the test out locally reproduced the factory's figures exactly: 96.52 / 92.62 / 98.13 / 97.07.
+- Ruled out: the platform, the Node version and the coverage provider; a stale base; the cleared environment; a flake; and a wrong threshold (98.17% dated from [#237](https://github.com/random11235/forecaster-next-gen/issues/237)).
+- The fix the subagent recommended: in that test, link the addon to the first of `/tmp` and `/var/tmp` that qualifies.
+  - It was a few lines and not under `.github/`, so the factory could build it, and that build's own check would be the proof.
+  - Whether `/var/tmp` qualified inside bwrap was unconfirmed on 2026-12-24.
+- A sturdier alternative: a `chmod` refusal through a seam, which touched `src/`.
+- Not recommended: changing the sandbox's `/tmp`, or lowering the threshold.
+- Friction recorded on 2026-12-24:
+  - The factory's check uploaded no `coverage-folders` artifact, and `coverage:folders` printed only totals.
+  - A test skipped by its environment dropped coverage with no message naming it.
+  - `npm run worktree` refused a branch that already existed locally.
+- Ralph had not chosen a fix when this section was written on 2026-12-24.
 
 ## For the next session
 
