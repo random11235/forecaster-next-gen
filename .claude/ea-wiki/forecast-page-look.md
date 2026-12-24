@@ -1,6 +1,6 @@
 # Forecast page look, and how cost sits on it
 
-A record of a discussion with Ralph on 2026-12-22 about how the Milestone forecast should look once it carries cost. Related: [staged-token-costing](staged-token-costing.md), [489-design-review](489-design-review.md), [factory-coverage-parks](factory-coverage-parks.md).
+A record of a discussion with Ralph on 2026-12-22 about how the Milestone forecast should look once it carries cost. Related: [staged-token-costing](staged-token-costing.md), [489-design-review](489-design-review.md), [factory-coverage-parks](factory-coverage-parks.md), [mcp-prototype](mcp-prototype.md).
 
 ## Sources
 
@@ -74,11 +74,11 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
   - Tickets [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) were closed though their work was not on `main`.
   - Whether to fix the duplicate row before merging [#656](https://github.com/random11235/forecaster-next-gen/pull/656). (Superseded on 2026-12-24: he asked for it to be fixed; see "PR #656 made ready" below.)
   - After [#656](https://github.com/random11235/forecaster-next-gen/pull/656) merges, `spec/627` would conflict with `main` only on `docs/design/export.md` (take `spec/627`'s side), and its migration step 25 would need renumbering if `main` added a step first.
-- A fact for later: on 2026-12-23 demo mode could not show spent so far or per-ticket rows for a milestone, so that part of the export could not be demoed without a real tracker. (Superseded on 2026-12-24: `65da92a4` on [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656) gave the demo milestone usage; not on `main` that day.)
+- A fact for later: on 2026-12-23 demo mode could not show spent so far or per-ticket rows for a milestone, so that part of the export could not be demoed without a real tracker. (Superseded on 2026-12-24: `65da92a4` on [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656) gave the demo milestone usage; not on `main` that day. Superseded later on 2026-12-24: it reached `main` with the merge, `f24dcae4`.)
 
 ## PR #656 made ready (2026-12-24)
 
-- On 2026-12-24 Ralph asked for the duplicated row to be fixed and the demo data extended on [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656). A subagent merged `origin/main` into the branch as `947fc96d`, then pushed `ee5fd0ec`, `9fa08e88` and `65da92a4`. Every CI job was green on `65da92a4`. The PR was open and unmerged when the EA session ended that day.
+- On 2026-12-24 Ralph asked for the duplicated row to be fixed and the demo data extended on [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656). A subagent merged `origin/main` into the branch as `947fc96d`, then pushed `ee5fd0ec`, `9fa08e88` and `65da92a4`. Every CI job was green on `65da92a4`. The PR was open and unmerged when the EA session ended that day. (Superseded later on 2026-12-24: Ralph merged it. See "PR #656 merged" below.)
 - The duplicate row:
   - The decision log of [#631](https://github.com/random11235/forecaster-next-gen/issues/631) had called it deliberate ("the file holds both"). Ralph's instruction overrode that.
   - As of `random11235/forecaster-next-gen@65da92a4`, each forecast was in the file once. Today's rows were the ones kept, because only they carried spent so far, tickets finished and the per-ticket rows.
@@ -96,7 +96,7 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
   - A trial merge of `65da92a4` into `origin/spec/627` (`fa9f606d`) conflicted only on one sentence of `docs/design/export.md`.
   - `npm run worktree` refused a branch that already existed locally. The subagent made the worktree with `git worktree add` and ran `npm ci` by hand.
 - Left open for Ralph on 2026-12-24:
-  - Merging [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656).
+  - Merging [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656). (Superseded later on 2026-12-24: Ralph merged it. See "PR #656 merged" below.)
   - Whether tickets [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) stay closed while their work is parked on `spec/627` (draft [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653)).
 
 ## PR #656 reviewed (2026-12-24)
@@ -117,9 +117,20 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
   - Nothing from [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) had leaked in.
   - "No production code changed" for the demo data was loose: `src/connectors/canned/demo.ts` ships with the app, though only demo mode reached it.
 - The reviewer's view, given on 2026-12-24: settle the two mediums before the push half ([PR #653](https://github.com/random11235/forecaster-next-gen/pull/653)) makes the file's names a contract.
-- Ralph had not decided on the merge when this was written on 2026-12-24.
+- Ralph had not decided on the merge when this was written on 2026-12-24. (Superseded later on 2026-12-24: he merged it after the review. See "PR #656 merged" below.)
 - On 2026-12-24 Ralph asked for a follow-up issue covering the review's two mediums only. The EA raised [#660](https://github.com/random11235/forecaster-next-gen/issues/660) that day, labelled `enhancement` only, so that neither triage nor the factory would act on it.
 - On 2026-12-24 a subagent found that [#632](https://github.com/random11235/forecaster-next-gen/issues/632), [#633](https://github.com/random11235/forecaster-next-gen/issues/633), [#634](https://github.com/random11235/forecaster-next-gen/issues/634) and [#635](https://github.com/random11235/forecaster-next-gen/issues/635) had been closed by `random11235`, not by the bot, about a minute after the factory's `merged into spec/627` comment. Whether they stay closed was still Ralph's to decide (see "PR #656 made ready" above). The same subagent's other findings are in [factory-coverage-parks](factory-coverage-parks.md).
 - Friction for later agents, met on 2026-12-24:
   - `gh issue view --comments` returned the comments only, so the issue's body needed a second fetch.
   - In zsh, `git show $R:path` failed; it needed `"${R}:path"`.
+
+## PR #656 merged (2026-12-24)
+
+- On 2026-12-24 at 03:35 UTC Ralph merged [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656), after the review above. The merge commit was `random11235/forecaster-next-gen@f24dcae4`, and the PR's head was `65da92a4`, so the duplicate-row fix and the demo milestone's usage reached `main` with it.
+- Version 6.3.0 was released from it the same day, as `random11235/forecaster-next-gen@4e8aad2e` (03:39 UTC).
+- The review's two mediums were not fixed before the merge; they stayed with [#660](https://github.com/random11235/forecaster-next-gen/issues/660).
+- Still open for Ralph when this was written on 2026-12-24: whether tickets [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) stay closed while their work is parked on `spec/627` (draft [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653)).
+
+## The MCP prototype (2026-12-24)
+
+- On 2026-12-24 the other way to more screens was prototyped for [#623](https://github.com/random11235/forecaster-next-gen/issues/623): an MCP server that answers an EM's questions from the forecast's figures. Its record is in [mcp-prototype](mcp-prototype.md). Its recommendation was to offer both, and to build a `whatIf` way in to `forecast/` first, which a screen would need too. Ralph had not decided when that was written.
