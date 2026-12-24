@@ -23,5 +23,5 @@ export const reviewSummaries = (reviews: readonly Review[], mark: string): strin
   reviews
     .filter(({ body }) => (body ?? '').trim() !== '')
     .filter(({ user, author_association, body }) => user.type === 'User' && isTrusted(author_association) && !byFactory(body, mark))
-    .toSorted((a, b) => (a.submitted_at ?? '').localeCompare(b.submitted_at ?? ''))
+    .sort((a, b) => (a.submitted_at ?? '').localeCompare(b.submitted_at ?? ''))
     .map(({ user, state, body }) => `\n## Review by @${user.login} (${state})\n\n${body ?? ''}`)
