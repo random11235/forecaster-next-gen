@@ -1,0 +1,1 @@
+{ "mcpServers": { "forecaster": { "command": "node", "args": ["prototypes/623-mcp-server/server.ts"] } } }
