@@ -1,6 +1,6 @@
 # Forecast page look, and how cost sits on it
 
-A record of a discussion with Ralph on 2026-12-22 about how the Milestone forecast should look once it carries cost. Related: [staged-token-costing](staged-token-costing.md), [489-design-review](489-design-review.md).
+A record of a discussion with Ralph on 2026-12-22 about how the Milestone forecast should look once it carries cost. Related: [staged-token-costing](staged-token-costing.md), [489-design-review](489-design-review.md), [factory-coverage-parks](factory-coverage-parks.md).
 
 ## Sources
 
@@ -118,6 +118,8 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
   - "No production code changed" for the demo data was loose: `src/connectors/canned/demo.ts` ships with the app, though only demo mode reached it.
 - The reviewer's view, given on 2026-12-24: settle the two mediums before the push half ([PR #653](https://github.com/random11235/forecaster-next-gen/pull/653)) makes the file's names a contract.
 - Ralph had not decided on the merge when this was written on 2026-12-24.
+- On 2026-12-24 Ralph asked for a follow-up issue covering the review's two mediums only. The EA raised [#660](https://github.com/random11235/forecaster-next-gen/issues/660) that day, labelled `enhancement` only, so that neither triage nor the factory would act on it.
+- On 2026-12-24 a subagent found that [#632](https://github.com/random11235/forecaster-next-gen/issues/632), [#633](https://github.com/random11235/forecaster-next-gen/issues/633), [#634](https://github.com/random11235/forecaster-next-gen/issues/634) and [#635](https://github.com/random11235/forecaster-next-gen/issues/635) had been closed by `random11235`, not by the bot, about a minute after the factory's `merged into spec/627` comment. Whether they stay closed was still Ralph's to decide (see "PR #656 made ready" above). The same subagent's other findings are in [factory-coverage-parks](factory-coverage-parks.md).
 - Friction for later agents, met on 2026-12-24:
   - `gh issue view --comments` returned the comments only, so the issue's body needed a second fetch.
   - In zsh, `git show $R:path` failed; it needed `"${R}:path"`.

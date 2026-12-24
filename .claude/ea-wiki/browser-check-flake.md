@@ -1,6 +1,6 @@
 # CI's `browser` job fails, then passes on a rerun
 
-A record, started on 2026-12-24, of CI's `browser` job failing on changes that touched no app code. Related: [ticketless-work](ticketless-work.md), [index](index.md).
+A record, started on 2026-12-24, of CI's `browser` job failing on changes that touched no app code. Related: [ticketless-work](ticketless-work.md), [factory-coverage-parks](factory-coverage-parks.md), [index](index.md).
 
 ## The failures
 
