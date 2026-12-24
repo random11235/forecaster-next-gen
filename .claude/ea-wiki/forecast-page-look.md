@@ -50,13 +50,28 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
 
 ## PR #653 assessed (2026-12-23)
 
-- On 2026-12-23 the factory had built all eight tickets on `spec/627` and opened [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653). Ralph said he was unsure what the work delivered, was concerned it added risk for little gain, and was tempted to leave it on its branch semi-permanently. He had not decided that day.
+- On 2026-12-23 the factory had built all eight tickets on `spec/627` and opened [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653). Ralph said he was unsure what the work delivered, was concerned it added risk for little gain, and was tempted to leave it on its branch semi-permanently. He had not decided that day. (Superseded later on 2026-12-23: he said to split it; see "The split" below.)
 - A subagent merged `origin/main` (`506052c9`) into the branch as `fa9f606d`, with no conflicts, and rewrote the PR body. `npm run check` and `npm run coverage:folders` passed locally on it.
 - Its findings, as of `random11235/forecaster-next-gen@fa9f606d`:
   - The work delivered a CSV download in both builds and an opt-in OTLP push from the installed app. With export off, showing the forecast made no network request (checked by hand against a local listener).
   - The main risk was migration step 25 (`src/storage/lib/migrations.ts`, the `export_settings` table). `src/storage/sqliteStorage.ts` refused a file from a newer schema, so a revert after release would fail, and `changes/633.md` set a major bump (6.2.0 to 7.0.0).
   - The tracker token's keychain service was unchanged, so there was no secrets migration.
   - Lesser points: in the installed app the figure set was built on every showing, outside the `try` in `src/forecast/lib/forecasting.ts`; `src/export/lib/sending.ts` accepted `http` endpoints; the whole-spec review from [PR #652](https://github.com/random11235/forecaster-next-gen/pull/652) never ran on it, because the PR opened before [#652](https://github.com/random11235/forecaster-next-gen/pull/652) merged; the eight tickets were already closed though nothing was on `main`.
-- A split was judged practical: the branch cut at `8fbfec6e` held tickets [#628](https://github.com/random11235/forecaster-next-gen/issues/628) to [#631](https://github.com/random11235/forecaster-next-gen/issues/631) (file download only: no migration, no Secrets change, no network send). That slice was not built or checked that day.
+- A split was judged practical: the branch cut at `8fbfec6e` held tickets [#628](https://github.com/random11235/forecaster-next-gen/issues/628) to [#631](https://github.com/random11235/forecaster-next-gen/issues/631) (file download only: no migration, no Secrets change, no network send). That slice was not built or checked that day. (Superseded later on 2026-12-23: it was cut and opened as [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656); see "The split" below.)
 - The cost of parking: the next migration step on `main` would also be numbered 25 and force a hand renumber.
 - The EA's view, given to Ralph that day: lean towards merging the download half and parking or dropping the push half.
+
+## The split (2026-12-23)
+
+- Later on 2026-12-23 Ralph said "go ahead and split it". A subagent cut the download half (tickets [#628](https://github.com/random11235/forecaster-next-gen/issues/628) to [#631](https://github.com/random11235/forecaster-next-gen/issues/631)) at `8fbfec6e`, merged `origin/main` (`506052c9`) into it and opened [PR #656](https://github.com/random11235/forecaster-next-gen/pull/656) from the branch `export-download-628-631`, head `20160e37`. CI was green on it. It was not merged that day.
+- As of `random11235/forecaster-next-gen@20160e37`: no migration step, no change under `src/secrets/`, no added network call and no dependency change. Its change files were 628 to 631 only, all `minor`.
+- Merging [#656](https://github.com/random11235/forecaster-next-gen/pull/656) would not start the factory's `close` job: as of `random11235/forecaster-next-gen@506052c9`, `.github/workflows/factory.yml` gated the job on a head ref starting `spec/`, and `factory/factorySpecMerged.ts` required `^spec/([1-9]\d*)$`. Merging [#653](https://github.com/random11235/forecaster-next-gen/pull/653) would still close [#627](https://github.com/random11235/forecaster-next-gen/issues/627) and delete `spec/627`.
+- [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653) was converted to a draft on 2026-12-23, with a note at its top that the rest was parked on `spec/627`. No workflow listened for a draft conversion at `506052c9`.
+- Seen by hand on 2026-12-23, in the installed build's demo mode: the Export page, and a CSV with finish dates, tickets remaining, cost and the ledger's history.
+- Not seen by hand that day: spent so far, tickets finished and the per-ticket usage rows (the demo fixture's milestone tickets carried no usage), and the hosted build's Export page.
+- The latest forecast appeared twice in the CSV, as the ledger's last entry and as that day's. It was not fixed that day.
+- Left for Ralph on 2026-12-23:
+  - Tickets [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) were closed though their work was not on `main`.
+  - Whether to fix the duplicate row before merging [#656](https://github.com/random11235/forecaster-next-gen/pull/656).
+  - After [#656](https://github.com/random11235/forecaster-next-gen/pull/656) merges, `spec/627` would conflict with `main` only on `docs/design/export.md` (take `spec/627`'s side), and its migration step 25 would need renumbering if `main` added a step first.
+- A fact for later: on 2026-12-23 demo mode could not show spent so far or per-ticket rows for a milestone, so that part of the export could not be demoed without a real tracker.
