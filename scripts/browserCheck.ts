@@ -110,7 +110,7 @@ try {
   check('localApp', started.url)
   const webPage = pathToFileURL(join(root, 'dist', 'web', 'forecaster.html')).href
   check('webBuild', webPage)
-  await checkMovement({ scratch, reports: screenshots, webPage })
+  await checkMovement({ scratch, reports: screenshots, webPage: join(root, 'dist', 'worker', 'index.html') })
 } finally {
   try {
     browser('close')

@@ -1,7 +1,11 @@
 // What the movement check does, in turn, as the EM would (spec #641's table of measurements): each action gets to
 // where it starts unrecorded (`prepare`), then does the one thing recorded (`act`). A walk starts from empty, each
 // action leaving the app where the next one starts.
+import { AGENT_SETUP_ACTIONS } from './agentSetupActions.ts'
+import { centre, enter, screen } from './drive.ts'
 import type { Page } from './page.ts'
+import { CANNED_REPO } from './webBackend.ts'
+import { STEP_ACTIONS } from './stepActions.ts'
 
 /** The builds the movement check walks. */
 export type Build = 'localApp' | 'webBuild'
@@ -9,7 +13,7 @@ export type Build = 'localApp' | 'webBuild'
 export interface Action {
   /** What the EM does, as the report names it. */
   name: string
-  /** The builds it is walked on: the find box's search reads a tracker, which only the local app's demo mode cans. */
+  /** The builds it is walked on: each has its own Connect step, and the web build no Jira. */
   builds: readonly Build[]
   prepare(page: Page): void
   act(page: Page): void
@@ -19,27 +23,11 @@ export interface Action {
 
 const BOTH: readonly Build[] = ['localApp', 'webBuild']
 
-/** Follows the header's link to a screen. */
-const screen = (page: Page, name: 'Inputs' | 'Milestone forecast'): void => {
-  page.run('find', 'role', 'link', 'click', '--name', name, '--exact')
-  page.run('wait', '--load', 'load')
-}
-
-/** Scrolls the element `selector` picks to the middle of the window, so acting on it scrolls nothing. */
-const centre = (page: Page, selector: string): void => {
-  page.eval(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`)
-}
-
-/** Types `value` into the field labelled `label`, then leaves it, as Inputs saves a field on leaving it. */
-const enter = (page: Page, label: string, value: string): void => {
-  page.run('find', 'label', label, 'fill', value, '--exact')
-  page.run('press', 'Tab')
-}
-
 /** The first epic in the Milestone step's lists, to add to the milestone. */
 const EPIC = '#milestone-tickets .kind-list[data-kind=epic] button'
 
-export const ACTIONS: readonly Action[] = [
+/** The Inputs screen's and the Milestone forecast's actions, then the Connect and Milestone steps'. */
+const SCREEN_ACTIONS: readonly Action[] = [
   {
     name: "saves the milestone's name before its other fields",
     builds: BOTH,
@@ -170,7 +158,8 @@ export const ACTIONS: readonly Action[] = [
       if (effect !== true) throw new Error('Capacity opened with no effect for its entry.')
     },
   },
-  // the web build's Connect step is its sign-in, or the shared file's link to the hosted page: no tracker to choose
+  // the web build's Connect step is its sign-in, signed in here by its canned backend (webBackend.ts): GitHub's repo only,
+  // no tracker to choose
   {
     name: 'chooses Jira as the tracker',
     builds: ['localApp'],
@@ -186,7 +175,7 @@ export const ACTIONS: readonly Action[] = [
     builds: ['localApp'],
     prepare: (page) => {
       page.run('click', '#connect input[name=tracker][value=github]')
-      page.run('find', 'label', 'Repo', 'fill', 'canned/repo', '--exact')
+      page.run('find', 'label', 'Repo', 'fill', CANNED_REPO, '--exact')
       page.run('find', 'label', 'Token', 'fill', 'canned', '--exact')
       centre(page, '#connect form.connect button.primary')
     },
@@ -196,21 +185,36 @@ export const ACTIONS: readonly Action[] = [
     },
   },
   {
+    // the web build shows the page its form answers in place, landing at the Milestone step, read through its backend
+    name: 'connects to the tracker',
+    builds: ['webBuild'],
+    prepare: (page) => {
+      screen(page, 'Inputs')
+      page.run('find', 'label', 'Repo', 'fill', CANNED_REPO, '--exact')
+      centre(page, '#connect form.connect button.primary')
+    },
+    act: (page) => page.run('click', '#connect form.connect button.primary'),
+    landed: (page) => {
+      page.run('wait', 'input[type=search]')
+    },
+  },
+  {
+    // the word comes in one input event: typed a key at a time, the lists change with each key, each a change of its own
     name: "types in the Milestone step's find box",
-    builds: ['localApp'],
+    builds: BOTH,
     prepare: (page) => centre(page, 'input[type=search]'),
-    act: (page) => page.run('type', 'input[type=search]', 'onb'),
+    act: (page) => page.run('fill', 'input[type=search]', 'onb'),
   },
   {
     name: 'clears the find box',
-    builds: ['localApp'],
+    builds: BOTH,
     prepare: () => {},
     act: (page) => page.run('fill', 'input[type=search]', ''),
   },
   {
     // adding a pick posts its form and loads the page, as removing it does (#641: a brief scroll to the top was seen once)
     name: 'adds an epic to the milestone',
-    builds: ['localApp'],
+    builds: BOTH,
     prepare: (page) => centre(page, EPIC),
     act: (page) => page.run('click', EPIC),
     landed: (page) => {
@@ -219,8 +223,10 @@ export const ACTIONS: readonly Action[] = [
   },
   {
     name: 'removes the epic from the milestone',
-    builds: ['localApp'],
+    builds: BOTH,
     prepare: (page) => centre(page, '#milestone-tickets button.x'),
     act: (page) => page.run('click', '#milestone-tickets button.x'),
   },
 ]
+
+export const ACTIONS: readonly Action[] = [...SCREEN_ACTIONS, ...STEP_ACTIONS, ...AGENT_SETUP_ACTIONS]

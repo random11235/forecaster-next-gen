@@ -183,7 +183,8 @@ ${radios('plan', 'Pricing plan', ['metered', 'subscription'] as const, adding.pl
 
 function setupForm(form: AgentSetupForm): string {
   const error = (section: 'plan' | 'usage' | 'prices'): string => errorLine(form.refused?.section === section ? form.refused.error : undefined)
-  const needs = (need: SetupNeed): string => (form.needs.includes(need) ? `\n          <p class="warning">⚠ ${NEEDS[need]}.</p>` : '')
+  // each need's line is kept while it is met, so meeting it, or choosing a plan that has it, moves nothing (spec #641)
+  const needs = (need: SetupNeed): string => `\n          <p class="warning need">${form.needs.includes(need) ? `⚠ ${NEEDS[need]}.` : ''}</p>`
   const hidden = `<input type="hidden" name="setup" value="${form.id}">`
   const usageRows = KIND_ORDER.map((kind) => {
     const field = (end: 'low' | 'high'): string =>
@@ -334,8 +335,9 @@ const STYLE = `
     .setup-form select { max-width: 100%; }
     table.prices .stale { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--risk); color: var(--risk); }
     details.override > summary { cursor: pointer; margin-top: 12px; }
+    .setup-form p.need { min-height: 1.5em; }
     .setup-foot { display: flex; justify-content: space-between; gap: 16px; }
-    @media (max-width: 720px) { .agent-setups { grid-template-columns: 1fr; } }
+    @media (max-width: 1100px) { .agent-setups { grid-template-columns: 1fr; } }
 `
 
 /** The screen's script and style, as the page holds them; the web build's CSP hashes them (#541). */

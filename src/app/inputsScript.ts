@@ -213,7 +213,8 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
   }
 
   /**
-   * Swaps in \`ids\`' sections from the reply to \`sent\`, the save, keeping the focus and scroll position; the section
+   * Swaps in \`ids\`' sections from the reply to \`sent\`, the save, keeping the focus and scroll position, and what the
+   * EM opened in them (Override prices), so a save doesn't fold it under them (spec #641); the section
    * \`saying.id\` says \`saying\`'s message, the others what the reply's say.
    */
   function swap(reply, ids, sent, saying) {
@@ -227,7 +228,10 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       if (!now || !next) continue
       const shown = refusedIn.get(placeIn(now))
       const keeping = shown && shown !== sent.action ? { id, keeps: true, refused: shown } : undefined
-      replaced.push(adopt(now, next, saying && saying.id === id ? saying : keeping))
+      const opened = openedIn(now)
+      const section = adopt(now, next, saying && saying.id === id ? saying : keeping)
+      for (const details of section.querySelectorAll('details')) if (opened.has(details.className)) details.open = true
+      replaced.push(section)
     }
     for (const [action, typed] of refused) retype(action, typed)
     const header = reply.querySelector('main > header')
@@ -237,6 +241,9 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     window.scrollTo(window.scrollX, scroll)
     return replaced
   }
+
+  /** The kinds of \`details\` open in \`section\`, by their class: a save can add one before another, so not by their order. */
+  const openedIn = (section) => new Set([...section.querySelectorAll('details[open]')].map((details) => details.className))
 
   /** A form's fields of typed text, in order: its choices (radios, checkboxes), hidden fields and buttons left out. */
   const typedFields = (form) =>

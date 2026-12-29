@@ -1,28 +1,18 @@
-// The moves the movement check (judge.ts) lets pass. Known movers are what spec #641 measured, there today: each names
-// what removes it, and the fix that does takes its entries off, as a known mover that no longer moves fails the check.
-// The spec ends with the list empty. Intended moves are the exceptions to the rule in the UI principles
-// (docs/design/frontend-essentials-decisions.md): each moves the page once, for the reason given.
+// The moves the movement check (judge.ts) lets pass: the exceptions to the rule in the UI principles
+// (docs/design/frontend-essentials-decisions.md), each moving the page once, for the reason given. Spec #641's known
+// movers, what moved before its fixes, are gone: each fix took its own off, and the list ended empty (#651).
 import type { Build } from './actions.ts'
 import { EVERY_ELEMENT, WINDOW_SCROLL as SCROLL } from './moves.ts'
 
-/** A move by the element `element` names, or one moving the same way beside it, as `action` (actions.ts) is done. */
-export interface Mover {
+/** A single move by the element `element` names, or one moving the same way beside it, as `action` (actions.ts) is done. */
+export interface IntendedMove {
   action: string
   /** The start of the element's key, as the recorder (recorder.ts) and the report name it, or `EVERY_ELEMENT` (moves.ts). */
   element: string
   /** Only on these builds or widths; on every one without. */
   builds?: readonly Build[]
   widths?: readonly number[]
-}
-
-export interface KnownMover extends Mover {
-  /** What moves, as #641 measured it. */
-  measured: string
-  /** The ticket, or #641's decision until its ticket has a number, that removes it. */
-  removedBy: string
-}
-
-export interface IntendedMove extends Mover {
+  /** Why it moves, as one of the rule's exceptions. */
   reason: string
 }
 
@@ -32,17 +22,17 @@ const FOLDS_CAPACITY = 'folds Capacity'
 const OPENS_WITH_ENTRY = 'opens Capacity with an entry, whose effect fills in'
 const FINDS = "types in the Milestone step's find box"
 const CLEARS = 'clears the find box'
-
-export const KNOWN_MOVERS: readonly KnownMover[] = [
-  // a refusal shows in its section's message place (#646), once the EM leaves its group (#647), and "Enter a pace
-  // range." keeps its space (#647), so neither moves anything
-  // the header keeps its line's space before there is a milestone, and an Ambiguity label its width (#650)
-  // Capacity opens and folds in place (#649), so the page doesn't reload
-  // the reading line under the find box keeps its space (#648), so a slow search moves the list only as its matches change
-]
+const FINDS_COMPARABLE = "types in the Comparable work step's find box"
+const CLEARS_COMPARABLE = "clears the Comparable work step's find box"
+const TO_SUBSCRIPTION = 'switches the pricing plan to a subscription'
+const TO_METERED = 'switches the pricing plan back to metered'
 
 /** The Milestone step's lists, under its find box: what is below them keeps its place as they change (#648). */
 const FOUND = '#milestone-tickets > div:1 > div > div'
+/** The Comparable work step's lists, as the Milestone step's (#651): one more `div` comes before them on the web build. */
+const COMPARABLE_FOUND = ['#comparable-work > div:1 > div > div', '#comparable-work > div:1 > div > div:1']
+/** The foot of an agent setup's form, below its sections: Cost the forecast, and Remove. */
+const SETUP_FOOT = 'body > main > div:1 > div > div'
 /** The page's footer, the only thing below Capacity at 800 px. */
 const FOOTER = 'body > main > footer'
 
@@ -60,6 +50,10 @@ const PAGE_LOADS = [
   { action: 'connects to the tracker', reason: 'closing the Connect step opens the Milestone step, landing at it' },
   { action: 'adds an epic to the milestone', reason: 'adding a pick, the page landing at its step' },
   { action: 'removes the epic from the milestone', reason: 'removing a pick, the page landing at its step' },
+  { action: 'adds comparable work', reason: 'adding a pick, the page landing at its step' },
+  { action: 'removes the comparable work', reason: 'removing a pick, the page landing at its step' },
+  { action: 'uses the values chosen at Check, closing setup', reason: "closing setup's steps, the page landing at its summary" },
+  { action: 'adds an agent setup', reason: 'adding an entry, the page landing at its form' },
 ] as const
 
 export const INTENDED_MOVES: readonly IntendedMove[] = [
@@ -67,6 +61,12 @@ export const INTENDED_MOVES: readonly IntendedMove[] = [
     action: HIGH,
     element: SCROLL,
     reason: 'the EM moved the focus: Tab takes it on to Ambiguity, below the window, which scrolls to show it',
+    widths: [800],
+  },
+  {
+    action: "saves usage per ticket's last field, completing it",
+    element: SCROLL,
+    reason: 'the EM moved the focus: Tab takes it on to the Recording usage link, below the window, which scrolls to show it',
     widths: [800],
   },
   // the fields of the source chosen show, its notes and trend beside them, in one swap of the section: the typed counts
@@ -79,6 +79,28 @@ export const INTENDED_MOVES: readonly IntendedMove[] = [
   ...PAGE_LOADS.map(({ action, reason }) => ({ action, element: EVERY_ELEMENT, reason })),
   { action: FINDS, element: FOUND, reason: 'a list changing because its matches changed' },
   { action: CLEARS, element: FOUND, reason: 'a list changing because its matches changed' },
+  // typing that narrows the lists to a few reads those as candidates (#205), added below the lists: on the web build's
+  // canned repo, "onb" leaves three
+  {
+    action: FINDS_COMPARABLE,
+    element: EVERY_ELEMENT,
+    reason: 'a list changing because its matches changed, and the few it narrows to added as candidates below it',
+  },
+  ...COMPARABLE_FOUND.map((element) => ({ action: CLEARS_COMPARABLE, element, reason: 'a list changing because its matches changed' })),
+  // the candidate's strip and pace are shown in the candidates' block, below the lists, whose reading line has its place
+  // kept: what is below the block, the step's Back and Next and the sections under it, moves down once
+  { action: "opens a candidate's pace", element: EVERY_ELEMENT, reason: 'adding a candidate: what is below the candidates moves once' },
+  // a subscription's seats and fee show in place of the metered plan's prices, in one swap of the sections
+  ...[TO_SUBSCRIPTION, TO_METERED].flatMap((action) =>
+    ['#usage', SETUP_FOOT].map((element) => ({
+      action,
+      element,
+      reason: "choosing the plan shows its fields: a subscription's seats and fee, or the metered plan's prices",
+    })),
+  ),
+  { action: 'opens Override prices', element: SETUP_FOOT, reason: 'opening a section' },
+  // with models.dev's price listed, a typed price that differs adds the chip saying so to its row, which can take a line
+  { action: 'saves an overriding price', element: '#prices', reason: "adding a typed price, its row gaining the chip saying models.dev's differs" },
   // at 800 px the side column is under the forecast, so only the footer is below Capacity (#649)
   { action: OPENS_CAPACITY, element: FOOTER, reason: 'opening a section', widths: [800] },
   { action: OPENS_WITH_ENTRY, element: FOOTER, reason: 'opening a section; its effects fill in without moving it again', widths: [800] },
