@@ -141,7 +141,8 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     .week-blocks .blocks .block.skipped { width: 56px; padding: 4px; border: 1px dashed var(--hairline); }
     .week-blocks .blocks .block.skipped s { font-family: var(--mono); font-size: 16px; color: var(--muted); }
     section.input form.skipped-line { display: block; }
-    fieldset.levels .range { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+    /* an Ambiguity level's range keeps the width of two numbers to two places, "1.25–1.75×", so the levels after it stay put as it changes (#650) */
+    fieldset.levels .range { min-width: 10ch; font-family: var(--mono); font-size: 13px; color: var(--muted); }
     table.growth { border-collapse: collapse; }
     table.growth th { padding: 0 24px 6px 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--faint); }
     table.growth td { padding: 6px 24px 6px 0; }

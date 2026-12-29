@@ -98,7 +98,8 @@ export function renderInputsScreen(view: InputsScreen, keep: KeepOpening, sideba
     growthSection(forms.growth, screen.growth.names, error('growth')),
   ]
   const header = {
-    context: milestone.name === '' ? undefined : escapeHtml(milestone.name),
+    // the line's space is kept before there is a milestone, so saving its last field doesn't drop the page (#650)
+    context: milestone.name === '' ? '' : escapeHtml(milestone.name),
     heading: 'Inputs',
     lede: 'What drives the forecast: the milestone, the team’s pace, and how work grows.',
   }

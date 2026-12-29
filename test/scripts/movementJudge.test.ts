@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { judge, type Walked } from '../../scripts/movement/judge.ts'
+import { EVERY_ELEMENT, judge, type Walked } from '../../scripts/movement/judge.ts'
 import type { KnownMover, IntendedMove } from '../../scripts/movement/movers.ts'
 import type { Move } from '../../scripts/movement/moves.ts'
 
@@ -35,6 +35,22 @@ describe('the movement check, judging what each action moved', () => {
     const { failures, lines } = judge([walked([drop])], [], [intended])
     expect(failures).toEqual([])
     expect(lines).toContain('  intended: #pace (and 1 more) moves 25 px down: an entry added')
+  })
+
+  test('an intended move for every element passes each single move the action makes, but not a move that returns', () => {
+    const everything: IntendedMove = { action: SAVES, element: EVERY_ELEMENT, reason: 'a page load opening a section' }
+    const bounce: Move = {
+      element: '#cadence',
+      kind: 'returns',
+      offsets: [
+        [0, 4],
+        [0, 0],
+      ],
+      others: [],
+    }
+    expect(judge([walked([drop, bounce])], [], [everything]).failures).toEqual([
+      'local app at 1280 px: saves the cadence: #cadence moves and returns: moves 4 px down, then back',
+    ])
   })
 
   test('a known mover, matched by any element moving that way, passes, the report naming what removes it', () => {

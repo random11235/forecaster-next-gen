@@ -23,6 +23,9 @@ export interface Verdict {
   lines: string[]
 }
 
+/** A mover's element that is every element, and the window's scroll: anything the action moves, so long as it moves once. */
+export const EVERY_ELEMENT = '*'
+
 const BUILD_NAMES: Record<Build, string> = { localApp: 'local app', webBuild: 'web build' }
 
 const KIND_NAMES: Record<Kind, string> = {
@@ -35,9 +38,12 @@ const KIND_NAMES: Record<Kind, string> = {
 const listedFor = (mover: Mover, run: Run, action: string): boolean =>
   mover.action === action && (!mover.builds || mover.builds.includes(run.build)) && (!mover.widths || mover.widths.includes(run.width))
 
-/** Whether `move` is `mover`'s: the element named, or one moving the same way beside it, is the one `mover` names or inside it. */
+/**
+ * Whether `move` is `mover`'s: the element named, or one moving the same way beside it, is the one `mover` names or
+ * inside it; any move is, for `EVERY_ELEMENT`.
+ */
 const isOf = (move: Move, mover: Mover): boolean =>
-  [move.element, ...move.others].some((element) => element === mover.element || element.startsWith(`${mover.element} `))
+  mover.element === EVERY_ELEMENT || [move.element, ...move.others].some((element) => element === mover.element || element.startsWith(`${mover.element} `))
 
 /** The element a move is named by, with how many more moved just the same way. */
 const named = ({ element, others }: Move): string => (others.length > 0 ? `${element} (and ${others.length} more)` : element)

@@ -36,6 +36,9 @@ const enter = (page: Page, label: string, value: string): void => {
   page.run('press', 'Tab')
 }
 
+/** The first epic in the Milestone step's lists, to add to the milestone. */
+const EPIC = '#milestone-tickets .kind-list[data-kind=epic] button'
+
 export const ACTIONS: readonly Action[] = [
   {
     name: "saves the milestone's name before its other fields",
@@ -105,6 +108,18 @@ export const ACTIONS: readonly Action[] = [
     act: (page) => enter(page, 'Low ambiguity, high end', '1.25'),
   },
   {
+    name: 'switches Pace from the range to typed counts',
+    builds: BOTH,
+    prepare: (page) => centre(page, '#pace'),
+    act: (page) => page.run('click', '#pace input[name=paceMode][value=counts]'),
+  },
+  {
+    name: 'switches Pace back to the range',
+    builds: BOTH,
+    prepare: (page) => centre(page, '#pace'),
+    act: (page) => page.run('click', '#pace input[name=paceMode][value=range]'),
+  },
+  {
     name: 'opens Capacity on the Milestone forecast',
     builds: BOTH,
     prepare: (page) => {
@@ -120,9 +135,9 @@ export const ACTIONS: readonly Action[] = [
     act: (page) => page.run('click', '#capacity > summary'),
   },
   {
-    // the entry is added by its sentence, which loads the page with the section open; on the forecast loaded folded, it
-    // opens in place, and its effect fills the place kept for it once the reply, held back, arrives (#649)
-    name: 'opens Capacity with an entry, whose effect fills in',
+    // the entry is added by its sentence, which posts its form: the local app loads the page, and the web build shows the
+    // page it answers in place, each landing at the section, open (#650 measures whether either is drawn at the top first)
+    name: 'adds a capacity entry',
     builds: BOTH,
     prepare: (page) => {
       page.run('click', '#capacity > summary')
@@ -132,9 +147,20 @@ export const ACTIONS: readonly Action[] = [
         sentence.elements.percent.value = '50'
         sentence.elements.from.value = from
         sentence.elements.to.value = from
-        sentence.requestSubmit()
       })()`)
+      centre(page, '#capacity form.sentence button[type=submit]')
+    },
+    act: (page) => page.run('click', '#capacity form.sentence button[type=submit]'),
+    landed: (page) => {
       page.run('wait', '--text', '1 entry')
+    },
+  },
+  {
+    // on the forecast loaded folded, it opens in place, and its effect fills the place kept for it once the reply, held
+    // back, arrives (#649)
+    name: 'opens Capacity with an entry, whose effect fills in',
+    builds: BOTH,
+    prepare: (page) => {
       screen(page, 'Milestone forecast')
       centre(page, '#capacity > summary')
     },
@@ -144,17 +170,35 @@ export const ACTIONS: readonly Action[] = [
       if (effect !== true) throw new Error('Capacity opened with no effect for its entry.')
     },
   },
+  // the web build's Connect step is its sign-in, or the shared file's link to the hosted page: no tracker to choose
   {
-    name: "types in the Milestone step's find box",
+    name: 'chooses Jira as the tracker',
     builds: ['localApp'],
     prepare: (page) => {
       screen(page, 'Inputs')
+      centre(page, '#connect form.connect')
+    },
+    act: (page) => page.run('click', '#connect input[name=tracker][value=jira]'),
+  },
+  {
+    // connecting posts its form and loads the page (#641: a brief scroll to the top was seen once)
+    name: 'connects to the tracker',
+    builds: ['localApp'],
+    prepare: (page) => {
+      page.run('click', '#connect input[name=tracker][value=github]')
       page.run('find', 'label', 'Repo', 'fill', 'canned/repo', '--exact')
       page.run('find', 'label', 'Token', 'fill', 'canned', '--exact')
-      page.run('find', 'role', 'button', 'click', '--name', 'Connect', '--exact')
-      page.run('wait', 'input[type=search]')
-      centre(page, 'input[type=search]')
+      centre(page, '#connect form.connect button.primary')
     },
+    act: (page) => page.run('click', '#connect form.connect button.primary'),
+    landed: (page) => {
+      page.run('wait', 'input[type=search]')
+    },
+  },
+  {
+    name: "types in the Milestone step's find box",
+    builds: ['localApp'],
+    prepare: (page) => centre(page, 'input[type=search]'),
     act: (page) => page.run('type', 'input[type=search]', 'onb'),
   },
   {
@@ -162,5 +206,21 @@ export const ACTIONS: readonly Action[] = [
     builds: ['localApp'],
     prepare: () => {},
     act: (page) => page.run('fill', 'input[type=search]', ''),
+  },
+  {
+    // adding a pick posts its form and loads the page, as removing it does (#641: a brief scroll to the top was seen once)
+    name: 'adds an epic to the milestone',
+    builds: ['localApp'],
+    prepare: (page) => centre(page, EPIC),
+    act: (page) => page.run('click', EPIC),
+    landed: (page) => {
+      page.run('wait', '#milestone-tickets button.x')
+    },
+  },
+  {
+    name: 'removes the epic from the milestone',
+    builds: ['localApp'],
+    prepare: (page) => centre(page, '#milestone-tickets button.x'),
+    act: (page) => page.run('click', '#milestone-tickets button.x'),
   },
 ]
