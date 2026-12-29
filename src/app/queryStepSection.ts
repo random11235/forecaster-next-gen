@@ -13,7 +13,7 @@ import { escapeHtml } from './html.js'
 import { inputsAt, SETUP_STEP_IDS, STEP_FIELD } from './setupSection.js'
 import { SIGN_IN_BUTTON } from './signInSection.js'
 import { paceHtml, pickPaceHtml } from './lib/stepPace.js'
-import { READS } from './lib/reading.js'
+import { READING_PLACE, READS } from './lib/reading.js'
 
 /** Reads a submitted step's form, by the field names this section gives them; none when it isn't one of its forms as sent. */
 type StepFormReader = (body: URLSearchParams) => StepQueryEdit | undefined
@@ -213,6 +213,7 @@ function findingSection(view: QueryStep, section: StepSection, pace: ComparableW
   return `        <div class="picker">${paceHtml(pace)}${failure}${chips === '' ? '' : `\n          <ul class="chips">\n${chips}\n          </ul>`}${refusal}
           <form method="get" action="/inputs#${id}" class="find">${section.setupStep === 'milestone' ? '' : `\n            <input type="hidden" name="${STEP_FIELD}" value="${section.setupStep}">`}
             <input type="search" name="${findField}" value="${escapeHtml(view.find)}" placeholder="Find ${escapeHtml(article(alternatives(kinds)))}…" aria-label="Find a choice to pick" autocomplete="off" spellcheck="false">
+            ${READING_PLACE}
           </form>
           <div class="found">
 ${lists}

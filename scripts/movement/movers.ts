@@ -29,7 +29,6 @@ export interface IntendedMove extends Mover {
 /** #641's decisions, each the fix for some of the known movers, until each one's ticket names it. */
 const HEADER_KEEPS = "#641's ticket: the header keeps its line's space"
 const CAPACITY_IN_PLACE = "#641's ticket: Capacity opens in place"
-const READING_KEEPS = "#641's ticket: the reading line keeps its space"
 const LABELS_KEEP = "#641's ticket for its smaller moves: an Ambiguity label keeps its width"
 const FOCUS_SCROLL = "#641's ticket for its smaller moves: decide whether the window scrolling to the focus is intended"
 
@@ -66,12 +65,13 @@ export const KNOWN_MOVERS: readonly KnownMover[] = [
   { action: OPENS_CAPACITY, element: SCROLL, measured: 'the page reloads and jumps 264 px', removedBy: CAPACITY_IN_PLACE },
   { action: FOLDS_CAPACITY, element: SCROLL, measured: 'the page reloads and jumps 264 px', removedBy: CAPACITY_IN_PLACE },
   { action: FOLDS_CAPACITY, element: 'body > main > footer', measured: 'the page reloads shorter', removedBy: CAPACITY_IN_PLACE, widths: [800] },
-  // the reading line appears under the find box, and goes
-  { action: FINDS, element: '#milestone-tickets', measured: 'the list drops 16 px, then 19 px more, then goes back up', removedBy: READING_KEEPS },
-  { action: CLEARS, element: '#milestone-tickets', measured: 'the parts below move 4 px', removedBy: READING_KEEPS },
+  // the reading line under the find box keeps its space (#648), so a slow search moves the list only as its matches change
 ]
 
+/** The Milestone step's lists, under its find box: what is below them keeps its place as they change (#648). */
+const FOUND = '#milestone-tickets > div:1 > div > div'
+
 export const INTENDED_MOVES: readonly IntendedMove[] = [
-  { action: FINDS, element: '#milestone-tickets', reason: 'a list changing because its matches changed' },
-  { action: CLEARS, element: '#milestone-tickets', reason: 'a list changing because its matches changed' },
+  { action: FINDS, element: FOUND, reason: 'a list changing because its matches changed' },
+  { action: CLEARS, element: FOUND, reason: 'a list changing because its matches changed' },
 ]

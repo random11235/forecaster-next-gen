@@ -18,8 +18,9 @@ const SEARCH_DEBOUNCE_MS = 300
  * part of a word, as `queryStepView` does for a find submitted without it. A kind searched in the tracker isn't
  * filtered: once typing pauses, its list is asked for again, searched for what is typed (or, cleared, its first 100 as
  * listed), and an answer to anything but the latest search is dropped; until the latest is answered, the reading state
- * shows on the find box, its line just under it (`reading.ts`). The lists show as the step opens, before anything is
- * typed.
+ * shows on the find box, its line just under it in the place kept for it (`READING_PLACE`), so the lists stay put. The
+ * lists show as the step opens, before anything is typed, and keep that height as the EM types, so what is below them
+ * stays put (#648).
  */
 export function queryStepScript({ id, findField, searchedChoicesPath }: FindBox): string {
   return `
@@ -78,6 +79,9 @@ export function queryStepScript({ id, findField, searchedChoicesPath }: FindBox)
     }, ${SEARCH_DEBOUNCE_MS})
   }
   find.addEventListener('input', () => {
+    // the lists keep the height they had before the first key, so fewer matches leave space beneath them rather than
+    // pulling up what is below, and clearing the box moves nothing below it
+    if (!found.style.minHeight) found.style.minHeight = found.getBoundingClientRect().height + 'px'
     filter()
     search()
   })
