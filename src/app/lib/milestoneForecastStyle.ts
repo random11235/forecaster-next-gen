@@ -38,8 +38,9 @@ export const MILESTONE_FORECAST_STYLE = `    /* Milestone forecast: sections und
     details.capacity > summary { cursor: pointer; font-size: 13px; }
     details.capacity > * + * { margin-top: 10px; }
     details.capacity .title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-    details.capacity .summary, details.capacity .why, details.capacity .effect { color: var(--faint); }
-    details.capacity .effect { font-size: 12px; white-space: nowrap; }
+    details.capacity .summary, details.capacity .why, details.capacity .effect-place { color: var(--faint); }
+    /* an entry's effect, on a line of its own kept one line high, so it fills in without moving the entries (spec #641) */
+    details.capacity .effect-place { display: block; height: 18px; font-size: 12px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     details.capacity .effect.later { color: var(--risk); }
     details.capacity .effect.sooner { color: var(--good); }
     ul.capacity-entries { list-style: none; margin: 0; padding: 0; }

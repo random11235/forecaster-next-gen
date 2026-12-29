@@ -120,6 +120,31 @@ export const ACTIONS: readonly Action[] = [
     act: (page) => page.run('click', '#capacity > summary'),
   },
   {
+    // the entry is added by its sentence, which loads the page with the section open; on the forecast loaded folded, it
+    // opens in place, and its effect fills the place kept for it once the reply, held back, arrives (#649)
+    name: 'opens Capacity with an entry, whose effect fills in',
+    builds: BOTH,
+    prepare: (page) => {
+      page.run('click', '#capacity > summary')
+      page.eval(`(() => {
+        const sentence = document.querySelector('#capacity form.sentence')
+        const from = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)
+        sentence.elements.percent.value = '50'
+        sentence.elements.from.value = from
+        sentence.elements.to.value = from
+        sentence.requestSubmit()
+      })()`)
+      page.run('wait', '--text', '1 entry')
+      screen(page, 'Milestone forecast')
+      centre(page, '#capacity > summary')
+    },
+    act: (page) => page.run('click', '#capacity > summary'),
+    landed: (page) => {
+      const effect = JSON.parse(page.eval(`document.querySelector('[data-effect-of] .effect') !== null`)) as unknown
+      if (effect !== true) throw new Error('Capacity opened with no effect for its entry.')
+    },
+  },
+  {
     name: "types in the Milestone step's find box",
     builds: ['localApp'],
     prepare: (page) => {

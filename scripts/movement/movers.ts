@@ -28,7 +28,6 @@ export interface IntendedMove extends Mover {
 
 /** #641's decisions, each the fix for some of the known movers, until each one's ticket names it. */
 const HEADER_KEEPS = "#641's ticket: the header keeps its line's space"
-const CAPACITY_IN_PLACE = "#641's ticket: Capacity opens in place"
 const LABELS_KEEP = "#641's ticket for its smaller moves: an Ambiguity label keeps its width"
 const FOCUS_SCROLL = "#641's ticket for its smaller moves: decide whether the window scrolling to the focus is intended"
 
@@ -37,6 +36,7 @@ const HIGH = "fills in Pace's High"
 const GROWTH = 'saves a growth range, which its Ambiguity label shows'
 const OPENS_CAPACITY = 'opens Capacity on the Milestone forecast'
 const FOLDS_CAPACITY = 'folds Capacity'
+const OPENS_WITH_ENTRY = 'opens Capacity with an entry, whose effect fills in'
 const FINDS = "types in the Milestone step's find box"
 const CLEARS = 'clears the find box'
 
@@ -61,17 +61,26 @@ export const KNOWN_MOVERS: readonly KnownMover[] = [
     removedBy: LABELS_KEEP,
     widths: [1280],
   },
-  // Capacity loads a whole page
-  { action: OPENS_CAPACITY, element: SCROLL, measured: 'the page reloads and jumps 264 px', removedBy: CAPACITY_IN_PLACE },
-  { action: FOLDS_CAPACITY, element: SCROLL, measured: 'the page reloads and jumps 264 px', removedBy: CAPACITY_IN_PLACE },
-  { action: FOLDS_CAPACITY, element: 'body > main > footer', measured: 'the page reloads shorter', removedBy: CAPACITY_IN_PLACE, widths: [800] },
+  // Capacity opens and folds in place (#649), so the page doesn't reload
   // the reading line under the find box keeps its space (#648), so a slow search moves the list only as its matches change
 ]
 
 /** The Milestone step's lists, under its find box: what is below them keeps its place as they change (#648). */
 const FOUND = '#milestone-tickets > div:1 > div > div'
+/** The page's footer, the only thing below Capacity at 800 px. */
+const FOOTER = 'body > main > footer'
 
 export const INTENDED_MOVES: readonly IntendedMove[] = [
   { action: FINDS, element: FOUND, reason: 'a list changing because its matches changed' },
   { action: CLEARS, element: FOUND, reason: 'a list changing because its matches changed' },
+  // at 800 px the side column is under the forecast, so only the footer is below Capacity (#649)
+  { action: OPENS_CAPACITY, element: FOOTER, reason: 'opening a section', widths: [800] },
+  { action: OPENS_WITH_ENTRY, element: FOOTER, reason: 'opening a section; its effects fill in without moving it again', widths: [800] },
+  { action: FOLDS_CAPACITY, element: FOOTER, reason: 'folding a section', widths: [800] },
+  {
+    action: FOLDS_CAPACITY,
+    element: SCROLL,
+    reason: 'folding a section: the page, now shorter than where the window was scrolled to, scrolls back with it',
+    widths: [800],
+  },
 ]

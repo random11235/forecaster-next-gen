@@ -18,8 +18,10 @@ import { costWarningLines } from './agentSetupsScreen.js'
 import { billsAt, costLede, headlineCost, renderCostSide } from './lib/forecastCost.js'
 import { renderLaterFinishes } from './lib/laterFinishes.js'
 import { TOOLTIP_SCRIPT } from './lib/tooltipShell.js'
+import { CAPACITY_SCRIPT } from './lib/capacityScript.js'
 
-export { CAPACITY_OPEN, CAPACITY_OPEN_PATH } from './lib/capacitySection.js'
+export { CAPACITY_OPEN, CAPACITY_OPEN_PATH, EFFECT_FAILED, EFFECT_WAITING } from './lib/capacitySection.js'
+export { CAPACITY_SHOWN } from './lib/capacityScript.js'
 
 type Forecast = Extract<MilestoneForecastView, { kind: 'forecast' }>
 
@@ -43,29 +45,10 @@ export const FORECAST_FORMS: ReadonlyMap<string, FormReader> = new Map<string, F
 ])
 
 /**
- * The screen's script, run with the tooltip's (`TOOLTIP_SCRIPT`), which keeps the Agent setup section's tooltips in
- * view: opening or folding the Capacity section goes to the screen with it so, as each entry's effect
- * is worked out only with it open. It follows a link, so the web build's page answers it as it does any other.
- * Without it, the section still opens, with no effects shown.
+ * The screen's script: Capacity's, which opens and folds it in place (`CAPACITY_SCRIPT`), run with the tooltip's
+ * (`TOOLTIP_SCRIPT`), which keeps the Agent setup section's tooltips in view; the web build's CSP hashes it (#541).
  */
-const FORECAST_SCRIPT = `
-(() => {
-  const capacity = document.getElementById('capacity')
-  if (!capacity) return
-  const shownOpen = capacity.open
-  capacity.addEventListener('toggle', () => {
-    if (capacity.open === shownOpen) return
-    const link = document.createElement('a')
-    link.href = capacity.dataset.toggle
-    link.hidden = true
-    document.body.append(link)
-    link.click()
-  })
-})()
-`
-
-/** The screen's script, as the page holds it; the web build's CSP hashes it (#541). */
-export const FORECAST_SCREEN_SCRIPT = `${FORECAST_SCRIPT};${TOOLTIP_SCRIPT}`
+export const FORECAST_SCREEN_SCRIPT = `${CAPACITY_SCRIPT};${TOOLTIP_SCRIPT}`
 
 /** The Milestone forecast screen (EM home): the milestone's forecast from its start date, what to fix, or its empty state. */
 export function renderMilestoneForecastScreen(view: MilestoneForecastView, sidebar: Sidebar): string {

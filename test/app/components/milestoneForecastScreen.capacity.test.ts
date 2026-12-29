@@ -77,11 +77,10 @@ describe('the Capacity section', () => {
     return { team, view, capacity: one(drawn(view), '#capacity') }
   }
 
-  test('folded, none typed: every week at 100%, the sentence to add one, and toggling opens it', async () => {
+  test('folded, none typed: every week at 100%, and the sentence to add one', async () => {
     const page = drawn(forecast(await (await entered('100', ['4', '8'])).milestoneForecastView()))
     const capacity = opened(page)
 
-    expect(capacity.getAttribute('data-toggle')).toBe('/?capacity=open#capacity')
     expect(text(capacity)).toContain('100% = the team’s usual week, as in the pace. Every week is at 100%.')
     expect(text(capacity)).toContain(
       'Capacity scales pace in proportion: a 60% week draws 60% of a usual week’s pace. Weekends don’t count; overlapping entries multiply. Past counts aren’t adjusted.',
@@ -98,7 +97,6 @@ describe('the Capacity section', () => {
     const [day, span, onward] = view.capacity.entries
     if (onward?.warning === undefined) throw new Error('Expected 300% onward to be warned of')
 
-    expect(capacity.getAttribute('data-toggle')).toBe('/#capacity')
     expect(allByRole(one(capacity, 'ul.capacity-entries'), 'listitem').map((entry) => text(entry))).toEqual([
       `0% on 14 Sep 2026 Holiday ${day?.effect?.words} Edit Remove`,
       `50% 21 Sep 2026 to 25 Sep 2026 Offsite ${span?.effect?.words} Edit Remove`,

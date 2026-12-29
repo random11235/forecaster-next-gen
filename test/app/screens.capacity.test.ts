@@ -52,9 +52,9 @@ describe('Milestone forecast screen: capacity', () => {
 
     expect(redirectedTo(saved)).toBe('/?capacity=open')
     expect(refused.status).toBe(400)
-    expect(capacitySection(await refused.text())).toEqual({ open: true, toggle: '/#capacity', refused: true })
-    expect(capacitySection(await page('/'))).toEqual({ open: false, toggle: '/?capacity=open#capacity', refused: false })
-    expect(capacitySection(await page('/?capacity=open'))).toEqual({ open: true, toggle: '/#capacity', refused: false })
+    expect(capacitySection(await refused.text())).toEqual({ open: true, refused: true })
+    expect(capacitySection(await page('/'))).toEqual({ open: false, refused: false })
+    expect(capacitySection(await page('/?capacity=open'))).toEqual({ open: true, refused: false })
   })
 
   test('an entry’s Edit, a past one’s note alone, Remove and the switch post the id or on they carry', async () => {

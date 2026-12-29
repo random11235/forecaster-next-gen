@@ -15,6 +15,7 @@ import { openAppExporting } from './exporting.js'
 import { openWebApp, type Page, type WebApp } from './webApp.js'
 import type { Disconnected, SignIn } from './signInSection.js'
 import { CONNECT_PATHS } from './connectSection.js'
+import { CAPACITY_SHOWN } from './milestoneForecastScreen.js'
 import { receiveMove } from './pagesMove.js'
 import { proxiedConnector } from './proxiedConnector.js'
 import { signInConnecting } from '../forecast/index.js'
@@ -265,6 +266,19 @@ document.addEventListener('submit', (event) => {
   const fields = new URLSearchParams([...new FormData(form, event.submitter)].map(([name, value]): [string, string] => [name, String(value)]))
   const reading = readingOf(window)?.readAt(form, fields)
   if (reading !== BUSY) void show({ method: 'POST', path: pathOf(action), form: fields }, fragmentOf(action), reading)
+})
+
+// Capacity, opened or folded in place by its script (`capacityScript.ts`), says so here, where the page keeps the
+// screen's path, as a history entry of its own: Back shows the screen as it was, as a link followed does
+document.addEventListener(CAPACITY_SHOWN, (event) => {
+  event.preventDefault()
+  const path = (event as CustomEvent<string>).detail
+  try {
+    history.pushState(null, '', `#${path}`)
+  } catch {
+    // a sandboxed frame may refuse; the section still opens, only a reload won't find it so
+  }
+  shownPath = path
 })
 
 window.addEventListener('popstate', () => {
