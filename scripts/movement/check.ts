@@ -6,7 +6,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { startApp, stopApp } from '../localApp.ts'
-import { ACTIONS, type Build } from './actions.ts'
+import { ACTIONS } from './actions.ts'
+import type { Build } from './drive.ts'
 import { judge, type Walked } from './judge.ts'
 import { INTENDED_MOVES } from './movers.ts'
 import { movesIn } from './moves.ts'
@@ -27,7 +28,7 @@ export interface Places {
 }
 
 /** Walks the actions on `build` at `width`, from empty, returning what each moved. */
-export async function walk(build: Build, width: number, { scratch, reports, webPage }: Places): Promise<Walked[]> {
+async function walk(build: Build, width: number, { scratch, reports, webPage }: Places): Promise<Walked[]> {
   const app = build === 'localApp' ? await startApp(join(scratch, `movement-${width}.db`), { FORECASTER_DEMO: '1' }) : undefined
   const served = app ? undefined : await serveWebPage(webPage)
   const page = openPage(`forecaster-movement-${build}-${width}-${process.pid}`, scratch, width, HEIGHT)

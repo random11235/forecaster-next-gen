@@ -7,6 +7,12 @@ export type Build = 'localApp' | 'webBuild'
 
 export const BOTH: readonly Build[] = ['localApp', 'webBuild']
 
+/** The repo each build's Connect step connects to: the local app's demo mode and the web build's backend (webBackend.ts) can it. */
+export const CANNED_REPO = 'canned/repo'
+
+/** The first epic in the Milestone step's lists, to add to the milestone. */
+export const MILESTONE_EPIC = '#milestone-tickets .kind-list[data-kind=epic] button'
+
 /** One thing the EM does: it gets to where it starts unrecorded (`prepare`), then does the one thing recorded (`act`). */
 export interface Action {
   /** What the EM does, as the report names it. */

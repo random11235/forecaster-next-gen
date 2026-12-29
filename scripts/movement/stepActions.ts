@@ -1,7 +1,7 @@
 // The movement check's actions on the setup steps after the Milestone step (#651): the Comparable work step's find box,
 // candidates and picks, and the sources chosen at Check. They follow the Milestone step's actions (actions.ts), which
 // leave the app connected, on that step, with no pick.
-import { BOTH, centre, type Action } from './drive.ts'
+import { BOTH, centre, MILESTONE_EPIC, type Action } from './drive.ts'
 
 /** The step's own parts, under its id. */
 const STEP = '#comparable-work'
@@ -10,7 +10,6 @@ const FIND = `${STEP} input[type=search]`
 const CANDIDATE = `${STEP} .kind-list[data-kind=epic] form[data-name="epic: search 1"]`
 /** The setup step's Next, or Skip, which follows a link to the next step. */
 const NEXT = '.setup-nav a.primary'
-const MILESTONE_EPIC = '#milestone-tickets .kind-list[data-kind=epic] button'
 /** A source's radio at Check, in the row for `value`. */
 const source = (value: 'ticketsRemaining' | 'pace', chosen: string): string =>
   `#check form.source:has(input[name=value][value=${value}]) input[name=source][value=${chosen}]`

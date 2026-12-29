@@ -2,14 +2,8 @@
 // where it starts unrecorded (`prepare`), then does the one thing recorded (`act`). A walk starts from empty, each
 // action leaving the app where the next one starts.
 import { AGENT_SETUP_ACTIONS } from './agentSetupActions.ts'
-import { BOTH, centre, enter, screen, type Action } from './drive.ts'
-import { CANNED_REPO } from './webBackend.ts'
+import { BOTH, CANNED_REPO, centre, enter, MILESTONE_EPIC as EPIC, screen, type Action } from './drive.ts'
 import { STEP_ACTIONS } from './stepActions.ts'
-
-export type { Action, Build } from './drive.ts'
-
-/** The first epic in the Milestone step's lists, to add to the milestone. */
-const EPIC = '#milestone-tickets .kind-list[data-kind=epic] button'
 
 /** The Inputs screen's and the Milestone forecast's actions, then the Connect and Milestone steps'. */
 const SCREEN_ACTIONS: readonly Action[] = [

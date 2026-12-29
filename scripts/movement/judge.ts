@@ -1,6 +1,6 @@
 // The movement check's verdict (spec #641): what each action moved, on each build and width, against the intended moves
 // (movers.ts). A move fails unless it is a single move that is intended.
-import type { Build } from './actions.ts'
+import type { Build } from './drive.ts'
 import { describeMove, EVERY_ELEMENT, type Kind, type Move } from './moves.ts'
 import type { IntendedMove } from './movers.ts'
 

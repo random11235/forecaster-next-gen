@@ -84,19 +84,21 @@ export function pricesShown({ id, model, pricesShown: { kinds, fetchedAt, delist
           : 'no price yet'
     const chip = !price.readsDifferently
       ? ''
-      : ` <details class="reads-differently">
+      : `<details class="reads-differently">
                 <summary>models.dev reads differently</summary>
                 <div class="reads-differently-panel">
                   <p>models.dev lists ${priceSaid(price.fetched ?? 0)} per million tokens.</p>
                   <div class="reads-differently-actions"><button type="submit" form="follow-${kind}" class="primary">Follow models.dev</button></div>
                 </div>
               </details>`
-    return `              <tr><td>${KINDS[kind]}</td><td>${amount}</td><td>${source}${chip}</td></tr>`
+    // two lines are kept for the source and one for the chip on every row, so a typed price, which says it was typed and
+    // can carry the chip, moves nothing (spec #641)
+    return `              <tr><td>${KINDS[kind]}</td><td>${amount}</td><td><span class="source">${source}</span><span class="chip-place">${chip}</span></td></tr>`
   }).join('\n')
   const follows = KIND_ORDER.filter((kind) => kinds[kind].readsDifferently)
     .map(
       (kind) => `
-          <form method="post" action="${PATHS.follow}" id="follow-${kind}"><input type="hidden" name="setup" value="${id}"><input type="hidden" name="kind" value="${kind}"></form>`,
+          <form method="post" action="${PATHS.follow}" id="follow-${kind}" hidden><input type="hidden" name="setup" value="${id}"><input type="hidden" name="kind" value="${kind}"></form>`,
     )
     .join('')
   const gone =

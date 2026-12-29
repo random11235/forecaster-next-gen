@@ -1,7 +1,7 @@
 // The moves the movement check (judge.ts) lets pass: the exceptions to the rule in the UI principles
 // (docs/design/frontend-essentials-decisions.md), each moving the page once, for the reason given. Spec #641's known
 // movers, what moved before its fixes, are gone: each fix took its own off, and the list ended empty (#651).
-import type { Build } from './actions.ts'
+import type { Build } from './drive.ts'
 import { EVERY_ELEMENT, WINDOW_SCROLL as SCROLL } from './moves.ts'
 
 /** A single move by the element `element` names, or one moving the same way beside it, as `action` (actions.ts) is done. */
@@ -31,6 +31,13 @@ const TO_METERED = 'switches the pricing plan back to metered'
 const FOUND = '#milestone-tickets > div:1 > div > div'
 /** The Comparable work step's lists, as the Milestone step's (#651): one more `div` comes before them on the web build. */
 const COMPARABLE_FOUND = ['#comparable-work > div:1 > div > div', '#comparable-work > div:1 > div > div:1']
+/** The Comparable work step's candidates' block, below its lists. */
+const CANDIDATES = '#comparable-work > div:1 > div:1'
+/**
+ * What is below the candidates' block: the step's Back and Next, and the sections under the step, named by the first of
+ * them as the report groups them (their message places can move a pixel apart from the sections).
+ */
+const BELOW_CANDIDATES = ['#comparable-work > div:1 > div:2', '#milestone-message']
 /** The foot of an agent setup's form, below its sections: Cost the forecast, and Remove. */
 const SETUP_FOOT = 'body > main > div:1 > div > div'
 /** The page's footer, the only thing below Capacity at 800 px. */
@@ -79,17 +86,21 @@ export const INTENDED_MOVES: readonly IntendedMove[] = [
   ...PAGE_LOADS.map(({ action, reason }) => ({ action, element: EVERY_ELEMENT, reason })),
   { action: FINDS, element: FOUND, reason: 'a list changing because its matches changed' },
   { action: CLEARS, element: FOUND, reason: 'a list changing because its matches changed' },
-  // typing that narrows the lists to a few reads those as candidates (#205), added below the lists: on the web build's
-  // canned repo, "onb" leaves three
-  {
+  // typing that narrows the lists to a few reads those as candidates (#205), shown in the candidates' block below the
+  // lists (on the web build's canned repo, "onb" leaves three): the block grows, and what is below it moves down once
+  ...[...COMPARABLE_FOUND, CANDIDATES, ...BELOW_CANDIDATES].map((element) => ({
     action: FINDS_COMPARABLE,
-    element: EVERY_ELEMENT,
-    reason: 'a list changing because its matches changed, and the few it narrows to added as candidates below it',
-  },
+    element,
+    reason: 'a list changing because its matches changed, the few it narrows to added as candidates below it',
+  })),
   ...COMPARABLE_FOUND.map((element) => ({ action: CLEARS_COMPARABLE, element, reason: 'a list changing because its matches changed' })),
-  // the candidate's strip and pace are shown in the candidates' block, below the lists, whose reading line has its place
-  // kept: what is below the block, the step's Back and Next and the sections under it, moves down once
-  { action: "opens a candidate's pace", element: EVERY_ELEMENT, reason: 'adding a candidate: what is below the candidates moves once' },
+  // the candidate opened is shown in the candidates' block, whose reading line has its place kept (#651): the block's
+  // candidates regroup with it, and what is below the block moves down once
+  ...[CANDIDATES, ...BELOW_CANDIDATES].map((element) => ({
+    action: "opens a candidate's pace",
+    element,
+    reason: 'adding a candidate: the candidates regroup, and what is below them moves once',
+  })),
   // a subscription's seats and fee show in place of the metered plan's prices, in one swap of the sections
   ...[TO_SUBSCRIPTION, TO_METERED].flatMap((action) =>
     ['#usage', SETUP_FOOT].map((element) => ({
@@ -99,8 +110,6 @@ export const INTENDED_MOVES: readonly IntendedMove[] = [
     })),
   ),
   { action: 'opens Override prices', element: SETUP_FOOT, reason: 'opening a section' },
-  // with models.dev's price listed, a typed price that differs adds the chip saying so to its row, which can take a line
-  { action: 'saves an overriding price', element: '#prices', reason: "adding a typed price, its row gaining the chip saying models.dev's differs" },
   // at 800 px the side column is under the forecast, so only the footer is below Capacity (#649)
   { action: OPENS_CAPACITY, element: FOOTER, reason: 'opening a section', widths: [800] },
   { action: OPENS_WITH_ENTRY, element: FOOTER, reason: 'opening a section; its effects fill in without moving it again', widths: [800] },

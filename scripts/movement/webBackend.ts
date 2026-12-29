@@ -8,9 +8,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { stopApp } from '../localApp.ts'
-
-/** The repo the Connect step connects to. */
-export const CANNED_REPO = 'canned/repo'
+import { CANNED_REPO } from './drive.ts'
 
 const AREAS = ['onboarding', 'search', 'reporting', 'notifications', 'accounts', 'settings', 'exports', 'billing', 'admin', 'mobile']
 /** The repo's top-level epics: "Epic: onboarding 1" to "Epic: mobile 2". */

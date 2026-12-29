@@ -331,13 +331,17 @@ const STYLE = `
     .records-read p { margin: 0; }
     .records-read .records-note { flex-basis: 100%; order: 1; }
     table.prices td { padding-right: 16px; }
+    table.prices .source { display: block; min-height: 3em; }
+    table.prices .chip-place { display: block; min-height: 22px; width: 0; min-width: 100%; }
+    table.prices .chip-place details.reads-differently { max-width: 100%; }
+    table.prices .chip-place summary { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .setup-form .fields label { min-width: 0; }
     .setup-form select { max-width: 100%; }
     table.prices .stale { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--risk); color: var(--risk); }
     details.override > summary { cursor: pointer; margin-top: 12px; }
     .setup-form p.need { min-height: 1.5em; }
     .setup-foot { display: flex; justify-content: space-between; gap: 16px; }
-    @media (max-width: 1100px) { .agent-setups { grid-template-columns: 1fr; } }
+    @media (max-width: 1100px) { .agent-setups { grid-template-columns: 1fr; } table.prices .source { min-height: 4.5em; } }
 `
 
 /** The screen's script and style, as the page holds them; the web build's CSP hashes them (#541). */
