@@ -77,9 +77,12 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     }
   }
 
+  /** The form posting to \`action\`, as the page holds it now. */
+  const formFor = (action) => [...document.forms].find((form) => form.getAttribute('action') === action)
+
   function refocus(focus, replaced, sent) {
     if (!focus) return
-    const form = [...document.forms].find((form) => form.getAttribute('action') === focus.action)
+    const form = formFor(focus.action)
     const field = form && [...form.elements].find((field) => field.name === focus.name && (focus.value === undefined || field.value === focus.value))
     if (!field || !replaced.some((section) => section.contains(field))) return
     const sentHere = focus.action === sent.action && new URLSearchParams(sent.body).get(focus.name) === focus.typed
@@ -110,7 +113,7 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
 
   /** Ties the fields of the form posting to \`action\` to \`place\`, as their description: why they were refused. */
   function describe(action, place) {
-    const form = [...document.forms].find((form) => form.getAttribute('action') === action)
+    const form = formFor(action)
     if (!form) return
     for (const field of form.elements) {
       if (!field.name || field.type === 'hidden' || field.tagName === 'BUTTON') continue
@@ -191,8 +194,13 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       return { id, ...reason, refused: action }
     }
     held.set(action, { id, reason })
-    const shown = refusedIn.get(placeIn(document.getElementById(id))) === action
-    return shown ? { id, keeps: true, refused: action } : { id, text: '', className: '${MESSAGE_PLACE}' }
+    const place = placeIn(document.getElementById(id))
+    const shown = refusedIn.get(place)
+    // a reason this form showed already moves nothing to change, and is said again only if it changed
+    if (shown === action) return place.textContent === reason.text ? { id, keeps: true, refused: action } : { id, ...reason, refused: action }
+    // another form's reason, said in the section's one place, stays
+    if (shown) return { id, keeps: true, refused: shown }
+    return { id, text: '', className: '${MESSAGE_PLACE}' }
   }
 
   /** Says the refusal held for the form posting to \`action\`, once the focus has left it. */
@@ -212,18 +220,50 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     const focus = focusNow()
     const scroll = window.scrollY
     const replaced = []
+    const refused = refusedTyping(sent)
     for (const id of ids) {
       const now = document.getElementById(id)
       const next = reply.getElementById(id)
       if (!now || !next) continue
-      replaced.push(adopt(now, next, saying && saying.id === id ? saying : undefined))
+      const shown = refusedIn.get(placeIn(now))
+      const keeping = shown && shown !== sent.action ? { id, keeps: true, refused: shown } : undefined
+      replaced.push(adopt(now, next, saying && saying.id === id ? saying : keeping))
     }
+    for (const [action, typed] of refused) retype(action, typed)
     const header = reply.querySelector('main > header')
     if (header) main.querySelector(':scope > header').replaceWith(document.importNode(header, true))
     for (const form of document.forms) lastSaved.set(form, bodyOf(form))
     refocus(focus, replaced, sent)
     window.scrollTo(window.scrollX, scroll)
     return replaced
+  }
+
+  /** A form's fields of typed text, in order: its choices (radios, checkboxes), hidden fields and buttons left out. */
+  const typedFields = (form) =>
+    [...form.elements].filter((field) => field.name && field.tagName !== 'BUTTON' && !['radio', 'checkbox', 'hidden'].includes(field.type))
+
+  /**
+   * What is typed in each form refused, its reason said or held, but the one \`sent\` saves, by its action: a save
+   * elsewhere swaps in its section as saved, and the form is still refused, so what was typed in it is put back.
+   */
+  function refusedTyping(sent) {
+    const actions = new Set(held.keys())
+    for (const place of main.querySelectorAll('section.input > .label > .${MESSAGE_PLACE}')) if (refusedIn.has(place)) actions.add(refusedIn.get(place))
+    actions.delete(sent.action)
+    const typing = new Map()
+    for (const form of document.forms) {
+      const action = form.getAttribute('action')
+      if (actions.has(action)) typing.set(action, typedFields(form).map((field) => field.value))
+    }
+    return typing
+  }
+
+  /** Puts \`values\`, as \`refusedTyping\` took them, back into the form posting to \`action\`, field by field. */
+  function retype(action, values) {
+    const form = formFor(action)
+    const fields = form ? typedFields(form) : []
+    if (fields.length !== values.length) return
+    fields.forEach((field, i) => (field.value = values[i]))
   }
 
   async function save(form) {
@@ -249,7 +289,8 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
         swap(reply, ids, sent, { id, text: 'Saved', className: '${MESSAGE_PLACE} saved' })
       } else {
         const said = placeIn(reply.getElementById(id))
-        const reason = said && { text: said.textContent, className: said.className }
+        // a refusal said at the top of its form, as on Agent setups, leaves its place empty
+        const reason = said && said.textContent ? { text: said.textContent, className: said.className } : undefined
         swap(reply, [id], sent, reason && placeIn(document.getElementById(id)) ? refusalSaid(id, sent, reason) : undefined)
         lastSaved.delete(form)
       }

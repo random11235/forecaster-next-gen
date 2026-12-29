@@ -436,6 +436,38 @@ describe('the Inputs screen’s script', () => {
       expect(page.document.activeElement).toBe(field(page, CADENCE, 'cadenceDays'))
     })
 
+    test('leaving the range for a field that saves keeps the reason, and what was typed in the range', async () => {
+      const { page } = await openInputs()
+      await lowThenHigh(page)
+
+      const cadence = field(page, CADENCE, 'cadenceDays')
+      cadence.focus()
+      change(cadence, '14')
+      await page.settled()
+
+      const place = placeOf(page, 'pace')
+      expect(sectionOnPage(page, 'cadence').textContent).toContain('Saved')
+      expect(place.textContent).toBe('Enter whole numbers of tickets, 0 or more.')
+      expect(field(page, RANGE, 'low').value).toBe('5')
+      expect(describedBy(field(page, RANGE, 'low'))).toEqual([place.id])
+      expect(sectionOnPage(page, 'pace').textContent).toContain('tickets per sprint')
+    })
+
+    test('back in the range, a reason shown stays, and changes if a new refusal gives another', async () => {
+      const { page } = await openInputs()
+      await lowThenHigh(page)
+      field(page, CADENCE, 'cadenceDays').focus()
+      await page.settled()
+
+      const high = field(page, RANGE, 'high')
+      high.focus()
+      change(high, '2')
+      await page.settled()
+
+      expect(placeOf(page, 'pace').textContent).toBe('The low end must not be above the high end.')
+      expect(describedBy(field(page, RANGE, 'high'))).toEqual([placeOf(page, 'pace').id])
+    })
+
     test('a reason held is said when the reply comes after the EM has left the group', async () => {
       const { page } = await openInputs()
       const saving = page.holdAnswer('/inputs/pace')
