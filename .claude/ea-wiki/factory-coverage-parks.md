@@ -1,6 +1,6 @@
 # The factory parks every build on `src/app/` coverage
 
-A record, started on 2026-12-24, of two unrelated tickets parking on the same coverage failure in the factory, and of which `parked` and `ready-for-human` issues could run that day. Related: [forecast-page-look](forecast-page-look.md), [browser-check-flake](browser-check-flake.md), [mcp-prototype](mcp-prototype.md), [index](index.md).
+A record, started on 2026-12-24, of two unrelated tickets parking on the same coverage failure in the factory, and of which `parked` and `ready-for-human` issues could run that day. Related: [forecast-page-look](forecast-page-look.md), [browser-check-flake](browser-check-flake.md), [mcp-prototype](mcp-prototype.md), [factory-mutation-tickets](factory-mutation-tickets.md), [factory-review](factory-review.md), [index](index.md).
 
 ## Sources
 
@@ -79,7 +79,7 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
   - A new `factory/factoryReview.ts` held `reviewSummaries`, which [#477](https://github.com/random11235/forecaster-next-gen/issues/477) could reuse.
   - `questionPrompt` rendered `## Review by @login (STATE)` between the conversation and the line comments.
   - It had no change file, because `factory/` was not the app.
-  - The local `npm run check` and `coverage:folders` passed, and CI was green. It was not merged when this section was written on 2026-12-24. (Later on 2026-12-24 it was merged up to `main` and security-reviewed, and was still unmerged. See "PR #662 merged up and security-reviewed (2026-12-24)" below.)
+  - The local `npm run check` and `coverage:folders` passed, and CI was green. It was not merged when this section was written on 2026-12-24. (Later on 2026-12-24 it was merged up to `main` and security-reviewed, and was still unmerged. See "PR #662 merged up and security-reviewed (2026-12-24)" below.) (Superseded later on 2026-12-24: Ralph merged it at 04:17 UTC. See "PR #664, PR #662 and the wiki merged (2026-12-24)" below.)
 - [#479](https://github.com/random11235/forecaster-next-gen/issues/479) went up as [PR #663](https://github.com/random11235/forecaster-next-gen/pull/663) at 03:14 UTC. As of `random11235/forecaster-next-gen@8e9f402b`:
   - All 36 read-only `gh` calls in `factory.yml` went through `factory/ghRead.sh`: 3 tries, waiting 5s then 15s, on a 5xx or a network error only. Writes stayed bare.
   - Two tests for it sat in `factory/test/`.
@@ -118,8 +118,8 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
 - The EA relabelled it the same day. The second run, [run 51502881438](https://github.com/random11235/forecaster-next-gen/actions/runs/51502881438), started at 03:43 UTC:
   - It succeeded on [PR #663](https://github.com/random11235/forecaster-next-gen/pull/663)'s rewritten workflow, which was that workflow's first full run.
   - It opened [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664) from `agent/661-51502881438`: one file, `test/app/recordingBroken.test.ts`, +21/−20, head `841b6882`.
-  - [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664) was not merged when this section was written on 2026-12-24. [#661](https://github.com/random11235/forecaster-next-gen/issues/661) carried `bug` and `in-progress`.
-- So, when this section was written on 2026-12-24, `main` did not hold the fix, and a factory build from `main` would still have parked on `coverage:folders`.
+  - [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664) was not merged when this section was written on 2026-12-24. [#661](https://github.com/random11235/forecaster-next-gen/issues/661) carried `bug` and `in-progress`. (Superseded later on 2026-12-24: Ralph merged it at 04:16 UTC, and [#661](https://github.com/random11235/forecaster-next-gen/issues/661) closed with it. See "PR #664, PR #662 and the wiki merged (2026-12-24)" below.)
+- So, when this section was written on 2026-12-24, `main` did not hold the fix, and a factory build from `main` would still have parked on `coverage:folders`. (Superseded later on 2026-12-24: `main` held the fix from `random11235/forecaster-next-gen@f174a51e`. See "PR #664, PR #662 and the wiki merged (2026-12-24)" below.)
 
 ### Lesson: a workflow merge during a factory build (2026-12-24)
 
@@ -139,7 +139,7 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
     - A fork PR's `title` and `headRefName` reached the prompt unfiltered, at `factory/factoryQuestion.ts:106`.
     - `factory/test/workflowPermissions.test.ts` had no pin for `factoryJob('ask')`.
     - A collaborator's body could forge the prompt's headings. Collaborators were trusted, per ADR 0005.
-- [PR #662](https://github.com/random11235/forecaster-next-gen/pull/662) was not merged when this section was written on 2026-12-24.
+- [PR #662](https://github.com/random11235/forecaster-next-gen/pull/662) was not merged when this section was written on 2026-12-24. (Superseded later on 2026-12-24: Ralph merged it at 04:17 UTC. See "PR #664, PR #662 and the wiki merged (2026-12-24)" below.)
 
 ## The five idle issues triaged (2026-12-24)
 
@@ -148,9 +148,37 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
   - [#626](https://github.com/random11235/forecaster-next-gen/issues/626) and [#470](https://github.com/random11235/forecaster-next-gen/issues/470): `ready-for-human`, as spec-sized.
   - [#482](https://github.com/random11235/forecaster-next-gen/issues/482): `ready-for-human`, because it would widen what the `PROJECT_PAT` secret is used for.
   - [#474](https://github.com/random11235/forecaster-next-gen/issues/474): `ready-for-agent`.
-- The factory started building [#474](https://github.com/random11235/forecaster-next-gen/issues/474) at once, in [run 51504319601](https://github.com/random11235/forecaster-next-gen/actions/runs/51504319601) (03:53 UTC), from a `main` that did not yet hold [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664)'s fix. Inferred from "The coverage failure" above, not seen: that build would park on `coverage:folders`. It was still running when this section was written.
+- The factory started building [#474](https://github.com/random11235/forecaster-next-gen/issues/474) at once, in [run 51504319601](https://github.com/random11235/forecaster-next-gen/actions/runs/51504319601) (03:53 UTC), from a `main` that did not yet hold [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664)'s fix. Inferred from "The coverage failure" above, not seen: that build would park on `coverage:folders`. It was still running when this section was written. (Superseded later on 2026-12-24: that build did not reach the check. Its agent died after 16 minutes with exit 137, and a retry timed out. See [factory-mutation-tickets](factory-mutation-tickets.md).)
 - Three of the five label events' runs were cancelled as the batch collapsed.
+
+## PR #664, PR #662 and the wiki merged (2026-12-24)
+
+- On 2026-12-24 Ralph merged three PRs:
+  - [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664) at 04:16 UTC, as `random11235/forecaster-next-gen@f174a51e`.
+  - [PR #662](https://github.com/random11235/forecaster-next-gen/pull/662) at 04:17 UTC, as `random11235/forecaster-next-gen@73d7be0a`.
+  - The wiki's [PR #665](https://github.com/random11235/forecaster-next-gen/pull/665) at 04:17 UTC, as `random11235/forecaster-next-gen@dcac4d5a`.
+- [#661](https://github.com/random11235/forecaster-next-gen/issues/661), [#478](https://github.com/random11235/forecaster-next-gen/issues/478) and [#479](https://github.com/random11235/forecaster-next-gen/issues/479) closed with them that day.
+- The order was the one the EA had advised on 2026-12-24: [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664) first, then [PR #662](https://github.com/random11235/forecaster-next-gen/pull/662) while no factory build ran, then the wiki. The reason for the middle step was the lesson above: [PR #662](https://github.com/random11235/forecaster-next-gen/pull/662) changed `factory.yml`, and a workflow merge parks a factory build in flight.
+- From `f174a51e` on, `main` held the coverage fix.
+- Neither of the factory's two builds of [#474](https://github.com/random11235/forecaster-next-gen/issues/474) on 2026-12-24 reached the check, so neither exercised the fix. When this section was written on 2026-12-24, [#661](https://github.com/random11235/forecaster-next-gen/issues/661)'s own build (the two runs under "The fix built by the factory (2026-12-24)" above) remained the fix's only proof inside the sandbox. See [factory-mutation-tickets](factory-mutation-tickets.md).
+
+## The seam between the factory and the rest of the code (2026-12-24)
+
+- On 2026-12-24, after the merges, Ralph asked whether the seam between the factory and the rest of the code was conserved. The EA checked that day at `random11235/forecaster-next-gen@dcac4d5a`:
+  - `npm run lint:boundaries` found no violations, over 719 modules.
+  - [PR #662](https://github.com/random11235/forecaster-next-gen/pull/662) and [PR #663](https://github.com/random11235/forecaster-next-gen/pull/663) had touched only `factory/`, `factory.yml` and docs.
+  - Nothing in `src`, `scripts` or `test` imported `factory/`.
+- The soft spot the EA named: [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664) had changed an app test, `test/app/recordingBroken.test.ts`, with a comment naming the factory's sandbox `/tmp`. That coupled the app's tests to the factory in knowledge, not in imports, so no boundary check would see it.
+
+## Local branches deleted (2026-12-24)
+
+- On 2026-12-24 the EA deleted 23 local branches that were merged into `origin/main`, with `git branch -d`, on Ralph's yes.
+- 27 unmerged local branches were left in place that day.
+
+## The month's record reviewed (2026-12-24)
+
+- On 2026-12-24 a read-only subagent reviewed the factory's record from 2026-11-25 to 2026-12-24. It counted this page's two coverage parks among 6 check failures in 38 parks, and measured about 17 hours from the coverage park to its diagnosis. See [factory-review](factory-review.md).
 
 ## For the next session
 
-If another ticket parks on `coverage:folders`, add the date, the issue, the folder and both percentages to "The coverage failure" above, and say whether the build ran from `main` and whether `main` held [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664)'s fix.
+If another ticket parks on `coverage:folders`, add the date, the issue, the folder and both percentages to "The coverage failure" above, and say whether the build ran from `main` and whether `main` held [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664)'s fix (`random11235/forecaster-next-gen@f174a51e`, merged on 2026-12-24).
