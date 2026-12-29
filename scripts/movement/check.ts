@@ -36,6 +36,7 @@ async function walk(build: Build, width: number, { scratch, reports, webPage }: 
       try {
         action.prepare(page)
         walked.push({ run: { build, width }, action: action.name, moves: movesIn(page.record(() => action.act(page))) })
+        action.landed?.(page)
       } catch (error) {
         const screenshot = join(reports, `movement-${build}-${width}.png`)
         try {

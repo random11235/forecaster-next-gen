@@ -39,7 +39,7 @@ export function inputSection(
   }: { postsOnSubmit?: boolean; id?: string; reads?: string | undefined; refusal?: string | undefined } = {},
 ): Section {
   const area = reads === undefined ? '' : ` ${READS.area}="${escapeHtml(reads)}"`
-  const place = postsOnSubmit ? '' : `\n        ${messagePlace(refusal)}`
+  const place = postsOnSubmit ? '' : `\n        ${messagePlace(id, refusal)}`
   return (number) => `    <section class="input${postsOnSubmit ? ' submits' : ''}" id="${id}" aria-label="${label}"${area}>
       <div class="label"${reads === undefined ? '' : ` ${READS.line}`}>
         <span class="number">${String(number).padStart(2, '0')}</span>
@@ -69,9 +69,12 @@ export const refusalOf = (error: FormError, ...forms: readonly InputsForm[]): st
 /** The class of a section's message place (`inputSection`), which the Inputs screen's script finds it by. */
 export const MESSAGE_PLACE = 'message'
 
-/** A section's message place, saying why its form was refused, or nothing. */
-function messagePlace(refusal: string | undefined): string {
-  return `<p class="${MESSAGE_PLACE}${refusal ? ' error' : ''}" role="status">${escapeHtml(refusal ?? '')}</p>`
+/**
+ * The message place of the section `id`, saying why its form was refused, or nothing. Its id, the section's and
+ * `-message`, is what the script ties a refused form's fields to, as their description (#647).
+ */
+function messagePlace(id: string, refusal: string | undefined): string {
+  return `<p class="${MESSAGE_PLACE}${refusal ? ' error' : ''}" id="${id}-message" role="status">${escapeHtml(refusal ?? '')}</p>`
 }
 
 /** A refusal's error, said where the form is; nothing without one. */

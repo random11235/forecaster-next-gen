@@ -68,7 +68,7 @@ ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
             <span class="to">to</span>
             <label>High <input type="number" name="high" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.high)}" required${rangeLock}></label>
             <span class="unit">tickets per ${period}</span>${chipIfUsed('range')}
-          </div>${notesIfUsed('range')}
+          </div>${rangeNotes(inUse === 'range', notesIfUsed('range'))}
           <div class="actions"><button type="submit" class="primary"${rangeLock}>Save and forecast</button></div>
         </form>
         <form method="post" action="/inputs/pace-counts#pace-counts" id="pace-counts"${classIf(unusedIf('counts'))}>
@@ -91,6 +91,14 @@ ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
         </div>`,
     { refusal: refusalOf(error, 'paceMode', 'paceSkip', 'paceRange', 'paceCounts') },
   )
+}
+
+/**
+ * The notes beside the range, `notes`, while it is the pace in use: their space kept for one line while there are none
+ * (spec #641), so "Enter a pace range." coming as the milestone is entered, and going as the range is, moves nothing.
+ */
+function rangeNotes(inUse: boolean, notes: string): string {
+  return inUse ? `\n          <div class="pace-notes">${notes}\n          </div>` : ''
 }
 
 /** A class attribute holding `names`, given with a leading space, or none without them. */

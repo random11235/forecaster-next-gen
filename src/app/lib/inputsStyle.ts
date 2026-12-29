@@ -65,6 +65,7 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     dl.privacy dd { margin: 0; color: var(--text-2); line-height: 1.5; }
     .setup-summary .setup-head form + form { margin: 0; }
     .setup-summary .flag form { display: inline; margin-left: 8px; }
+    .pace-notes { display: flex; flex-direction: column; gap: 16px; min-height: calc(14px * 1.5); }
     .pace { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
     .pace label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
     .pace input[type=number] { font-size: 32px; width: 72px; text-align: center; padding: 2px 0; }

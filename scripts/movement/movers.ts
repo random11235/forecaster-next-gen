@@ -32,7 +32,6 @@ const CAPACITY_IN_PLACE = "#641's ticket: Capacity opens in place"
 const READING_KEEPS = "#641's ticket: the reading line keeps its space"
 const LABELS_KEEP = "#641's ticket for its smaller moves: an Ambiguity label keeps its width"
 const FOCUS_SCROLL = "#641's ticket for its smaller moves: decide whether the window scrolling to the focus is intended"
-const NOTE_KEEPS = '#641\'s ticket for its smaller moves: "Enter a pace range." keeps its space'
 
 const TICKETS_LAST = "saves tickets remaining, the milestone's last field"
 const HIGH = "fills in Pace's High"
@@ -43,8 +42,8 @@ const FINDS = "types in the Milestone step's find box"
 const CLEARS = 'clears the find box'
 
 export const KNOWN_MOVERS: readonly KnownMover[] = [
-  // a refusal shows in its section's message place (#646), so moves nothing; "Enter a pace range." goes once High is in
-  { action: HIGH, element: '#pace-counts', measured: '"Enter a pace range." goes', removedBy: NOTE_KEEPS },
+  // a refusal shows in its section's message place (#646), once the EM leaves its group (#647), and "Enter a pace
+  // range." keeps its space (#647), so neither moves anything
   {
     action: HIGH,
     element: SCROLL,
@@ -52,12 +51,10 @@ export const KNOWN_MOVERS: readonly KnownMover[] = [
     removedBy: FOCUS_SCROLL,
     widths: [800],
   },
-  // the header's line about the milestone appears, and "Enter a pace range." appears as the milestone is made whole
+  // the header's line about the milestone appears as the milestone is made whole
   { action: TICKETS_LAST, element: 'body > main > header', measured: 'the header grows 31 px', removedBy: HEADER_KEEPS },
-  { action: TICKETS_LAST, element: '#cadence', measured: 'the header and the note push it down', removedBy: HEADER_KEEPS },
-  { action: TICKETS_LAST, element: '#pace', measured: 'the header and the note push it down', removedBy: HEADER_KEEPS },
-  { action: TICKETS_LAST, element: '#pace-counts', measured: '"Enter a pace range." adds 37 px', removedBy: NOTE_KEEPS },
-  { action: TICKETS_LAST, element: '#growth', measured: '"Enter a pace range." adds 37 px', removedBy: NOTE_KEEPS },
+  { action: TICKETS_LAST, element: '#cadence', measured: 'the header pushes it down', removedBy: HEADER_KEEPS },
+  { action: TICKETS_LAST, element: '#pace', measured: 'the header pushes it down', removedBy: HEADER_KEEPS },
   {
     action: GROWTH,
     element: '#ambiguity',

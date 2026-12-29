@@ -13,6 +13,8 @@ export interface Action {
   builds: readonly Build[]
   prepare(page: Page): void
   act(page: Page): void
+  /** Throws, saying what went wrong, if the action didn't do what the EM meant, once the page is still. */
+  landed?(page: Page): void
 }
 
 const BOTH: readonly Build[] = ['localApp', 'webBuild']
@@ -55,6 +57,28 @@ export const ACTIONS: readonly Action[] = [
     builds: BOTH,
     prepare: (page) => centre(page, '#pace'),
     act: (page) => enter(page, 'Low', '5'),
+  },
+  {
+    // Low's refusal is held while the focus is in High (#647): clicking a control outside the range says it, and the
+    // control stays under the pointer, so the click lands on it
+    name: 'clicks an ambiguity from inside the half-filled pace range',
+    builds: BOTH,
+    prepare: (page) => {
+      centre(page, '#ambiguity')
+      page.eval(`document.querySelector('#pace-range [name=high]').focus({ preventScroll: true })`)
+    },
+    act: (page) => page.run('click', '#ambiguity input[value=high]'),
+    landed: (page) => {
+      const said = JSON.parse(
+        page.eval(`JSON.stringify({
+          chosen: document.querySelector('#ambiguity input[value=high]').checked,
+          refusal: document.querySelector('#pace-message').textContent,
+        })`),
+      ) as string
+      const { chosen, refusal } = JSON.parse(said) as { chosen: boolean; refusal: string }
+      if (!chosen) throw new Error('The click on high ambiguity, made from inside the half-filled pace range, did not land on it.')
+      if (!refusal) throw new Error('Leaving the half-filled pace range said no reason in its message place.')
+    },
   },
   {
     name: "fills in Pace's High",

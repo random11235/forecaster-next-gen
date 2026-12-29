@@ -12,6 +12,11 @@
  * announces what it says: a section swapped in keeps the place it replaces, there before it has anything to say, and
  * takes what the reply's place says, so a note on the section saved last goes, and a refusal shows.
  *
+ * A refusal waits for its group of fields, the form refused (#647): one answered while the focus is still in that form,
+ * as between Pace's Low and High, is held, and said only if the form is still refused once the focus leaves it. A save
+ * of the form made meanwhile that isn't refused drops it. A refusal said is the refused fields' description, so a screen
+ * reader says it on going back to them; it goes once the form is saved.
+ *
  * A section marked `submits` (the Connect step, whose submit asks the tracker) is left alone: its form posts only when
  * its button is pressed, and a save elsewhere doesn't replace it, so what is typed in it stays.
  *
@@ -91,6 +96,29 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
   /** A section's message place (inputSection.ts): its one status region, in its label column. */
   const placeIn = (section) => section && section.querySelector(':scope > .label > .${MESSAGE_PLACE}')
 
+  /**
+   * Refusals held while the focus is in the form refused, by the form's action: each the id of its section, and its
+   * reason as the reply's message place said it.
+   */
+  const held = new Map()
+  /** The action of the form whose refusal each message place says, while it says one. */
+  const refusedIn = new WeakMap()
+
+  const actionOf = (element) => (element && element.form ? element.form.getAttribute('action') : undefined)
+  /** Whether the focus is in the form posting to \`action\`, its group of fields. */
+  const inGroup = (action) => actionOf(document.activeElement) === action
+
+  /** Ties the fields of the form posting to \`action\` to \`place\`, as their description: why they were refused. */
+  function describe(action, place) {
+    const form = [...document.forms].find((form) => form.getAttribute('action') === action)
+    if (!form) return
+    for (const field of form.elements) {
+      if (!field.name || field.type === 'hidden' || field.tagName === 'BUTTON') continue
+      field.setAttribute('aria-describedby', place.id)
+      field.setAttribute('aria-invalid', 'true')
+    }
+  }
+
   /** Gives \`element\` the attributes \`from\` has, and only those. */
   function takeAttributes(element, from) {
     for (const { name } of [...element.attributes]) if (!from.hasAttribute(name)) element.removeAttribute(name)
@@ -127,12 +155,18 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
   }
 
   /**
-   * Says \`message\`'s text in \`section\`'s message place, as its class marks it. Said again, the place is cleared and
-   * says it a moment later, as a screen reader hears only a change.
+   * Says \`message\`'s text in \`section\`'s message place, as its class marks it, or what it says already if it \`keeps\`.
+   * Said again, the place is cleared and says it a moment later, as a screen reader hears only a change. A refusal
+   * says which form was \`refused\`, whose fields it describes.
    */
-  function say(section, { text, className }) {
+  function say(section, { text, className, keeps, refused }) {
     const place = placeIn(section)
     if (!place) return
+    if (refused) {
+      refusedIn.set(place, refused)
+      describe(refused, place)
+    } else refusedIn.delete(place)
+    if (keeps) return
     place.className = className
     if (place.textContent !== text) {
       place.textContent = text
@@ -143,6 +177,31 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     setTimeout(() => {
       if (place.textContent === '') place.textContent = text
     })
+  }
+
+  /**
+   * What the section \`id\` says of its form's refusal, \`reason\`, as the reply to \`sent\` swaps it in: nothing while the
+   * focus is still in the form, holding it, unless the place says this form's refusal already, which it keeps; else
+   * the reason.
+   */
+  function refusalSaid(id, sent, reason) {
+    const { action } = sent
+    if (!inGroup(action)) {
+      held.delete(action)
+      return { id, ...reason, refused: action }
+    }
+    held.set(action, { id, reason })
+    const shown = refusedIn.get(placeIn(document.getElementById(id))) === action
+    return shown ? { id, keeps: true, refused: action } : { id, text: '', className: '${MESSAGE_PLACE}' }
+  }
+
+  /** Says the refusal held for the form posting to \`action\`, once the focus has left it. */
+  function reveal(action) {
+    const refusal = held.get(action)
+    if (!refusal || inGroup(action)) return
+    held.delete(action)
+    const section = document.getElementById(refusal.id)
+    if (section) say(section, { ...refusal.reason, refused: action })
   }
 
   /**
@@ -185,14 +244,18 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       const reply = new DOMParser().parseFromString(await response.text(), 'text/html')
       await answered()
       if (response.ok) {
+        held.delete(sent.action)
         const ids = ['setup-summary', ...[...reply.querySelectorAll('section.input:not(.submits)')].map((section) => section.id)]
         swap(reply, ids, sent, { id, text: 'Saved', className: '${MESSAGE_PLACE} saved' })
       } else {
-        swap(reply, [id], sent)
+        const said = placeIn(reply.getElementById(id))
+        const reason = said && { text: said.textContent, className: said.className }
+        swap(reply, [id], sent, reason && placeIn(document.getElementById(id)) ? refusalSaid(id, sent, reason) : undefined)
         lastSaved.delete(form)
       }
     } catch {
       await answered()
+      held.delete(sent.action)
       lastSaved.delete(form)
       say(document.getElementById(id), { text: 'Not saved: the Forecaster is not answering. Is it still running?', className: '${MESSAGE_PLACE} error' })
     }
@@ -216,6 +279,10 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       event.target.removeAttribute('${KEPT_MARK}')
       queue(form)
     }
+    // leaving a form: once its save made by now is answered, and the focus has landed, its refusal held is said
+    const action = actionOf(event.target)
+    if (!action || actionOf(event.relatedTarget) === action) return
+    Promise.all([saving, new Promise((settle) => setTimeout(settle))]).then(() => reveal(action))
   })
   // a chip opened on a read not opened before: says so, clearing its dot, with no reply to show
   main.addEventListener('toggle', (event) => {
