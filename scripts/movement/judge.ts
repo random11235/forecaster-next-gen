@@ -2,7 +2,7 @@
 // and the intended moves (movers.ts). A move fails unless it is a known mover, or a single move that is intended; a
 // known mover that no longer moves fails too, so each fix takes its own entries off the list.
 import type { Build } from './actions.ts'
-import { describeMove, type Kind, type Move } from './moves.ts'
+import { describeMove, EVERY_ELEMENT, type Kind, type Move } from './moves.ts'
 import type { IntendedMove, KnownMover, Mover } from './movers.ts'
 
 export interface Run {
@@ -22,9 +22,6 @@ export interface Verdict {
   failures: string[]
   lines: string[]
 }
-
-/** A mover's element that is every element, and the window's scroll: anything the action moves, so long as it moves once. */
-export const EVERY_ELEMENT = '*'
 
 const BUILD_NAMES: Record<Build, string> = { localApp: 'local app', webBuild: 'web build' }
 

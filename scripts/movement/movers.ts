@@ -3,13 +3,12 @@
 // The spec ends with the list empty. Intended moves are the exceptions to the rule in the UI principles
 // (docs/design/frontend-essentials-decisions.md): each moves the page once, for the reason given.
 import type { Build } from './actions.ts'
-import { EVERY_ELEMENT } from './judge.ts'
-import { WINDOW_SCROLL as SCROLL } from './moves.ts'
+import { EVERY_ELEMENT, WINDOW_SCROLL as SCROLL } from './moves.ts'
 
 /** A move by the element `element` names, or one moving the same way beside it, as `action` (actions.ts) is done. */
 export interface Mover {
   action: string
-  /** The start of the element's key, as the recorder (recorder.ts) and the report name it, or `EVERY_ELEMENT` (judge.ts). */
+  /** The start of the element's key, as the recorder (recorder.ts) and the report name it, or `EVERY_ELEMENT` (moves.ts). */
   element: string
   /** Only on these builds or widths; on every one without. */
   builds?: readonly Build[]

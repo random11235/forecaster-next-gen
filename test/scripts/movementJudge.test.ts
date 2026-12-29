@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { EVERY_ELEMENT, judge, type Walked } from '../../scripts/movement/judge.ts'
+import { judge, type Walked } from '../../scripts/movement/judge.ts'
 import type { KnownMover, IntendedMove } from '../../scripts/movement/movers.ts'
-import type { Move } from '../../scripts/movement/moves.ts'
+import { EVERY_ELEMENT, type Move } from '../../scripts/movement/moves.ts'
 
 const SAVES = 'saves the cadence'
 const drop: Move = { element: '#pace', kind: 'once', offsets: [[0, 25]], others: ['#growth'] }

@@ -17,6 +17,9 @@ export interface Move {
 /** The name the window's own scroll is reported under, as it is recorded apart from the elements' places. */
 export const WINDOW_SCROLL = 'the window’s scroll'
 
+/** A mover's element (movers.ts) that is every element, and the window's scroll: anything the action moves, so long as it moves once. */
+export const EVERY_ELEMENT = '*'
+
 type Place = [number, number]
 
 /** Each element's places, in the order it took them, from where it was in the first frame. */
