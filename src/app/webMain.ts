@@ -131,6 +131,8 @@ function pathInUrl(): string {
 /** Puts the page in place of this one, running its scripts, and scrolls to `fragment` if it has it. */
 function render(page: Page, fragment: string | undefined): void {
   const next = new DOMParser().parseFromString(page.html, 'text/html')
+  // Capacity's script hands the address to this page (`CAPACITY_SHOWN`), which keeps the path in its fragment
+  document.documentElement.setAttribute(PATH_IN_FRAGMENT, '')
   document.head.replaceWith(document.importNode(next.head, true))
   document.body.replaceWith(document.importNode(next.body, true))
   // a script brought in from a parsed page doesn't run; one made here does
@@ -270,7 +272,6 @@ document.addEventListener('submit', (event) => {
 
 // Capacity, opened or folded in place by its script (`capacityScript.ts`), says so here, where the page keeps the
 // screen's path, as a history entry of its own: Back shows the screen as it was, as a link followed does
-document.documentElement.setAttribute(PATH_IN_FRAGMENT, '')
 document.addEventListener(CAPACITY_SHOWN, (event) => {
   const path = (event as CustomEvent<string>).detail
   try {
