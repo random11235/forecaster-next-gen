@@ -13,7 +13,7 @@ import { escapeHtml } from './html.js'
 import { inputsAt, SETUP_STEP_IDS, STEP_FIELD } from './setupSection.js'
 import { SIGN_IN_BUTTON } from './signInSection.js'
 import { paceHtml, pickPaceHtml } from './lib/stepPace.js'
-import { READING_GLOBAL, READS } from './lib/reading.js'
+import { READS } from './lib/reading.js'
 
 /** Reads a submitted step's form, by the field names this section gives them; none when it isn't one of its forms as sent. */
 type StepFormReader = (body: URLSearchParams) => StepQueryEdit | undefined
@@ -53,8 +53,7 @@ export interface StepSection {
   urls: { finding: string; editing: string; confirmingBack: string }
 }
 
-/** The field naming the kind searched, at a step's `searchedChoicesPath`. */
-export const KIND_FIELD = 'kind'
+export { KIND_FIELD, queryStepScript } from './lib/queryStepScript.js'
 
 /** The fields a choice's form sends, adding it as a pick: its kind, name and query; the query alone removes a pick or is edited by hand. */
 export const CHOICE_FIELDS = { kind: 'kind', name: 'name', query: 'query' } as const
@@ -274,81 +273,4 @@ function alternatives(names: string[]): string {
   const last = names.at(-1)
   if (last === undefined) return 'choice'
   return names.length === 1 ? last : `${names.slice(0, -1).join(', ')} or ${last}`
-}
-
-/** How long the step's script waits after the last key typed before it searches the tracker, in milliseconds. */
-const SEARCH_DEBOUNCE_MS = 300
-
-/**
- * A step's script, for `section`: it filters the lists as the EM types in the find box, ignoring case and matching
- * part of a word, as `queryStepView` does for a find submitted without it. A kind searched in the tracker isn't
- * filtered: once typing pauses, its list is asked for again, searched for what is typed (or, cleared, its first 100 as
- * listed), and an answer to anything but the latest search is dropped; until the latest is answered, the reading state
- * shows on the find box, its line just under it (`reading.ts`). The lists show as the step opens, before anything is
- * typed.
- */
-export function queryStepScript({ id, findField, searchedChoicesPath }: StepSection): string {
-  return `
-(() => {
-  const step = document.getElementById('${id}')
-  const find = step && step.querySelector('input[name=${findField}]')
-  if (!find) return
-  const found = step.querySelector('.found')
-  const filter = () => {
-    const typed = find.value.trim().toLowerCase()
-    let any = false
-    for (const list of found.querySelectorAll('.kind-list')) {
-      let shown = 0
-      for (const choice of list.querySelectorAll('form[data-name]')) {
-        const matches = list.hasAttribute('data-searched') || choice.dataset.name.includes(typed)
-        choice.hidden = !matches
-        if (matches) shown += 1
-      }
-      list.hidden = shown === 0 && !list.querySelector('.error')
-      any = any || !list.hidden
-    }
-    found.querySelector('.none-found').hidden = any || typed === ''
-  }
-  let timer
-  let latest = 0
-  let searching
-  const search = () => {
-    clearTimeout(timer)
-    const typed = find.value.trim()
-    timer = setTimeout(() => {
-      const asked = ++latest
-      const lists = [...found.querySelectorAll('.kind-list[data-searched]')]
-      if (lists.length > 0) searching = searching || window.${READING_GLOBAL}.readingAt(find.form)
-      const reading = searching
-      const answered = lists.map((list) => {
-        const kind = list.dataset.kind
-        const url = '${searchedChoicesPath}?${KIND_FIELD}=' + encodeURIComponent(kind) + '&${findField}=' + encodeURIComponent(typed)
-        return fetch(url)
-          .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
-          .then((html) => {
-            if (asked !== latest) return
-            const answered = document.createElement('template')
-            answered.innerHTML = html
-            const fresh = answered.content.querySelector('.kind-list')
-            const current = [...found.querySelectorAll('.kind-list[data-searched]')].find((each) => each.dataset.kind === kind)
-            if (fresh && current) current.replaceWith(fresh)
-            filter()
-          })
-          .catch(() => {})
-      })
-      Promise.all(answered).then(() => {
-        if (asked !== latest || searching !== reading) return
-        searching = undefined
-        if (reading) reading.end()
-      })
-    }, ${SEARCH_DEBOUNCE_MS})
-  }
-  find.addEventListener('input', () => {
-    filter()
-    search()
-  })
-  find.form.addEventListener('submit', (event) => event.preventDefault())
-  filter()
-})()
-`
 }
