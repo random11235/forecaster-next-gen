@@ -39,7 +39,8 @@ export const READS = {
 
 /**
  * A place kept for the reading line, one line high while empty (`READING_STYLE`), for an area whose line comes and goes
- * while what is around it stays, as under a find box (#648): the line shows in it, so nothing beneath moves.
+ * while what is around it stays, as under a find box (#648): the line shows in it, so nothing beneath moves. A line
+ * staying its last moment as the next read's shows (`STAYS_MS`) lies over it, in the same line, saying the same.
  */
 export const READING_PLACE = `<div class="reading-place" ${READS.line}></div>`
 
@@ -258,5 +259,6 @@ export const READING_STYLE = `
       .reading-state .perforation .dot, .reading-state .perforation .dot.filled { transition: none; opacity: 0.25; }
     }
     .setup-summary > .reading-state { flex-basis: 100%; }
-    .reading-place { min-height: calc(13px * 1.45); }
+    .reading-place { display: grid; font-size: 13px; line-height: 1.45; min-height: 1.45em; }
+    .reading-place > .reading-state { grid-area: 1 / 1; }
 `
