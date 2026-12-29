@@ -1,0 +1,122 @@
+# Retros, and what became of their candidates
+
+A record, started on 2026-12-29, of the retros run on this project since 2026-12-15: what each covered, the candidates it gave and what became of each. Related: [factory-review](factory-review.md), [factory-coverage-parks](factory-coverage-parks.md), [skills-lock-rollback](skills-lock-rollback.md), [factory-mutation-tickets](factory-mutation-tickets.md), [index](index.md).
+
+## Why this page exists (2026-12-29)
+
+- On 2026-12-29 Ralph asked the EA "did you check recent retro?" (session `5d0b3d65-220a-4de3-a913-3f788c0bf530`, 03:24 UTC). It had not. No wiki page recorded any retro on that date, so the three retros below lived only in session logs and in the PRs they produced.
+- The EA then delegated the retro under "The retro of 2026-12-29" below, and this page.
+- For the EA: read this page before proposing a change to the factory, the checks or a steering file, and add each new retro to it.
+
+## Sources
+
+- Claude Code session logs on Ralph's Mac, under `~/.claude/projects/-Users-ralph-Developer-ProjectForecaster/`, read in excerpts on 2026-12-29. Each retro below names its session.
+- GitHub's state of each issue and PR, as read on 2026-12-29.
+- The retro skill, `.claude/skills/retro/SKILL.md`, which gives the categories used below.
+- Not read: the three `/retro` runs before 2026-12-15 (2026-12-10 in sessions `d1cf632c` and `d97ecf89`, and 2026-12-14 in session `68ffaad5`).
+
+## The retro of 2026-12-22: whole-spec review in the factory
+
+- Ralph ran `/retro` on 2026-12-22 at 02:27 UTC in the EA's session `f4996bb9-408e-5611-914d-fe4c4646cf3b`. He asked for `implement-spec`'s benefit in the factory: a review of the whole spec, a security review, and a finished product that meets the UI design principles.
+- Its five candidates, and what became of each by 2026-12-29:
+
+| # | Candidate | What became of it |
+| --- | --- | --- |
+| 1 | A whole-spec review stage in the factory, with standards, spec, security and intent reviewers | Built as fix 1 of the next retro: [PR #652](https://github.com/random11235/forecaster-next-gen/pull/652), merged on 2026-12-23. It has two reviewers, not four. |
+| 2 | Each spec opens with two to four testable aims | No issue or PR found on 2026-12-29. |
+| 3 | An agent uses the finished product as a customer would, in a browser inside the sandbox | No issue or PR found on 2026-12-29. |
+| 4 | The UI principles gain reliability, glitches, consistency and accessibility | Jitter only: it became spec [#641](https://github.com/random11235/forecaster-next-gen/issues/641). Nothing found for the rest on 2026-12-29. |
+| 5 | The factory says when a conflicted spec PR gets no CI | No issue or PR found on 2026-12-29. |
+
+- In the same conversation Ralph named visual jitter as the fault that annoyed him most. The EA measured four causes with a throwaway script and Ralph said "fix all using to-spec and to-tickets". The draft spec then sat in the session's scratch folder until the next retro rescued it.
+- The next retro recorded that, of Ralph's asks of 2026-12-22, only mutation testing had been filed by 2026-12-23 ([#625](https://github.com/random11235/forecaster-next-gen/issues/625), built as [PR #640](https://github.com/random11235/forecaster-next-gen/pull/640), merged on 2026-12-23).
+
+## The retro of 2026-12-23: the factory and the EA session
+
+- Ralph ran `/retro` on 2026-12-23 at 04:36 UTC in session `d087c576-0ba5-46c8-a36e-9fa61fbb1472`. He asked how smoothly the factory was working, and whether work and nuance were being lost with Claude Duet and the `ea` skill. Three read-only subagents audited the factory's runs from 2026-12-19 to 2026-12-23, the EA session `f4996bb9` and 95 session logs.
+- This is the retro [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644) calls "the retro of spec #489". Its main factory finding: after [PR #621](https://github.com/random11235/forecaster-next-gen/pull/621) opened for spec [#489](https://github.com/random11235/forecaster-next-gen/issues/489), 41 fix commits were made by hand.
+- Its eleven candidates, and what became of each by 2026-12-29:
+
+| # | Candidate | What became of it |
+| --- | --- | --- |
+| 1 | Whole-spec and security review in the factory | Factory fix 1: [PR #652](https://github.com/random11235/forecaster-next-gen/pull/652), merged on 2026-12-23. |
+| 2 | Review severity lets UX through | Factory fix 2: [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644), merged on 2026-12-23. |
+| 3 | The EA keeps owed items and decisions in the wiki | [PR #642](https://github.com/random11235/forecaster-next-gen/pull/642), closed unmerged on 2026-12-23. See the next section. |
+| 4 | The EA keeps images and task work out of its own context | The same [PR #642](https://github.com/random11235/forecaster-next-gen/pull/642). The halves for `docs/agents/demos.md` and `browser.md` (shoot at 1x) were not found on 2026-12-29. |
+| 5 | The factory's check is weaker than CI's | Factory fix 3: [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644). |
+| 6 | `.github` tickets are refused only after a full build | Factory fix 4: [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644), at triage. On 2026-12-24 [factory-review](factory-review.md) still counted 9 such parks in the month and proposed refusing at the gate, raised as [#668](https://github.com/random11235/forecaster-next-gen/issues/668). |
+| 7 | The chain stops on any park, silently | Factory fix 5: [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644). The agent fixing its own failed check was left to [#481](https://github.com/random11235/forecaster-next-gen/issues/481), open and `ready-for-human` on 2026-12-29. |
+| 8 | Pre-push runs the whole suite for docs-only pushes | Not done: `.husky/pre-push` at `random11235/forecaster-next-gen@dcac4d5a` ran `npm run check` for any new commit. No issue found on 2026-12-29. |
+| 9 | Jitter has no check | Factory fix 6. See "Fixes 1 and 6" below. |
+| 10 | One repo script to start a throwaway app and shoot a state | No issue or PR found on 2026-12-29. |
+| 11 | Smaller items: a doc at the size limit, briefs using plain `git worktree add`, few `/tdd` runs, co-author trailers, scheduling the retro and the round-up | None traced on 2026-12-29. |
+
+- The same retro found that the `ea` skill's retro of about one in five subagent sessions had never run, across 78 subagent runs. On 2026-12-29 the retro below was the first found since.
+
+### The six factory fixes (2026-12-23)
+
+- On 2026-12-23 at 05:41 UTC Ralph asked "What factory fixes are we looking at?", and the session regrouped candidates 1, 2, 5, 6, 7 and 9 as six numbered fixes. He then ran `/implement 1-6`.
+
+| Fix | What it was | What became of it |
+| --- | --- | --- |
+| 1 | A whole-spec review and a security review before the spec PR opens | [PR #652](https://github.com/random11235/forecaster-next-gen/pull/652), merged on 2026-12-23 at 08:58 UTC. |
+| 2 | The reviewer treats UI principles as blocking | [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644), merged on 2026-12-23 at 05:58 UTC. |
+| 3 | The factory's check matches CI's | [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644). |
+| 4 | Tickets that touch `.github` go to the owner at triage | [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644). |
+| 5 | The chain survives small failures | [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644). |
+| 6 | A jitter check | Not built. Spec [#641](https://github.com/random11235/forecaster-next-gen/issues/641) and seven tickets. |
+
+### Fixes 1 and 6
+
+- **Fix 1** was left out of [PR #644](https://github.com/random11235/forecaster-next-gen/pull/644) as "wanting its own PR". The same session built it as [PR #652](https://github.com/random11235/forecaster-next-gen/pull/652), "Two read-only agents review a spec's whole branch before its PR opens". Three review rounds found two high and thirteen medium issues. One limit was carried, as the session reported it: inside the sandbox the spec branch's own `CLAUDE.md` and settings load, so a branch could steer its own review. Whether the review job had yet run on a real spec was not checked on 2026-12-29.
+- **Fix 6** was not implemented. The session filed the rescued draft as spec [#641](https://github.com/random11235/forecaster-next-gen/issues/641) on 2026-12-23 and wrote seven tickets for it, [#645](https://github.com/random11235/forecaster-next-gen/issues/645) to [#651](https://github.com/random11235/forecaster-next-gen/issues/651), without quizzing Ralph. Ralph labelled the spec `ready-for-agent` that day.
+  - The factory built [#645](https://github.com/random11235/forecaster-next-gen/issues/645) and parked it at 10:11 UTC on 2026-12-23, on the `coverage:folders` failure that [factory-coverage-parks](factory-coverage-parks.md) records.
+  - The fix for that failure, [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664), merged on 2026-12-24. Nobody took `parked` off [#645](https://github.com/random11235/forecaster-next-gen/issues/645) afterwards.
+  - On 2026-12-29 [#641](https://github.com/random11235/forecaster-next-gen/issues/641) and all seven tickets were open, [#645](https://github.com/random11235/forecaster-next-gen/issues/645) still `parked`, and nothing of the jitter check was on `main`.
+
+## The retro of 2026-12-23: compactions
+
+- Ralph ran `/retro` again on 2026-12-23 at 05:04 UTC, in the same session `d087c576`, asking why the EA session had compacted so often. The answer named a session that began at about 60k tokens, summaries that grew from 18 KB to 41 KB, and single steps of 18k to 40k tokens, mostly screenshots.
+- What it produced:
+  - Ralph raised the auto-compact window to 300k tokens with `/autocompact` at 05:12 UTC.
+  - He said "fix 1-5 as above", five changes to the EA's context. They went up as [PR #642](https://github.com/random11235/forecaster-next-gen/pull/642), "The EA keeps its context for the conversation, and its debts on a wiki page".
+  - At 05:41 UTC he said he would sooner use `ea` as intended than change an upstream skill, and [PR #642](https://github.com/random11235/forecaster-next-gen/pull/642) was closed unmerged at 05:43 UTC. Its branch, `chore/ea-context`, was kept at his request.
+
+## The factory review of 2026-12-24
+
+- Not a `/retro`, but the same kind of work: [factory-review](factory-review.md) records it and its six proposals.
+- On 2026-12-24, after that page was written, five issues were raised whose titles match its proposals 1 to 4 and 6: [#668](https://github.com/random11235/forecaster-next-gen/issues/668), [#669](https://github.com/random11235/forecaster-next-gen/issues/669), [#670](https://github.com/random11235/forecaster-next-gen/issues/670), [#671](https://github.com/random11235/forecaster-next-gen/issues/671) and [#672](https://github.com/random11235/forecaster-next-gen/issues/672). All five were open on 2026-12-29. Who decided to raise them was not traced.
+
+## The retro of 2026-12-29: two subagent sessions of 2026-12-24
+
+- On 2026-12-29 a subagent of the EA's session `5d0b3d65` ran the retro skill over two sessions of 2026-12-24 and reported its candidates to the EA. They are proposals: nothing was changed, and Ralph had decided nothing when this was written.
+
+### What the transcripts showed
+
+- **The two parallel builds** (parent session `db238965-dcee-4e74-8db6-a9abef82ef72`; subagents `agent-aa4f15f9a0346201f` for [#478](https://github.com/random11235/forecaster-next-gen/issues/478) and `agent-a5b1e295721cbda80` for [#479](https://github.com/random11235/forecaster-next-gen/issues/479); both began at 03:06 UTC):
+  - Both ran `npm run check` at 03:09 UTC, 269 and 271 test files each in its own worker. Each failed one test in `test/scripts/lintBoundaries.layering.test.ts` at Vitest's 5-second default. The load average read 31.79.
+  - [#479](https://github.com/random11235/forecaster-next-gen/issues/479)'s agent failed twice, named the test and the load, waited 60 seconds and passed. [#478](https://github.com/random11235/forecaster-next-gen/issues/478)'s agent had piped the run to `tail -12`, lost the test's name, ran the check twice more and reported a failure "I didn't identify".
+  - Each agent ran the suite three times itself, and the pre-push hook ran it again.
+  - The same test had failed a pre-push at 5 seconds on 2026-12-23, in session `d087c576`. Run alone on 2026-12-29 at a load of 2, the file's slowest test took 1.6 seconds, at `random11235/forecaster-next-gen@dcac4d5a`.
+  - [#479](https://github.com/random11235/forecaster-next-gen/issues/479)'s agent found the parked build's commits in its run's `ticket` artifact and reused two. [#478](https://github.com/random11235/forecaster-next-gen/issues/478)'s agent reported that no parked work existed and built from scratch; its last parked run, [run 51256590578](https://github.com/random11235/forecaster-next-gen/actions/runs/51256590578), held an unexpired `ticket` artifact on 2026-12-29. The park comments named only the `factory-logs` artifact.
+- **The lock rollback** (session `1163a52b-3363-4eb7-9602-03b84dff19fd`; the cause was traced by `agent-a96c49444f59922d3`). [skills-lock-rollback](skills-lock-rollback.md) records the events. The transcript adds the timing:
+  - At 00:47 UTC the EA wrote that the change "looks like a skills update", from the diff alone.
+  - At 01:58 UTC it recommended keeping it, citing the two leftover folders.
+  - It first ran `git log -- skills-lock.json` at 01:59:40 UTC, after Ralph asked for a PR.
+  - Nothing at `random11235/forecaster-next-gen@dcac4d5a` checked that the lock parsed, or that `.claude/skills` held only what it listed: the post-checkout hook restored missing skills and removed none.
+
+### Candidates, as ranked for the EA (2026-12-29)
+
+| # | Category | Candidate | What became of it |
+| --- | --- | --- | --- |
+| 1 | Automated checks | The tests that start a process get a timeout with room for a loaded machine, or `vitest.config.ts` sets `testTimeout`. [#673](https://github.com/random11235/forecaster-next-gen/issues/673), raised on 2026-12-29, is a second case of the 5-second default. | Proposed on 2026-12-29. |
+| 2 | Tool economy | A failed `npm run check` ends on the names of the failed tests and keeps its full log in a file, and the docs say the pre-push hook is the last check run. | Proposed on 2026-12-29. |
+| 3 | Information access | The factory's park comment names the `ticket` artifact and the two commands that fetch its commits. | Proposed on 2026-12-29. |
+| 4 | Automated checks | A check that `skills-lock.json` parses and that every git-ignored folder in `.claude/skills` is in it, with the post-checkout hook removing the rest. | Proposed on 2026-12-29. |
+
+- Also reported to the EA, as owed work and not a change to the environment: taking `parked` off [#645](https://github.com/random11235/forecaster-next-gen/issues/645), so that fix 6 can build.
+
+## For the next session
+
+- When Ralph decides on a candidate above, add the date and the issue or PR to its row.
+- When a new retro runs, add a section here with its date, session, candidates and their fate, and update the line in [index](index.md).
