@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { Event, HTMLButtonElement, HTMLDetailsElement, HTMLElement, HTMLFormElement, HTMLInputElement } from 'happy-dom'
+import { Event, type Element, HTMLButtonElement, HTMLDetailsElement, HTMLElement, HTMLFormElement, HTMLInputElement } from 'happy-dom'
 import type { CannedFixture } from '../../src/connectors/canned.js'
 import { CHECKOUT, TEAM } from '../trackerScenario.js'
 import { connectAndPick, type AppInProcess } from './appInProcess.js'
@@ -106,13 +106,13 @@ describe('the Inputs screen’s script', () => {
   test('a refused value swaps in only its section, saying why and keeping what was typed', async () => {
     const { app, page } = await openInputs()
     const cadence = sectionOnPage(page, 'cadence')
-    expect(sectionOnPage(page, 'milestone').querySelector('.error')).toBeNull()
+    expect(sectionOnPage(page, 'milestone').querySelector('[role=status]')?.textContent).toBe('')
 
     change(field(page, MILESTONE, 'ticketsRemaining'), '-1')
     await page.settled()
 
     expect(app.storage.milestoneInputs(TEAM)?.ticketsRemaining).toBe(30)
-    expect(sectionOnPage(page, 'milestone').querySelector('.error[role=alert]')).not.toBeNull()
+    expect(sectionOnPage(page, 'milestone').querySelector('[role=status]')?.textContent).toMatch(/tickets remaining/i)
     expect(sectionOnPage(page, 'milestone').textContent).not.toContain('Saved')
     expect(field(page, MILESTONE, 'ticketsRemaining').value).toBe('-1')
     expect(sectionOnPage(page, 'cadence')).toBe(cadence)
@@ -286,6 +286,86 @@ describe('the Inputs screen’s script', () => {
     expect(app.storage.milestoneInputs(TEAM)?.ticketsSource).toBe('tracker')
     expect(sectionOnPage(page, 'milestone').querySelector('.reading-value')?.textContent).toBe('3')
     expect(sectionOnPage(page, 'milestone').querySelector('details.reads-differently')).toBeNull()
+  })
+
+  describe('each section’s message place (#646): one status region, there before it says anything', () => {
+    /** The section's one status region, failing if it has none or several. */
+    const regionOf = (shown: BrowserPage, id: string): Element => {
+      const regions = [...sectionOnPage(shown, id).querySelectorAll('[role=status]')]
+      expect(regions).toHaveLength(1)
+      return regions[0]!
+    }
+    /** What the section says aloud: each status or alert in it with something to say. */
+    const saidIn = (shown: BrowserPage, id: string): Element[] =>
+      [...sectionOnPage(shown, id).querySelectorAll('[role=status], [role=alert]')].filter((said) => said.textContent?.trim())
+
+    test('"Saved" is said once, in the region the section had before the save', async () => {
+      const { page } = await openInputs()
+      const region = regionOf(page, 'cadence')
+      const words = (): string => sectionOnPage(page, 'cadence').textContent.replace(/\s+/g, ' ').trim()
+      const before = words()
+      expect(region.textContent).toBe('')
+
+      change(field(page, CADENCE, 'cadenceDays'), '14')
+      await page.settled()
+
+      expect(regionOf(page, 'cadence')).toBe(region)
+      expect(region.textContent).toBe('Saved')
+      expect(saidIn(page, 'cadence')).toEqual([region])
+      // the rest of the section reads as it did, in order
+      expect(words()).toBe(before.replace('or other.', 'or other. Saved'))
+    })
+
+    test('the note on the section saved last goes from its region, which stays, as another section saves', async () => {
+      const { page } = await openInputs()
+      change(field(page, CADENCE, 'cadenceDays'), '14')
+      await page.settled()
+      const cadence = regionOf(page, 'cadence')
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '25')
+      await page.settled()
+
+      expect(regionOf(page, 'cadence')).toBe(cadence)
+      expect(cadence.textContent).toBe('')
+      expect(saidIn(page, 'milestone').map((said) => said.textContent)).toEqual(['Saved'])
+    })
+
+    test('a refusal’s reason is said once, in the same region', async () => {
+      const { page } = await openInputs()
+      const region = regionOf(page, 'milestone')
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '-1')
+      await page.settled()
+
+      expect(regionOf(page, 'milestone')).toBe(region)
+      expect(region.textContent).toMatch(/tickets remaining/i)
+      expect(saidIn(page, 'milestone')).toEqual([region])
+    })
+
+    test('"Saved" takes a refusal’s place, in the same region', async () => {
+      const { page } = await openInputs()
+      const region = regionOf(page, 'milestone')
+      change(field(page, MILESTONE, 'ticketsRemaining'), '-1')
+      await page.settled()
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '25')
+      await page.settled()
+
+      expect(regionOf(page, 'milestone')).toBe(region)
+      expect(saidIn(page, 'milestone').map((said) => said.textContent)).toEqual(['Saved'])
+    })
+
+    test('"Not saved" is said once, in the same region', async () => {
+      const { page } = await openInputs()
+      const region = regionOf(page, 'milestone')
+      pages.stopApp()
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '25')
+      await page.settled()
+
+      expect(regionOf(page, 'milestone')).toBe(region)
+      expect(saidIn(page, 'milestone').map((said) => said.textContent)).toEqual([NOT_SAVED])
+    })
   })
 
   describe('the reading state (#575), connected to GitHub', () => {

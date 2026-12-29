@@ -18,7 +18,7 @@ import { escapeHtml, htmlPage, type Sidebar } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
 import { candidatesHtml, candidatesScript } from './candidatesSection.js'
 import { COMPARABLE_WORK_STEP, MILESTONE_STEP, queryStepScript, queryStepSection, type StepSection } from './queryStepSection.js'
-import { errorLine, inputSection, radios, type FormError, type Section } from './lib/inputSection.js'
+import { inputSection, radios, type FormError, type Section } from './lib/inputSection.js'
 import { milestoneSection } from './lib/milestoneSection.js'
 import { paceSection } from './lib/paceSection.js'
 
@@ -180,13 +180,14 @@ function cadenceSection(form: TypedForms['cadence'], error: string | undefined, 
     'Cadence',
     'Cadence',
     'The length of period sampled: could be a sprint length or other.',
-    `        <form method="post" action="/inputs/cadence#cadence">${errorLine(error)}
+    `        <form method="post" action="/inputs/cadence#cadence">
           <div class="pace">
             <label>Cadence length <input type="number" name="cadenceDays" min="1" max="${MAX_CADENCE_DAYS}" step="1" value="${escapeHtml(form.cadenceDays)}" required></label>
             <span class="unit">days</span>
           </div>
           <div class="actions"><button type="submit">Save cadence</button></div>
         </form>${cleared}`,
+    { messages: { refusal: error } },
   )
 }
 
@@ -196,10 +197,11 @@ function ambiguitySection(chosen: Ambiguity, { ranges, names }: GrowthView, erro
     'Ambiguity',
     'Ambiguity',
     'How well the work is understood. Less understood work may grow more.',
-    `        <form method="post" action="/inputs/ambiguity#ambiguity">${errorLine(error)}
+    `        <form method="post" action="/inputs/ambiguity#ambiguity">
 ${radios('ambiguity', 'Ambiguity of the milestone', AMBIGUITIES, chosen, level)}
           <div class="actions"><button type="submit" class="primary">Save and forecast</button></div>
         </form>`,
+    { messages: { refusal: error } },
   )
 }
 
@@ -216,7 +218,7 @@ function growthSection(form: TypedForms['growth'], names: GrowthView['names'], e
     'Growth',
     'Growth',
     'How much the work may grow, by ambiguity. Each simulation multiplies tickets remaining by a random value in the milestone’s range. Wider ranges spread the dates.',
-    `        <form method="post" action="/inputs/growth#growth">${errorLine(error)}
+    `        <form method="post" action="/inputs/growth#growth">
           <table class="growth">
             <thead>
               <tr><th>Ambiguity</th><th>Grows by</th></tr>
@@ -227,5 +229,6 @@ ${rows}
           </table>
           <div class="actions"><button type="submit">Save ranges</button></div>
         </form>`,
+    { messages: { refusal: error } },
   )
 }

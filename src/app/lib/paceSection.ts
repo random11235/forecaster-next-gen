@@ -3,13 +3,13 @@ import type { PaceMode } from '../../model/milestoneInputs.js'
 import { escapeHtml } from '../html.js'
 import { renderPaceTrend } from '../paceTrendGraph.js'
 import {
-  errorLine,
   formAction,
   incompleteMark,
   INPUT_LABELS,
   inputSection,
   notesFor,
   radios,
+  refusalOf,
   type FormError,
   type FormTarget,
   type Section,
@@ -50,18 +50,18 @@ export function paceSection(screen: InputsView, error: FormError, period: Period
   const tracker = trackerPace
     ? `
         <div class="pace-following${unusedIf('tracker')}" id="pace-tracker">
-          <h3>${escapeHtml(trackerPace.tracker)}</h3>${errorLine(error('paceSkip'))}${trackerReading(trackerPace, period, inUse === 'tracker')}${notesIfUsed('tracker')}${trendIfUsed('tracker')}
+          <h3>${escapeHtml(trackerPace.tracker)}</h3>${trackerReading(trackerPace, period, inUse === 'tracker')}${notesIfUsed('tracker')}${trendIfUsed('tracker')}
         </div>`
     : ''
   return inputSection(
     INPUT_LABELS.pace,
     INPUT_LABELS.pace,
     `Tickets finished per ${period}: ${trackerPace ? `${escapeHtml(trackerPace.tracker)}’s ${period}s, ` : ''}a range from slow to good, or typed counts (at least ${typedCounts.forForecast} to forecast, ${typedCounts.reliable} to be reliable). Capacity is under Pace on the Milestone forecast.`,
-    `        <form method="post" action="${formAction(PACE_MODE_TARGET)}">${errorLine(error('paceMode'))}
+    `        <form method="post" action="${formAction(PACE_MODE_TARGET)}">
 ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
           <div class="actions"><button type="submit" class="primary">Use this pace</button></div>
         </form>${chipForms(PACE_CHIP, trackerPace?.readsDifferently)}${tracker}
-        <form method="post" action="/inputs/pace#pace-range" id="pace-range"${classIf(unusedIf('range'))}>${errorLine(error('paceRange'))}
+        <form method="post" action="/inputs/pace#pace-range" id="pace-range"${classIf(unusedIf('range'))}>
           <h3>${PACE_MODE_NAMES.range}</h3>
           <div class="pace">
             <label>Low <input type="number" name="low" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.low)}" required${rangeLock}></label>
@@ -71,7 +71,7 @@ ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
           </div>${notesIfUsed('range')}
           <div class="actions"><button type="submit" class="primary"${rangeLock}>Save and forecast</button></div>
         </form>
-        <form method="post" action="/inputs/pace-counts#pace-counts" id="pace-counts"${classIf(unusedIf('counts'))}>${errorLine(error('paceCounts'))}
+        <form method="post" action="/inputs/pace-counts#pace-counts" id="pace-counts"${classIf(unusedIf('counts'))}>
           <h3>${PACE_MODE_NAMES.counts}</h3>
           <div class="fields">
             <label class="wide">Tickets done each ${period}, oldest first <input type="text" name="counts" value="${escapeHtml(counts.counts)}" inputmode="numeric" placeholder="6, 4, 9"${countsLock}></label>${chipIfUsed('counts')}
@@ -89,6 +89,7 @@ ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
             <button type="submit"${countsLock}>Remove last</button>
           </form>
         </div>`,
+    { messages: { refusal: refusalOf(error, 'paceMode', 'paceSkip', 'paceRange', 'paceCounts') } },
   )
 }
 

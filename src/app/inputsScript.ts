@@ -3,9 +3,14 @@
  *
  * When a field of a form changes (a radio on click; a text, number or date field on leaving it, or on Enter), it posts that
  * form to the route its button posts to, asking to save in place. A save answers with the Inputs screen, whose
- * sections replace these, as a save can change what other sections say (a cadence makes pace per sprint); a "Saved"
- * note shows beside the section saved. A refusal answers with the screen to show again, and only the refused section
- * is replaced, showing why and keeping what was typed. Focus and scroll position stay where they were.
+ * sections replace these, as a save can change what other sections say (a cadence makes pace per sprint); "Saved"
+ * shows in the section saved. A refusal answers with the screen to show again, and only the refused section is
+ * replaced, showing why and keeping what was typed. Focus and scroll position stay where they were.
+ *
+ * "Saved", "Not saved" and a refusal's reason each show in the section's message place (`MESSAGE_PLACE`, spec #641),
+ * whose space is kept while it says nothing, so none of them moves the page. It is a status region, so a screen reader
+ * announces what it says: a section swapped in keeps the place it replaces, there before it has anything to say, and
+ * takes what the reply's place says, so a note on the section saved last goes, and a refusal shows.
  *
  * A section marked `submits` (the Connect step, whose submit asks the tracker) is left alone: its form posts only when
  * its button is pressed, and a save elsewhere doesn't replace it, so what is typed in it stays.
@@ -18,6 +23,7 @@
  */
 import { BUSY, READING_GLOBAL, READING_SCRIPT, READS } from './lib/reading.js'
 import { READING_ON_SUBMIT_SCRIPT } from './lib/readingOnSubmit.js'
+import { MESSAGE_PLACE } from './lib/inputSection.js'
 
 /** The header the script sends with each save, asking for the Inputs screen back rather than a redirect. */
 export const SAVE_IN_PLACE = { header: 'forecaster-save', value: 'in-place' } as const
@@ -82,6 +88,46 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     }
   }
 
+  const placeIn = (section) => section && section.querySelector(':scope > .label > .${MESSAGE_PLACE}')
+
+  /**
+   * Puts the reply's section \`next\` in place of \`now\`, keeping \`now\`'s message place, which says what the reply's
+   * says. A section without one is replaced whole.
+   */
+  function adopt(now, next) {
+    const adopted = document.importNode(next, true)
+    const place = placeIn(now)
+    const said = placeIn(adopted)
+    if (!place || !said) {
+      now.replaceWith(adopted)
+      return adopted
+    }
+    // the section and its message place stay, so the place is the status region it was; all else is the reply's. What
+    // goes is kept in a copy of the section, as a save queued for one of its forms finds the section by it.
+    const gone = now.cloneNode(false)
+    for (const { name } of [...now.attributes]) if (!adopted.hasAttribute(name)) now.removeAttribute(name)
+    for (const { name, value } of [...adopted.attributes]) now.setAttribute(name, value)
+    const label = place.parentElement
+    for (const { name } of [...label.attributes]) if (!said.parentElement.hasAttribute(name)) label.removeAttribute(name)
+    for (const { name, value } of [...said.parentElement.attributes]) label.setAttribute(name, value)
+    while (place.previousSibling) gone.append(place.previousSibling)
+    while (place.nextSibling) gone.append(place.nextSibling)
+    while (said.parentElement.firstChild !== said) label.insertBefore(said.parentElement.firstChild, place)
+    while (said.nextSibling) label.append(said.nextSibling)
+    for (const child of [...now.children]) if (child !== label) gone.append(child)
+    for (const child of [...adopted.children]) if (child !== said.parentElement) now.append(child)
+    say(now, said.textContent, said.className)
+    return now
+  }
+
+  /** Says \`text\` in \`section\`'s message place, as \`className\` marks it; nothing, given none. */
+  function say(section, text, className) {
+    const place = placeIn(section)
+    if (!place) return
+    place.className = className
+    if (place.textContent !== text) place.textContent = text
+  }
+
   /** Swaps in \`ids\`' sections from the reply to \`sent\`, the save, keeping the focus and scroll position. */
   function swap(reply, ids, sent) {
     const focus = focusNow()
@@ -91,9 +137,7 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       const now = document.getElementById(id)
       const next = reply.getElementById(id)
       if (!now || !next) continue
-      const adopted = document.importNode(next, true)
-      now.replaceWith(adopted)
-      replaced.push(adopted)
+      replaced.push(adopt(now, next))
     }
     const header = reply.querySelector('main > header')
     if (header) main.querySelector(':scope > header').replaceWith(document.importNode(header, true))
@@ -101,16 +145,6 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     refocus(focus, replaced, sent)
     window.scrollTo(window.scrollX, scroll)
     return replaced
-  }
-
-  function note(section, text, className) {
-    const label = section && section.querySelector('.label')
-    if (!label) return
-    const shown = document.createElement('p')
-    shown.className = className
-    shown.setAttribute('role', 'status')
-    shown.textContent = text
-    label.append(shown)
   }
 
   async function save(form) {
@@ -132,7 +166,7 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       await answered()
       if (response.ok) {
         swap(reply, ['setup-summary', ...[...reply.querySelectorAll('section.input:not(.submits)')].map((section) => section.id)], sent)
-        note(document.getElementById(id), 'Saved', 'saved')
+        say(document.getElementById(id), 'Saved', '${MESSAGE_PLACE} saved')
       } else {
         swap(reply, [id], sent)
         lastSaved.delete(form)
@@ -140,7 +174,7 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     } catch {
       await answered()
       lastSaved.delete(form)
-      note(document.getElementById(id), 'Not saved: the Forecaster is not answering. Is it still running?', 'error')
+      say(document.getElementById(id), 'Not saved: the Forecaster is not answering. Is it still running?', '${MESSAGE_PLACE} error')
     }
   }
 

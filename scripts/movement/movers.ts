@@ -27,19 +27,14 @@ export interface IntendedMove extends Mover {
 }
 
 /** #641's decisions, each the fix for some of the known movers, until each one's ticket names it. */
-const REFUSALS_WAIT = "#641's ticket: refusals wait for the group"
-const MESSAGE_PLACE = "#641's ticket: one message place for each Inputs section"
 const HEADER_KEEPS = "#641's ticket: the header keeps its line's space"
 const CAPACITY_IN_PLACE = "#641's ticket: Capacity opens in place"
 const READING_KEEPS = "#641's ticket: the reading line keeps its space"
 const LABELS_KEEP = "#641's ticket for its smaller moves: an Ambiguity label keeps its width"
+const NOTE_KEEPS = '#641\'s ticket for its smaller moves: "Enter a pace range." keeps its space'
 
-const NAME_FIRST = "saves the milestone's name before its other fields"
 const TICKETS_LAST = "saves tickets remaining, the milestone's last field"
-const LOW_FIRST = "fills in Pace's Low before High"
 const HIGH = "fills in Pace's High"
-const CADENCE = 'saves the cadence'
-const AMBIGUITY = 'chooses an ambiguity'
 const GROWTH = 'saves a growth range, which its Ambiguity label shows'
 const OPENS_CAPACITY = 'opens Capacity on the Milestone forecast'
 const FOLDS_CAPACITY = 'folds Capacity'
@@ -47,27 +42,15 @@ const FINDS = "types in the Milestone step's find box"
 const CLEARS = 'clears the find box'
 
 export const KNOWN_MOVERS: readonly KnownMover[] = [
-  // a refusal shows on the first of several fields, and goes once the rest are filled in
-  { action: NAME_FIRST, element: '#milestone', measured: 'a refusal pushes the fields down 34 px, 52 px at 800', removedBy: REFUSALS_WAIT },
-  { action: NAME_FIRST, element: '#cadence', measured: 'the refusal pushes the sections below down', removedBy: REFUSALS_WAIT },
-  { action: NAME_FIRST, element: '#pace', measured: 'the refusal pushes the sections below down', removedBy: REFUSALS_WAIT },
-  { action: LOW_FIRST, element: '#pace-range', measured: 'a refusal pushes the fields down 34 px, 52 px at 800', removedBy: REFUSALS_WAIT },
-  { action: HIGH, element: '#pace-range', measured: 'the refusal goes and the fields go back up', removedBy: REFUSALS_WAIT },
-  { action: HIGH, element: '#pace-counts', measured: 'the refusal and "Enter a pace range." go', removedBy: REFUSALS_WAIT },
-  { action: HIGH, element: SCROLL, measured: 'the window scrolls as the page above shrinks', removedBy: REFUSALS_WAIT },
-  // the header's line about the milestone appears, and "Saved" takes the refusal's place
+  // a refusal shows in its section's message place (#646), so moves nothing; "Enter a pace range." goes once High is in
+  { action: HIGH, element: '#pace-counts', measured: '"Enter a pace range." goes', removedBy: NOTE_KEEPS },
+  { action: HIGH, element: SCROLL, measured: 'the window scrolls as "Enter a pace range." goes', removedBy: NOTE_KEEPS, widths: [800] },
+  // the header's line about the milestone appears, and "Enter a pace range." with the milestone whole
   { action: TICKETS_LAST, element: 'body > main > header', measured: 'the header grows 31 px', removedBy: HEADER_KEEPS },
-  { action: TICKETS_LAST, element: SCROLL, measured: 'the window scrolls as the header grows', removedBy: HEADER_KEEPS, widths: [800] },
-  { action: TICKETS_LAST, element: '#milestone', measured: '"Saved" takes the refusal\'s place', removedBy: MESSAGE_PLACE },
   { action: TICKETS_LAST, element: '#cadence', measured: 'the header and the note push it down', removedBy: HEADER_KEEPS },
   { action: TICKETS_LAST, element: '#pace', measured: 'the header and the note push it down', removedBy: HEADER_KEEPS },
-  { action: TICKETS_LAST, element: '#pace-counts', measured: '"Enter a pace range." adds 37 px', removedBy: MESSAGE_PLACE },
-  { action: TICKETS_LAST, element: '#growth', measured: '"Enter a pace range." adds 37 px', removedBy: MESSAGE_PLACE },
-  // "Saved" appears on the section saved, and goes from the last one saved
-  { action: HIGH, element: '#cadence', measured: '"Saved" goes from Milestone', removedBy: MESSAGE_PLACE, widths: [1280] },
-  { action: CADENCE, element: '#pace', measured: 'everything below drops 25 px as "Saved" appears', removedBy: MESSAGE_PLACE },
-  { action: AMBIGUITY, element: '#pace', measured: '"Saved" goes from Cadence', removedBy: MESSAGE_PLACE },
-  { action: GROWTH, element: SCROLL, measured: '"Saved" goes from Ambiguity', removedBy: MESSAGE_PLACE, widths: [1280] },
+  { action: TICKETS_LAST, element: '#pace-counts', measured: '"Enter a pace range." adds 37 px', removedBy: NOTE_KEEPS },
+  { action: TICKETS_LAST, element: '#growth', measured: '"Enter a pace range." adds 37 px', removedBy: NOTE_KEEPS },
   {
     action: GROWTH,
     element: '#ambiguity',

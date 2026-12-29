@@ -2,7 +2,7 @@ import type { Forecasting, InputsEdit } from '../../../src/forecast/index.js'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { checkoutFixture, forecastingForTest, outcomeOf, pick, submitInputs } from '../../forecast/forecastingForTest.js'
 import { label } from '../../trackerScenario.js'
-import { accessibleName, all, allByRole, around, byRole, hasRole, one, postsTo, radios, render, text } from '../dom.js'
+import { accessibleName, all, allByRole, around, byRole, hasRole, one, radios, render, text } from '../dom.js'
 import { drawn, READ_AT, refused, screen, section, START, TICKETS } from './inputsScreenHarness.js'
 
 // The Inputs screen (#236), rendered from the views Seam B gives (see inputsScreenHarness.ts): empty, refused, warned,
@@ -48,6 +48,12 @@ describe('the Inputs screen in the browser build', () => {
     expect(hasRole(page, 'button', { name: /Connect/ })).toBe(false)
     expect(hasRole(page, 'alert')).toBe(false)
     expect(text(page)).not.toContain('⚠')
+  })
+
+  test('each section has its message place (#646): a status region, there before it has anything to say', async () => {
+    const page = await screen(team)
+
+    for (const name of ['Milestone', 'Cadence', 'Pace', 'Ambiguity', 'Growth']) expect(text(byRole(section(page, name), 'status'))).toBe('')
   })
 
   test('every form posts to a fragment naming where it sits, so the browser lands on why, should it be refused; and the fields they carry', async () => {
@@ -152,18 +158,18 @@ describe('the Inputs screen in the browser build', () => {
 
   const GROWTH = { low: { low: '1', high: '1.5' }, medium: { low: '1', high: '2' }, high: { low: '1.5', high: '3' } }
   test.each<[string, InputsEdit, string, [name: string, value: string] | undefined]>([
-    ['the cadence', { kind: 'setCadence', cadenceDays: '0' }, '/inputs/cadence#cadence', ['Cadence length', '0']],
-    ['the typed counts', { kind: 'setPaceCounts', counts: '6, -1' }, '/inputs/pace-counts#pace-counts', ['Tickets done each week, oldest first', '6, -1']],
-    ['a count to add', { kind: 'addPaceCount', count: '2.5' }, '/inputs/pace-counts#pace-counts', ['Newest week', '2.5']],
-    ['the ambiguity', { kind: 'setAmbiguity', level: 'extreme' }, '/inputs/ambiguity#ambiguity', undefined],
-    ['the growth ranges', { kind: 'setAmbiguityRanges', ...GROWTH, high: { low: '4', high: '3' } }, '/inputs/growth#growth', ['High ambiguity, low end', '4']],
-  ])('%s refused: why, at the top of its own form, the field as typed', async (_, edit, action, typed) => {
+    ['the cadence', { kind: 'setCadence', cadenceDays: '0' }, 'Cadence', ['Cadence length', '0']],
+    ['the typed counts', { kind: 'setPaceCounts', counts: '6, -1' }, 'Pace', ['Tickets done each week, oldest first', '6, -1']],
+    ['a count to add', { kind: 'addPaceCount', count: '2.5' }, 'Pace', ['Newest week', '2.5']],
+    ['the ambiguity', { kind: 'setAmbiguity', level: 'extreme' }, 'Ambiguity', undefined],
+    ['the growth ranges', { kind: 'setAmbiguityRanges', ...GROWTH, high: { low: '4', high: '3' } }, 'Growth', ['High ambiguity, low end', '4']],
+  ])('%s refused: why, in its own section’s message place (#646), the field as typed', async (_, edit, name, typed) => {
     await submitInputs(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: START, ticketsRemaining: '40' })
     const page = await refused(team, edit)
 
-    const why = byRole(page, 'alert')
-    expect(postsTo(why)).toBe(action)
-    expect(text(around(why, 'form')).startsWith(text(why))).toBe(true)
+    const said = allByRole(page, 'status').filter((status) => text(status) !== '')
+    expect(said).toEqual([byRole(section(page, name), 'status')])
+    expect(hasRole(page, 'alert')).toBe(false)
     if (typed)
       expect(
         all(page, 'input')
@@ -176,15 +182,15 @@ describe('the Inputs screen in the browser build', () => {
     const page = await refused(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: START, ticketsRemaining: 'lots' })
 
     const milestone = section(page, 'Milestone')
-    expect(text(byRole(milestone, 'alert'))).toMatch(/tickets remaining/i)
+    expect(text(byRole(milestone, 'status'))).toMatch(/tickets remaining/i)
     expect(byRole(milestone, 'spinbutton', { name: 'Tickets remaining' }).getAttribute('value')).toBe('lots')
-    expect(allByRole(page, 'alert')).toHaveLength(1)
+    expect(allByRole(page, 'status').filter((status) => text(status) !== '')).toHaveLength(1)
   })
 
-  test('the pace refused: why, beside the range', async () => {
+  test('the pace range refused: why, in the Pace section’s message place', async () => {
     const page = await refused(team, { kind: 'setPaceRange', low: '8', high: '4' })
 
-    expect(around(byRole(section(page, 'Pace'), 'alert'), 'form').id).toBe('pace-range')
+    expect(text(byRole(section(page, 'Pace'), 'status'))).toBe('Enter the milestone first.')
   })
 
   test('warnings beside the input they are about, and the trend beside the typed counts in use', async () => {
@@ -227,7 +233,7 @@ describe('the Inputs screen in the browser build', () => {
     const page = await refused(team, { kind: 'setPaceCounts', counts: '5, x' })
 
     const counts = one(section(page, 'Pace'), '#pace-counts')
-    byRole(counts, 'alert')
+    expect(text(byRole(section(page, 'Pace'), 'status'))).toBe('Enter the milestone first.')
     expect(all(counts, 'input, button').filter((control) => control.hasAttribute('disabled'))).toEqual([])
     // and shown in full, the newest count's row with it
     expect(all(section(page, 'Pace'), '.unused').map((part) => part.id || part.className)).toEqual([])

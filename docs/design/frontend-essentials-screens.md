@@ -35,7 +35,9 @@ Per-epic pace is information only and never feeds the forecast.
 
 Architecture: split rate estimator, `splitRatesSet/Get`, `settingsSet/Get`, `milestonesSet/Get`.
 
-Each input saves as the EM changes it, with no save buttons: a small inline script posts the changed form, swaps in the screen's sections from the reply and notes "Saved" beside the section; a refusal shows its reason in its own section, keeping what was typed. Without the script the buttons show and each form posts as before. Typed counts are edited as one list.
+Each input saves as the EM changes it, with no save buttons: a small inline script posts the changed form, swaps in the screen's sections from the reply and says "Saved" in the section; a refusal shows its reason in its own section, keeping what was typed. Without the script the buttons show and each form posts as before. Typed counts are edited as one list.
+
+Each section that saves as it changes has **one message place** (#646), under its hint in the label column: "Saved", "Not saved" (the Forecaster not answering) and a refusal's reason, for any of the section's forms, all show there, and nowhere else in the section. Its space is kept while it is empty, three lines of the 200 px column, which holds the longest reason (a growth range's) at both 1280 and 800 px wide, so a message appearing or going moves nothing ([principle 5](frontend-essentials-decisions.md)); the note on the section saved last goes as another saves, and its section keeps its height. It is a status region (`role="status"`), there before it has anything to say: a section swapped in keeps the place it replaces, which takes the reply's message, so a screen reader announces each message once. Without the script, a refused form's page shows the reason in the same place.
 
 The Connect step, first in the local server build, is the exception: it posts only when its Connect (or Change connection) button is pressed. Its check asks the tracker, so a save as each field changes would send a half-typed repo or token to it, and refuse each keystroke as not found; and the token, never put back into the page, can't be kept between saves.
 

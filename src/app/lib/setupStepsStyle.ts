@@ -96,7 +96,5 @@ export const SETUP_STEPS_STYLE = `    /* The Connect step: a tracker's fields sh
     .candidates p.error { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--risk); font-weight: 400; }
     details.change > summary { cursor: pointer; font-size: 13px; color: var(--link); }
     details.change[open] > summary { margin-bottom: 16px; }
-    section.input > .label p.saved { color: var(--good); font-weight: 600; }
-    section.input > .label p.error { font-size: 13px; color: var(--risk); }
 
 `

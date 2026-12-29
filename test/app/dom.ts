@@ -55,7 +55,7 @@ const TAG_ROLES = {
 } as const
 
 /** The roles the screens give in a `role` attribute, beyond those their tags imply. */
-const GIVEN_ROLES = ['alert', 'switch'] as const
+const GIVEN_ROLES = ['alert', 'status', 'switch'] as const
 
 /** A role a query can ask for: one a tag implies, or one the screens give. */
 export type Role =

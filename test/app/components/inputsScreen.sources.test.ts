@@ -213,13 +213,13 @@ describe('each source of tickets remaining and pace', () => {
     ])
   })
 
-  test('a skip refused: why, under the tracker’s heading', async () => {
+  test('a skip refused: why, in the Pace section’s message place (#646)', async () => {
     await submitInputs(team, { kind: 'setPaceMode', paceMode: 'tracker' })
     const { view } = outcomeOf(await team.submit({ form: 'skip', edit: { kind: 'skip', periods: [] } }), 'refused')
     const following = one(drawn(view), '#pace-tracker')
 
-    expect(text(following)).toMatch(/^GitHub Choose a week to skip\. /)
-    byRole(following, 'alert')
+    expect(text(byRole(section(drawn(view), 'Pace'), 'status'))).toBe('Choose a week to skip.')
+    expect(hasRole(following, 'alert')).toBe(false)
   })
 })
 

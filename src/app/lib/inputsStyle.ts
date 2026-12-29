@@ -8,6 +8,10 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     section.input > .label .number { font-family: var(--mono); font-size: 12px; color: var(--faint); }
     section.input > .label h2 { margin: 0; font-size: 17px; font-weight: 600; }
     section.input > .label p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+    /* A section's message place (#646): "Saved", "Not saved" or a refusal's reason, its space kept while it says nothing: the 200 px column holds the longest reason, "Medium ambiguity: enter the range as two numbers, such as 1 to 1.5.", in 3 lines. */
+    section.input > .label p.message { min-height: calc(3 * 1.45em); }
+    section.input > .label p.message.saved { color: var(--good); font-weight: 600; }
+    section.input > .label p.message.error { color: var(--risk); }
     section.input > .body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     section.input form { margin: 0; display: flex; flex-direction: column; gap: 16px; }
     .fields { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
