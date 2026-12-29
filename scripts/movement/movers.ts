@@ -46,10 +46,14 @@ const FOUND = '#milestone-tickets > div:1 > div > div'
 /** The page's footer, the only thing below Capacity at 800 px. */
 const FOOTER = 'body > main > footer'
 
+const SWITCHES_TO_COUNTS = 'switches Pace from the range to typed counts'
+const SWITCHES_TO_RANGE = 'switches Pace back to the range'
+
 /**
  * Actions that post a form and show the page it answers, landing at their section (#650): the local app loads the
  * page, the web build shows it in place. Each was measured to scroll the window once, from where it was straight to the
- * section, with no frame drawn at the top between, as the recorder notes every frame from the new page's first.
+ * section, with no frame drawn at the top between, as the recorder notes every frame from the new page's first. The
+ * page is new, so anything on it may move, once: one that moves in steps or comes back still fails.
  */
 const PAGE_LOADS = [
   { action: 'adds a capacity entry', reason: 'adding an entry, the page landing at its section' },
@@ -65,11 +69,13 @@ export const INTENDED_MOVES: readonly IntendedMove[] = [
     reason: 'the EM moved the focus: Tab takes it on to Ambiguity, below the window, which scrolls to show it',
     widths: [800],
   },
-  // the fields of the source chosen show, its notes and trend beside them, in one swap of the section
-  { action: 'switches Pace from the range to typed counts', element: EVERY_ELEMENT, reason: "choosing Pace's source shows its fields" },
-  { action: 'switches Pace back to the range', element: EVERY_ELEMENT, reason: "choosing Pace's source shows its fields" },
+  // the fields of the source chosen show, its notes and trend beside them, in one swap of the section: the typed counts
+  // move with what the range keeps beside it, and the sections below with what the source in use shows
+  ...[SWITCHES_TO_COUNTS, SWITCHES_TO_RANGE].flatMap((action) =>
+    ['#pace-counts', '#ambiguity'].map((element) => ({ action, element, reason: "choosing Pace's source shows its fields" })),
+  ),
   // the tracker's fields show at once, by the page's style alone; at 1280 px they fit the space GitHub's took
-  { action: 'chooses Jira as the tracker', element: EVERY_ELEMENT, reason: 'choosing the tracker shows its fields', widths: [800] },
+  { action: 'chooses Jira as the tracker', element: '#connect', reason: 'choosing the tracker shows its fields', widths: [800] },
   ...PAGE_LOADS.map(({ action, reason }) => ({ action, element: EVERY_ELEMENT, reason })),
   { action: FINDS, element: FOUND, reason: 'a list changing because its matches changed' },
   { action: CLEARS, element: FOUND, reason: 'a list changing because its matches changed' },
