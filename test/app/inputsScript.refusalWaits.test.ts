@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { Element, HTMLInputElement } from 'happy-dom'
+import { type Element, HTMLElement, type HTMLInputElement } from 'happy-dom'
 import { TEAM } from '../trackerScenario.js'
 import type { BrowserPage } from './browserPage.js'
 import { change } from './fieldEvents.js'
@@ -14,7 +14,7 @@ const openInputs = inputsOpener(pages)
 
 describe('a refusal waits until the EM leaves its group of fields (#647)', () => {
   const RANGE = '/inputs/pace#pace-range'
-  const placeOf = (shown: BrowserPage, id: string): Element => sectionOnPage(shown, id).querySelector('[role=status]')!
+  const placeOf = (shown: BrowserPage, id: string): Element => shown.find(`section#${id} [role=status]`, HTMLElement)
   /** Everything the section's message place says, as it says it. */
   const heardIn = (shown: BrowserPage, id: string): string[] => {
     const place = placeOf(shown, id)
