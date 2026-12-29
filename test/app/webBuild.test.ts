@@ -217,6 +217,7 @@ function openBuiltScript(page = html): {
     location: { hash: '#/inputs' },
     history: { pushState: () => {} },
     document: {
+      documentElement: { setAttribute: () => {} },
       head: element,
       body: element,
       importNode: () => element,
