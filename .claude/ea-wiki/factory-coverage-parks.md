@@ -1,6 +1,6 @@
 # The factory parks every build on `src/app/` coverage
 
-A record, started on 2026-12-24, of two unrelated tickets parking on the same coverage failure in the factory, and of which `parked` and `ready-for-human` issues could run that day. Related: [forecast-page-look](forecast-page-look.md), [browser-check-flake](browser-check-flake.md), [mcp-prototype](mcp-prototype.md), [factory-mutation-tickets](factory-mutation-tickets.md), [factory-review](factory-review.md), [index](index.md).
+A record, started on 2026-12-24, of two unrelated tickets parking on the same coverage failure in the factory, and of which `parked` and `ready-for-human` issues could run that day. Related: [forecast-page-look](forecast-page-look.md), [browser-check-flake](browser-check-flake.md), [mcp-prototype](mcp-prototype.md), [factory-mutation-tickets](factory-mutation-tickets.md), [factory-review](factory-review.md), [waiting-on-ralph](waiting-on-ralph.md), [retros](retros.md), [index](index.md).
 
 ## Sources
 
@@ -178,6 +178,21 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
 ## The month's record reviewed (2026-12-24)
 
 - On 2026-12-24 a read-only subagent reviewed the factory's record from 2026-11-25 to 2026-12-24. It counted this page's two coverage parks among 6 check failures in 38 parks, and measured about 17 hours from the coverage park to its diagnosis. See [factory-review](factory-review.md).
+
+## #645 still parked after the fix (2026-12-29)
+
+- On 2026-12-29 [#645](https://github.com/random11235/forecaster-next-gen/issues/645) still carried `parked`, as the factory had left it on 2026-12-23 at 10:11 UTC. [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664) had fixed the park's recorded cause on 2026-12-24, and nobody had taken the label off since.
+- Spec [#641](https://github.com/random11235/forecaster-next-gen/issues/641) and its other six tickets, [#646](https://github.com/random11235/forecaster-next-gen/issues/646) to [#651](https://github.com/random11235/forecaster-next-gen/issues/651), stood behind it, open and unbuilt that day.
+- The EA put the restart to Ralph on 2026-12-29 as one of nine items. He had not decided when this was written. See [waiting-on-ralph](waiting-on-ralph.md) and [retros](retros.md).
+
+## Labels (2026-12-29)
+
+- On 2026-12-29 the session opened on open issues that carried no triage label. On Ralph's yes, the EA applied `ready-for-human` to seven at 03:26 UTC:
+  - [#639](https://github.com/random11235/forecaster-next-gen/issues/639) and [#660](https://github.com/random11235/forecaster-next-gen/issues/660).
+  - [#668](https://github.com/random11235/forecaster-next-gen/issues/668), [#669](https://github.com/random11235/forecaster-next-gen/issues/669), [#670](https://github.com/random11235/forecaster-next-gen/issues/670), [#671](https://github.com/random11235/forecaster-next-gen/issues/671) and [#672](https://github.com/random11235/forecaster-next-gen/issues/672), the five from [factory-review](factory-review.md).
+- Seven were left with no triage label that day, since a spec's label starts its chain:
+  - Spec [#666](https://github.com/random11235/forecaster-next-gen/issues/666), which had no tickets.
+  - [#646](https://github.com/random11235/forecaster-next-gen/issues/646) to [#651](https://github.com/random11235/forecaster-next-gen/issues/651), the tickets of spec [#641](https://github.com/random11235/forecaster-next-gen/issues/641) behind the parked [#645](https://github.com/random11235/forecaster-next-gen/issues/645).
 
 ## For the next session
 

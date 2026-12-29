@@ -1,6 +1,6 @@
 # `skills-lock.json` rolled back by a stale editor buffer
 
-A record, written on 2026-12-24, of `skills-lock.json` being overwritten with a two-month-old copy, how the cause was found, and the EA's mistake in first reading it as an update. Related: [clean-worktrees](clean-worktrees.md), [index](index.md).
+A record, written on 2026-12-24, of `skills-lock.json` being overwritten with a two-month-old copy, how the cause was found, and the EA's mistake in first reading it as an update. Related: [clean-worktrees](clean-worktrees.md), [retros](retros.md), [waiting-on-ralph](waiting-on-ralph.md), [index](index.md).
 
 ## What happened (2026-12-24)
 
@@ -47,5 +47,5 @@ Measured on 2026-12-24 against the lock at `random11235/forecaster-next-gen@458d
 
 ## Left open on 2026-12-24
 
-- Whether to rebuild `.agents/skills` in full. The EA advised against it, because a rebuild would replace the five folders that matched neither lock. Ralph had not decided that day.
+- Whether to rebuild `.agents/skills` in full. The EA advised against it, because a rebuild would replace the five folders that matched neither lock. Ralph had not decided that day. On 2026-12-29 the EA put the rebuild to him again, as one of nine items; he had not decided when that was written. See [waiting-on-ralph](waiting-on-ralph.md).
 - Whether Ralph reverted the stale buffer of `docs/agents/issue-tracker.md`.

@@ -1,6 +1,6 @@
 # CI's `browser` job fails, then passes on a rerun
 
-A record, started on 2026-12-24, of CI's `browser` job failing on changes that touched no app code. Related: [ticketless-work](ticketless-work.md), [factory-coverage-parks](factory-coverage-parks.md), [index](index.md).
+A record, started on 2026-12-24, of CI's `browser` job failing on changes that touched no app code. Related: [ticketless-work](ticketless-work.md), [factory-coverage-parks](factory-coverage-parks.md), [waiting-on-ralph](waiting-on-ralph.md), [index](index.md).
 
 ## The failures
 
@@ -16,6 +16,7 @@ As of `random11235/forecaster-next-gen@458d74c7`, `docs/agents/pull-requests.md`
 
 - The cause was not diagnosed. The EA offered Ralph a diagnosis on 2026-12-24; he had not answered when the EA session ended that day.
 - No issue was raised for it on that date.
+- On 2026-12-29 the EA put the offer to Ralph again, as one of nine items. It was still unanswered when that was written, and CI's two runs on `main` that day passed. See [waiting-on-ralph](waiting-on-ralph.md).
 
 ## For the next session
 

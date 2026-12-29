@@ -1,6 +1,6 @@
 # Forecast page look, and how cost sits on it
 
-A record of a discussion with Ralph on 2026-12-22 about how the Milestone forecast should look once it carries cost. Related: [staged-token-costing](staged-token-costing.md), [489-design-review](489-design-review.md), [factory-coverage-parks](factory-coverage-parks.md), [mcp-prototype](mcp-prototype.md).
+A record of a discussion with Ralph on 2026-12-22 about how the Milestone forecast should look once it carries cost. Related: [staged-token-costing](staged-token-costing.md), [489-design-review](489-design-review.md), [factory-coverage-parks](factory-coverage-parks.md), [mcp-prototype](mcp-prototype.md), [waiting-on-ralph](waiting-on-ralph.md).
 
 ## Sources
 
@@ -130,6 +130,12 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
 - Version 6.3.0 was released from it the same day, as `random11235/forecaster-next-gen@4e8aad2e` (03:39 UTC).
 - The review's two mediums were not fixed before the merge; they stayed with [#660](https://github.com/random11235/forecaster-next-gen/issues/660).
 - Still open for Ralph when this was written on 2026-12-24: whether tickets [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) stay closed while their work is parked on `spec/627` (draft [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653)).
+
+## #660 and PR #653 on 2026-12-29
+
+- On 2026-12-29 [#660](https://github.com/random11235/forecaster-next-gen/issues/660) was open, and draft [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653) waited on what it decides. GitHub showed the PR as conflicting with `main` that day.
+- The EA labelled [#660](https://github.com/random11235/forecaster-next-gen/issues/660) `ready-for-human` on 2026-12-29, on Ralph's yes, and put the pair to him as one of nine items. He had not decided when this was written. See [waiting-on-ralph](waiting-on-ralph.md).
+- The question of 2026-12-24 above, whether [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) stay closed, had by then been raised as [#672](https://github.com/random11235/forecaster-next-gen/issues/672). See [factory-review](factory-review.md).
 
 ## The MCP prototype (2026-12-24)
 
