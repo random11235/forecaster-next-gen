@@ -20,8 +20,7 @@ import { renderLaterFinishes } from './lib/laterFinishes.js'
 import { TOOLTIP_SCRIPT } from './lib/tooltipShell.js'
 import { CAPACITY_SCRIPT } from './lib/capacityScript.js'
 
-export { CAPACITY_OPEN, CAPACITY_OPEN_PATH, EFFECT_FAILED, EFFECT_WAITING } from './lib/capacitySection.js'
-export { CAPACITY_SHOWN } from './lib/capacityScript.js'
+export { CAPACITY_OPEN, CAPACITY_OPEN_PATH } from './lib/capacitySection.js'
 
 type Forecast = Extract<MilestoneForecastView, { kind: 'forecast' }>
 

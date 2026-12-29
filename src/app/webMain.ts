@@ -15,7 +15,7 @@ import { openAppExporting } from './exporting.js'
 import { openWebApp, type Page, type WebApp } from './webApp.js'
 import type { Disconnected, SignIn } from './signInSection.js'
 import { CONNECT_PATHS } from './connectSection.js'
-import { CAPACITY_SHOWN } from './milestoneForecastScreen.js'
+import { CAPACITY_SHOWN, PATH_IN_FRAGMENT } from './lib/capacityScript.js'
 import { receiveMove } from './pagesMove.js'
 import { proxiedConnector } from './proxiedConnector.js'
 import { signInConnecting } from '../forecast/index.js'
@@ -270,8 +270,8 @@ document.addEventListener('submit', (event) => {
 
 // Capacity, opened or folded in place by its script (`capacityScript.ts`), says so here, where the page keeps the
 // screen's path, as a history entry of its own: Back shows the screen as it was, as a link followed does
+document.documentElement.setAttribute(PATH_IN_FRAGMENT, '')
 document.addEventListener(CAPACITY_SHOWN, (event) => {
-  event.preventDefault()
   const path = (event as CustomEvent<string>).detail
   try {
     history.pushState(null, '', `#${path}`)

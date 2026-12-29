@@ -11,10 +11,6 @@ export const CAPACITY_OPEN = { name: 'capacity', value: 'open' } as const
 const KEEP_OPEN = `?${CAPACITY_OPEN.name}=${CAPACITY_OPEN.value}`
 export const CAPACITY_OPEN_PATH = `/${KEEP_OPEN}`
 
-/** What an entry's effect place says while the screen's script asks for the effects, and when they couldn't be worked out. */
-export const EFFECT_WAITING = 'Working out its effect…'
-export const EFFECT_FAILED = 'Its effect couldn’t be worked out.'
-
 /** A capacity sentence's fields, as the add and edit forms name them. */
 export function capacitySentence(body: URLSearchParams): CapacityForm {
   return {
@@ -31,13 +27,13 @@ export function capacitySentence(body: URLSearchParams): CapacityForm {
  * section is open, and a way to edit or remove it; a sentence to type another; and the folded Past. Open when the EM
  * opened it, or when a form just submitted from it was refused, so why shows beside it. Its forms keep it open. With
  * capacity in use, each entry has a place for its effect, kept while it is empty, which the screen's script fills once
- * it opens the section in place (`milestoneForecastScreen.ts`).
+ * it opens the section in place (`capacityScript.ts`).
  */
 export function renderCapacity({ on, open, summary, entries, past, form, refusal, editing }: CapacityView, period: PeriodName): string {
   const listed =
     entries.length === 0
       ? `\n          <p class="note">Every ${period} is at 100%.</p>`
-      : `\n          <ul class="capacity-entries">${entries.map((entry) => renderEntry(entry, editing, period, on)).join('')}\n          </ul>`
+      : `\n          <ul class="capacity-entries" aria-live="polite">${entries.map((entry) => renderEntry(entry, editing, period, on)).join('')}\n          </ul>`
   const error = refusal ? `\n            <p class="error" role="alert">${escapeHtml(refusal)}</p>` : ''
   return `
         <details class="capacity" id="capacity"${open ? ' open' : ''}>

@@ -1,10 +1,17 @@
-import { CAPACITY_OPEN, CAPACITY_OPEN_PATH, EFFECT_FAILED, EFFECT_WAITING } from './capacitySection.js'
+import { CAPACITY_OPEN, CAPACITY_OPEN_PATH } from './capacitySection.js'
+
+/** What an entry's effect place says while the script asks for the effects, and when they couldn't be worked out. */
+const EFFECT_WAITING = 'Working out its effect…'
+const EFFECT_FAILED = 'Its effect couldn’t be worked out.'
 
 /**
- * The event the Capacity script fires on the document as it opens or folds the section, its detail the path that
- * shows the screen so, before saying so in the address itself. A page that keeps the screen's path elsewhere, as the
- * web build keeps it in the fragment (`webMain.ts`), says so there and prevents it.
+ * Marks the page's root on a page that keeps the screen's path in its fragment, as the web build's does (`webMain.ts`):
+ * there the script says what it opened or folded with `CAPACITY_SHOWN`, and the page says so in the address, and
+ * answers Back, itself.
  */
+export const PATH_IN_FRAGMENT = 'data-path-in-fragment'
+
+/** The event the script fires on the document of such a page as it opens or folds the section, its detail the path that shows the screen so. */
 export const CAPACITY_SHOWN = 'forecaster:capacity-shown'
 
 /**
@@ -18,7 +25,11 @@ export const CAPACITY_SHOWN = 'forecaster:capacity-shown'
  * out, each place says so, and the section stays open to use: opening it again asks again.
  *
  * The address keeps saying whether it is open, as a history entry of its own, so a reload, Back and a link to it show
- * what they did when opening it loaded the page: Back opens or folds it in place again.
+ * what they did when opening it loaded the page: Back or Forward opens or folds it in place again, on a page reloaded
+ * at an entry it pushed too.
+ *
+ * The entries' list is a polite live region, busy while the effects are on their way, so a screen reader says them
+ * once they are in.
  *
  * Without it, the section still opens, with no effects shown.
  */
@@ -31,12 +42,14 @@ export const CAPACITY_SCRIPT = `
   const places = () => [...capacity.querySelectorAll('[data-effect-of]')]
   let shownOpen = capacity.open
   let asking = false
-  let worked = places().every((place) => place.textContent !== '')
-  let listening = false
+  const list = capacity.querySelector('ul.capacity-entries')
+  const pathInFragment = document.documentElement.hasAttribute('${PATH_IN_FRAGMENT}')
+  let effectsIn = places().every((place) => place.textContent !== '')
 
   async function askEffects() {
-    if (worked || asking) return
+    if (effectsIn || asking) return
     asking = true
+    list.setAttribute('aria-busy', 'true')
     for (const place of places()) place.textContent = ${JSON.stringify(EFFECT_WAITING)}
     let answered = []
     try {
@@ -47,38 +60,36 @@ export const CAPACITY_SCRIPT = `
       // the screen not answering: each place says its effect couldn't be worked out
     }
     asking = false
-    worked = true
+    effectsIn = true
     for (const place of places()) {
       const from = answered.find((other) => other.dataset.effectOf === place.dataset.effectOf)
       if (from) place.replaceChildren(...[...from.childNodes].map((node) => document.importNode(node, true)))
       else place.textContent = ${JSON.stringify(EFFECT_FAILED)}
-      worked = worked && from !== undefined
+      effectsIn = effectsIn && from !== undefined
     }
+    list.removeAttribute('aria-busy')
   }
 
   /** Says in the address whether the section is open, as a history entry of its own. */
-  function address(open) {
+  function sayInAddress(open) {
     const path = open ? ${JSON.stringify(CAPACITY_OPEN_PATH)} : '/'
-    if (!document.dispatchEvent(new CustomEvent('${CAPACITY_SHOWN}', { detail: path, cancelable: true }))) return
+    if (pathInFragment) return document.dispatchEvent(new CustomEvent('${CAPACITY_SHOWN}', { detail: path }))
     try {
       history.pushState(null, '', path + '#capacity')
     } catch {
       // a sandboxed frame may refuse; the section still opens, only a reload won't find it so
     }
-    if (listening) return
-    listening = true
-    window.addEventListener('popstate', back)
   }
 
-  /** Back or Forward to an entry this script made: the section opens or folds in place, as the address says. */
-  function back() {
-    if (!capacity.isConnected) return window.removeEventListener('popstate', back)
+  /** Back or Forward within the page: the section opens or folds in place, as the address says. */
+  function followAddress() {
     shownOpen = new URLSearchParams(location.search).get('${CAPACITY_OPEN.name}') === '${CAPACITY_OPEN.value}'
     capacity.open = shownOpen
   }
+  if (!pathInFragment) window.addEventListener('popstate', followAddress)
 
   capacity.addEventListener('toggle', () => {
-    if (capacity.open !== shownOpen) address((shownOpen = capacity.open))
+    if (capacity.open !== shownOpen) sayInAddress((shownOpen = capacity.open))
     if (capacity.open) askEffects()
   })
 })()

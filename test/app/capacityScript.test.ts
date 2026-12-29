@@ -81,6 +81,18 @@ describe('Capacity on the Milestone forecast, with its script', () => {
     expect(page.requests).toHaveLength(1)
   })
 
+  test('on a page opened at an entry pushed before it, as on reloading the open section, Back folds it in place', async () => {
+    const { page } = await openForecast({ path: '/?capacity=open' })
+    // the entry before it is the same document's, as a browser keeps it when a page pushed to is reloaded
+    page.window.history.replaceState(null, '', '/')
+    page.window.history.pushState(null, '', '/?capacity=open#capacity')
+
+    page.window.history.back()
+    await page.until('the section folded', () => !capacityOn(page).open)
+
+    expect(addressOf(page)).toBe('/')
+  })
+
   test('opened where the effects can’t be worked out, it stays open, each place saying so, and the entry usable', async () => {
     const { page } = await openForecast()
     pages.stopApp()
