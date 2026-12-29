@@ -61,7 +61,7 @@ export function milestoneSection(screen: InputsView, error: FormError): Section 
         </form>${chipForms(TICKETS_CHIP, ticketsSource.readsDifferently)}`
             : ''
         }`,
-    { reads: ticketsSource?.tracker, messages: { refusal: refusalOf(error, 'milestone', 'ticketsSource', 'readingOpened') } },
+    { reads: ticketsSource?.tracker, refusal: refusalOf(error, 'milestone', 'ticketsSource', 'readingOpened') },
   )
 }
 

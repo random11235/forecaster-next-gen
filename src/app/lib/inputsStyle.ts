@@ -12,6 +12,8 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     section.input > .label p.message { min-height: calc(3 * 1.45em); }
     section.input > .label p.message.saved { color: var(--good); font-weight: 600; }
     section.input > .label p.message.error { color: var(--risk); }
+    /* With scripts off, a refused form's page lands on the form, which may be far down a tall section (Pace): its label column, holding the reason, stays in view. */
+    html:not(.saves-as-changed) section.input > .label:has(> p.message.error) { position: sticky; top: 0; align-self: start; }
     section.input > .body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     section.input form { margin: 0; display: flex; flex-direction: column; gap: 16px; }
     .fields { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }

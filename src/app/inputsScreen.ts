@@ -187,7 +187,7 @@ function cadenceSection(form: TypedForms['cadence'], error: string | undefined, 
           </div>
           <div class="actions"><button type="submit">Save cadence</button></div>
         </form>${cleared}`,
-    { messages: { refusal: error } },
+    { refusal: error },
   )
 }
 
@@ -201,7 +201,7 @@ function ambiguitySection(chosen: Ambiguity, { ranges, names }: GrowthView, erro
 ${radios('ambiguity', 'Ambiguity of the milestone', AMBIGUITIES, chosen, level)}
           <div class="actions"><button type="submit" class="primary">Save and forecast</button></div>
         </form>`,
-    { messages: { refusal: error } },
+    { refusal: error },
   )
 }
 
@@ -229,6 +229,6 @@ ${rows}
           </table>
           <div class="actions"><button type="submit">Save ranges</button></div>
         </form>`,
-    { messages: { refusal: error } },
+    { refusal: error },
   )
 }

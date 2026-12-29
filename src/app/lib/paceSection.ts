@@ -89,7 +89,7 @@ ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
             <button type="submit"${countsLock}>Remove last</button>
           </form>
         </div>`,
-    { messages: { refusal: refusalOf(error, 'paceMode', 'paceSkip', 'paceRange', 'paceCounts') } },
+    { refusal: refusalOf(error, 'paceMode', 'paceSkip', 'paceRange', 'paceCounts') },
   )
 }
 

@@ -22,9 +22,9 @@ export type Section = (number: number) => string
  * A numbered section: its name and hint in the label column, `body` beside them. One that `postsOnSubmit` posts only when
  * its button is pressed; the others save each input as it changes (see `inputsScript.ts`). One whose controls read the
  * tracker names it (`reads`): the section is where the reading state shows (`reading.ts`), its line in the label column.
- * One that saves as it changes has a message place (`messages`, spec #641): one status region in the label column, there
- * and its space kept while it says nothing, which says why one of the section's forms was refused (`refusal`), and
- * where the script says "Saved" or "Not saved", so none of them moves the page, and a screen reader announces each.
+ * One that saves as it changes has a message place (spec #641): one status region in the label column, there and its
+ * space kept while it says nothing, which says why one of the section's forms was refused (`refusal`), and where the
+ * script says "Saved" or "Not saved", so none of them moves the page, and a screen reader announces each.
  */
 export function inputSection(
   label: string,
@@ -35,11 +35,11 @@ export function inputSection(
     postsOnSubmit = false,
     id = label.toLowerCase(),
     reads,
-    messages,
-  }: { postsOnSubmit?: boolean; id?: string; reads?: string | undefined; messages?: { refusal: string | undefined } } = {},
+    refusal,
+  }: { postsOnSubmit?: boolean; id?: string; reads?: string | undefined; refusal?: string | undefined } = {},
 ): Section {
   const area = reads === undefined ? '' : ` ${READS.area}="${escapeHtml(reads)}"`
-  const place = messages === undefined ? '' : `\n        ${messagePlace(messages.refusal)}`
+  const place = postsOnSubmit ? '' : `\n        ${messagePlace(refusal)}`
   return (number) => `    <section class="input${postsOnSubmit ? ' submits' : ''}" id="${id}" aria-label="${label}"${area}>
       <div class="label"${reads === undefined ? '' : ` ${READS.line}`}>
         <span class="number">${String(number).padStart(2, '0')}</span>

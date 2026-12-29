@@ -355,6 +355,22 @@ describe('the Inputs screen’s script', () => {
       expect(saidIn(page, 'milestone').map((said) => said.textContent)).toEqual(['Saved'])
     })
 
+    test('a section saved again says "Saved" again: its region is cleared, then says it, so a screen reader hears it', async () => {
+      const { page } = await openInputs()
+      change(field(page, CADENCE, 'cadenceDays'), '14')
+      await page.settled()
+      const region = regionOf(page, 'cadence')
+      const said: string[] = []
+      new page.window.MutationObserver(() => said.push(region.textContent ?? '')).observe(region, { childList: true, characterData: true, subtree: true })
+
+      change(field(page, CADENCE, 'cadenceDays'), '10')
+      await page.settled()
+
+      expect(regionOf(page, 'cadence')).toBe(region)
+      expect(said.at(-1)).toBe('Saved')
+      expect(said).toContain('')
+    })
+
     test('"Not saved" is said once, in the same region', async () => {
       const { page } = await openInputs()
       const region = regionOf(page, 'milestone')

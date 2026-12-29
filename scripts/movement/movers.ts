@@ -31,6 +31,7 @@ const HEADER_KEEPS = "#641's ticket: the header keeps its line's space"
 const CAPACITY_IN_PLACE = "#641's ticket: Capacity opens in place"
 const READING_KEEPS = "#641's ticket: the reading line keeps its space"
 const LABELS_KEEP = "#641's ticket for its smaller moves: an Ambiguity label keeps its width"
+const FOCUS_SCROLL = "#641's ticket for its smaller moves: decide whether the window scrolling to the focus is intended"
 const NOTE_KEEPS = '#641\'s ticket for its smaller moves: "Enter a pace range." keeps its space'
 
 const TICKETS_LAST = "saves tickets remaining, the milestone's last field"
@@ -44,8 +45,14 @@ const CLEARS = 'clears the find box'
 export const KNOWN_MOVERS: readonly KnownMover[] = [
   // a refusal shows in its section's message place (#646), so moves nothing; "Enter a pace range." goes once High is in
   { action: HIGH, element: '#pace-counts', measured: '"Enter a pace range." goes', removedBy: NOTE_KEEPS },
-  { action: HIGH, element: SCROLL, measured: 'the window scrolls as "Enter a pace range." goes', removedBy: NOTE_KEEPS, widths: [800] },
-  // the header's line about the milestone appears, and "Enter a pace range." with the milestone whole
+  {
+    action: HIGH,
+    element: SCROLL,
+    measured: 'Tab takes the focus on to Ambiguity, below the window, which scrolls to it, as on 5.2.3',
+    removedBy: FOCUS_SCROLL,
+    widths: [800],
+  },
+  // the header's line about the milestone appears, and "Enter a pace range." appears as the milestone is made whole
   { action: TICKETS_LAST, element: 'body > main > header', measured: 'the header grows 31 px', removedBy: HEADER_KEEPS },
   { action: TICKETS_LAST, element: '#cadence', measured: 'the header and the note push it down', removedBy: HEADER_KEEPS },
   { action: TICKETS_LAST, element: '#pace', measured: 'the header and the note push it down', removedBy: HEADER_KEEPS },

@@ -88,13 +88,20 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     }
   }
 
+  /** A section's message place (inputSection.ts): its one status region, in its label column. */
   const placeIn = (section) => section && section.querySelector(':scope > .label > .${MESSAGE_PLACE}')
 
+  /** Gives \`element\` the attributes \`from\` has, and only those. */
+  function takeAttributes(element, from) {
+    for (const { name } of [...element.attributes]) if (!from.hasAttribute(name)) element.removeAttribute(name)
+    for (const { name, value } of [...from.attributes]) element.setAttribute(name, value)
+  }
+
   /**
-   * Puts the reply's section \`next\` in place of \`now\`, keeping \`now\`'s message place, which says what the reply's
-   * says. A section without one is replaced whole.
+   * Puts the reply's section \`next\` in place of \`now\`, keeping \`now\`'s message place, which then says \`message\`, or
+   * else what the reply's place says. A section without one is replaced whole.
    */
-  function adopt(now, next) {
+  function adopt(now, next, message) {
     const adopted = document.importNode(next, true)
     const place = placeIn(now)
     const said = placeIn(adopted)
@@ -105,31 +112,44 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     // the section and its message place stay, so the place is the status region it was; all else is the reply's. What
     // goes is kept in a copy of the section, as a save queued for one of its forms finds the section by it.
     const gone = now.cloneNode(false)
-    for (const { name } of [...now.attributes]) if (!adopted.hasAttribute(name)) now.removeAttribute(name)
-    for (const { name, value } of [...adopted.attributes]) now.setAttribute(name, value)
     const label = place.parentElement
-    for (const { name } of [...label.attributes]) if (!said.parentElement.hasAttribute(name)) label.removeAttribute(name)
-    for (const { name, value } of [...said.parentElement.attributes]) label.setAttribute(name, value)
+    const nextLabel = said.parentElement
+    takeAttributes(now, adopted)
+    takeAttributes(label, nextLabel)
     while (place.previousSibling) gone.append(place.previousSibling)
     while (place.nextSibling) gone.append(place.nextSibling)
-    while (said.parentElement.firstChild !== said) label.insertBefore(said.parentElement.firstChild, place)
+    while (nextLabel.firstChild !== said) label.insertBefore(nextLabel.firstChild, place)
     while (said.nextSibling) label.append(said.nextSibling)
     for (const child of [...now.children]) if (child !== label) gone.append(child)
-    for (const child of [...adopted.children]) if (child !== said.parentElement) now.append(child)
-    say(now, said.textContent, said.className)
+    for (const child of [...adopted.children]) if (child !== nextLabel) now.append(child)
+    say(now, message || { text: said.textContent, className: said.className })
     return now
   }
 
-  /** Says \`text\` in \`section\`'s message place, as \`className\` marks it; nothing, given none. */
-  function say(section, text, className) {
+  /**
+   * Says \`message\`'s text in \`section\`'s message place, as its class marks it. Said again, the place is cleared and
+   * says it a moment later, as a screen reader hears only a change.
+   */
+  function say(section, { text, className }) {
     const place = placeIn(section)
     if (!place) return
     place.className = className
-    if (place.textContent !== text) place.textContent = text
+    if (place.textContent !== text) {
+      place.textContent = text
+      return
+    }
+    if (!text) return
+    place.textContent = ''
+    setTimeout(() => {
+      if (place.textContent === '') place.textContent = text
+    })
   }
 
-  /** Swaps in \`ids\`' sections from the reply to \`sent\`, the save, keeping the focus and scroll position. */
-  function swap(reply, ids, sent) {
+  /**
+   * Swaps in \`ids\`' sections from the reply to \`sent\`, the save, keeping the focus and scroll position; the section
+   * \`saying.id\` says \`saying\`'s message, the others what the reply's say.
+   */
+  function swap(reply, ids, sent, saying) {
     const focus = focusNow()
     const scroll = window.scrollY
     const replaced = []
@@ -137,7 +157,7 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       const now = document.getElementById(id)
       const next = reply.getElementById(id)
       if (!now || !next) continue
-      replaced.push(adopt(now, next))
+      replaced.push(adopt(now, next, saying && saying.id === id ? saying : undefined))
     }
     const header = reply.querySelector('main > header')
     if (header) main.querySelector(':scope > header').replaceWith(document.importNode(header, true))
@@ -165,8 +185,8 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       const reply = new DOMParser().parseFromString(await response.text(), 'text/html')
       await answered()
       if (response.ok) {
-        swap(reply, ['setup-summary', ...[...reply.querySelectorAll('section.input:not(.submits)')].map((section) => section.id)], sent)
-        say(document.getElementById(id), 'Saved', '${MESSAGE_PLACE} saved')
+        const ids = ['setup-summary', ...[...reply.querySelectorAll('section.input:not(.submits)')].map((section) => section.id)]
+        swap(reply, ids, sent, { id, text: 'Saved', className: '${MESSAGE_PLACE} saved' })
       } else {
         swap(reply, [id], sent)
         lastSaved.delete(form)
@@ -174,7 +194,7 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     } catch {
       await answered()
       lastSaved.delete(form)
-      say(document.getElementById(id), 'Not saved: the Forecaster is not answering. Is it still running?', '${MESSAGE_PLACE} error')
+      say(document.getElementById(id), { text: 'Not saved: the Forecaster is not answering. Is it still running?', className: '${MESSAGE_PLACE} error' })
     }
   }
 
