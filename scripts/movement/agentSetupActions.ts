@@ -1,9 +1,6 @@
 // The movement check's actions on the Agent setups screen (#651): adding a setup, then saving its sections as they
 // change, as Inputs does, and opening its prices to override them.
-import type { Action, Build } from './actions.ts'
-import { centre, enter, enterAt, screen } from './drive.ts'
-
-const BOTH: readonly Build[] = ['localApp', 'webBuild']
+import { BOTH, centre, enter, enterAt, screen, type Action } from './drive.ts'
 
 const ADD = '#add-setup form button[type=submit]'
 /** The usage form's fields, in the order the EM fills them in. */

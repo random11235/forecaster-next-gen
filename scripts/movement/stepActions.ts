@@ -1,10 +1,7 @@
 // The movement check's actions on the setup steps after the Milestone step (#651): the Comparable work step's find box,
 // candidates and picks, and the sources chosen at Check. They follow the Milestone step's actions (actions.ts), which
 // leave the app connected, on that step, with no pick.
-import type { Action, Build } from './actions.ts'
-import { centre } from './drive.ts'
-
-const BOTH: readonly Build[] = ['localApp', 'webBuild']
+import { BOTH, centre, type Action } from './drive.ts'
 
 /** The step's own parts, under its id. */
 const STEP = '#comparable-work'

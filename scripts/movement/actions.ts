@@ -2,26 +2,11 @@
 // where it starts unrecorded (`prepare`), then does the one thing recorded (`act`). A walk starts from empty, each
 // action leaving the app where the next one starts.
 import { AGENT_SETUP_ACTIONS } from './agentSetupActions.ts'
-import { centre, enter, screen } from './drive.ts'
-import type { Page } from './page.ts'
+import { BOTH, centre, enter, screen, type Action } from './drive.ts'
 import { CANNED_REPO } from './webBackend.ts'
 import { STEP_ACTIONS } from './stepActions.ts'
 
-/** The builds the movement check walks. */
-export type Build = 'localApp' | 'webBuild'
-
-export interface Action {
-  /** What the EM does, as the report names it. */
-  name: string
-  /** The builds it is walked on: each has its own Connect step, and the web build no Jira. */
-  builds: readonly Build[]
-  prepare(page: Page): void
-  act(page: Page): void
-  /** Throws, saying what went wrong, if the action didn't do what the EM meant, once the page is still. */
-  landed?(page: Page): void
-}
-
-const BOTH: readonly Build[] = ['localApp', 'webBuild']
+export type { Action, Build } from './drive.ts'
 
 /** The first epic in the Milestone step's lists, to add to the milestone. */
 const EPIC = '#milestone-tickets .kind-list[data-kind=epic] button'

@@ -1,6 +1,23 @@
-// How the movement check's actions (actions.ts) drive the page as the EM would: following the header's links, bringing
-// a part into the middle of the window, and typing into a field and leaving it.
+// What the movement check's actions (actions.ts) are, and how they drive the page as the EM would: following the
+// header's links, bringing a part into the middle of the window, and typing into a field and leaving it.
 import type { Page } from './page.ts'
+
+/** The builds the movement check walks. */
+export type Build = 'localApp' | 'webBuild'
+
+export const BOTH: readonly Build[] = ['localApp', 'webBuild']
+
+/** One thing the EM does: it gets to where it starts unrecorded (`prepare`), then does the one thing recorded (`act`). */
+export interface Action {
+  /** What the EM does, as the report names it. */
+  name: string
+  /** The builds it is walked on: each has its own Connect step, and the web build no Jira. */
+  builds: readonly Build[]
+  prepare(page: Page): void
+  act(page: Page): void
+  /** Throws, saying what went wrong, if the action didn't do what the EM meant, once the page is still. */
+  landed?(page: Page): void
+}
 
 /** The screens the header links to, by their links' names. */
 export type Screen = 'Inputs' | 'Milestone forecast' | 'Agent setups'
