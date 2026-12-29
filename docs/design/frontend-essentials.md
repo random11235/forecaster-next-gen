@@ -31,4 +31,5 @@ The app has one tooltip, drawn by the page so it shows in any browser (#487): `t
 
 - [Principles, Decisions](frontend-essentials-decisions.md): the principles every screen follows, and the decisions behind them.
 - [Screens](frontend-essentials-screens.md): what each screen shows and why.
+- [The Inputs screen's setup steps](frontend-essentials-setup-steps.md): connecting, the query steps and Check, in the local server build.
 - [Removed from the first prototype, Architecture changes, Open questions](frontend-essentials-history.md): what the first prototype had that was removed, the architecture changes the design asked for, and its open questions.
