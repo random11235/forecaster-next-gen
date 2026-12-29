@@ -37,10 +37,23 @@ describe('the moves in a recording', () => {
     expect(movesIn(recorded({ still: [10, 10, 10], added: [null, 50, 50], gone: [90, null, null] }))).toEqual([])
   })
 
-  test('an element that drops and comes back moves and returns, by the furthest it went', () => {
+  test('an element that drops and comes back moves and returns, its offset given', () => {
     const move = onlyMove({ field: [100, 125, 125, 100] })
-    expect(move).toMatchObject({ element: 'field', kind: 'returns', offsets: [[0, 25]] })
+    expect(move).toMatchObject({
+      element: 'field',
+      kind: 'returns',
+      offsets: [
+        [0, 25],
+        [0, 0],
+      ],
+    })
     expect(describeMove(move)).toBe('moves 25 px down, then back')
+  })
+
+  test('an element that goes back to the start on its way moves and returns', () => {
+    const move = onlyMove({ field: [100, 125, 100, 125] })
+    expect(move.kind).toBe('returns')
+    expect(describeMove(move)).toBe('moves 25 px down, then back, then 25 px down')
   })
 
   test('an element that moves twice without coming back moves in steps', () => {

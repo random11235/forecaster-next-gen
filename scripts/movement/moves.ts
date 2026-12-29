@@ -5,7 +5,7 @@ import type { Recording } from './recorder.ts'
 /** How an element moved: out and back to where it started, more than once without coming back, or once. */
 export type Kind = 'returns' | 'steps' | 'once'
 
-/** An element that moved, with each place it went to as its offset from where it started, in px. */
+/** An element that moved, with each place it went to as its offset from where it started, in px: `[0, 0]` back there. */
 export interface Move {
   element: string
   kind: Kind
@@ -47,10 +47,12 @@ function moveOf(element: string, places: Place[]): Move | undefined {
   const [start, ...rest] = places
   if (!start || rest.length === 0) return undefined
   const offsets = rest.map(([x, y]): Place => [x - start[0], y - start[1]])
-  const end = offsets[offsets.length - 1]
-  if (end?.[0] === 0 && end[1] === 0) return { element, kind: 'returns', offsets: offsets.slice(0, -1), others: [] }
+  if (offsets.some(([x, y]) => x === 0 && y === 0)) return { element, kind: 'returns', offsets, others: [] }
   return { element, kind: offsets.length === 1 ? 'once' : 'steps', offsets, others: [] }
 }
+
+/** How a move went, the same for elements that moved together. */
+const wayOf = ({ kind, offsets }: Move): string => `${kind} ${JSON.stringify(offsets)}`
 
 /**
  * The moves in `recording`. Elements that moved the same way are one move, named by the first on the page, with the
@@ -67,9 +69,9 @@ export function movesIn(recording: Recording): Move[] {
   for (const element of order) {
     const move = moved.get(element)
     if (!move) continue
-    const way = `${move.kind} ${JSON.stringify(move.offsets)}`
+    const way = wayOf(move)
     const parent = moved.get(recording.parents[element] ?? '')
-    if (parent && `${parent.kind} ${JSON.stringify(parent.offsets)}` === way) continue
+    if (parent && wayOf(parent) === way) continue
     const first = ways.get(way)
     if (first) first.others.push(element)
     else ways.set(way, move)
@@ -77,14 +79,14 @@ export function movesIn(recording: Recording): Move[] {
   return [...ways.values()]
 }
 
-/** An offset as words: "25 px down", "16 px right", "3 px left and 4 px up". */
+/** An offset as words: "25 px down", "16 px right", "3 px left and 4 px up", or "back" where it started. */
 function offsetInWords([x, y]: Place): string {
+  if (x === 0 && y === 0) return 'back'
   const parts = [x > 0 ? `${x} px right` : x < 0 ? `${-x} px left` : '', y > 0 ? `${y} px down` : y < 0 ? `${-y} px up` : '']
   return parts.filter(Boolean).join(' and ')
 }
 
-/** A move as words: where it went in turn, and "then back" if it came back. */
-export function describeMove({ kind, offsets }: Move): string {
-  const went = offsets.map(offsetInWords).join(', then ')
-  return `moves ${went}${kind === 'returns' ? ', then back' : ''}`
+/** A move as words: where it went in turn, "back" where it came back to the start. */
+export function describeMove({ offsets }: Move): string {
+  return `moves ${offsets.map(offsetInWords).join(', then ')}`
 }

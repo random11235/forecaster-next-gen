@@ -49,16 +49,19 @@ export function judge(walked: readonly Walked[], known: readonly KnownMover[], i
     const where = `${BUILD_NAMES[run.build]} at ${run.width} px: ${action}`
     lines.push(`${where}${moves.length === 0 ? ': nothing moves' : ''}`)
     const knownHere = known.filter((mover) => listedFor(mover, run, action))
+    // a known mover whose only moves left pass as intended has stopped moving as it was listed for
+    const stillKnown = new Set<KnownMover>()
     for (const move of moves) {
       const meant = move.kind === 'once' && intended.find((mover) => listedFor(mover, run, action) && isOf(move, mover))
       const knownAs = knownHere.find((mover) => isOf(move, mover))
       if (meant) lines.push(`  intended: ${named(move)} ${describeMove(move)}: ${meant.reason}`)
-      else if (knownAs) lines.push(`  known: ${named(move)} ${describeMove(move)}, until ${knownAs.removedBy}`)
-      else failures.push(`${where}: ${named(move)} ${KIND_NAMES[move.kind]}: ${describeMove(move)}`)
+      else if (knownAs) {
+        lines.push(`  known: ${named(move)} ${describeMove(move)}, until ${knownAs.removedBy}`)
+        for (const mover of knownHere) if (isOf(move, mover)) stillKnown.add(mover)
+      } else failures.push(`${where}: ${named(move)} ${KIND_NAMES[move.kind]}: ${describeMove(move)}`)
     }
     for (const mover of knownHere) {
-      if (!moves.some((move) => isOf(move, mover)))
-        failures.push(`${where}: ${mover.element} no longer moves (${mover.measured}): take it off the known movers`)
+      if (!stillKnown.has(mover)) failures.push(`${where}: ${mover.element} no longer moves (${mover.measured}): take it off the known movers`)
     }
   }
   return { failures, lines }

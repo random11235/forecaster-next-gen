@@ -35,7 +35,17 @@ const PAGES: readonly ProofPage[] = [
       pushes.style.height = '20px'
       document.body.prepend(pushes)
       setTimeout(() => pushes.remove(), 300)`,
-    moves: [{ element: '#bounces', kind: 'returns', offsets: [[0, 20]], others: [] }],
+    moves: [
+      {
+        element: '#bounces',
+        kind: 'returns',
+        offsets: [
+          [0, 20],
+          [0, 0],
+        ],
+        others: [],
+      },
+    ],
   },
   {
     name: 'a replaced section',

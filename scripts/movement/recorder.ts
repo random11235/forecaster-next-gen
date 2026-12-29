@@ -3,6 +3,8 @@
 // apart. It knows an element by where it sits and what it says, not by its node, so it knows an element again after its
 // section has been replaced, and after a page load: what it has recorded is kept in session storage as the page goes.
 // While it records it also holds back each reply to the page's `fetch` by `delayMs`, so waiting states show.
+// An element whose key changes as it moves (its own text, or an ancestor's up to the nearest id, changed) is seen as one
+// gone and one added, neither a mover: a move missed, never one made up.
 
 /** A frame: when it was drawn, the window's scroll then, and whether it is the first of a page just loaded. */
 export interface Frame {

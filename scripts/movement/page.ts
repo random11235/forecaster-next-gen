@@ -6,7 +6,7 @@ import { agentBrowser } from '../localApp.ts'
 import { RECORDER_GLOBAL, RECORDER_SCRIPT, type Recording } from './recorder.ts'
 
 /** How long replies to the page's `fetch` are held back while recording, so waiting states show: past the reading line's 300 ms. */
-export const HELD_MS = 1200
+const HELD_MS = 1200
 /** How long nothing must move, with no reply on its way, before a recording is over. */
 const QUIET_MS = 800
 /** The longest a recording runs, waiting for the page to be still. */
@@ -50,12 +50,11 @@ export function openPage(session: string, scratch: string, width: number, height
       const started = Date.now()
       for (;;) {
         const now = quiet()
-        if (now?.recording && now.ms >= QUIET_MS && now.pending === 0) break
+        if (now && !now.recording) throw new Error('The movement recorder had stopped: a page load lost what it recorded.')
+        if (now && now.ms >= QUIET_MS && now.pending === 0) break
         if (Date.now() - started > LONGEST_MS) throw new Error(`The page was still moving after ${LONGEST_MS} ms.`)
       }
-      const recording = JSON.parse(JSON.parse(evaluate(`window.${RECORDER_GLOBAL}.stop()`)) as string) as Recording | null
-      if (!recording) throw new Error('The movement recorder had stopped: a page load lost what it recorded.')
-      return recording
+      return JSON.parse(JSON.parse(evaluate(`window.${RECORDER_GLOBAL}.stop()`)) as string) as Recording
     },
     close() {
       run('close')

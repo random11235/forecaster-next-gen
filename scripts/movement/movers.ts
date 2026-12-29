@@ -3,6 +3,7 @@
 // The spec ends with the list empty. Intended moves are the exceptions to the rule in the UI principles
 // (docs/design/frontend-essentials-decisions.md): each moves the page once, for the reason given.
 import type { Build } from './actions.ts'
+import { WINDOW_SCROLL as SCROLL } from './moves.ts'
 
 /** A move by the element `element` names, or one moving the same way beside it, as `action` (actions.ts) is done. */
 export interface Mover {
@@ -45,8 +46,6 @@ const FOLDS_CAPACITY = 'folds Capacity'
 const FINDS = "types in the Milestone step's find box"
 const CLEARS = 'clears the find box'
 
-const SCROLL = 'the window’s scroll'
-
 export const KNOWN_MOVERS: readonly KnownMover[] = [
   // a refusal shows on the first of several fields, and goes once the rest are filled in
   { action: NAME_FIRST, element: '#milestone', measured: 'a refusal pushes the fields down 34 px, 52 px at 800', removedBy: REFUSALS_WAIT },
@@ -69,7 +68,13 @@ export const KNOWN_MOVERS: readonly KnownMover[] = [
   { action: CADENCE, element: '#pace', measured: 'everything below drops 25 px as "Saved" appears', removedBy: MESSAGE_PLACE },
   { action: AMBIGUITY, element: '#pace', measured: '"Saved" goes from Cadence', removedBy: MESSAGE_PLACE },
   { action: GROWTH, element: SCROLL, measured: '"Saved" goes from Ambiguity', removedBy: MESSAGE_PLACE, widths: [1280] },
-  { action: GROWTH, element: '#ambiguity', measured: 'an Ambiguity label changes width', removedBy: LABELS_KEEP, widths: [1280] },
+  {
+    action: GROWTH,
+    element: '#ambiguity',
+    measured: 'an Ambiguity label changes width: the labels after it move 8 px here, 16 px as #641 measured',
+    removedBy: LABELS_KEEP,
+    widths: [1280],
+  },
   // Capacity loads a whole page
   { action: OPENS_CAPACITY, element: SCROLL, measured: 'the page reloads and jumps 264 px', removedBy: CAPACITY_IN_PLACE },
   { action: FOLDS_CAPACITY, element: SCROLL, measured: 'the page reloads and jumps 264 px', removedBy: CAPACITY_IN_PLACE },

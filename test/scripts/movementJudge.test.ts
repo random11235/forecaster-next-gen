@@ -15,7 +15,15 @@ describe('the movement check, judging what each action moved', () => {
   })
 
   test('a move that comes back fails as moving and returning, even where a single move is intended', () => {
-    const bounce: Move = { element: '#pace', kind: 'returns', offsets: [[0, 34]], others: [] }
+    const bounce: Move = {
+      element: '#pace',
+      kind: 'returns',
+      offsets: [
+        [0, 34],
+        [0, 0],
+      ],
+      others: [],
+    }
     const intended: IntendedMove = { action: SAVES, element: '#pace', reason: 'a list changing because its matches changed' }
     expect(judge([walked([bounce])], [], [intended]).failures).toEqual([
       'local app at 1280 px: saves the cadence: #pace moves and returns: moves 34 px down, then back',
@@ -42,6 +50,13 @@ describe('the movement check, judging what each action moved', () => {
 
   test('a known mover that no longer moves fails, saying to take it off the list', () => {
     expect(judge([walked([])], [known], []).failures).toEqual([
+      'local app at 1280 px: saves the cadence: #growth no longer moves ("Saved" pushes it down 25 px): take it off the known movers',
+    ])
+  })
+
+  test('a known mover whose only move left is an intended single move no longer moves', () => {
+    const intended: IntendedMove = { action: SAVES, element: '#growth', reason: 'an entry added' }
+    expect(judge([walked([drop])], [known], [intended]).failures).toEqual([
       'local app at 1280 px: saves the cadence: #growth no longer moves ("Saved" pushes it down 25 px): take it off the known movers',
     ])
   })
