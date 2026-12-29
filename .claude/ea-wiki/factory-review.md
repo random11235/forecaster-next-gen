@@ -1,6 +1,6 @@
 # The factory's first month reviewed
 
-A record, started on 2026-12-24, of a review of the factory's record from 2026-11-25 to 2026-12-24: how many builds succeeded, why the rest parked, and the changes the review proposed. Related: [factory-coverage-parks](factory-coverage-parks.md), [factory-mutation-tickets](factory-mutation-tickets.md), [index](index.md).
+A record, started on 2026-12-24, of a review of the factory's record from 2026-11-25 to 2026-12-24: how many builds succeeded, why the rest parked, and the changes the review proposed. Related: [factory-coverage-parks](factory-coverage-parks.md), [factory-mutation-tickets](factory-mutation-tickets.md), [retros](retros.md), [waiting-on-ralph](waiting-on-ralph.md), [index](index.md).
 
 ## Sources
 
@@ -88,8 +88,27 @@ In the review's order of payoff:
 
 ## Left open on 2026-12-24
 
-- Ralph had decided nothing on any of these proposals when this was written on 2026-12-24.
+- Ralph had decided nothing on any of these proposals when this was written on 2026-12-24. (Superseded on 2026-12-29: five of the six had been raised as issues on 2026-12-24. See "Raised as issues" below.)
+
+## Raised as issues (2026-12-29)
+
+- On 2026-12-29 the EA found five issues, each opening by citing this review and each raised on 2026-12-24 at 06:28 UTC:
+
+| Proposal | Issue |
+| --- | --- |
+| 1 | [#668](https://github.com/random11235/forecaster-next-gen/issues/668) |
+| 2 | [#669](https://github.com/random11235/forecaster-next-gen/issues/669) |
+| 3 | [#670](https://github.com/random11235/forecaster-next-gen/issues/670) |
+| 4 | [#671](https://github.com/random11235/forecaster-next-gen/issues/671) |
+| 6 | [#672](https://github.com/random11235/forecaster-next-gen/issues/672) |
+
+- The wiki's branch of 2026-12-24 predated them: its commit, `random11235/forecaster-next-gen@c50d98af`, was made at 06:21 UTC that day. So this page said nothing of them until 2026-12-29.
+- Who decided to raise them was not verified on 2026-12-29. GitHub showed the owner's account as their author, as it does for an agent's work too.
+- Proposal 5 had no issue on 2026-12-29, as the review had judged it too rare to act on.
+- On 2026-12-29, on Ralph's yes, the EA labelled all five `ready-for-human`. See "Labels (2026-12-29)" in [factory-coverage-parks](factory-coverage-parks.md).
+- On 2026-12-29 a survey named a cause for proposal 6, which this review had not found: the project board's "Auto-close issue" workflow. See [waiting-on-ralph](waiting-on-ralph.md).
+- Ralph had decided on none of the five issues when this was written on 2026-12-29.
 
 ## For the next session
 
-If Ralph takes up a proposal, add the date, the proposal's number above and the issue or PR to "Left open", and mark the line above superseded.
+If Ralph takes up a proposal, add the date, the proposal's number above and the issue or PR to "Raised as issues".

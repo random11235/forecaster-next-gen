@@ -1,6 +1,6 @@
 # The factory could not build a ticket that mutation testing proves
 
-A record, started on 2026-12-24, of the factory failing twice to build [#474](https://github.com/random11235/forecaster-next-gen/issues/474), a ticket whose proof was a mutation run. Related: [factory-coverage-parks](factory-coverage-parks.md), [factory-review](factory-review.md), [workstream-reports](workstream-reports.md), [index](index.md).
+A record, started on 2026-12-24, of the factory failing twice to build [#474](https://github.com/random11235/forecaster-next-gen/issues/474), a ticket whose proof was a mutation run. Related: [static-mutants-run](static-mutants-run.md), [waiting-on-ralph](waiting-on-ralph.md), [factory-coverage-parks](factory-coverage-parks.md), [factory-review](factory-review.md), [workstream-reports](workstream-reports.md), [index](index.md).
 
 ## Sources
 
@@ -45,6 +45,12 @@ A record, started on 2026-12-24, of the factory failing twice to build [#474](ht
 ## The month's record reviewed (2026-12-24)
 
 - A read-only subagent's review of the factory's record, reported on 2026-12-24, counted these two builds as one park each (exit 137, and the 70-minute timeout) and proposed refusing mutation work at the triage gate. It read [#474](https://github.com/random11235/forecaster-next-gen/issues/474)'s park comments only, not its logs. See [factory-review](factory-review.md).
+
+## Still parked (2026-12-29)
+
+- On 2026-12-29 [#474](https://github.com/random11235/forecaster-next-gen/issues/474) was still `parked`, and Ralph had chosen none of the three options above. The EA put them to him again that day as one of nine items. See [waiting-on-ralph](waiting-on-ralph.md).
+- The proposal to refuse mutation work at the gate had been raised as [#668](https://github.com/random11235/forecaster-next-gen/issues/668) on 2026-12-24. See [factory-review](factory-review.md).
+- A different mutation failure, in CI and not in the factory, was found and fixed on 2026-12-29: the scheduled static-mutants run. See [static-mutants-run](static-mutants-run.md). Its fix changed the config a pull request's mutation run read (`random11235/forecaster-next-gen@d07d90f1`), the run the first option above would name as [#474](https://github.com/random11235/forecaster-next-gen/issues/474)'s proof.
 
 ## For the next session
 

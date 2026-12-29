@@ -6,4 +6,6 @@ On 2026-12-19 the EA removed four worktrees whose branches were merged or gone: 
 
 On 2026-12-23 the EA left the worktree `ci-pin-actions-by-sha` in place: it held the only copy of the unpushed commit `b2b196dd`. See [ticketless-work](ticketless-work.md). (Superseded on 2026-12-24: the branch merged as [PR #655](https://github.com/random11235/forecaster-next-gen/pull/655), and the EA removed the worktree and the local branch that day.)
 
-Related: [index](index.md), [ticketless-work](ticketless-work.md), [skills-lock-rollback](skills-lock-rollback.md).
+On 2026-12-29 the EA removed the worktree `prototype-623-mcp-server` under this preference. It was clean, and its branch, `prototype/623-mcp-server`, equalled `origin`'s at `random11235/forecaster-next-gen@70c37e30`. The EA kept the branch, locally and on `origin`. See [mcp-prototype](mcp-prototype.md).
+
+Related: [index](index.md), [mcp-prototype](mcp-prototype.md), [ticketless-work](ticketless-work.md), [skills-lock-rollback](skills-lock-rollback.md).

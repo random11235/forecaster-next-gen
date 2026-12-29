@@ -1,6 +1,6 @@
 # Retros, and what became of their candidates
 
-A record, started on 2026-12-29, of the retros run on this project since 2026-12-15: what each covered, the candidates it gave and what became of each. Related: [factory-review](factory-review.md), [factory-coverage-parks](factory-coverage-parks.md), [skills-lock-rollback](skills-lock-rollback.md), [factory-mutation-tickets](factory-mutation-tickets.md), [index](index.md).
+A record, started on 2026-12-29, of the retros run on this project since 2026-12-15: what each covered, the candidates it gave and what became of each. Related: [check-retros-on-opening](check-retros-on-opening.md), [static-mutants-run](static-mutants-run.md), [waiting-on-ralph](waiting-on-ralph.md), [factory-review](factory-review.md), [factory-coverage-parks](factory-coverage-parks.md), [skills-lock-rollback](skills-lock-rollback.md), [factory-mutation-tickets](factory-mutation-tickets.md), [index](index.md).
 
 ## Why this page exists (2026-12-29)
 
@@ -85,7 +85,7 @@ A record, started on 2026-12-29, of the retros run on this project since 2026-12
 ## The factory review of 2026-12-24
 
 - Not a `/retro`, but the same kind of work: [factory-review](factory-review.md) records it and its six proposals.
-- On 2026-12-24, after that page was written, five issues were raised whose titles match its proposals 1 to 4 and 6: [#668](https://github.com/random11235/forecaster-next-gen/issues/668), [#669](https://github.com/random11235/forecaster-next-gen/issues/669), [#670](https://github.com/random11235/forecaster-next-gen/issues/670), [#671](https://github.com/random11235/forecaster-next-gen/issues/671) and [#672](https://github.com/random11235/forecaster-next-gen/issues/672). All five were open on 2026-12-29. Who decided to raise them was not traced.
+- On 2026-12-24, after that page was written, five issues were raised whose titles match its proposals 1 to 4 and 6: [#668](https://github.com/random11235/forecaster-next-gen/issues/668), [#669](https://github.com/random11235/forecaster-next-gen/issues/669), [#670](https://github.com/random11235/forecaster-next-gen/issues/670), [#671](https://github.com/random11235/forecaster-next-gen/issues/671) and [#672](https://github.com/random11235/forecaster-next-gen/issues/672). All five were open on 2026-12-29. Who decided to raise them was not traced. For what was verified later that day, see "Raised as issues" in [factory-review](factory-review.md).
 
 ## The retro of 2026-12-29: two subagent sessions of 2026-12-24
 
@@ -115,6 +115,16 @@ A record, started on 2026-12-29, of the retros run on this project since 2026-12
 | 4 | Automated checks | A check that `skills-lock.json` parses and that every git-ignored folder in `.claude/skills` is in it, with the post-checkout hook removing the rest. | Proposed on 2026-12-29. |
 
 - Also reported to the EA, as owed work and not a change to the environment: taking `parked` off [#645](https://github.com/random11235/forecaster-next-gen/issues/645), so that fix 6 can build.
+
+### The EA's call on the four candidates (2026-12-29)
+
+- On 2026-12-29 the EA gave Ralph its call on the four candidates above:
+  - Pursue 1 and 2.
+  - Pursue 3, as a comment on [#669](https://github.com/random11235/forecaster-next-gen/issues/669), which already asks for a more useful park comment.
+  - Skip 4.
+- Ralph had not answered when this was written on 2026-12-29, and the comment on [#669](https://github.com/random11235/forecaster-next-gen/issues/669) had not been made.
+- [#673](https://github.com/random11235/forecaster-next-gen/issues/673), the second case candidate 1 cites, closed that day with [PR #674](https://github.com/random11235/forecaster-next-gen/pull/674), which left `vitest.config.ts` and its 5-second default unchanged (`random11235/forecaster-next-gen@d07d90f1`). See [static-mutants-run](static-mutants-run.md).
+- The preference the EA drew from Ralph's question is in [check-retros-on-opening](check-retros-on-opening.md).
 
 ## For the next session
 

@@ -1,6 +1,6 @@
 # An MCP server for an EM's questions, prototyped
 
-A record, started on 2026-12-24, of the prototype for [#623](https://github.com/random11235/forecaster-next-gen/issues/623): whether an MCP server would answer an EM's questions better than more screens. Related: [forecast-page-look](forecast-page-look.md), [factory-coverage-parks](factory-coverage-parks.md), [index](index.md).
+A record, started on 2026-12-24, of the prototype for [#623](https://github.com/random11235/forecaster-next-gen/issues/623): whether an MCP server would answer an EM's questions better than more screens. Related: [forecast-page-look](forecast-page-look.md), [factory-coverage-parks](factory-coverage-parks.md), [clean-worktrees](clean-worktrees.md), [waiting-on-ralph](waiting-on-ralph.md), [index](index.md).
 
 ## Sources
 
@@ -26,7 +26,7 @@ A record, started on 2026-12-24, of the prototype for [#623](https://github.com/
 
 ## The prototype (2026-12-24)
 
-- A subagent built it on 2026-12-24 on the branch `prototype/623-mcp-server`. The branch was pushed with no PR, and its worktree was left at `.claude/worktrees/prototype-623-mcp-server`.
+- A subagent built it on 2026-12-24 on the branch `prototype/623-mcp-server`. The branch was pushed with no PR, and its worktree was left at `.claude/worktrees/prototype-623-mcp-server`. (Superseded on 2026-12-29: the EA removed the worktree and kept the branch. See "The worktree removed, and what stayed open" below.)
 - It used demo data only.
 - It wrote the stdio protocol by hand, because no MCP SDK was installed on that date.
 - It exposed two tools.
@@ -66,7 +66,7 @@ A record, started on 2026-12-24, of the prototype for [#623](https://github.com/
 
 - Ralph had not decided on the recommendation when this was written on 2026-12-24. (Superseded later on 2026-12-24: he said to write the spec for the what-if way in, and it was published as [#666](https://github.com/random11235/forecaster-next-gen/issues/666). See "The what-if way in specced (2026-12-24)" below.)
 - [#623](https://github.com/random11235/forecaster-next-gen/issues/623) stayed open that day, labelled `enhancement`, `ready-for-human` and `in-progress`.
-- The worktree at `.claude/worktrees/prototype-623-mcp-server` was still in place when this was written.
+- The worktree at `.claude/worktrees/prototype-623-mcp-server` was still in place when this was written. (Superseded on 2026-12-29: the EA removed it. See "The worktree removed, and what stayed open" below.)
 
 ## The what-if way in specced (2026-12-24)
 
@@ -120,3 +120,10 @@ On 2026-12-24 Ralph confirmed:
 
 - "What-if" and the too-few-periods rule lacked glossary entries.
 - A tokenless MCP server would need a handle opened on saved reads alone.
+
+## The worktree removed, and what stayed open (2026-12-29)
+
+- On 2026-12-29 the EA removed the worktree `.claude/worktrees/prototype-623-mcp-server`, under [clean-worktrees](clean-worktrees.md). It was clean, and the branch `prototype/623-mcp-server` equalled `origin`'s at `random11235/forecaster-next-gen@70c37e30`. The branch was kept, locally and on `origin`.
+- [#623](https://github.com/random11235/forecaster-next-gen/issues/623) was still open and labelled `in-progress` on 2026-12-29, as it had been since 2026-12-24, with work on it stopped.
+- Spec [#666](https://github.com/random11235/forecaster-next-gen/issues/666) was not yet ticketed on 2026-12-29: `to-tickets` had not been run, and the issue carried `enhancement` only. The EA left it without a triage label that day, since a spec's label starts its chain.
+- The EA put both to Ralph on 2026-12-29, among nine items. He had decided neither when this was written. See [waiting-on-ralph](waiting-on-ralph.md).
