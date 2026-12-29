@@ -2,6 +2,8 @@
 // (docs/agents/browser.md), and fails unless it opens empty, takes a milestone and pace on its Inputs screen, and then
 // shows their forecast, with no error in the page. It checks the local app, on a free port with a throwaway data
 // file, and the web build's one file, whose bugs only a browser running its script can see (#280).
+// Then the movement check (movement/check.ts, spec #641) walks both builds again, failing on anything on the screen that
+// moves with no listed cause, and writes its report to reports/browser/movement.txt.
 // Run with `npm run check:browser`, which builds both first; CI runs it in a job of its own. A failed check leaves a
 // screenshot of the page it failed on in reports/browser/.
 import type { ChildProcess } from 'node:child_process'
@@ -10,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { agentBrowser, startApp, stopApp } from './localApp.ts'
+import { checkMovement } from './movement/check.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const scratch = mkdtempSync(join(tmpdir(), 'forecaster-browser-'))
@@ -105,7 +108,9 @@ try {
   const started = await startApp(join(scratch, 'forecaster.db'))
   app = started.app
   check('localApp', started.url)
-  check('webBuild', pathToFileURL(join(root, 'dist', 'web', 'forecaster.html')).href)
+  const webPage = pathToFileURL(join(root, 'dist', 'web', 'forecaster.html')).href
+  check('webBuild', webPage)
+  await checkMovement({ scratch, reports: screenshots, webPage })
 } finally {
   try {
     browser('close')
