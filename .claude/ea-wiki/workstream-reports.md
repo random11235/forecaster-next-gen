@@ -17,4 +17,6 @@ On 2026-12-24 Ralph also noted that posting to Slack or Discord might be an alte
 
 A naming lesson from later on 2026-12-24: the EA had named a workstream "TRIAGE", and kept the name while the factory built [#474](https://github.com/random11235/forecaster-next-gen/issues/474). Ralph asked how [#474](https://github.com/random11235/forecaster-next-gen/issues/474) could be dying in triage while it was in progress. What the EA adopted that day: a workstream's name must not be a stage of the process. See [factory-mutation-tickets](factory-mutation-tickets.md).
 
-Related: [factory-mutation-tickets](factory-mutation-tickets.md), [index](index.md).
+A lesson of 2026-12-29 about the list that ends each message: the EA listed the wiki's [PR #677](https://github.com/random11235/forecaster-next-gen/pull/677) as waiting on Ralph in three messages after he had merged it, at 05:26 UTC. At 06:35 UTC he wrote "677 is merged". What the EA adopted that day: read a PR's state with `gh` before listing it as waiting on Ralph.
+
+Related: [factory-mutation-tickets](factory-mutation-tickets.md), [watching-long-runs](watching-long-runs.md), [index](index.md).

@@ -1,6 +1,6 @@
 # The factory's first month reviewed
 
-A record, started on 2026-12-24, of a review of the factory's record from 2026-11-25 to 2026-12-24: how many builds succeeded, why the rest parked, and the changes the review proposed. Related: [factory-coverage-parks](factory-coverage-parks.md), [factory-mutation-tickets](factory-mutation-tickets.md), [retros](retros.md), [waiting-on-ralph](waiting-on-ralph.md), [index](index.md).
+A record, started on 2026-12-24, of a review of the factory's record from 2026-11-25 to 2026-12-24: how many builds succeeded, why the rest parked, and the changes the review proposed. Related: [factory-coverage-parks](factory-coverage-parks.md), [factory-mutation-tickets](factory-mutation-tickets.md), [retros](retros.md), [waiting-on-ralph](waiting-on-ralph.md), [board-auto-close](board-auto-close.md), [index](index.md).
 
 ## Sources
 
@@ -108,6 +108,7 @@ In the review's order of payoff:
 - On 2026-12-29, on Ralph's yes, the EA labelled all five `ready-for-human`. See "Labels (2026-12-29)" in [factory-coverage-parks](factory-coverage-parks.md).
 - On 2026-12-29 a survey named a cause for proposal 6, which this review had not found: the project board's "Auto-close issue" workflow. See [waiting-on-ralph](waiting-on-ralph.md).
 - Ralph had decided on none of the five issues when this was written on 2026-12-29.
+- (Superseded later on 2026-12-29 for proposal 6: Ralph turned the board's "Auto-close issue" workflow off, and the EA reopened four of the eight tickets the diagnosis on [#672](https://github.com/random11235/forecaster-next-gen/issues/672) named. [#672](https://github.com/random11235/forecaster-next-gen/issues/672) itself was still open on 2026-12-30. See [board-auto-close](board-auto-close.md).)
 
 ## For the next session
 
