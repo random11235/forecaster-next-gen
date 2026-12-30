@@ -25,6 +25,19 @@ function browser(...args: string[]): string {
   return agentBrowser(session, ...args)
 }
 
+/**
+ * Types `value` into the field labelled `label`, once the page has settled. Moving into the field leaves the one before
+ * it, whose save swaps the Inputs sections in when its reply lands. A swap landing while `find … fill` runs, between
+ * finding the field and typing, replaced the field found: the fill failed with "Element not found", or typed into the
+ * field the swap gave the focus back to, the one before (#684). Network idle waits for the replies of the saves made so
+ * far; the web build answers its saves in the page, with no network, far quicker than the wait, which takes over a
+ * second even with nothing on its way.
+ */
+function fill(label: string, value: string): void {
+  browser('wait', '--load', 'networkidle')
+  browser('find', 'label', label, 'fill', value, '--exact')
+}
+
 /** The milestone and pace typed on Inputs, and what the forecast screen must then say. */
 const TYPED = { name: 'Launch', ticketsRemaining: '30', low: '5', high: '10' }
 const SHOWN = [`${TYPED.name} · ${TYPED.ticketsRemaining} tickets remaining`, /85% confident of finishing by \d{1,2} \w{3} \d{4}/] as const
@@ -62,10 +75,10 @@ function check(build: Build, home: string): void {
 
     browser('find', 'role', 'link', 'click', '--name', 'Inputs', '--exact')
     browser('wait', '--text', 'start date, and tickets remaining')
-    browser('find', 'label', 'Name', 'fill', TYPED.name, '--exact')
-    browser('find', 'label', 'Tickets remaining', 'fill', TYPED.ticketsRemaining, '--exact')
-    browser('find', 'label', 'Low', 'fill', TYPED.low, '--exact')
-    browser('find', 'label', 'High', 'fill', TYPED.high, '--exact')
+    fill('Name', TYPED.name)
+    fill('Tickets remaining', TYPED.ticketsRemaining)
+    fill('Low', TYPED.low)
+    fill('High', TYPED.high)
     // Inputs saves a field as it changes or loses focus: the last one saves on leaving it
     browser('press', 'Tab')
     browser('wait', '--load', 'networkidle')

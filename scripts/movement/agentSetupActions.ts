@@ -1,6 +1,6 @@
 // The movement check's actions on the Agent setups screen (#651): adding a setup, then saving its sections as they
 // change, as Inputs does, opening its prices to override them, and opening a typed price's chip.
-import { BOTH, centre, enter, enterAt, screen, type Action } from './drive.ts'
+import { BOTH, centre, enter, enterAt, fillAt, screen, type Action } from './drive.ts'
 
 const ADD = '#add-setup form button[type=submit]'
 /** The usage form's fields, in the order the EM fills them in. */
@@ -44,7 +44,7 @@ export const AGENT_SETUP_ACTIONS: readonly Action[] = [
     name: "saves usage per ticket's last field, completing it",
     builds: BOTH,
     prepare: (page) => {
-      for (const [at, name] of USAGE.slice(1, -1).entries()) page.run('fill', usageField(name), String(2000 + at * 1000))
+      for (const [at, name] of USAGE.slice(1, -1).entries()) fillAt(page, usageField(name), String(2000 + at * 1000))
       page.run('focus', usageField(USAGE[USAGE.length - 1]!))
       page.run('wait', '--load', 'networkidle')
       centre(page, '#usage table.usage')
