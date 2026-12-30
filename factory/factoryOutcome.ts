@@ -46,6 +46,23 @@ export function buildOutcome(ending: Ending, transcript: readonly string[]): Out
 }
 
 /**
+ * What the build job does with the ticket's branch once the agent step has ended, however it ended: `publish` bundles
+ * it for `check` and `publish`, `keep` bundles it as the run's `ticket` artifact alone, for the owner.
+ */
+export type Handover = 'publish' | 'keep' | 'nothing'
+
+/**
+ * The handover for the `result` the step recorded and how many commits the branch gained. A step stopped by its timeout
+ * after it recorded `built` is published as any other (#693). One stopped at `started` after Sandcastle merged the
+ * agent's commits is kept, not published: nothing recorded whether the agent left changes uncommitted or ran out of budget.
+ */
+export function handover(result: string, commits: number): Handover {
+  if (result === ('built' satisfies BuildResult)) return 'publish'
+  if (result === ('started' satisfies BuildResult) && commits > 0) return 'keep'
+  return 'nothing'
+}
+
+/**
  * What Claude Code's last result said, as one line with its API error, if it was an error. A resumed run writes a result
  * per run. Whether it was a usage limit (`You've hit your 5-hour limit · resets 5:30am (UTC)`), and when that resets
  * (`5:30am (UTC)`) if it says.

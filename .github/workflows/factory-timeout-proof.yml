@@ -1,0 +1,114 @@
+# Temporary, for #693's PR alone, and taken out before it is marked ready (docs/agents/pull-requests.md, "Evidence shows
+# the output"): factory.yml runs on no pull request, and a real build can't be made to time out just as it finishes. This
+# runs the build job's steps after the agent, as factory.yml has them, around a stand-in agent step that records its
+# result and is then stopped by its timeout: once after `built`, once at `started` with commits merged.
+name: Factory timeout proof
+
+on:
+  pull_request:
+    paths: [.github/workflows/factory-timeout-proof.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - result: built
+            to: publish
+          - result: started
+            to: keep
+    env:
+      BRANCH: agent/693-proof
+    outputs:
+      kept: ${{ steps.hand.outputs.to == 'keep' && steps.upload.outcome == 'success' && steps.hand.outputs.commits || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Make a clone whose ticket branch gained two commits
+        id: branch
+        run: |
+          tree="$RUNNER_TEMP/tree"
+          echo "TREE=$tree" >> "$GITHUB_ENV"
+          git init --quiet --initial-branch "$BRANCH" "$tree"
+          git -C "$tree" -c user.name=proof -c user.email=proof@example.invalid commit --quiet --allow-empty -m base
+          echo "base=$(git -C "$tree" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git -C "$tree" -c user.name=proof -c user.email=proof@example.invalid commit --quiet --allow-empty -m one
+          git -C "$tree" -c user.name=proof -c user.email=proof@example.invalid commit --quiet --allow-empty -m two
+          mkdir -p "$RUNNER_TEMP/factory-out"
+          echo body > "$RUNNER_TEMP/factory-out/pr-body.md"
+      # factory.yml's agent step, with a stand-in for factory/factoryBuild.ts: it records its result, as that script
+      # does, then runs past the step's timeout
+      - name: Build the ticket in the sandbox
+        id: agent
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          RECORDS: ${{ matrix.result }}
+        run: |
+          echo "result=started" >> "$GITHUB_OUTPUT"
+          if [ "$RECORDS" = built ]; then echo "result=built" >> "$GITHUB_OUTPUT"; fi
+          sleep 120
+      - name: Decide what the build hands on
+        id: hand
+        env:
+          RESULT: ${{ steps.agent.outputs.result }}
+          AGENT: ${{ steps.agent.outcome }}
+          BUILT_ON: ${{ steps.branch.outputs.base }}
+        run: node factory/factoryHandover.ts
+      - name: Bundle the ticket's commits
+        id: bundle
+        if: steps.hand.outputs.to == 'publish' || steps.hand.outputs.to == 'keep'
+        env:
+          BUILT_ON: ${{ steps.branch.outputs.base }}
+          TO: ${{ steps.hand.outputs.to }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/factory-out"
+          git -C "$TREE" bundle create "$RUNNER_TEMP/factory-out/ticket.bundle" "$BRANCH" "^$BUILT_ON"
+          if [ "$TO" != publish ]; then exit 0; fi
+          echo "tip=$(git -C "$TREE" rev-parse "refs/heads/$BRANCH")" >> "$GITHUB_OUTPUT"
+          echo "body=$(sha256sum "$RUNNER_TEMP/factory-out/pr-body.md" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - id: upload
+        if: steps.hand.outputs.to == 'publish' || steps.hand.outputs.to == 'keep'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ticket-${{ matrix.result }}
+          path: ${{ runner.temp }}/factory-out
+          retention-days: 7
+      # In factory.yml this step is `exit 1` for anything but `publish`. Here it checks what the steps above came to.
+      - name: Check what the timed-out step left
+        env:
+          AGENT: ${{ steps.agent.outcome }}
+          RESULT: ${{ steps.agent.outputs.result }}
+          TO: ${{ steps.hand.outputs.to }}
+          COMMITS: ${{ steps.hand.outputs.commits }}
+          TIP: ${{ steps.bundle.outputs.tip }}
+          UPLOADED: ${{ steps.upload.outcome }}
+          WOULD_FAIL: ${{ steps.hand.outputs.to != 'publish' }}
+          EXPECT_RESULT: ${{ matrix.result }}
+          EXPECT_TO: ${{ matrix.to }}
+        run: |
+          echo "agent=$AGENT result=$RESULT to=$TO commits=$COMMITS tip=$TIP uploaded=$UPLOADED would_fail=$WOULD_FAIL"
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$AGENT" = failure ] || fail "the agent step's outcome is $AGENT, not failure"
+          [ "$RESULT" = "$EXPECT_RESULT" ] || fail "the result read after the timeout is $RESULT"
+          [ "$TO" = "$EXPECT_TO" ] || fail "the handover is $TO"
+          [ "$COMMITS" = 2 ] || fail "the handover counted $COMMITS commits"
+          [ "$UPLOADED" = success ] || fail "the ticket artifact's upload was $UPLOADED"
+          git -C "$TREE" bundle verify "$RUNNER_TEMP/factory-out/ticket.bundle" || fail "the bundle doesn't verify"
+          if [ "$TO" = publish ]; then
+            [ -n "$TIP" ] || fail "a build to publish gave no tip"
+            [ "$WOULD_FAIL" = false ] || fail "factory.yml's last step would fail a build to publish"
+          else
+            [ -z "$TIP" ] || fail "a kept build gave a tip, which check and publish would trust"
+            [ "$WOULD_FAIL" = true ] || fail "factory.yml's last step wouldn't fail a kept build"
+          fi

@@ -43,3 +43,57 @@ test('the spec is told which it was: parked and building on, or parked and stopp
   expect(park).toContain("The factory parked #$TICKET, as $why, and builds on with the tickets it doesn't block")
   expect(park).toContain('The factory stopped building this spec: it parked #$TICKET, as $why')
 })
+
+// #693: run 52659539995 finished #684, recorded `built`, and lost its commits to the agent step's timeout half a second
+// later: the bundle's `if` had no status function, so the failed step skipped it, and `check` and `publish` with it
+test("a failed or timed-out agent step doesn't fail the build job: the handover it recorded decides what is bundled", () => {
+  const build = job('build')
+  const agent = /- name: Build the ticket in the sandbox\n[^]*?\n {8}run: node factory\/factoryBuild\.ts\n/.exec(build)?.[0] ?? ''
+  const after = build.slice(build.indexOf(agent) + agent.length)
+  const taken = "steps.hand.outputs.to == 'publish' || steps.hand.outputs.to == 'keep'"
+
+  expect(agent).toContain('\n        continue-on-error: true')
+  expect(after).toMatch(/- name: Decide what the build hands on\n {8}id: hand\n {8}env:\n[^]*?\n {8}run: node factory\/factoryHandover\.ts\n/)
+  expect(after).toContain(`- name: Bundle the ticket's commits\n        id: bundle\n        if: ${taken}\n`)
+  expect(after).toContain(`- id: upload\n        if: ${taken}\n        uses: actions/upload-artifact@v7\n        with:\n          name: ticket\n`)
+  // the tip and digests `check` and `publish` trust go out only for a build to publish
+  expect(after).toContain('          if [ "$TO" != publish ]; then exit 0; fi\n          echo "tip=')
+})
+
+test('the build job still fails, as its last step, unless the build is one to publish', () => {
+  const last =
+    job('build')
+      .trimEnd()
+      .split(/\n {6}- /)
+      .at(-1) ?? ''
+
+  expect(last).toContain("if: steps.hand.outputs.to != 'publish'")
+  expect(last).toContain('\n          exit 1\n')
+  expect(job('check')).not.toMatch(/^ {4}if:/m)
+  expect(job('publish')).not.toMatch(/^ {4}if:/m)
+})
+
+test("park says bundling or uploading failed only when one of those steps did, and names any other step's failure apart", () => {
+  const reasons = job('park')
+    .split('\n')
+    .filter((line) => /^ {10}(if|elif) .*; then why=/.test(line))
+    .map((line) => line.trim())
+  const bundling = reasons.findIndex((line) => line.includes('bundling or uploading'))
+
+  expect(reasons[bundling]).toBe(`elif [ "$BUNDLED" = failure ] || [ "$UPLOADED" = failure ]; then why="bundling or uploading the agent's commits failed"`)
+  expect(reasons[bundling + 1]).toMatch(/^elif \[ "\$BUILD" != success \]; then why="a step of the build job failed after the agent finished/)
+  expect(job('build')).toContain('      bundled: ${{ steps.bundle.outcome }}\n      uploaded: ${{ steps.upload.outcome }}\n')
+})
+
+test('park names the timeout of a build stopped before it recorded its result, and says where its kept commits are', () => {
+  const park = job('park')
+
+  expect(park).toContain('elif [ "$RESULT" = started ] && [ "$STOPPED" = timeout ]; then why="the agent ran past its $AGENT_MINUTES-minute timeout"')
+  expect(job('build')).toContain(
+    "      kept: ${{ steps.hand.outputs.to == 'keep' && steps.upload.outcome == 'success' && steps.hand.outputs.commits || '' }}\n",
+  )
+  expect(park).toMatch(
+    /if \[ -n "\$KEPT" \]; then\n\s+kept="[^"]*\$KEPT commit\(s\)[^"]*the run's ticket artifact, as ticket\.bundle[^"]*git fetch ticket\.bundle \$BRANCH/,
+  )
+  expect(park).toContain('The factory parked this ticket: $why. $todo$kept$logs: $RUN_URL"')
+})
