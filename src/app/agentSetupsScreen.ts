@@ -309,7 +309,11 @@ const HEADER: PageHeader = {
 
 const EMPTY_STATE_HEADER: PageHeader = { ...HEADER, heading: 'No agent setups yet.' }
 
-/** The screen's own layout: the list beside the picked setup's form. */
+/**
+ * The screen's own layout: the list beside the picked setup's form. A price's chip adds nothing to its column's width:
+ * left-aligned where it fits, it ends at the column's edge where its label is wider, spilling left under the price, and
+ * its panel opens leftward from its right edge, so neither crosses the window's (#681).
+ */
 const STYLE = `
     .agent-setups { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; align-items: start; }
     .setup-list ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -332,9 +336,9 @@ const STYLE = `
     .records-read .records-note { flex-basis: 100%; order: 1; }
     table.prices td { padding-right: 16px; }
     table.prices .source { display: block; min-height: 3em; }
-    table.prices .chip-place { display: block; min-height: 22px; width: 0; min-width: 100%; }
-    table.prices .chip-place details.reads-differently { max-width: 100%; }
-    table.prices .chip-place summary { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    table.prices .chip-place { display: flex; justify-content: flex-end; min-height: 22px; width: 0; min-width: 100%; }
+    table.prices .chip-place details.reads-differently { flex: none; margin-right: auto; }
+    table.prices .reads-differently-panel { left: auto; right: 0; }
     .setup-form .fields label { min-width: 0; }
     .setup-form select { max-width: 100%; }
     table.prices .stale { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--risk); color: var(--risk); }

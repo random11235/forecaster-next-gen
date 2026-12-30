@@ -1,5 +1,5 @@
 // The movement check's actions on the Agent setups screen (#651): adding a setup, then saving its sections as they
-// change, as Inputs does, and opening its prices to override them.
+// change, as Inputs does, opening its prices to override them, and opening a typed price's chip.
 import { BOTH, centre, enter, enterAt, screen, type Action } from './drive.ts'
 
 const ADD = '#add-setup form button[type=submit]'
@@ -8,6 +8,8 @@ const USAGE = ['input', 'output', 'cacheWrite', 'cacheRead'].flatMap((kind) => [
 const usageField = (name: string): string => `#usage input[name=${name}]`
 const plan = (chosen: 'metered' | 'subscription'): string => `#plan input[name=plan][value=${chosen}]`
 const OVERRIDE = '#prices details.override > summary'
+/** The chip on the Input price typed below, which models.dev reads differently. */
+const INPUT_CHIP = '#prices details.reads-differently[data-kind=input] > summary'
 
 export const AGENT_SETUP_ACTIONS: readonly Action[] = [
   {
@@ -78,5 +80,15 @@ export const AGENT_SETUP_ACTIONS: readonly Action[] = [
     builds: BOTH,
     prepare: (page) => centre(page, '#prices input[name=input]'),
     act: (page) => enterAt(page, '#prices input[name=input]', '5'),
+  },
+  {
+    // its panel floats over the table, so opening it moves nothing (#681)
+    name: "opens a typed price's chip",
+    builds: BOTH,
+    prepare: (page) => {
+      page.run('wait', INPUT_CHIP)
+      centre(page, INPUT_CHIP)
+    },
+    act: (page) => page.run('click', INPUT_CHIP),
   },
 ]
