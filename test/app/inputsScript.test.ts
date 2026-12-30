@@ -1,60 +1,21 @@
 import { describe, expect, test } from 'vitest'
-import { Event, HTMLButtonElement, HTMLDetailsElement, HTMLElement, HTMLFormElement, HTMLInputElement } from 'happy-dom'
-import type { CannedFixture } from '../../src/connectors/canned.js'
-import { CHECKOUT, TEAM } from '../trackerScenario.js'
-import { connectAndPick, type AppInProcess } from './appInProcess.js'
+import { type Element, HTMLDetailsElement, HTMLElement, HTMLFormElement } from 'happy-dom'
+import { TEAM } from '../trackerScenario.js'
 import { posted, type BrowserPage } from './browserPage.js'
 import { render } from './dom.js'
 import { inputsSection } from './inputsSection.js'
-import { change, changed } from './fieldEvents.js'
+import { change, changed, clickSubmitting } from './fieldEvents.js'
 import { pagesOnTracker } from './pagesOnTracker.js'
+import { CADENCE, field, FIXTURE, inputsOpener, MILESTONE, sectionOnPage } from './inputsScriptPage.js'
 
 // The Inputs screen's script (#100), run in happy-dom against the app's routes in-process on the canned connector
 // (#275, #237): what the EM's browser saves as each input changes, and what the screen shows after. What each save or
 // refusal answers is tested over HTTP (screens.inputs.test.ts and the rest); these test what the script does with it.
 
-const MILESTONE = '/inputs/milestone#milestone'
-const CADENCE = '/inputs/cadence#cadence'
 const ADD_COUNT = '/inputs/pace-counts/add#pace-counts'
 
-const CHECKOUT_V3 = { kind: 'milestone', name: 'Checkout v3', query: 'milestone:"Checkout v3"' } as const
-
-// 3 open, so tickets remaining typed as 30 reads differently
-const FIXTURE: CannedFixture = {
-  milestoneChoices: [{ kind: 'milestone', choices: [CHECKOUT, CHECKOUT_V3], pastLimit: false }],
-  reads: {
-    [CHECKOUT.query]: { tickets: [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }], incomplete: false },
-    // the milestone's query, once it follows the milestone renamed Checkout v3
-    [CHECKOUT_V3.query]: { tickets: [{ id: 'm1' }], incomplete: false },
-  },
-}
-
 const pages = pagesOnTracker()
-
-/** The Inputs screen open in happy-dom, its milestone entered with 30 tickets remaining; connected, if asked, to GitHub. */
-const openInputs = ({ connected = false } = {}): Promise<{ app: AppInProcess; page: BrowserPage }> =>
-  pages.open(FIXTURE, '/inputs', async (app) => {
-    await app.post('/inputs/milestone', { name: 'Checkout v2', startDate: '2026-10-05', ticketsRemaining: '30' })
-    if (!connected) return
-    await connectAndPick(app)
-    await app.post('/inputs/setup/use-these', {})
-  })
-
-/** The field named `name` in the form posting to `action`, as the page holds it now. */
-const field = (shown: BrowserPage, action: string, name: string): HTMLInputElement => shown.find(`form[action="${action}"] [name="${name}"]`, HTMLInputElement)
-
-/** The section with `id`, as the page holds it now. */
-const sectionOnPage = (shown: BrowserPage, id: string): HTMLElement => shown.find(`section#${id}`, HTMLElement)
-
-/**
- * Clicks `button`, which submits the form its `form` attribute names. happy-dom submits the form around it instead, so
- * this fires the click the script hears, then submits the named form as a browser would.
- */
-function clickSubmitting(shown: BrowserPage, selector: string): void {
-  const button = shown.find(selector, HTMLButtonElement)
-  button.dispatchEvent(new Event('click', { bubbles: true }))
-  shown.find(`form#${button.getAttribute('form')}`, HTMLFormElement).requestSubmit()
-}
+const openInputs = inputsOpener(pages)
 
 const NOT_SAVED = 'Not saved: the Forecaster is not answering. Is it still running?'
 
@@ -106,13 +67,13 @@ describe('the Inputs screen’s script', () => {
   test('a refused value swaps in only its section, saying why and keeping what was typed', async () => {
     const { app, page } = await openInputs()
     const cadence = sectionOnPage(page, 'cadence')
-    expect(sectionOnPage(page, 'milestone').querySelector('.error')).toBeNull()
+    expect(sectionOnPage(page, 'milestone').querySelector('[role=status]')?.textContent).toBe('')
 
     change(field(page, MILESTONE, 'ticketsRemaining'), '-1')
     await page.settled()
 
     expect(app.storage.milestoneInputs(TEAM)?.ticketsRemaining).toBe(30)
-    expect(sectionOnPage(page, 'milestone').querySelector('.error[role=alert]')).not.toBeNull()
+    expect(sectionOnPage(page, 'milestone').querySelector('[role=status]')?.textContent).toMatch(/tickets remaining/i)
     expect(sectionOnPage(page, 'milestone').textContent).not.toContain('Saved')
     expect(field(page, MILESTONE, 'ticketsRemaining').value).toBe('-1')
     expect(sectionOnPage(page, 'cadence')).toBe(cadence)
@@ -286,6 +247,102 @@ describe('the Inputs screen’s script', () => {
     expect(app.storage.milestoneInputs(TEAM)?.ticketsSource).toBe('tracker')
     expect(sectionOnPage(page, 'milestone').querySelector('.reading-value')?.textContent).toBe('3')
     expect(sectionOnPage(page, 'milestone').querySelector('details.reads-differently')).toBeNull()
+  })
+
+  describe('each section’s message place (#646): one status region, there before it says anything', () => {
+    /** The section's one status region, failing if it has none or several. */
+    const regionOf = (shown: BrowserPage, id: string): Element => {
+      const regions = [...sectionOnPage(shown, id).querySelectorAll('[role=status]')]
+      expect(regions).toHaveLength(1)
+      return regions[0]!
+    }
+    /** What the section says aloud: each status or alert in it with something to say. */
+    const saidIn = (shown: BrowserPage, id: string): Element[] =>
+      [...sectionOnPage(shown, id).querySelectorAll('[role=status], [role=alert]')].filter((said) => said.textContent?.trim())
+
+    test('"Saved" is said once, in the region the section had before the save', async () => {
+      const { page } = await openInputs()
+      const region = regionOf(page, 'cadence')
+      const words = (): string => sectionOnPage(page, 'cadence').textContent.replace(/\s+/g, ' ').trim()
+      const before = words()
+      expect(region.textContent).toBe('')
+
+      change(field(page, CADENCE, 'cadenceDays'), '14')
+      await page.settled()
+
+      expect(regionOf(page, 'cadence')).toBe(region)
+      expect(region.textContent).toBe('Saved')
+      expect(saidIn(page, 'cadence')).toEqual([region])
+      // the rest of the section reads as it did, in order
+      expect(words()).toBe(before.replace('or other.', 'or other. Saved'))
+    })
+
+    test('the note on the section saved last goes from its region, which stays, as another section saves', async () => {
+      const { page } = await openInputs()
+      change(field(page, CADENCE, 'cadenceDays'), '14')
+      await page.settled()
+      const cadence = regionOf(page, 'cadence')
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '25')
+      await page.settled()
+
+      expect(regionOf(page, 'cadence')).toBe(cadence)
+      expect(cadence.textContent).toBe('')
+      expect(saidIn(page, 'milestone').map((said) => said.textContent)).toEqual(['Saved'])
+    })
+
+    test('a refusal’s reason is said once, in the same region', async () => {
+      const { page } = await openInputs()
+      const region = regionOf(page, 'milestone')
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '-1')
+      await page.settled()
+
+      expect(regionOf(page, 'milestone')).toBe(region)
+      expect(region.textContent).toMatch(/tickets remaining/i)
+      expect(saidIn(page, 'milestone')).toEqual([region])
+    })
+
+    test('"Saved" takes a refusal’s place, in the same region', async () => {
+      const { page } = await openInputs()
+      const region = regionOf(page, 'milestone')
+      change(field(page, MILESTONE, 'ticketsRemaining'), '-1')
+      await page.settled()
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '25')
+      await page.settled()
+
+      expect(regionOf(page, 'milestone')).toBe(region)
+      expect(saidIn(page, 'milestone').map((said) => said.textContent)).toEqual(['Saved'])
+    })
+
+    test('a section saved again says "Saved" again: its region is cleared, then says it, so a screen reader hears it', async () => {
+      const { page } = await openInputs()
+      change(field(page, CADENCE, 'cadenceDays'), '14')
+      await page.settled()
+      const region = regionOf(page, 'cadence')
+      const said: string[] = []
+      new page.window.MutationObserver(() => said.push(region.textContent ?? '')).observe(region, { childList: true, characterData: true, subtree: true })
+
+      change(field(page, CADENCE, 'cadenceDays'), '10')
+      await page.settled()
+
+      expect(regionOf(page, 'cadence')).toBe(region)
+      expect(said.at(-1)).toBe('Saved')
+      expect(said).toContain('')
+    })
+
+    test('"Not saved" is said once, in the same region', async () => {
+      const { page } = await openInputs()
+      const region = regionOf(page, 'milestone')
+      pages.stopApp()
+
+      change(field(page, MILESTONE, 'ticketsRemaining'), '25')
+      await page.settled()
+
+      expect(regionOf(page, 'milestone')).toBe(region)
+      expect(saidIn(page, 'milestone').map((said) => said.textContent)).toEqual([NOT_SAVED])
+    })
   })
 
   describe('the reading state (#575), connected to GitHub', () => {

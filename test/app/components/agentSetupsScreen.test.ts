@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { renderAgentSetupsScreen } from '../../../src/app/agentSetupsScreen.js'
 import type { AgentSetupForm, AgentSetupsView } from '../../../src/forecast/index.js'
 import type { Element } from 'happy-dom'
-import { all, allByRole, around, byRole, one, postsTo, render, text } from '../dom.js'
+import { accessibleName, all, allByRole, around, byRole, one, postsTo, render, text } from '../dom.js'
 
 /** The values of the fields `selector` finds in `scope`, as the page sets them. */
 const values = (scope: Element, selector: string): (string | null)[] => all(scope, selector).map((field) => field.getAttribute('value'))
@@ -51,6 +51,16 @@ const WITH_SETUPS: AgentSetupsView = {
 const NO_SETUPS: AgentSetupsView = { setups: [], adding: { harness: '', effort: '', provider: '', model: '' }, harnesses: HARNESSES, catalogue: [] }
 
 describe('the Agent setups screen', () => {
+  test('each section saving as it changes has a message place, for the script’s "Saved" and "Not saved" (#646); Add a setup, posting on its button, has none', () => {
+    const page = render(renderAgentSetupsScreen(WITH_SETUPS))
+
+    const places = allByRole(page, 'status').map((place) => [accessibleName(around(place, 'section')), text(place)])
+    expect(places.length).toBeGreaterThan(0)
+    expect(places.every(([, said]) => said === '')).toBe(true)
+    expect(all(page, 'section.input:not(.submits)').map((section) => byRole(section, 'status'))).toHaveLength(places.length)
+    expect(byRole(render(renderAgentSetupsScreen(NO_SETUPS)), 'region', { name: 'Add a setup' }).querySelector('[role=status]')).toBeNull()
+  })
+
   test('with no setups, says so, and offers Add a setup: the harnesses, and each one’s own efforts', () => {
     const page = render(renderAgentSetupsScreen(NO_SETUPS))
 

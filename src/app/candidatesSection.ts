@@ -12,11 +12,12 @@ import {
 } from '../forecast/index.js'
 import { escapeHtml } from './html.js'
 import { CHOICE_FIELDS, type StepSection } from './queryStepSection.js'
-import { READING_GLOBAL, READS } from './lib/reading.js'
+import { READING_GLOBAL, READING_PLACE, READS } from './lib/reading.js'
 
 /**
  * Candidates for comparable work (#205), as the Comparable work step shows them: below its picker, those read in this
- * opening of the step, grouped. A candidate is read when the EM opens it (its link beside it in the lists) or narrows
+ * opening of the step, grouped. The reading line has its place kept under the note, one line high, so reading them
+ * moves nothing until they are shown (spec #641). A candidate is read when the EM opens it (its link beside it in the lists) or narrows
  * the lists to a few by typing; the page's script asks for them at `CANDIDATES_PATH`, in the step's opening.
  */
 
@@ -82,7 +83,8 @@ ${members.map((candidate) => candidateHtml(candidate, candidates, section)).join
   return `
           <div class="candidates" data-opening="${escapeHtml(opening)}" data-path="${CANDIDATES_PATH}" data-few="${FEW_CANDIDATES}" data-pause-ms="${NARROWED_DEBOUNCE_MS}">
             <h3>Candidates</h3>
-            <p class="note">${note}</p>${overLimitHtml(candidates)}${groups === '' ? '' : `\n            <div class="groups">\n${groups}\n            </div>`}
+            <p class="note">${note}</p>
+            ${READING_PLACE}${overLimitHtml(candidates)}${groups === '' ? '' : `\n            <div class="groups">\n${groups}\n            </div>`}
           </div>`
 }
 

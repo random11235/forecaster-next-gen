@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { HTMLFormElement } from 'happy-dom'
+import { HTMLDetailsElement, HTMLFormElement } from 'happy-dom'
 import { openWebApp } from '../../src/app/webApp.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
 import { defaultTeam } from './defaultTeam.js'
@@ -130,6 +130,24 @@ describe('the web build’s page script', () => {
     page.window.history.back()
     await page.until('the Milestone forecast screen again', shows(page, FORECAST))
 
+    expect(page.window.location.hash).toBe('')
+  })
+
+  test('Capacity opened in place keeps its path in the URL’s fragment, its effects filled in, and Back shows it folded', async () => {
+    const stored = await storedAfter(
+      ['/inputs/milestone', { name: 'Launch', startDate: '2026-11-02', ticketsRemaining: '30' }],
+      ['/inputs/pace', { low: '5', high: '10' }],
+      ['/capacity/add', { percent: '0', from: '2026-11-09', to: '2026-11-13', note: 'Offsite' }],
+    )
+    const page = await pages.open({ stored })
+    const capacity = (): HTMLDetailsElement => page.find('#capacity', HTMLDetailsElement)
+
+    capacity().open = true
+    await page.until('the entry’s effect', () => text(page.window.document).includes('85% date'))
+    expect(page.window.location.hash).toBe('#/?capacity=open')
+
+    page.window.history.back()
+    await page.until('the section folded', () => !capacity().open)
     expect(page.window.location.hash).toBe('')
   })
 

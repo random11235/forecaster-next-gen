@@ -2,13 +2,13 @@ import { MAX_TICKETS_REMAINING, type InputsView, type TicketsSourceView } from '
 import type { TicketsSource } from '../../model/milestoneInputs.js'
 import { escapeHtml } from '../html.js'
 import {
-  errorLine,
   formAction,
   incompleteMark,
   INPUT_LABELS,
   inputSection,
   notesFor,
   radios,
+  refusalOf,
   type FormError,
   type FormTarget,
   type Section,
@@ -46,7 +46,7 @@ export function milestoneSection(screen: InputsView, error: FormError): Section 
     'Milestone',
     'Milestone',
     'Its name, start date, and tickets remaining.',
-    `        <form method="post" action="/inputs/milestone#milestone">${errorLine(error('milestone'))}
+    `        <form method="post" action="/inputs/milestone#milestone">
           <div class="fields">
             <label class="wide">${INPUT_LABELS.name} <input type="text" name="name" value="${escapeHtml(form.name)}" ${READS.when}="changed" required></label>${notesFor('name', notes)}
             <label>${INPUT_LABELS.startDate} <input type="date" name="startDate" value="${escapeHtml(form.startDate)}" ${READS.when}="earlier" required></label>${notesFor('startDate', notes)}
@@ -56,15 +56,12 @@ export function milestoneSection(screen: InputsView, error: FormError): Section 
         </form>${
           ticketsSource
             ? `
-        <form method="post" action="${formAction(TICKETS_SOURCE_TARGET)}" id="${TICKETS_SOURCE_FORM}">${errorLine(error('ticketsSource'))}
+        <form method="post" action="${formAction(TICKETS_SOURCE_TARGET)}" id="${TICKETS_SOURCE_FORM}">
           <div class="actions"><button type="submit">Use this source</button></div>
-        </form>${
-          // opening a reading is posted by the page's script, which shows no reply; a refusal shows here, by the first chip
-          errorLine(error('readingOpened'))
-        }${chipForms(TICKETS_CHIP, ticketsSource.readsDifferently)}`
+        </form>${chipForms(TICKETS_CHIP, ticketsSource.readsDifferently)}`
             : ''
         }`,
-    { reads: ticketsSource?.tracker },
+    { reads: ticketsSource?.tracker, refusal: refusalOf(error, 'milestone', 'ticketsSource', 'readingOpened') },
   )
 }
 

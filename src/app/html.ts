@@ -44,6 +44,7 @@ export interface PageShell {
 
 /** The top of a screen: a context line, the headline and an optional lede. `heading` and `lede` are HTML. */
 export interface PageHeader {
+  /** The context line: none without one, or `''` for one whose space is kept while it says nothing yet (spec #641). */
   context?: string | undefined
   heading: string
   lede?: string
@@ -67,7 +68,7 @@ export function htmlPage(path: ScreenPath, header: PageHeader, main: string, { s
     .filter(([screenPath]) => screenPath !== AGENT_SETUPS_PATH || sidebar.agentSetups)
     .map(([screenPath, name]) => `      <a href="${screenPath}"${screenPath === path ? ' aria-current="page"' : ''}>${name}</a>`)
     .join('\n')
-  const context = header.context ? `\n      <p class="context">${escapeHtml(header.context)}</p>` : ''
+  const context = header.context !== undefined ? `\n      <p class="context">${escapeHtml(header.context)}</p>` : ''
   const lede = header.lede ? `\n      <p class="lede">${header.lede}</p>` : ''
   return `<!doctype html>
 <html lang="en">
@@ -143,6 +144,8 @@ const STYLE = `
     header p { margin: 0; }
     footer.version { margin-top: auto; font-size: 12px; color: var(--faint); }
     .context { font-size: 13px; color: var(--muted); }
+    /* a context line with nothing to say yet keeps a line's height, so its text coming moves nothing (#650) */
+    .context:empty::before { content: '\\200b' / ''; }
     h1 { margin: 0; font-size: 40px; line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; max-width: 820px; text-wrap: pretty; }
     .risk { color: var(--risk); }
     .good { color: var(--good); }

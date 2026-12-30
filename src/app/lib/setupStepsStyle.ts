@@ -77,6 +77,7 @@ export const SETUP_STEPS_STYLE = `    /* The Connect step: a tracker's fields sh
     .found a.open { font-size: 12px; color: var(--link); padding: 0 8px; }
     .candidates { display: flex; flex-direction: column; gap: 8px; max-width: 620px; margin-top: 16px; border-top: 1px solid var(--hairline); padding-top: 12px; }
     .candidates h3 { margin: 0; }
+    .candidates .reading-place > .reading-state { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .candidates .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 20px; }
     .candidates h4 { margin: 4px 0; font-size: 13px; font-weight: 600; }
     .candidates .slower h4, .candidates span.slower { color: var(--risk); }
@@ -96,7 +97,5 @@ export const SETUP_STEPS_STYLE = `    /* The Connect step: a tracker's fields sh
     .candidates p.error { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--risk); font-weight: 400; }
     details.change > summary { cursor: pointer; font-size: 13px; color: var(--link); }
     details.change[open] > summary { margin-bottom: 16px; }
-    section.input > .label p.saved { color: var(--good); font-weight: 600; }
-    section.input > .label p.error { font-size: 13px; color: var(--risk); }
 
 `

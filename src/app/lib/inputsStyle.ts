@@ -8,6 +8,12 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     section.input > .label .number { font-family: var(--mono); font-size: 12px; color: var(--faint); }
     section.input > .label h2 { margin: 0; font-size: 17px; font-weight: 600; }
     section.input > .label p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+    /* A section's message place (#646): "Saved", "Not saved" or a refusal's reason, its space kept while it says nothing: the 200 px column holds the longest reason, "Medium ambiguity: enter the range as two numbers, such as 1 to 1.5.", in 3 lines. */
+    section.input > .label p.message { min-height: calc(3 * 1.45em); }
+    section.input > .label p.message.saved { color: var(--good); font-weight: 600; }
+    section.input > .label p.message.error { color: var(--risk); }
+    /* With scripts off, a refused form's page lands on the form, which may be far down a tall section (Pace): its label column, holding the reason, stays in view. */
+    html:not(.saves-as-changed) section.input > .label:has(> p.message.error) { position: sticky; top: 0; align-self: start; }
     section.input > .body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     section.input form { margin: 0; display: flex; flex-direction: column; gap: 16px; }
     .fields { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
@@ -59,6 +65,7 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     dl.privacy dd { margin: 0; color: var(--text-2); line-height: 1.5; }
     .setup-summary .setup-head form + form { margin: 0; }
     .setup-summary .flag form { display: inline; margin-left: 8px; }
+    .pace-notes { display: flex; flex-direction: column; gap: 16px; min-height: calc(14px * 1.5); }
     .pace { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
     .pace label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
     .pace input[type=number] { font-size: 32px; width: 72px; text-align: center; padding: 2px 0; }
@@ -134,7 +141,8 @@ export const INPUTS_STYLE = `    /* Inputs: numbered sections, a label column be
     .week-blocks .blocks .block.skipped { width: 56px; padding: 4px; border: 1px dashed var(--hairline); }
     .week-blocks .blocks .block.skipped s { font-family: var(--mono); font-size: 16px; color: var(--muted); }
     section.input form.skipped-line { display: block; }
-    fieldset.levels .range { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+    /* an Ambiguity level's range keeps the width of two numbers to two places, "1.25–1.75×", so the levels after it stay put as it changes (#650) */
+    fieldset.levels .range { min-width: 10ch; font-family: var(--mono); font-size: 13px; color: var(--muted); }
     table.growth { border-collapse: collapse; }
     table.growth th { padding: 0 24px 6px 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--faint); }
     table.growth td { padding: 6px 24px 6px 0; }

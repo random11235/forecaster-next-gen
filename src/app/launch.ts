@@ -159,9 +159,20 @@ const LIVE_PATH = '/live'
 /**
  * Carried by every page the server sends (the web build has no server, so its pages don't): it reloads the page when
  * `/live` streams a version other than the one the page was served with. A dropped stream reconnects by itself, so a
- * restart on the same version changes nothing.
+ * restart on the same version changes nothing. The page closes its stream when it is left, and opens it again when
+ * Back brings it back from the browser's cache: a page kept there with its stream open holds one of the few connections
+ * a browser makes to the app, so a handful of page loads would leave the next request waiting (#651).
  */
-const RELOAD_ON_NEW_VERSION = `new EventSource('${LIVE_PATH}').onmessage = (event) => { if (event.data !== ${JSON.stringify(APP_VERSION)}) location.reload() }`
+const RELOAD_ON_NEW_VERSION = `(() => {
+  let live
+  const listen = () => {
+    live = new EventSource('${LIVE_PATH}')
+    live.onmessage = (event) => { if (event.data !== ${JSON.stringify(APP_VERSION)}) location.reload() }
+  }
+  listen()
+  addEventListener('pagehide', () => live.close())
+  addEventListener('pageshow', (event) => { if (event.persisted) listen() })
+})()`
 
 /**
  * Sends the version as a server-sent event and keeps the stream open: when the app stops, the stream drops, the page's

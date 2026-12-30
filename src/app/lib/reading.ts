@@ -37,6 +37,13 @@ export const READS = {
   when: 'data-reads-when',
 } as const
 
+/**
+ * A place kept for the reading line, one line high while empty (`READING_STYLE`), for an area whose line comes and goes
+ * while what is around it stays, as under a find box (#648): the line shows in it, so nothing beneath moves. A line
+ * staying its last moment as the next read's shows (`STAYS_MS`) lies over it, in the same line, saying the same.
+ */
+export const READING_PLACE = `<div class="reading-place" ${READS.line}></div>`
+
 /** A read in flight. */
 export interface Reading {
   /** Ends it, once its line, if shown, has stayed `STAYS_MS`: the area is no longer busy, and its line is gone. */
@@ -252,4 +259,6 @@ export const READING_STYLE = `
       .reading-state .perforation .dot, .reading-state .perforation .dot.filled { transition: none; opacity: 0.25; }
     }
     .setup-summary > .reading-state { flex-basis: 100%; }
+    .reading-place { display: grid; font-size: 13px; line-height: 1.45; min-height: 1.45em; }
+    .reading-place > .reading-state { grid-area: 1 / 1; }
 `

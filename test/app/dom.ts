@@ -55,7 +55,7 @@ const TAG_ROLES = {
 } as const
 
 /** The roles the screens give in a `role` attribute, beyond those their tags imply. */
-const GIVEN_ROLES = ['alert', 'switch'] as const
+const GIVEN_ROLES = ['alert', 'status', 'switch'] as const
 
 /** A role a query can ask for: one a tag implies, or one the screens give. */
 export type Role =
@@ -218,9 +218,9 @@ export function hiddenFields(form: Element): [string | null, string | null][] {
 
 /**
  * The Milestone forecast screen's Capacity section, in the page `html` either build serves, as the app tests read it:
- * whether it is open, the URL its toggle goes to, and whether it says why a form was refused.
+ * whether it is open, and whether it says why a form was refused.
  */
 export function capacitySection(html: string) {
   const section = one(render(html), '#capacity')
-  return { open: section.hasAttribute('open'), toggle: section.getAttribute('data-toggle'), refused: hasRole(section, 'alert') }
+  return { open: section.hasAttribute('open'), refused: hasRole(section, 'alert') }
 }

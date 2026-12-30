@@ -25,17 +25,18 @@ export function capacitySentence(body: URLSearchParams): CapacityForm {
 /**
  * The team's capacity, folded under the pace: its entries, earliest first, each with any warning, its effect when the
  * section is open, and a way to edit or remove it; a sentence to type another; and the folded Past. Open when the EM
- * opened it, or when a form just submitted from it was refused, so why shows beside it. Its forms keep it open;
- * toggling it goes to the screen with it so.
+ * opened it, or when a form just submitted from it was refused, so why shows beside it. Its forms keep it open. With
+ * capacity in use, each entry has a place for its effect, kept while it is empty, which the screen's script fills once
+ * it opens the section in place (`capacityScript.ts`).
  */
 export function renderCapacity({ on, open, summary, entries, past, form, refusal, editing }: CapacityView, period: PeriodName): string {
   const listed =
     entries.length === 0
       ? `\n          <p class="note">Every ${period} is at 100%.</p>`
-      : `\n          <ul class="capacity-entries">${entries.map((entry) => renderEntry(entry, editing, period)).join('')}\n          </ul>`
+      : `\n          <ul class="capacity-entries" aria-live="polite">${entries.map((entry) => renderEntry(entry, editing, period, on)).join('')}\n          </ul>`
   const error = refusal ? `\n            <p class="error" role="alert">${escapeHtml(refusal)}</p>` : ''
   return `
-        <details class="capacity" id="capacity" data-toggle="${open ? '/' : CAPACITY_OPEN_PATH}#capacity"${open ? ' open' : ''}>
+        <details class="capacity" id="capacity"${open ? ' open' : ''}>
           <summary><span class="title">Capacity</span> <span class="summary">${summary}</span></summary>${renderSwitch(on)}
           <p class="note"><strong>100%</strong> = the team’s usual ${period}, as in the pace.</p>${listed}
           <form method="post" action="/capacity/add${KEEP_OPEN}#capacity" class="sentence">${error}
@@ -64,14 +65,22 @@ function renderSwitch(on: boolean): string {
 
 /**
  * An entry as one line: "0% 7 Sep 2026 to 11 Sep 2026 Offsite", "0% on 14 Sep 2026", "60% from 5 Oct 2026 onward", or
- * "80% 22 Sep 2026 to 24 Oct 2026 · new usual from 24 Oct 2026".
+ * "80% 22 Sep 2026 to 24 Oct 2026 · new usual from 24 Oct 2026"; then `after`.
  */
-function entryLine({ from, to, percent, note, newUsualOn }: CapacityEntry, effect?: Shift): string {
+function entryLine({ from, to, percent, note, newUsualOn }: CapacityEntry, after = ''): string {
   const dates = to === undefined ? `from ${formatDate(from)} onward` : to === from ? `on ${formatDate(from)}` : `${formatDate(from)} to ${formatDate(to)}`
   const span = newUsualOn === undefined ? dates : `${dates} · new usual from ${formatDate(newUsualOn)}`
   const why = note === '' ? '' : ` <span class="why">${escapeHtml(note)}</span>`
-  const moved = effect === undefined ? '' : ` <span class="effect${effectClass(effect.periods)}">${effect.words}</span>`
-  return `<span><strong>${percent}%</strong> ${span}${why}${moved}</span>`
+  return `<span><strong>${percent}%</strong> ${span}${why}${after}</span>`
+}
+
+/**
+ * An entry's effect, in a place of its own under its line, one line high even while empty, so the effect filling in
+ * moves nothing (spec #641): empty with the section folded, as the forecast works effects out only for it open.
+ */
+function effectPlace(id: number, effect: Shift | undefined): string {
+  const moved = effect === undefined ? '' : `<span class="effect${effectClass(effect.periods)}">${effect.words}</span>`
+  return ` <span class="effect-place" data-effect-of="${id}">${moved}</span>`
 }
 
 /** An effect coloured by which way it moves the 85% date: later is a risk; no change, or past the horizon, is plain. */
@@ -80,16 +89,16 @@ function effectClass(periods: number | null): string {
 }
 
 /**
- * An entry the forecast uses: its line and effect, its Edit holding the sentence as saved (or as typed, refused), and
+ * An entry the forecast uses: its line and, with capacity in use, its effect's place, its Edit holding the sentence as saved (or as typed, refused), and
  * Remove; then any warning, and for a lasting one, how far the pace has caught up with it.
  */
-function renderEntry(entry: CapacityEntryView, editing: CapacityView['editing'], period: PeriodName): string {
+function renderEntry(entry: CapacityEntryView, editing: CapacityView['editing'], period: PeriodName, on: boolean): string {
   const refused = editing?.id === entry.id ? editing : undefined
   const form = refused?.form ?? { percent: String(entry.percent), from: entry.from, to: entry.to ?? '', onward: entry.to === undefined, note: entry.note }
   const warned = entry.warning === undefined ? '' : `\n              <p class="warning">⚠ ${escapeHtml(entry.warning)}</p>`
   return `
             <li>
-              ${entryLine(entry, entry.effect)}
+              ${entryLine(entry, on ? effectPlace(entry.id, entry.effect) : '')}
               ${editFold(entry.id, refused?.refusal, `At ${sentenceFields(form)}.`)}
               <form method="post" action="/capacity/remove${KEEP_OPEN}#capacity"><input type="hidden" name="id" value="${entry.id}"><button type="submit" class="link">Remove</button></form>${warned}${renderNewUsual(entry, period)}
             </li>`

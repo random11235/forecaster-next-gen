@@ -120,10 +120,10 @@ describe('the Milestone step’s find box', () => {
   })
 
   describe('while the tracker is searched, the reading state (#575)', () => {
-    /** The find box's form, the reading state's place, and what its status line, just under the box, says. */
+    /** The find box's form, the reading state's place, and what its status line, in the place kept just under the box (#648), says. */
     const findForm = (shown: BrowserPage): HTMLElement => shown.find(`${STEP} form.find`, HTMLElement)
     const underTheBox = (shown: BrowserPage): string | undefined =>
-      shown.document.querySelector(`${STEP} form.find input[name=find] ~ .reading-state[role=status]`)?.textContent ?? undefined
+      shown.document.querySelector(`${STEP} form.find input[name=find] ~ * .reading-state[role=status]`)?.textContent ?? undefined
 
     test('shows under the box once the search has run 300 ms, and clears with its answer', async () => {
       const page = await openStep()

@@ -56,7 +56,12 @@ describe('reading the tracker, from a control the page shows in place (#574)', (
         .dispatchEvent(new page.window.SubmitEvent('submit', { bubbles: true, cancelable: true }))
     }
     const step = (): Element => at(page, `section#${COMPARABLE_WORK_STEP.id}`)
-    const status = (): string => [...page.window.document.querySelectorAll('[role="status"]')].map(text).join(' ')
+    // what the page's status regions say; a section's message place (#646) is one, saying nothing while empty
+    const status = (): string =>
+      [...page.window.document.querySelectorAll('[role="status"]')]
+        .map(text)
+        .filter((said) => said !== '')
+        .join(' ')
     const reads = (): number => page.askedBackend.filter((asked) => asked.includes('slow')).length
     return { page, answer, enter, step, status, reads }
   }

@@ -181,6 +181,36 @@ describe('version and live reload', () => {
     expect(script).toContain(`!== ${JSON.stringify(APP_VERSION)}`)
     expect(script).toContain('location.reload()')
   })
+
+  // a page kept for Back (the back/forward cache) with its stream open holds one of the six connections a browser makes
+  // to the app, so six page loads would leave the next request waiting (#651)
+  test('the page closes its stream when it is left, and opens it again when Back brings it back', async () => {
+    app = await startOnFreePort()
+    const html = await (await fetch(app.url)).text()
+    const script = html.match(/<script>([^]*?EventSource[^]*?)<\/script>/)?.[1] ?? ''
+    const streams: { url: string; closed: boolean }[] = []
+    const page = new EventTarget()
+    class EventSource {
+      readonly stream = { url: '', closed: false }
+      onmessage: ((event: { data: string }) => void) | null = null
+      constructor(url: string) {
+        this.stream.url = url
+        streams.push(this.stream)
+      }
+      close(): void {
+        this.stream.closed = true
+      }
+    }
+
+    new Function('EventSource', 'addEventListener', 'location', script)(EventSource, page.addEventListener.bind(page), {})
+    page.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: true }))
+    page.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+
+    expect(streams).toEqual([
+      { url: '/live', closed: true },
+      { url: '/live', closed: false },
+    ])
+  })
 })
 
 // Any page the EM's browser opens can reach localhost: a cross-site form can POST to it, and a rebound domain can read it.
