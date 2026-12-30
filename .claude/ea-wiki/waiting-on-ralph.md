@@ -1,6 +1,6 @@
 # What was waiting on Ralph
 
-A record, started on 2026-12-29, of what the EA found when a session opened after days away, and of the decisions it put to Ralph in one list. Related: [static-mutants-run](static-mutants-run.md), [factory-coverage-parks](factory-coverage-parks.md), [factory-mutation-tickets](factory-mutation-tickets.md), [factory-review](factory-review.md), [forecast-page-look](forecast-page-look.md), [mcp-prototype](mcp-prototype.md), [browser-check-flake](browser-check-flake.md), [skills-lock-rollback](skills-lock-rollback.md), [retros](retros.md), [index](index.md).
+A record, started on 2026-12-29, of what the EA found when a session opened after days away, and of the decisions it put to Ralph in one list. Related: [static-mutants-run](static-mutants-run.md), [factory-coverage-parks](factory-coverage-parks.md), [factory-mutation-tickets](factory-mutation-tickets.md), [factory-review](factory-review.md), [forecast-page-look](forecast-page-look.md), [mcp-prototype](mcp-prototype.md), [browser-check-flake](browser-check-flake.md), [skills-lock-rollback](skills-lock-rollback.md), [retros](retros.md), [spec-641-build](spec-641-build.md), [board-auto-close](board-auto-close.md), [handoff-2026-12-30](handoff-2026-12-30.md), [index](index.md).
 
 ## Sources
 
@@ -33,10 +33,25 @@ On 2026-12-29 a read-only subagent surveyed what was waiting on Ralph, and the E
 ## What Ralph decided (2026-12-29)
 
 - Item 9: Ralph merged [PR #667](https://github.com/random11235/forecaster-next-gen/pull/667) on 2026-12-29 at 04:56 UTC. He merged [PR #674](https://github.com/random11235/forecaster-next-gen/pull/674), the static-mutants fix, a minute later; it was not on the list.
-- Items 1 to 8: none decided when this was written on 2026-12-29.
-- Also before him and unanswered that day: the EA's call on the retro's four candidates, in [retros](retros.md).
+- Items 1 to 8: none decided when this was written on 2026-12-29. (Superseded later on 2026-12-29: he decided items 1 and 2. See "What Ralph decided later (2026-12-29 and 2026-12-30)" below.)
+- Also before him and unanswered that day: the EA's call on the retro's four candidates, in [retros](retros.md). (Superseded later on 2026-12-29: he said yes at 05:06 UTC, and [#675](https://github.com/random11235/forecaster-next-gen/issues/675), [#676](https://github.com/random11235/forecaster-next-gen/issues/676) and the comment on [#669](https://github.com/random11235/forecaster-next-gen/issues/669) followed. See [retros](retros.md).)
+
+## What Ralph decided later (2026-12-29 and 2026-12-30)
+
+- **Item 1, settled in part.** By 05:53 UTC on 2026-12-29 Ralph had turned the board's "Auto-close issue" workflow off, and he said to reopen [#628](https://github.com/random11235/forecaster-next-gen/issues/628) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635). The EA reopened [#632](https://github.com/random11235/forecaster-next-gen/issues/632) to [#635](https://github.com/random11235/forecaster-next-gen/issues/635) and left [#628](https://github.com/random11235/forecaster-next-gen/issues/628) to [#631](https://github.com/random11235/forecaster-next-gen/issues/631) closed, as their work was on `main`. [#672](https://github.com/random11235/forecaster-next-gen/issues/672) was still open on 2026-12-30. See [board-auto-close](board-auto-close.md).
+- **Item 2, settled.** On 2026-12-29 at 05:24 UTC Ralph said "restart spec 641". The factory built it with no park, and he merged [PR #678](https://github.com/random11235/forecaster-next-gen/pull/678) on 2026-12-30 at 01:29 UTC; version 6.4.0 was released. See [spec-641-build](spec-641-build.md).
+- **Items 3 to 8, not decided** by 2026-12-30, when the session ended. Their state that day, as read with `gh`:
+  - 3: [#474](https://github.com/random11235/forecaster-next-gen/issues/474) open and `parked`; [#668](https://github.com/random11235/forecaster-next-gen/issues/668) open and `ready-for-human`.
+  - 4: [#660](https://github.com/random11235/forecaster-next-gen/issues/660) open and `ready-for-human`; [PR #653](https://github.com/random11235/forecaster-next-gen/pull/653) a draft, conflicting with `main`.
+  - 5: [#666](https://github.com/random11235/forecaster-next-gen/issues/666) open, with no triage label and no tickets.
+  - 6: [#623](https://github.com/random11235/forecaster-next-gen/issues/623) open, labelled `in-progress` and `ready-for-human`.
+  - 7: the flake failed once more, on [PR #678](https://github.com/random11235/forecaster-next-gen/pull/678) on 2026-12-29, and a likely cause was inferred. No issue. See [browser-check-flake](browser-check-flake.md).
+  - 8: the `.agents/skills` rebuild was not raised again in the session.
+- **Not on the list**, and decided by Ralph in the same session: the second static-mutants fix, [PR #680](https://github.com/random11235/forecaster-next-gen/pull/680), merged on 2026-12-30 at 01:30 UTC with its proof running ([static-mutants-run](static-mutants-run.md)); and [#681](https://github.com/random11235/forecaster-next-gen/issues/681), the price chip, raised and put into the factory on 2026-12-30 ([spec-641-build](spec-641-build.md)).
+- On 2026-12-30 Ralph said he wanted to wrap this EA agent up and start a new EA session, by the EA's account in its brief for this record. What was open at that point is in [handoff-2026-12-30](handoff-2026-12-30.md).
 
 ## For the next session
 
 - When Ralph decides an item, add the date and what he chose under "What Ralph decided", and record the detail on the item's own page.
 - When a session next opens after days away, add a dated section here with what it found.
+- From 2026-12-30, start from [handoff-2026-12-30](handoff-2026-12-30.md): it lists what the session of 2026-12-29 left open, these items among them.

@@ -1,6 +1,6 @@
 # The factory parks every build on `src/app/` coverage
 
-A record, started on 2026-12-24, of two unrelated tickets parking on the same coverage failure in the factory, and of which `parked` and `ready-for-human` issues could run that day. Related: [forecast-page-look](forecast-page-look.md), [browser-check-flake](browser-check-flake.md), [mcp-prototype](mcp-prototype.md), [factory-mutation-tickets](factory-mutation-tickets.md), [factory-review](factory-review.md), [waiting-on-ralph](waiting-on-ralph.md), [retros](retros.md), [index](index.md).
+A record, started on 2026-12-24, of two unrelated tickets parking on the same coverage failure in the factory, and of which `parked` and `ready-for-human` issues could run that day. Related: [forecast-page-look](forecast-page-look.md), [browser-check-flake](browser-check-flake.md), [mcp-prototype](mcp-prototype.md), [factory-mutation-tickets](factory-mutation-tickets.md), [factory-review](factory-review.md), [waiting-on-ralph](waiting-on-ralph.md), [retros](retros.md), [spec-641-build](spec-641-build.md), [index](index.md).
 
 ## Sources
 
@@ -184,6 +184,7 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
 - On 2026-12-29 [#645](https://github.com/random11235/forecaster-next-gen/issues/645) still carried `parked`, as the factory had left it on 2026-12-23 at 10:11 UTC. [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664) had fixed the park's recorded cause on 2026-12-24, and nobody had taken the label off since.
 - Spec [#641](https://github.com/random11235/forecaster-next-gen/issues/641) and its other six tickets, [#646](https://github.com/random11235/forecaster-next-gen/issues/646) to [#651](https://github.com/random11235/forecaster-next-gen/issues/651), stood behind it, open and unbuilt that day.
 - The EA put the restart to Ralph on 2026-12-29 as one of nine items. He had not decided when this was written. See [waiting-on-ralph](waiting-on-ralph.md) and [retros](retros.md).
+- (Superseded later on 2026-12-29: Ralph said "restart spec 641" at 05:24 UTC. The EA took `parked` off [#645](https://github.com/random11235/forecaster-next-gen/issues/645) and labelled [#641](https://github.com/random11235/forecaster-next-gen/issues/641) `ready-for-agent`, and [run 52456200093](https://github.com/random11235/forecaster-next-gen/actions/runs/52456200093) built [#645](https://github.com/random11235/forecaster-next-gen/issues/645) from `main` at `random11235/forecaster-next-gen@f5a9503e`, which held [PR #664](https://github.com/random11235/forecaster-next-gen/pull/664)'s fix. Its check passed. That fits the park's recorded cause and does not prove it, as the logs of the run that parked on 2026-12-23 were never read. The other six tickets followed with no park, and the spec merged on 2026-12-30. See [spec-641-build](spec-641-build.md).)
 
 ## Labels (2026-12-29)
 
@@ -193,6 +194,13 @@ A record, started on 2026-12-24, of two unrelated tickets parking on the same co
 - Seven were left with no triage label that day, since a spec's label starts its chain:
   - Spec [#666](https://github.com/random11235/forecaster-next-gen/issues/666), which had no tickets.
   - [#646](https://github.com/random11235/forecaster-next-gen/issues/646) to [#651](https://github.com/random11235/forecaster-next-gen/issues/651), the tickets of spec [#641](https://github.com/random11235/forecaster-next-gen/issues/641) behind the parked [#645](https://github.com/random11235/forecaster-next-gen/issues/645).
+- (Superseded on 2026-12-30: [#646](https://github.com/random11235/forecaster-next-gen/issues/646) to [#651](https://github.com/random11235/forecaster-next-gen/issues/651) were built by the spec's chain on 2026-12-29 and closed with it on 2026-12-30. Spec [#666](https://github.com/random11235/forecaster-next-gen/issues/666) still had no triage label and no tickets that day.)
+
+## Two builds side by side, one full check each (2026-12-30)
+
+- The lesson under "The two `.github/` tickets built by hand (2026-12-24)" was that two full builds in parallel made the test suite time out.
+- On 2026-12-30 two subagents built side by side, for [PR #680](https://github.com/random11235/forecaster-next-gen/pull/680) and for the fix on [PR #678](https://github.com/random11235/forecaster-next-gen/pull/678). Each was told to run the full check once, at the push, through the pre-push hook. Both passed first time.
+- Not shown: that the single run each made the difference. The machine's load was not read on 2026-12-30.
 
 ## For the next session
 
