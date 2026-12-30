@@ -12,6 +12,8 @@ Every finding, on both axes, carries one severity:
 
 The front end's principles and decisions (`docs/design/frontend-essentials-decisions.md`) and the design doc of the screen changed are documented standards: wording, layout or behaviour on a screen that breaks one is **medium**, not low.
 
+A PR that adds or changes a workflow pull requests don't trigger (its `on:` names neither `pull_request` nor `pull_request_target`, as with one on `schedule` or `workflow_dispatch` alone) is a **medium** finding unless its body links a finished run of that workflow on the PR's branch, made as [`pull-requests.md`](pull-requests.md#evidence-shows-the-output) says. CI's run on the PR leaves that workflow out, so a green `check` and `browser` say nothing about it.
+
 Judge robustness against the bar the spec or its linked research sets (a threat model, a list of risks). Where it sets none, the bar is honest mistakes, and a defence against a deliberately evasive actor is low.
 
 A finding on code the diff didn't change is **pre-existing**: label it so, and rank it low unless it is high.
