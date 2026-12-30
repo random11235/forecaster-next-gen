@@ -50,6 +50,22 @@ On 2026-12-29 a read-only subagent surveyed what was waiting on Ralph, and the E
 - **Not on the list**, and decided by Ralph in the same session: the second static-mutants fix, [PR #680](https://github.com/random11235/forecaster-next-gen/pull/680), merged on 2026-12-30 at 01:30 UTC with its proof running ([static-mutants-run](static-mutants-run.md)); and [#681](https://github.com/random11235/forecaster-next-gen/issues/681), the price chip, raised and put into the factory on 2026-12-30 ([spec-641-build](spec-641-build.md)).
 - On 2026-12-30 Ralph said he wanted to wrap this EA agent up and start a new EA session, by the EA's account in its brief for this record. What was open at that point is in [handoff-2026-12-30](handoff-2026-12-30.md).
 
+## What the session of 2026-12-30 put to Ralph (03:19 to 03:21 UTC)
+
+- The next EA session began on 2026-12-30 at 03:17 UTC (log `7b9b42be-1f82-47d0-8527-2bf634e29b6c`), read every item of [handoff-2026-12-30](handoff-2026-12-30.md) again with `gh` at 03:18, and reported to Ralph at 03:19. What had moved is marked on that page.
+- Ralph had sent no message in that session by 03:24 UTC on 2026-12-30. So every question below was unanswered when this was written. Where the EA gave a lean, it is the EA's and not a decision.
+- From the opening message, 03:19 UTC:
+  - [#686](https://github.com/random11235/forecaster-next-gen/issues/686): does the command live in `factory/` or `scripts/`?
+  - [#688](https://github.com/random11235/forecaster-next-gen/issues/688): build it locally? The EA would wait for the proof run's result first.
+  - [Alert 10](https://github.com/random11235/forecaster-next-gen/security/dependabot/10), `minimatch`: raise a ticket for the update? The EA leaned yes. At 03:24 UTC the alert was open and Dependabot had opened no PR for it.
+  - `npm run worktree` refusing a branch that exists: raise an issue? The EA leaned yes.
+  - [#672](https://github.com/random11235/forecaster-next-gen/issues/672): close it? And the empty [project 2](https://github.com/users/random11235/projects/2), with "Auto-close issue" still on.
+  - The older decisions, put again: [#474](https://github.com/random11235/forecaster-next-gen/issues/474) and the gate in [#668](https://github.com/random11235/forecaster-next-gen/issues/668); [#660](https://github.com/random11235/forecaster-next-gen/issues/660)'s two decisions; `to-tickets` on [#666](https://github.com/random11235/forecaster-next-gen/issues/666); [#623](https://github.com/random11235/forecaster-next-gen/issues/623), close or relabel; the `.agents/skills` rebuild; who builds [#675](https://github.com/random11235/forecaster-next-gen/issues/675) and [#676](https://github.com/random11235/forecaster-next-gen/issues/676); and findings 2a and 2b of [PR #678](https://github.com/random11235/forecaster-next-gen/pull/678)'s review.
+- After the assessment of [PR #690](https://github.com/random11235/forecaster-next-gen/pull/690), 03:19 UTC: merge it, and raise a follow-up ticket for the routine's closing step and its "follow up" wording? See "PR #690 assessed" in [retros](retros.md).
+- After the park diagnosis, 03:20 UTC: raise a factory ticket so that a finished build keeps its commits when the step times out, and the park comment names the real cause? The EA leaned yes. See [factory-timeout-park](factory-timeout-park.md).
+- After the retros, 03:21 UTC: raise the two issues of retro 1 and post the two comments (on [#675](https://github.com/random11235/forecaster-next-gen/issues/675) and [#672](https://github.com/random11235/forecaster-next-gen/issues/672)), and raise the docs-only pre-push skip and the 1x screenshot line as issues? See "The two retros of subagents" in [retros](retros.md).
+- Not asked of Ralph: the local rebuild of [#684](https://github.com/random11235/forecaster-next-gen/issues/684), which the EA started at 03:20 UTC and told him of. See [browser-check-flake](browser-check-flake.md).
+
 ## For the next session
 
 - When Ralph decides an item, add the date and what he chose under "What Ralph decided", and record the detail on the item's own page.
