@@ -25,7 +25,7 @@ As of `random11235/forecaster-next-gen@458d74c7`, `docs/agents/pull-requests.md`
   - A save in place swaps a section's HTML. `agent-browser find ... fill` first marks the field it found, then fills the marked element. A swap landing between the two replaces the field, and the fill finds no marked element. The message of 2026-12-29 fits: it names `[data-agent-browser-located='true']`, the mark, not the label.
 - The lasting fix the subagent proposed: a wait between fills in `scripts/browserCheck.ts`, so that each save's swap has landed before the next field is located.
 - This would explain the failures of 2026-12-23 and 2026-12-29, both at a fill. It would not explain the failure of 2026-12-24, a wait that timed out.
-- No issue was raised for it by 2026-12-30, and Ralph had not been asked to decide. See [handoff-2026-12-30](handoff-2026-12-30.md).
+- No issue was raised for it by 2026-12-30, and Ralph had not been asked to decide. See [handoff-2026-12-30](handoff-2026-12-30.md). (Superseded later on 2026-12-30: the retro of the EA session named the flake its first candidate, Ralph said to raise it and build it in the factory, and it was raised as [#684](https://github.com/random11235/forecaster-next-gen/issues/684), with [run 52659539995](https://github.com/random11235/forecaster-next-gen/actions/runs/52659539995) building it at 02:06 UTC. The issue says its fix covers the fills and may not cover the 2026-12-24 form. See [retros](retros.md).)
 
 ## For the next session
 
