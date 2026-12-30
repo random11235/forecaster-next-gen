@@ -2,6 +2,15 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 6.4.0 (2026-12-30)
+
+- Each Inputs section says "Saved", "Not saved" and why a value was refused in one place, its space kept, so saving moves nothing (#646, PR #678)
+- A refusal waits until the EM leaves its group of fields, such as Pace's Low and High, and is then their description; "Enter a pace range." keeps its space (#647, PR #678)
+- A find box's lists stay put while it reads: "Reading from GitHub…" has its space kept under the box, and clearing the box moves nothing below it (#648, PR #678)
+- Capacity opens and folds in place on the Milestone forecast, with no page load: each entry's effect fills in a place kept for it, and says so if it can't be worked out (#649, PR #678)
+- The Inputs screen's header keeps its line about the milestone's space before there is one, and an Ambiguity level keeps its width as its range changes, so neither moves the page (#650, PR #678)
+- Agent setups stays still as it saves: a need's warning keeps its line, Override prices stays open, and the list sits above the form below 1100 px wide; reading a candidate's pace moves nothing until it shows; and the local app's pages no longer hold a connection open once left (#651, PR #678)
+
 ## 6.3.0 (2026-12-24)
 
 - The Export page downloads the milestone forecast's figures as a CSV (#628, PR #656)
