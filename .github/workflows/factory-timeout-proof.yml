@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
+      - run: npm ci # as build's INSTALL_COMMAND: factory/factoryOutcome.ts imports Sandcastle's adapter
       - name: Make a clone whose ticket branch gained two commits
         id: branch
         run: |
