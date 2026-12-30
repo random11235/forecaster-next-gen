@@ -35,7 +35,7 @@ The PR doesn't set `version` in `package.json` or `package-lock.json`, or edit t
   - Commit the images to a `demos/<spec>-proposed` branch cut from the prototype branch, push it, and embed them by that commit's SHA. The prototype and integration branches stay untouched.
   - When a prototype state needs clicks to reach (a folded section opened), change its default in a throwaway copy of the prototype and leave that change uncommitted.
 - **No visible change:** the tests that prove it, as pseudocode with before and after, and the suite's pass count.
-- **A workflow pull requests don't trigger, added or changed** ([`review.md`](review.md#workflows-pull-requests-dont-trigger) says which): a finished run of it on the PR's branch, linked with its result. The PR stays a draft until that run has ended.
+- **A workflow pull requests don't trigger, added or changed** ([`review.md`](review.md#severity) says which): a finished run of it on the PR's branch, linked with its result. The PR stays a draft until that run has ended.
   - Dispatch it on the branch: `gh workflow run <file> --ref <branch>`. A workflow whose `on:` lacks `workflow_dispatch` gains it in the PR.
   - Where GitHub refuses the dispatch, as for a workflow the PR adds (it dispatches only a workflow file already on the default branch), give it a `pull_request` trigger on the branch, link the run that trigger makes, and take the trigger out before marking the PR ready.
 
