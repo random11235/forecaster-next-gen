@@ -1,7 +1,7 @@
 import type { AddSetupForm, AgentSetupForm, AgentSetupsOpening, AgentSetupsView, CostEdit, SetupNeed, TokenKind } from '../forecast/index.js'
 import { AGENT_SETUPS_PATH, escapeHtml, FETCH_PRICES_PATH, formatDate, htmlPage, type PageHeader } from './html.js'
 import { INPUTS_SCRIPT } from './inputsScript.js'
-import { FOLLOW_PATH, KIND_NAMES, placeholderOf, priceFetchLine, pricesShown } from './lib/agentSetupsPrices.js'
+import { FOLLOW_PATH, KIND_NAMES, placeholderOf, PRICES_STYLE, priceFetchLine, pricesShown } from './lib/agentSetupsPrices.js'
 import { ADD_SETUP_PATH, READ_RECORDS_PATH, recordsReadLine } from './lib/agentSetupsRecords.js'
 import { USAGE_SOURCE_PATH, usageSourceLines } from './lib/agentSetupsUsage.js'
 
@@ -309,11 +309,7 @@ const HEADER: PageHeader = {
 
 const EMPTY_STATE_HEADER: PageHeader = { ...HEADER, heading: 'No agent setups yet.' }
 
-/**
- * The screen's own layout: the list beside the picked setup's form. A price's chip adds nothing to its column's width:
- * left-aligned where it fits, it ends at the column's edge where its label is wider, spilling left under the price, and
- * its panel opens leftward from its right edge, so neither crosses the window's (#681).
- */
+/** The screen's own layout: the list beside the picked setup's form. */
 const STYLE = `
     .agent-setups { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; align-items: start; }
     .setup-list ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -334,20 +330,14 @@ const STYLE = `
     .records-read { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; color: var(--muted); }
     .records-read p { margin: 0; }
     .records-read .records-note { flex-basis: 100%; order: 1; }
-    table.prices td { padding-right: 16px; }
-    table.prices .source { display: block; min-height: 3em; }
-    table.prices .chip-place { display: flex; justify-content: flex-end; min-height: 22px; width: 0; min-width: 100%; }
-    table.prices .chip-place details.reads-differently { flex: none; margin-right: auto; }
-    table.prices .reads-differently-panel { left: auto; right: 0; }
     .setup-form .fields label { min-width: 0; }
     .setup-form select { max-width: 100%; }
-    table.prices .stale { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--risk); color: var(--risk); }
     details.override > summary { cursor: pointer; margin-top: 12px; }
     .setup-form p.need { min-height: 1.5em; }
     .setup-foot { display: flex; justify-content: space-between; gap: 16px; }
-    @media (max-width: 1100px) { .agent-setups { grid-template-columns: 1fr; } table.prices .source { min-height: 4.5em; } }
+    @media (max-width: 1100px) { .agent-setups { grid-template-columns: 1fr; } }
 `
 
 /** The screen's script and style, as the page holds them; the web build's CSP hashes them (#541). */
 export const AGENT_SETUPS_SCRIPT = INPUTS_SCRIPT + MODEL_PICKER_SCRIPT
-export const AGENT_SETUPS_STYLE = STYLE + RECORDING_STATUS_STYLE + MODEL_PICKER_STYLE
+export const AGENT_SETUPS_STYLE = STYLE + PRICES_STYLE + RECORDING_STATUS_STYLE + MODEL_PICKER_STYLE
