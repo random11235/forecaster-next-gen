@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 6.5.0 (2026-12-30)
+
+- On Agent setups, a price's "models.dev reads differently" chip shows its whole label, and its panel opens inside the window (#681, PR #683)
+
 ## 6.4.0 (2026-12-30)
 
 - Each Inputs section says "Saved", "Not saved" and why a value was refused in one place, its space kept, so saving moves nothing (#646, PR #678)
