@@ -1,7 +1,11 @@
 # Mutation tests the static mutants of all of src/, which pull requests leave out (scripts/mutationParts.ts, #625): a
 # static mutant changes code that runs as a module loads, so Stryker runs every test on it. Weekly on main, or by hand
-# (Actions, "Mutation testing, static mutants", Run workflow). Shared out across four machines like a pull request's
-# run; the last job makes their reports one, lists the survivors in its summary and uploads `mutation-report`.
+# (Actions, "Mutation testing, static mutants", Run workflow). Shared out across machines like a pull request's run; the
+# last job makes their reports one, lists the survivors in its summary and uploads `mutation-report`.
+#
+# Twelve parts, where a pull request's run has four (#679): a part tested 1.1 to 1.5 of the 2,743 static mutants a
+# minute, after an initial test run of up to 18 minutes, so a twelfth of them, about 229, takes up to 4 hours. With
+# four parts each needed 8 to 10.7 hours, and GitHub stops a job at 6.
 name: Mutation testing, static mutants
 
 on:
@@ -14,22 +18,22 @@ permissions:
 
 jobs:
   part:
-    name: static mutants part ${{ matrix.part }} of 4
+    name: static mutants part ${{ matrix.part }} of 12
     runs-on: ubuntu-latest
-    timeout-minutes: 320 # the run's 300 minutes, and the setup and upload around it, under GitHub's 360
+    timeout-minutes: 345 # the run's 330 minutes, and the setup and upload around it, under GitHub's 360
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/mutation-part
         with:
           part: ${{ matrix.part }}
-          of: 4
+          of: 12
           mode: static
-          minutes: 300
+          minutes: 330 # the 4 hours a part may take, and half as long again
           command: npx stryker run
 
   mutation-static:
@@ -42,6 +46,6 @@ jobs:
       - uses: ./.github/actions/setup # mutation-testing-elements, for the HTML report
       - uses: ./.github/actions/mutation-merge
         with:
-          of: 4
+          of: 12
           mode: static
           heading: Mutation testing (the static mutants of all of src/, which pull requests leave out)
