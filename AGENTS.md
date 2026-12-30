@@ -15,5 +15,6 @@
 - **Finishing work**: implementation on a branch ends committed, pushed and with its PR open, without waiting to be asked. Merging stays the owner's.
 - **PR bodies**: when writing or updating one, follow `docs/agents/pull-requests.md` with `/pr`.
 - **Path to production**: when a PR merges, follow "After a PR merges" in `docs/agents/pull-requests.md`: update `main` locally. CI's green run on `main` releases the merge and restarts the local app.
+- **EA sessions**: when running the `ea` skill, follow `docs/agents/ea.md` on opening, in every build brief, before listing a PR as waiting, and on closing.
 - **Design and v1 scope**: `docs/design/README.md`, the index of the design docs.
 - **Research** (`docs/research/`): background behind design decisions. Cite it by link at the line it informs; read it only when such a link bears on your task.
