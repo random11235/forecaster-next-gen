@@ -66,8 +66,17 @@ On 2026-12-29 a read-only subagent surveyed what was waiting on Ralph, and the E
 - After the retros, 03:21 UTC: raise the two issues of retro 1 and post the two comments (on [#675](https://github.com/random11235/forecaster-next-gen/issues/675) and [#672](https://github.com/random11235/forecaster-next-gen/issues/672)), and raise the docs-only pre-push skip and the 1x screenshot line as issues? See "The two retros of subagents" in [retros](retros.md).
 - Not asked of Ralph: the local rebuild of [#684](https://github.com/random11235/forecaster-next-gen/issues/684), which the EA started at 03:20 UTC and told him of. See [browser-check-flake](browser-check-flake.md).
 
+## What Ralph decided after 03:39 UTC on 2026-12-30
+
+By the EA's account of the session, with the states read with `gh` between 07:49 and 08:27 UTC that day:
+
+- He merged [PR #690](https://github.com/random11235/forecaster-next-gen/pull/690) and the wiki's [PR #691](https://github.com/random11235/forecaster-next-gen/pull/691) at 03:39 UTC.
+- He said to raise the follow-up to [PR #690](https://github.com/random11235/forecaster-next-gen/pull/690) and the factory ticket: [#692](https://github.com/random11235/forecaster-next-gen/issues/692) and [#693](https://github.com/random11235/forecaster-next-gen/issues/693). He then said to label [#692](https://github.com/random11235/forecaster-next-gen/issues/692) `ready-for-agent`, and to build [#693](https://github.com/random11235/forecaster-next-gen/issues/693) locally after [#684](https://github.com/random11235/forecaster-next-gen/issues/684). He merged [PR #694](https://github.com/random11235/forecaster-next-gen/pull/694), the factory's build of [#692](https://github.com/random11235/forecaster-next-gen/issues/692), at 04:17 UTC. See [retros](retros.md) and [factory-timeout-park](factory-timeout-park.md).
+- He asked the EA to "update to latest tixflow". The EA asked what he meant and had no answer. See [tixflow](tixflow.md).
+- Every other question in the section above was unanswered when this was written, at 09:30 UTC on 2026-12-30: the items of the opening message and the candidates of the retros. [handoff-2026-12-31](handoff-2026-12-31.md) lists them with what the session added.
+
 ## For the next session
 
 - When Ralph decides an item, add the date and what he chose under "What Ralph decided", and record the detail on the item's own page.
 - When a session next opens after days away, add a dated section here with what it found.
-- From 2026-12-30, start from [handoff-2026-12-30](handoff-2026-12-30.md): it lists what the session of 2026-12-29 left open, these items among them.
+- From 2026-12-30, start from [handoff-2026-12-30](handoff-2026-12-30.md): it lists what the session of 2026-12-29 left open, these items among them. (Superseded on 2026-12-30: start from [handoff-2026-12-31](handoff-2026-12-31.md).)
