@@ -18,6 +18,10 @@ A finding on code the diff didn't change is **pre-existing**: label it so, and r
 
 The review's closing summary counts findings per axis by severity.
 
+## Workflows pull requests don't trigger
+
+A PR that adds or changes a workflow pull requests don't trigger (its `on:` names neither `pull_request` nor `pull_request_target`, as with one on `schedule` or `workflow_dispatch` alone) is a **medium** finding unless its body links a finished run of that workflow on the PR's branch, made as [`pull-requests.md`](pull-requests.md#evidence-shows-the-output) says. CI's run on the PR leaves that workflow out, so a green `check` and `browser` say nothing about it.
+
 ## The review loop
 
 - The fix implementer fixes every high and medium finding. Low findings are **carried**: list them in the PR body under `Left from review`, or in the run's report if there is no PR.
