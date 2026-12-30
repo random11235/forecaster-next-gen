@@ -86,6 +86,12 @@ A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, st
 - The options the EA had named if a part timed out: sixteen parts, or Stryker's incremental file.
 - On 2026-12-30 the workflow's schedule at `77070faa` was Sundays at 04:23 UTC, so the next scheduled run on `main` was due on 2027-01-03. The run of 2026-12-27 had started at 11:18 UTC.
 
+## The proof still running, and what it cost the queue (2026-12-30)
+
+- At 03:24 UTC on 2026-12-30 [run 52650371830](https://github.com/random11235/forecaster-next-gen/actions/runs/52650371830) was in progress, with all twelve parts running and none ended, 2 hours 26 minutes after they started. The EA's next session had set a watch on it at 03:18 UTC.
+- By the EA's account to Ralph at 02:41 UTC that day, the twelve parts held runners while the factory's PRs and `main` wanted them: CI on [PR #682](https://github.com/random11235/forecaster-next-gen/pull/682) sat queued from 02:24 UTC, with `check` and `browser` still waiting at 02:52. The EA had named this cost as a risk of twelve parts. It bears on the choice of sixteen parts, should a part time out. Nobody measured the queue.
+- The retro of the first fix ran that day and gave two candidates for this workflow, a dry-run-only input and a wider review rule. Ralph had decided on neither at 03:24 UTC. See "Retro 1" in [retros](retros.md).
+
 ## The brief's lesson held (2026-12-30)
 
 - Both subagents briefed on 2026-12-30 to report as soon as the PR was open did so. See [watching-long-runs](watching-long-runs.md).

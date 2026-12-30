@@ -1,6 +1,6 @@
 # Retros, and what became of their candidates
 
-A record, started on 2026-12-29, of the retros run on this project since 2026-12-15: what each covered, the candidates it gave and what became of each. Related: [check-retros-on-opening](check-retros-on-opening.md), [static-mutants-run](static-mutants-run.md), [waiting-on-ralph](waiting-on-ralph.md), [factory-review](factory-review.md), [factory-coverage-parks](factory-coverage-parks.md), [skills-lock-rollback](skills-lock-rollback.md), [factory-mutation-tickets](factory-mutation-tickets.md), [spec-641-build](spec-641-build.md), [handoff-2026-12-30](handoff-2026-12-30.md), [index](index.md).
+A record, started on 2026-12-29, of the retros run on this project since 2026-12-15: what each covered, the candidates it gave and what became of each. Related: [check-retros-on-opening](check-retros-on-opening.md), [static-mutants-run](static-mutants-run.md), [waiting-on-ralph](waiting-on-ralph.md), [factory-review](factory-review.md), [factory-coverage-parks](factory-coverage-parks.md), [skills-lock-rollback](skills-lock-rollback.md), [factory-mutation-tickets](factory-mutation-tickets.md), [spec-641-build](spec-641-build.md), [handoff-2026-12-30](handoff-2026-12-30.md), [factory-timeout-park](factory-timeout-park.md), [browser-check-flake](browser-check-flake.md), [board-auto-close](board-auto-close.md), [index](index.md).
 
 ## Why this page exists (2026-12-29)
 
@@ -132,10 +132,10 @@ A record, started on 2026-12-29, of the retros run on this project since 2026-12
 ## No retro on this session's subagents (2026-12-30)
 
 - The session of 2026-12-29 and 2026-12-30 used about fourteen subagents, by the EA's count. Its `subagents` folder held twelve transcripts on 2026-12-30 at 01:45 UTC, the writer of this section among them.
-- No retro was run on any of them. The `ea` skill's rule of about one in five made two or three due, picking first those where something went wrong. (Superseded later on 2026-12-30, in part: at 01:50 UTC Ralph ran `/retro` on the EA session as a whole; see "The retro of 2026-12-30" below. It read no subagent's transcript as its subject, so the two or three retros of subagents were still due at 02:06 UTC.)
+- No retro was run on any of them. The `ea` skill's rule of about one in five made two or three due, picking first those where something went wrong. (Superseded later on 2026-12-30, in part: at 01:50 UTC Ralph ran `/retro` on the EA session as a whole; see "The retro of 2026-12-30" below. It read no subagent's transcript as its subject, so the two or three retros of subagents were still due at 02:06 UTC.) (Superseded on 2026-12-30: the next session ran two, on the two candidates below, and its subagent reported at 03:20 UTC. See "The two retros of subagents" below.)
 - The EA's candidates, named on 2026-12-30:
   - The first mutation fix, [PR #674](https://github.com/random11235/forecaster-next-gen/pull/674): it was merged ahead of its proof, and the proof then failed on a limit behind the four it lifted. See [static-mutants-run](static-mutants-run.md).
-  - The open-items survey of 2026-12-29: it repeated the wrong claim of the diagnosis on [#672](https://github.com/random11235/forecaster-next-gen/issues/672) that [#628](https://github.com/random11235/forecaster-next-gen/issues/628) to [#631](https://github.com/random11235/forecaster-next-gen/issues/631) should be reopened, and the count of unlabelled issues came to twelve where there were fourteen. See [board-auto-close](board-auto-close.md) and [waiting-on-ralph](waiting-on-ralph.md).
+  - The open-items survey of 2026-12-29: it repeated the wrong claim of the diagnosis on [#672](https://github.com/random11235/forecaster-next-gen/issues/672) that [#628](https://github.com/random11235/forecaster-next-gen/issues/628) to [#631](https://github.com/random11235/forecaster-next-gen/issues/631) should be reopened, and the count of unlabelled issues came to twelve where there were fourteen. See [board-auto-close](board-auto-close.md) and [waiting-on-ralph](waiting-on-ralph.md). (Superseded on 2026-12-30 for the count: the retro of that survey found that the count was not the survey's. Its brief hand-listed fourteen issues and its report gave no count. See "Retro 2" below.)
 - [#675](https://github.com/random11235/forecaster-next-gen/issues/675), [#676](https://github.com/random11235/forecaster-next-gen/issues/676) and the comment on [#669](https://github.com/random11235/forecaster-next-gen/issues/669) were open and unbuilt on 2026-12-30.
 
 ## The retro of 2026-12-30: the EA session itself
@@ -147,11 +147,11 @@ A record, started on 2026-12-29, of the retros run on this project since 2026-12
 
 | # | Category | Candidate | What became of it, as read at 02:06 UTC on 2026-12-30 |
 | --- | --- | --- | --- |
-| 1 | Automated checks | CI's `browser` job flaked with no issue and no fix. See [browser-check-flake](browser-check-flake.md). | [#684](https://github.com/random11235/forecaster-next-gen/issues/684), labelled `bug` and `ready-for-agent` at 02:02:57 UTC. The factory started [run 52659539995](https://github.com/random11235/forecaster-next-gen/actions/runs/52659539995) at 02:03:00; its `build` job was in progress, with no PR and no park. |
-| 2 | Coding standards (a review rule) | A PR that changed a workflow CI never runs merged with that workflow unproven, three times in a week. See [static-mutants-run](static-mutants-run.md). | [#685](https://github.com/random11235/forecaster-next-gen/issues/685), labelled `enhancement` and `ready-for-agent` at 02:02:59 UTC. The factory started [run 52659544860](https://github.com/random11235/forecaster-next-gen/actions/runs/52659544860) at 02:03:02; its `build` job was in progress, with no PR and no park. |
-| 3 | Information access | No single command gave the factory's state. See [watching-long-runs](watching-long-runs.md). | [#686](https://github.com/random11235/forecaster-next-gen/issues/686), labelled `enhancement` and `ready-for-human` at 02:03:01 UTC. Held from the factory; see below. |
-| 4 | Navigation | The repo held no opening or closing routine for the EA, and the `ea` skill is pinned from upstream, so an edit to it here is lost. | [#687](https://github.com/random11235/forecaster-next-gen/issues/687), labelled `enhancement` and `ready-for-agent` at 02:03:04 UTC. The factory started [run 52659555506](https://github.com/random11235/forecaster-next-gen/actions/runs/52659555506) at 02:03:06; its `build` job was in progress, with no PR and no park. |
-| 5 | Information access | A static-mutants part that timed out left nothing of what it tested. See [static-mutants-run](static-mutants-run.md). | [#688](https://github.com/random11235/forecaster-next-gen/issues/688), labelled `enhancement` and `ready-for-human` at 02:03:06 UTC. Held from the factory; see below. |
+| 1 | Automated checks | CI's `browser` job flaked with no issue and no fix. See [browser-check-flake](browser-check-flake.md). | [#684](https://github.com/random11235/forecaster-next-gen/issues/684), labelled `bug` and `ready-for-agent` at 02:02:57 UTC. The factory started [run 52659539995](https://github.com/random11235/forecaster-next-gen/actions/runs/52659539995) at 02:03:00; its `build` job was in progress, with no PR and no park. (Superseded later on 2026-12-30: the factory parked it at 03:17 UTC with no PR. The agent had finished, and its step timed out half a second later; see [factory-timeout-park](factory-timeout-park.md). At 03:20 the next session started a local rebuild, and at 03:21 `parked` came off and `in-progress` went on. No PR was open for it at 03:24; see [browser-check-flake](browser-check-flake.md).) |
+| 2 | Coding standards (a review rule) | A PR that changed a workflow CI never runs merged with that workflow unproven, three times in a week. See [static-mutants-run](static-mutants-run.md). | [#685](https://github.com/random11235/forecaster-next-gen/issues/685), labelled `enhancement` and `ready-for-agent` at 02:02:59 UTC. The factory started [run 52659544860](https://github.com/random11235/forecaster-next-gen/actions/runs/52659544860) at 02:03:02; its `build` job was in progress, with no PR and no park. (Superseded later on 2026-12-30: the run ended in success and opened [PR #689](https://github.com/random11235/forecaster-next-gen/pull/689) at 02:27 UTC. Ralph merged it at 02:51, as `random11235/forecaster-next-gen@5c02aeca`, and the issue closed. It changed `docs/agents/review.md` and `docs/agents/pull-requests.md`. No record was found of anyone assessing it for the EA before the merge. Retro 1 below found a case the rule misses.) |
+| 3 | Information access | No single command gave the factory's state. See [watching-long-runs](watching-long-runs.md). | [#686](https://github.com/random11235/forecaster-next-gen/issues/686), labelled `enhancement` and `ready-for-human` at 02:03:01 UTC. Held from the factory; see below. (Read again at 03:24 UTC on 2026-12-30: open and `ready-for-human`. The next session asked Ralph at 03:19 where the command lives; he had not answered.) |
+| 4 | Navigation | The repo held no opening or closing routine for the EA, and the `ea` skill is pinned from upstream, so an edit to it here is lost. | [#687](https://github.com/random11235/forecaster-next-gen/issues/687), labelled `enhancement` and `ready-for-agent` at 02:03:04 UTC. The factory started [run 52659555506](https://github.com/random11235/forecaster-next-gen/actions/runs/52659555506) at 02:03:06; its `build` job was in progress, with no PR and no park. (Superseded later on 2026-12-30: the run ended in success and opened [PR #690](https://github.com/random11235/forecaster-next-gen/pull/690) at 02:32 UTC. At 03:24 it was open, green and unmerged, and the issue carried `in-progress`. See "PR #690 assessed" below.) |
+| 5 | Information access | A static-mutants part that timed out left nothing of what it tested. See [static-mutants-run](static-mutants-run.md). | [#688](https://github.com/random11235/forecaster-next-gen/issues/688), labelled `enhancement` and `ready-for-human` at 02:03:06 UTC. Held from the factory; see below. (Read again at 03:24 UTC on 2026-12-30: open and `ready-for-human`. The next session asked Ralph at 03:19 whether to build it locally, and said it would wait for the proof run's result first; he had not answered.) |
 
 ### The two held from the factory (2026-12-30)
 
@@ -167,9 +167,77 @@ A record, started on 2026-12-29, of the retros run on this project since 2026-12
 - **[#687](https://github.com/random11235/forecaster-next-gen/issues/687):** two of the wiki pages the routine would point at, [watching-long-runs](watching-long-runs.md) and [handoff-2026-12-30](handoff-2026-12-30.md), reach `main` only when [PR #682](https://github.com/random11235/forecaster-next-gen/pull/682) merges. The issue tells the builder to link a page only if it is in its tree.
 - **[#688](https://github.com/random11235/forecaster-next-gen/issues/688):** whether Stryker writes its incremental file when stopped was not checked; the issue lists it first of five open questions.
 
+## PR #690 assessed (2026-12-30)
+
+- On 2026-12-30 at 03:18 UTC the EA's next session delegated a read-only assessment of [PR #690](https://github.com/random11235/forecaster-next-gen/pull/690), the factory's build of [#687](https://github.com/random11235/forecaster-next-gen/issues/687), to subagent `agent-aff7be9c3104f80fd`. It reported at 03:19 UTC. Its report is the source for this section.
+- **Verdict:** merge as it stood. It found nothing high or medium, against the standards or against the issue.
+- **State, as the subagent verified it:** CI green on the head, `random11235/forecaster-next-gen@343362b3`; mergeable with no conflict, though 15 commits behind `main` at `random11235/forecaster-next-gen@a9ccadb8`. Its CI had run before [PR #682](https://github.com/random11235/forecaster-next-gen/pull/682), [PR #689](https://github.com/random11235/forecaster-next-gen/pull/689) and version 6.5.0 reached `main`.
+- **Against the issue:** all four acceptance criteria met. The PR changed one line of `AGENTS.md` and added `docs/agents/ea.md`, 23 lines, covering opening, build briefs, the check before listing a PR, and closing. It added no change file, as docs only.
+- **Three low findings, at `343362b3`:**
+  - The PR's body said no handoff page was on `main` until [PR #682](https://github.com/random11235/forecaster-next-gen/pull/682) merged. [PR #682](https://github.com/random11235/forecaster-next-gen/pull/682) merged at 03:14 UTC, so the first item of its "Left from review" no longer held.
+  - `docs/agents/ea.md` line 7 said to "follow up the candidates still open", where [check-retros-on-opening](check-retros-on-opening.md) says to put them to Ralph. The subagent inferred that an EA could read it as leave to act.
+  - Line 8 would go stale when [#686](https://github.com/random11235/forecaster-next-gen/issues/686) landed, line 15 left "full check" undefined, and `AGENTS.md` line 18 repeated the doc's four headings. The PR's "Left from review" already held these three.
+- **The gap left to Ralph:** item 17 of [handoff-2026-12-30](handoff-2026-12-30.md) was not in the routine. Line 23 said only to write a handoff page. It did not say to write everything the next session needs before the wiki's PR is offered, to check the handoff against the EA's last messages, or, on opening, to read each state again and mark items superseded. [#687](https://github.com/random11235/forecaster-next-gen/issues/687) was written before that lesson, so the subagent called it no miss against the issue.
+- At 03:19 UTC the EA put two questions to Ralph: merge [PR #690](https://github.com/random11235/forecaster-next-gen/pull/690), and raise a follow-up ticket for the closing step and the "follow up" wording. The EA's own lean was to merge and raise the ticket. Ralph had answered neither at 03:24 UTC on 2026-12-30.
+
+## The two retros of subagents (2026-12-30)
+
+- On 2026-12-30 at 03:18 UTC the EA's next session delegated the two retros owed under "No retro on this session's subagents" to subagent `agent-a56c2744253cad895`. It reported at 03:20 UTC and changed nothing. Its report is the source for this section and the next.
+- The transcripts it read were in the earlier session's `subagents` folder, `5d0b3d65-220a-4de3-a913-3f788c0bf530`.
+- At 03:21 UTC the EA put the candidates to Ralph with its own call on each, as offers. **Ralph had not decided on any of them at 03:24 UTC on 2026-12-30.** The "EA's call" columns below are the EA's, not decisions.
+
+### Retro 1: the first static-mutants fix
+
+- Subject: the fixer's transcript, `agent-a13fe828ba4e377c8`, and the diagnosis before it, `agent-ad652943163de54a4`. Their work is in [static-mutants-run](static-mutants-run.md).
+
+| # | What the transcript showed | Candidate | EA's call, undecided by Ralph |
+| --- | --- | --- | --- |
+| 1 | The proof took 131 minutes and was inferred from the jobs' state, as a running job's log could not be read. | A `workflow_dispatch` input on `mutation-static.yml` that runs only Stryker's initial test run (`--dryRunOnly`), 11 to 18 minutes on CI. The subagent found no duplicate; [#688](https://github.com/random11235/forecaster-next-gen/issues/688) is adjacent. | Pursue, as an issue. |
+| 2 | The rule of [#685](https://github.com/random11235/forecaster-next-gen/issues/685), merged as [PR #689](https://github.com/random11235/forecaster-next-gen/pull/689), would not have caught [PR #674](https://github.com/random11235/forecaster-next-gen/pull/674). The rule keys on a changed workflow file, and [PR #674](https://github.com/random11235/forecaster-next-gen/pull/674) changed only `stryker.config.mjs`, `vitest.stryker.config.ts` and a test. | The rule in `docs/agents/review.md` also names the files only such a workflow reads. | Pursue, as a small issue. |
+| 3 | The diagnosis from the log found one of the four limits. The fixer found the other three one at a time, over about 50 minutes of local dry runs. | None of its own: candidate 1's input covers it. | Folded into 1. |
+| 4 | The one full local dry run failed on `queryRead.test.ts` at a time limit, probably from the machine's load. | A comment on [#675](https://github.com/random11235/forecaster-next-gen/issues/675), as a third case. | Pursue, as a comment only. |
+| 5 | An unquoted `--include=*.ts` failed under zsh, in both transcripts. | None. | Skip. |
+
+- The EA checked row 2's premise on 2026-12-30: `gh` listed [PR #674](https://github.com/random11235/forecaster-next-gen/pull/674)'s files as `stryker.config.mjs`, `vitest.stryker.config.ts` and `test/engine/calibration.test.ts`.
+
+### Retro 2: the open-items survey of 2026-12-29
+
+- Subject: the survey's transcript, `agent-a86c523b6d392b6ed`. Its findings are in [waiting-on-ralph](waiting-on-ralph.md).
+
+| # | What the transcript showed | Candidate | EA's call, undecided by Ralph |
+| --- | --- | --- | --- |
+| 1 | It relayed the diagnosis comment on [#672](https://github.com/random11235/forecaster-next-gen/issues/672), "reopen #628 to #635", unchecked, though [#628](https://github.com/random11235/forecaster-next-gen/issues/628) to [#631](https://github.com/random11235/forecaster-next-gen/issues/631) were already on `main`. On 2026-12-30 that comment was still the issue's only one. See [board-auto-close](board-auto-close.md). | A correcting comment on [#672](https://github.com/random11235/forecaster-next-gen/issues/672). | Pursue, unless Ralph closes [#672](https://github.com/random11235/forecaster-next-gen/issues/672). |
+| 2 | The count of twelve unlabelled issues for fourteen was not the survey's: its brief hand-listed fourteen issues, and its report gave no count. | A command that lists the issues with no triage label. The subagent judged it a duplicate of item 4 of [#686](https://github.com/random11235/forecaster-next-gen/issues/686). | No new issue. |
+| 3 | The latest wiki sat on unmerged [PR #667](https://github.com/random11235/forecaster-next-gen/pull/667) for five days, so the survey read it with `git show origin/<branch>:`. | Wiki-only PRs merge themselves when green. The subagent leaned to skip, as a policy call of the owner's. | Skip: merging is Ralph's. |
+
+- The subagent also reported that the survey took three minutes and listed what it had not verified.
+
+### Earlier candidates not followed up, as they stood on 2026-12-30
+
+- The same subagent read the state of each earlier candidate that the tables above leave without an issue or PR. The EA checked three of its rows against the repo at `random11235/forecaster-next-gen@a9ccadb8` and against `gh` at 03:24 UTC, and says so in the row; the rest rest on the subagent's report.
+
+| Retro | Candidate | State on 2026-12-30 |
+| --- | --- | --- |
+| 2026-12-22, 2 | Specs open with testable aims | Nothing found. |
+| 2026-12-22, 3 | An agent uses the product in a browser | Nothing found. |
+| 2026-12-22, 4 | UI principles beyond jitter | Jitter only: [#641](https://github.com/random11235/forecaster-next-gen/issues/641) closed and [PR #678](https://github.com/random11235/forecaster-next-gen/pull/678) merged. |
+| 2026-12-22, 5 | The factory says when a conflicted spec PR gets no CI | Nothing found. |
+| 2026-12-23, 4 | Shoot at 1x, in `docs/agents/demos.md` and `browser.md` | In neither doc. The EA's search of both at `a9ccadb8` found no such line. |
+| 2026-12-23, 7 | A build fixes its own failed check | [#481](https://github.com/random11235/forecaster-next-gen/issues/481) open and `ready-for-human`, checked with `gh`. |
+| 2026-12-23, 8 | Pre-push skips the suite for docs-only pushes | Not built. At `a9ccadb8`, `.husky/pre-push` ran `npm run check` for any commit no remote held. |
+| 2026-12-23, 10 | A script to start a throwaway app and shoot a state | Nothing found. |
+| 2026-12-23, 11 | Smaller items | None traced. |
+| 2026-12-24 review, 5 | Builds against a moving `main` | No issue; the review had judged it too rare. |
+
+- Raised and not built, all open and `ready-for-human` at 03:24 UTC on 2026-12-30: [#675](https://github.com/random11235/forecaster-next-gen/issues/675), [#676](https://github.com/random11235/forecaster-next-gen/issues/676), [#668](https://github.com/random11235/forecaster-next-gen/issues/668) to [#672](https://github.com/random11235/forecaster-next-gen/issues/672).
+- The EA's call, put to Ralph at 03:21 UTC: raise two of the ten as issues, the docs-only pre-push skip (every wiki push paid the full check) and the 1x line (a one-line doc change), and leave the rest until one bites again. **Ralph had not decided at 03:24 UTC on 2026-12-30.**
+- The subagent's report said [#684](https://github.com/random11235/forecaster-next-gen/issues/684) was `parked` because "bundling or uploading the commits failed". That is the park comment's reason, which the diagnosis of the same hour found wrong; see [factory-timeout-park](factory-timeout-park.md).
+
 ## For the next session
 
-- Run the retros due under "No retro on this session's subagents" and add each here as its own section.
+- Run the retros due under "No retro on this session's subagents" and add each here as its own section. (Superseded on 2026-12-30: done, as "The two retros of subagents".)
+- The session that began at 03:17 UTC on 2026-12-30 had run five subagents by 03:24, and no retro on any. The one-in-five rule makes one due; the park diagnosis and the rebuild of [#684](https://github.com/random11235/forecaster-next-gen/issues/684) are the ones where something had gone wrong.
+- When Ralph answers on the candidates of "The two retros of subagents" or on the two earlier ones the EA would raise, add the date and the issue or comment to the row. Until he does, they are offers.
 - When Ralph decides on a candidate above, add the date and the issue or PR to its row.
 - For the retro of 2026-12-30, read the state of [#684](https://github.com/random11235/forecaster-next-gen/issues/684), [#685](https://github.com/random11235/forecaster-next-gen/issues/685) and [#687](https://github.com/random11235/forecaster-next-gen/issues/687) (a PR or a park) and of [#686](https://github.com/random11235/forecaster-next-gen/issues/686) and [#688](https://github.com/random11235/forecaster-next-gen/issues/688) (Ralph's decision), and add each to its row, dated.
 - When a new retro runs, add a section here with its date, session, candidates and their fate, and update the line in [index](index.md).
