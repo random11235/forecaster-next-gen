@@ -84,7 +84,7 @@ export function pricesShown({ id, model, pricesShown: { kinds, fetchedAt, delist
           : 'no price yet'
     const chip = !price.readsDifferently
       ? ''
-      : `<details class="reads-differently">
+      : `<details class="reads-differently" data-kind="${kind}">
                 <summary>models.dev reads differently</summary>
                 <div class="reads-differently-panel">
                   <p>models.dev lists ${priceSaid(price.fetched ?? 0)} per million tokens.</p>

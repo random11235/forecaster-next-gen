@@ -230,7 +230,7 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       const keeping = shown && shown !== sent.action ? { id, keeps: true, refused: shown } : undefined
       const opened = openedIn(now)
       const section = adopt(now, next, saying && saying.id === id ? saying : keeping)
-      for (const details of section.querySelectorAll('details')) if (opened.has(details.className)) details.open = true
+      for (const details of section.querySelectorAll('details')) if (opened.has(foldOf(details))) details.open = true
       replaced.push(section)
     }
     for (const [action, typed] of refused) retype(action, typed)
@@ -242,8 +242,14 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     return replaced
   }
 
-  /** The kinds of \`details\` open in \`section\`, by their class: a save can add one before another, so not by their order. */
-  const openedIn = (section) => new Set([...section.querySelectorAll('details[open]')].map((details) => details.className))
+  /**
+   * Which of its section's \`details\` one is: its class and, where a section shows one of that class for each kind (a
+   * price's chip, Agent setups), its \`data-kind\`. A save can add one before another, so not its place among them.
+   */
+  const foldOf = (details) => details.className + ' ' + (details.dataset.kind || '')
+
+  /** The \`details\` open in \`section\`, each by \`foldOf\`, so a save opens none the EM didn't. */
+  const openedIn = (section) => new Set([...section.querySelectorAll('details[open]')].map(foldOf))
 
   /** A form's fields of typed text, in order: its choices (radios, checkboxes), hidden fields and buttons left out. */
   const typedFields = (form) =>

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { Event, type Element, HTMLButtonElement, HTMLDetailsElement, HTMLElement, HTMLFormElement } from 'happy-dom'
+import { type Element, HTMLDetailsElement, HTMLElement, HTMLFormElement } from 'happy-dom'
 import { TEAM } from '../trackerScenario.js'
 import { posted, type BrowserPage } from './browserPage.js'
 import { render } from './dom.js'
 import { inputsSection } from './inputsSection.js'
-import { change, changed } from './fieldEvents.js'
+import { change, changed, clickSubmitting } from './fieldEvents.js'
 import { pagesOnTracker } from './pagesOnTracker.js'
 import { CADENCE, field, FIXTURE, inputsOpener, MILESTONE, sectionOnPage } from './inputsScriptPage.js'
 
@@ -16,16 +16,6 @@ const ADD_COUNT = '/inputs/pace-counts/add#pace-counts'
 
 const pages = pagesOnTracker()
 const openInputs = inputsOpener(pages)
-
-/**
- * Clicks `button`, which submits the form its `form` attribute names. happy-dom submits the form around it instead, so
- * this fires the click the script hears, then submits the named form as a browser would.
- */
-function clickSubmitting(shown: BrowserPage, selector: string): void {
-  const button = shown.find(selector, HTMLButtonElement)
-  button.dispatchEvent(new Event('click', { bubbles: true }))
-  shown.find(`form#${button.getAttribute('form')}`, HTMLFormElement).requestSubmit()
-}
 
 const NOT_SAVED = 'Not saved: the Forecaster is not answering. Is it still running?'
 
