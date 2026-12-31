@@ -191,7 +191,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
   const factors = factorsOf(entries)
   const on = storage.capacityOn(teamId)
   const simulationCase = milestoneCase(forecastInputs, pace, growth, settings, on ? factors : undefined)
-  const { result, cost, costs } = await costedRun(team, simulationCase, assessment.inputs.startDate)
+  const { result, cost, withCosting } = await costedRun(team, simulationCase, assessment.inputs.startDate)
   // the forecast shown, logged; the runs it is compared with below are not shown, so not logged
   const logId = logForecast(storage, {
     teamId,
@@ -252,7 +252,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     capacityLine: capacityLine(use),
     ...(cost && { cost: cost.shown }),
     ...costSectionOf(cost?.shown),
-    ...(costs && !cost && { costNeedsSetup: true as const }),
+    ...(withCosting && !cost && { costNeedsSetup: true as const }),
     ...(cost?.warnings && { costWarnings: cost.warnings }),
     ...(logId !== undefined && { logId }),
   }
@@ -261,13 +261,13 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
 /**
  * The forecast shown, run, and with a costing, its trials kept and passed on to it with the case they come from, and
  * the milestone's tickets finished since its start date and its open ones, where it is connected; the result is the same either way, as
- * cost draws on a stream of its own. `costs` says it ran with a costing, which gives no cost with no costed setup.
+ * cost draws on a stream of its own. `withCosting` says it ran with a costing, which gives no cost with no costed setup.
  */
 async function costedRun(
   { costing, teamId, at, tracker }: TeamContext,
   simulationCase: SimulationCase,
   milestoneStart: string,
-): Promise<{ result: ForecastResult; costs?: true; cost?: CostForecast }> {
+): Promise<{ result: ForecastResult; withCosting?: true; cost?: CostForecast }> {
   if (!costing) return { result: simulateCase(simulationCase) }
   const { result, trials } = simulateCase(simulationCase, { keepTrials: true })
   const { seed, startDate, periodDays, maxPeriods, percentiles } = simulationCase
@@ -275,7 +275,7 @@ async function costedRun(
   const milestone = finishedSinceStart(tracker, teamId, milestoneStart)
   const context = { teamId, today: at.today }
   const cost = await costing.costForecast({ context, trials, seed, startDate, periodDays, maxPeriods, percentiles, ...milestone })
-  return { result, costs: true, ...(cost && { cost }) }
+  return { result, withCosting: true, ...(cost && { cost }) }
 }
 
 /** The Cost section, from what the costed setup bills at 50% and at 85%; nothing unless it is costed at both. */

@@ -14,7 +14,7 @@ async function forecastWith({ costing }: { costing: boolean }) {
 }
 
 describe('with a costing and no costed setup', () => {
-  test('a region headed Cost follows When it could finish, holding one line and a link to Agent setups, and no figure', async () => {
+  test('a region headed Cost follows the dates: one line, a link to Agent setups, no figure', async () => {
     const page = drawn(await forecastWith({ costing: true }))
     const regions = allByRole(page, 'region').map((region) => region.getAttribute('aria-label'))
     const section = byRole(page, 'region', { name: 'Cost' })

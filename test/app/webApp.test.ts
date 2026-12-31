@@ -84,7 +84,7 @@ describe('web app', () => {
     expect(hasRole(byRole(page, 'region', { name: 'Cost' }), 'img', { name: /^Cost by token kind: / })).toBe(true)
   })
 
-  test('with a costing and no costed setup, the forecast’s Cost section says Cost needs an agent setup, linking to Agent setups', async () => {
+  test('with a costing and no costed setup, the Cost section says Cost needs an agent setup', async () => {
     const storage = openWebStorage(undefined)
     const clock = { now: () => `${TODAY}T09:00:00Z`, timeZone: 'UTC' }
     const costing = openAppCosting(storage, () => Promise.reject(new Error('Nothing is fetched.')), clock)
@@ -96,15 +96,6 @@ describe('web app', () => {
 
     expect(text(section)).toBe('Cost Cost needs an agent setup: add one, and cost the forecast with it, on Agent setups.')
     expect(byRole(section, 'link', { name: 'Agent setups' }).getAttribute('href')).toBe('/agent-setups')
-  })
-
-  test('without a costing, the forecast has no Cost section', async () => {
-    const { app } = firstOpen()
-    await app.show(post('/inputs/milestone', { name: 'Launch', startDate: '2026-11-02', ticketsRemaining: '30' }))
-
-    const page = render((await app.show(post('/inputs/pace', { low: '5', high: '10' }))).html)
-
-    expect(hasRole(page, 'region', { name: 'Cost' })).toBe(false)
   })
 
   test('a save in place answers with the Inputs screen', async () => {
