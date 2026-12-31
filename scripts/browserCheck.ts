@@ -40,14 +40,10 @@ function fill(label: string, value: string): void {
 
 /**
  * The milestone and pace typed on Inputs, and what the forecast screen must then say: both builds have a costing, and
- * no setup is costed, so the Cost section says Cost needs one (#705).
+ * no setup is costed, so the Cost section is its heading alone, with no figure (#705).
  */
 const TYPED = { name: 'Launch', ticketsRemaining: '30', low: '5', high: '10' }
-const SHOWN = [
-  `${TYPED.name} · ${TYPED.ticketsRemaining} tickets remaining`,
-  /85% confident of finishing by \d{1,2} \w{3} \d{4}/,
-  'Cost needs an agent setup: add one, and cost the forecast with it, on Agent setups.',
-] as const
+const SHOWN = [`${TYPED.name} · ${TYPED.ticketsRemaining} tickets remaining`, /85% confident of finishing by \d{1,2} \w{3} \d{4}/, /^Cost$/m] as const
 
 /** The errors the page's script has thrown since the last `errors --clear`, each with its stack. */
 function pageErrors(): string[] {

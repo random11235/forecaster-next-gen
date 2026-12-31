@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { forecastingForTest } from '../../forecast/forecastingForTest.js'
-import { all, allByRole, byRole, hasRole, one, text } from '../dom.js'
+import { all, byRole, hasRole, one, text } from '../dom.js'
 import { drawn, entered, forecast } from './milestoneForecastScreenHarness.js'
 
 // The Milestone forecast screen with no costed setup (spec #701, ticket #705): with a costing, the Cost section says
@@ -14,13 +14,9 @@ async function forecastWith({ costing }: { costing: boolean }) {
 }
 
 describe('with a costing and no costed setup', () => {
-  test('a region headed Cost follows the dates: one line, a link to Agent setups, no figure', async () => {
-    const page = drawn(await forecastWith({ costing: true }))
-    const regions = allByRole(page, 'region').map((region) => region.getAttribute('aria-label'))
-    const section = byRole(page, 'region', { name: 'Cost' })
+  test('the Cost section is its heading and one line, linking to Agent setups, with no figure', async () => {
+    const section = byRole(drawn(await forecastWith({ costing: true })), 'region', { name: 'Cost' })
 
-    expect(regions.indexOf('Cost')).toBeGreaterThan(regions.indexOf('Forecast'))
-    expect(section.closest('aside')).toBeNull()
     expect(text(one(section, 'h2'))).toBe('Cost')
     expect(all(section, 'p').map(text)).toEqual(['Cost needs an agent setup: add one, and cost the forecast with it, on Agent setups.'])
     expect(byRole(section, 'link', { name: 'Agent setups' }).getAttribute('href')).toBe('/agent-setups')

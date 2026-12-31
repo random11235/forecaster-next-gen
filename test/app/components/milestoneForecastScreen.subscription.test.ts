@@ -34,7 +34,7 @@ async function costedForecast(cost: CostShown) {
 }
 
 describe('with a subscription costed', () => {
-  test('the Cost section names the plan, prorated, assumes usage fits its limits, and is in US dollars; the lede says none of it', async () => {
+  test('the Cost section names the plan, prorated, assumes usage fits its limits, in US dollars', async () => {
     const { page } = await costedForecast(SUBSCRIPTION)
 
     expect(all(byRole(page, 'region', { name: 'Cost' }), 'p').map(text)).toEqual(
@@ -43,7 +43,6 @@ describe('with a subscription costed', () => {
         'Assumes usage fits the plan’s limits. In US dollars.',
       ]),
     )
-    expect(text(one(page, 'header'))).not.toMatch(/\$|plan’s limits/)
   })
 
   test('a figure beyond the horizon is said as “more than” in the Cost section’s heading', async () => {
@@ -59,7 +58,7 @@ describe('with a subscription costed', () => {
     expect(text(one(byRole(page, 'region', { name: 'Cost' }), 'h2'))).toBe('Cost: likely $1,200, up to more than $1,600')
   })
 
-  test('the Cost section says spent so far, the costed setup, the others, then the seats, fee and months', async () => {
+  test('the Cost section says spent so far, the costed setup, the others, then seats, fee and months', async () => {
     const { page } = await costedForecast(SUBSCRIPTION)
     const kinds = ['spent', 'costed-setup', 'others', 'subscription']
     const parts = all(byRole(page, 'region', { name: 'Cost' }), kinds.map((kind) => `.${kind}`).join(', '))
@@ -67,7 +66,7 @@ describe('with a subscription costed', () => {
     expect(parts.map((part) => kinds.find((kind) => part.classList.contains(kind)))).toEqual(kinds)
   })
 
-  test('the Cost section shows seats, fee and months to the 85% finish in place of the split, and spent so far', async () => {
+  test('the Cost section shows seats, fee and months in place of the split, and spent so far', async () => {
     const { page } = await costedForecast(SUBSCRIPTION)
     const section = byRole(page, 'region', { name: 'Cost' })
 

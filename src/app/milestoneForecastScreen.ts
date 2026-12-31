@@ -122,13 +122,15 @@ function restsOn(view: Forecast): string {
   return `${finish}${view.ticketsRemainingSaid} ${view.ticketsRemaining === 1 ? 'is' : 'are'} left. Pace: ${escapeHtml(view.paceSaid)}.`
 }
 
+/** Under the headline, top to bottom: the chart of when the simulations finish, then the table of when it could finish (spec #701). */
 function renderForecast(view: Forecast, { exports }: Sidebar): string {
   const dates = view.comparison ? renderComparison(view, view.comparison) : renderDates(view)
-  return `    <section class="brief" aria-label="Forecast">
+  return `${renderFinishGraph(view)}
+    <section class="brief" aria-label="Forecast">
       <div class="heading"><h2>When it could finish</h2><a href="/inputs">Edit</a></div>
 ${dates}
       <p class="note">Ambiguity: ${view.ambiguity.level}, growing ${view.ambiguity.low}–${view.ambiguity.high}×</p>${exports ? `\n      <p class="note"><a href="${EXPORT_PATH}">Export these figures</a></p>` : ''}
-    </section>${renderFinishGraph(view)}`
+    </section>`
 }
 
 function renderDates(view: Forecast): string {

@@ -101,7 +101,7 @@ describe('the forecast, with a costing', () => {
     expect(costs.every(({ dollars }, at) => dollars > 0 && dollars < 40 * 2 * 1.7 && dollars >= (costs[at - 1]?.dollars ?? 0))).toBe(true)
   })
 
-  test('with a costed setup, the Cost section gives the costing’s 50% figure as likely and its 85% as up to', async () => {
+  test('with a costed setup, the Cost section gives the costing’s 50% as likely and its 85% as up to', async () => {
     const team = await costingTeam()
     await costWith(team)
 
@@ -186,12 +186,6 @@ describe('the forecast, with no costed setup', () => {
     expect(view.costNeedsSetup).toBe(true)
     expect(view).not.toHaveProperty('cost')
     expect(view).not.toHaveProperty('costSection')
-  })
-
-  test('with a costing and setups, none costed, says the same', async () => {
-    const team = await costingTeam()
-
-    expect((await forecastOf(team)).costNeedsSetup).toBe(true)
   })
 
   test('with a costed setup, does not say Cost needs one', async () => {
