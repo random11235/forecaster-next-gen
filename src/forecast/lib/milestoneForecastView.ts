@@ -33,8 +33,8 @@ export type { CapacityView, ComparedDate } from './capacity.js'
 /** The confidence level the headline states. */
 export const HEADLINE_PERCENT = 85
 
-/** The confidence level whose Cost the Cost section calls likely; the headline's is its up to. */
-const LIKELY_PERCENT = 50
+/** The confidence level half the simulations finish by, said under the headline; its Cost is the Cost section's likely, and the headline's its up to. */
+const HALF_PERCENT = 50
 
 /**
  * The Cost section, below the dates: the costed setup and how it bills, and its Cost at 50%, likely, and at 85%, up to,
@@ -112,6 +112,8 @@ export type MilestoneForecastView =
       /** ISO calendar date the forecast starts from: the milestone's start date, or today once that has gone by (#466). */
       startDate: string
       headlinePercent: number
+      /** The confidence level half the simulations finish by, whose date the line under the headline gives. */
+      halfPercent: number
       dates: ForecastDate[]
       /** The last date the forecast reaches; a null date is "later than" this. */
       horizonDate: string
@@ -223,6 +225,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     ticketsRemainingSaid: counted(forecastInputs.ticketsRemaining, 'ticket'),
     startDate: forecastInputs.startDate,
     headlinePercent: HEADLINE_PERCENT,
+    halfPercent: HALF_PERCENT,
     dates: percentiles.map((percent) => ({ percent, date: result.percentileDates[percent] ?? null })),
     horizonDate: periodEndDate(forecastInputs.startDate, periodDays, maxPeriods),
     cadenceDays: forecastInputs.cadenceDays,
@@ -278,7 +281,7 @@ async function costedRun(
 function costSectionOf(cost: CostShown | undefined): { costSection?: CostSection } {
   if (cost?.kind !== 'costed') return {}
   const at = (level: number) => cost.costs.find(({ percent }) => percent === level)
-  const [likely, upTo] = [at(LIKELY_PERCENT), at(HEADLINE_PERCENT)]
+  const [likely, upTo] = [at(HALF_PERCENT), at(HEADLINE_PERCENT)]
   return likely && upTo ? { costSection: { setup: cost.setup, billing: cost.billing, likely, upTo } } : {}
 }
 

@@ -114,15 +114,12 @@ function headline(view: Forecast): PageHeader {
   }
 }
 
-/** The confidence level half the simulations finish by. */
-const HALF_PERCENT = 50
-
 /**
  * What the headline's date rests on: "Half the simulations finish by 2 Mar 2027. 100 tickets are left. Pace: 4–8
  * tickets per week (range).", the half said as the rows say a date beyond the horizon; with no 50% level, the rest.
  */
 function restsOn(view: Forecast): string {
-  const half = view.dates.find(({ percent }) => percent === HALF_PERCENT)
+  const half = view.dates.find(({ percent }) => percent === view.halfPercent)
   const finish = half ? `Half the simulations finish ${half.date === null ? 'later than' : 'by'} ${formatDate(half.date ?? view.horizonDate)}. ` : ''
   return `${finish}${view.ticketsRemainingSaid} ${view.ticketsRemaining === 1 ? 'is' : 'are'} left. Pace: ${escapeHtml(view.paceSaid)}.`
 }

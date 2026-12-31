@@ -22,6 +22,7 @@ describe('the forecast from what the EM enters', () => {
       ticketsRemainingSaid: '10 tickets',
       startDate: '2026-09-01',
       headlinePercent: 85,
+      halfPercent: 50,
       dates: [
         { percent: 50, date: '2026-09-15' },
         { percent: 70, date: '2026-09-15' },
