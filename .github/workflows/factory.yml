@@ -544,6 +544,10 @@ jobs:
       result: ${{ steps.agent.outputs.result }}
       why: ${{ steps.agent.outputs.why }}
       stopped: ${{ steps.stopped.outputs.by }}
+      # How many commits the run's `ticket` artifact keeps of a build that isn't published, for park to say (#693)
+      kept: ${{ steps.hand.outputs.to == 'keep' && steps.upload.outcome == 'success' && steps.hand.outputs.commits || '' }}
+      bundled: ${{ steps.bundle.outcome }}
+      uploaded: ${{ steps.upload.outcome }}
       tip: ${{ steps.bundle.outputs.tip }}
       body: ${{ steps.bundle.outputs.body }}
       entry: ${{ steps.bundle.outputs.entry }}
@@ -606,9 +610,13 @@ jobs:
       - name: Note when the agent starts
         id: clock
         run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
-      # Writes `result` and `why`: the values are BuildResult's, in factory/factoryOutcome.ts
+      # Writes `result` and `why`: the values are BuildResult's, in factory/factoryOutcome.ts. The step can be stopped by
+      # its timeout after the build has finished and recorded `built`, as run 52659539995 was half a second after (#693):
+      # so its failure doesn't fail the job, the steps after decide from what it recorded, and the job's last step fails
+      # it unless the build is one to publish.
       - name: Build the ticket in the sandbox
         id: agent
+        continue-on-error: true
         timeout-minutes: ${{ fromJSON(env.AGENT_MINUTES) }}
         env:
           LOG_DIR: ${{ runner.temp }}/factory-logs # the transcript, Sandcastle's log and Claude Code's session
@@ -645,20 +653,34 @@ jobs:
         run: |
           file="$RUNNER_TEMP/factory-logs/transcript.jsonl"
           if [ -f "$file" ]; then echo "digest=$(sha256sum "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"; fi
+      # Writes `to` (factory/factoryOutcome.ts's Handover) and `commits`: `publish` for a build recorded as `built`,
+      # though its step then failed or timed out; `keep` for one stopped at `started` after the agent's commits were
+      # merged into the branch, which are bundled for the owner but neither checked nor published; or `nothing`.
+      - name: Decide what the build hands on
+        id: hand
+        env:
+          RESULT: ${{ steps.agent.outputs.result }}
+          AGENT: ${{ steps.agent.outcome }}
+          BUILT_ON: ${{ steps.branch.outputs.base }}
+        run: node factory/factoryHandover.ts
       # Nothing an agent wrote runs outside the sandbox in this job; `check` runs it on these commits. The tip and the
       # digests of the body and of a spec's ticket's decision-log entry go out as outputs, which no later job can change,
       # so `publish` pushes and posts only these.
       - name: Bundle the ticket's commits
         id: bundle
-        if: steps.agent.outputs.result == 'built'
+        if: steps.hand.outputs.to == 'publish' || steps.hand.outputs.to == 'keep'
         env:
           BUILT_ON: ${{ steps.branch.outputs.base }}
+          TO: ${{ steps.hand.outputs.to }}
         run: |
+          mkdir -p "$RUNNER_TEMP/factory-out"
           git -C "$TREE" bundle create "$RUNNER_TEMP/factory-out/ticket.bundle" "$BRANCH" "^$BUILT_ON"
+          if [ "$TO" != publish ]; then exit 0; fi
           echo "tip=$(git -C "$TREE" rev-parse "refs/heads/$BRANCH")" >> "$GITHUB_OUTPUT"
           echo "body=$(sha256sum "$RUNNER_TEMP/factory-out/pr-body.md" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           if [ -n "$SPEC" ]; then echo "entry=$(sha256sum "$RUNNER_TEMP/factory-out/decision.md" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.agent.outputs.result == 'built'
+      - id: upload
+        if: steps.hand.outputs.to == 'publish' || steps.hand.outputs.to == 'keep'
         uses: actions/upload-artifact@v7
         with:
           name: ticket
@@ -671,6 +693,15 @@ jobs:
           path: ${{ runner.temp }}/factory-logs
           if-no-files-found: warn
           retention-days: 14
+      # The agent step's failure didn't fail the job, so this does: `check` and `publish` run only after a build to
+      # publish whose bundle and uploads succeeded, and `park` after any other.
+      - name: Fail the build unless it is one to publish
+        if: steps.hand.outputs.to != 'publish'
+        env:
+          RESULT: ${{ steps.agent.outputs.result }}
+        run: |
+          echo "::error::The build ended as '$RESULT', not built, so the factory publishes nothing: the agent's step says why"
+          exit 1
 
   # The agent's code runs here, on a fresh runner holding no secret, on exactly the commits built. No action, nor its post
   # step, runs once that code has: an action runs with the job's ACTIONS_RUNTIME_TOKEN, which can write the default
@@ -939,6 +970,9 @@ jobs:
           RESULT: ${{ needs.build.outputs.result }}
           BUILD_WHY: ${{ needs.build.outputs.why }}
           STOPPED: ${{ needs.build.outputs.stopped }}
+          KEPT: ${{ needs.build.outputs.kept }}
+          BUNDLED: ${{ needs.build.outputs.bundled }}
+          UPLOADED: ${{ needs.build.outputs.uploaded }}
           CHECK: ${{ needs.check.result }}
           CHECKED: ${{ needs.check.outputs.checked }}
           TAMPERED: ${{ needs.check.outputs.tampered || needs.publish.outputs.tampered }}
@@ -990,7 +1024,8 @@ jobs:
           elif [ "$RESULT" = started ]; then why="the build was killed mid-run, before its timeout"
           elif [ "$RESULT" = unbuildable ]; then why="$BUILD_WHY, before the agent ran: fix the branch it starts from, $starts_from, by hand"
           elif [ -n "$BUILD_WHY" ]; then why="$BUILD_WHY"
-          elif [ "$BUILD" != success ]; then why="bundling or uploading the agent's commits failed"
+          elif [ "$BUNDLED" = failure ] || [ "$UPLOADED" = failure ]; then why="bundling or uploading the agent's commits failed"
+          elif [ "$BUILD" != success ]; then why="a step of the build job failed after the agent finished, before its commits were handed on: the run's build job says which"
           elif [ "$CHECK" = cancelled ]; then why="the check was cancelled, or ran past its job's $CHECK_MINUTES-minute timeout"
           elif [ "$CHECKED" = failure ]; then why="\`$INSTALL_COMMAND\` or \`$CHECK_COMMAND\` failed on $BRANCH with the ticket's commits, or bwrap didn't start"
           elif [ "$CHECK" != success ]; then why="setting up the check failed, or its job lost its runner"
@@ -1032,8 +1067,14 @@ jobs:
           elif [ -n "$AGENT" ] && [ "$AGENT" != skipped ]; then logs="The agent's transcript and Sandcastle's log are in the run's factory-logs artifact"
           else logs="The build didn't run, so there are no logs beyond the run's own"
           fi
+          # A build stopped after the agent's commits were merged into its clone's branch, but before it recorded how it
+          # ended (#693): the factory neither checked nor pushed them, and the owner can take them from the artifact
+          kept=""
+          if [ -n "$KEPT" ]; then
+            kept="Before it was stopped, $KEPT commit(s) had been merged into $BRANCH in the build's clone, but the build hadn't recorded how it ended, so the factory neither checked nor pushed them. They are in the run's ticket artifact, as ticket.bundle: to use them, download it, then \`git fetch ticket.bundle $BRANCH\`. "
+          fi
           gh issue comment "$TICKET" --repo "$REPO" --body "$MARK
-          The factory parked this ticket: $why. $todo$logs: $RUN_URL"
+          The factory parked this ticket: $why. $todo$kept$logs: $RUN_URL"
           # Whether the failure was the ticket's own: its agent's work, its commits or their check. Anything else (a
           # tampered bundle, a build cancelled, crashed or without a runner, a usage limit or other error, a branch the
           # factory won't build on) would fail the next ticket too.
