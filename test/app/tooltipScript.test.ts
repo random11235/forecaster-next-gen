@@ -6,13 +6,13 @@ import { COSTED, entered, forecast } from './components/milestoneForecastScreenH
 import { watchPage } from './pageWatch.js'
 
 // The tooltip's script (#487), run in happy-dom on the Milestone forecast screen as drawn with a cost: where a
-// tooltip, left-aligned to its trigger, would cross the side column's edge or the viewport's, it aligns to the
-// trigger's right edge. happy-dom does no layout, so each test places the trigger, the side column and the tooltip's
+// tooltip, left-aligned to its trigger, would cross the Cost section's edge or the viewport's, it aligns to the
+// trigger's right edge. happy-dom does no layout, so each test places the trigger, the Cost section and the tooltip's
 // width itself.
 
-/** The screen's width, and where its side column's Agent setup section ends. */
+/** The screen's width, and where its Cost section ends. */
 const VIEWPORT = 1280
-const SIDE_RIGHT = 1100
+const BOUND_RIGHT = 1100
 
 let window: Window | undefined
 let watch: ReturnType<typeof watchPage> | undefined
@@ -37,7 +37,7 @@ async function opened({ viewport = VIEWPORT } = {}) {
   await window.happyDOM.waitUntilComplete()
   const document = window.document
   Object.defineProperty(document.documentElement, 'clientWidth', { value: viewport })
-  placed(document.querySelector('[data-tooltip-bound]'), SIDE_RIGHT - 310, SIDE_RIGHT)
+  placed(document.querySelector('[data-tooltip-bound]'), BOUND_RIGHT - 310, BOUND_RIGHT)
   return document
 }
 
@@ -57,20 +57,20 @@ function legendItem(document: Window['document'], kind: TokenKind, left: number,
   return trigger
 }
 
-describe('a tooltip in the side column', () => {
+describe('a tooltip in the Cost section', () => {
   test('that fits, left-aligned to its trigger, stays left-aligned', async () => {
     const document = await opened()
-    const item = legendItem(document, 'input', SIDE_RIGHT - 310, 256)
+    const item = legendItem(document, 'input', BOUND_RIGHT - 310, 256)
 
     item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
     expect(item.classList.contains('tooltip-end')).toBe(false)
   })
 
-  test('that would cross the side column’s edge aligns to its trigger’s right edge, on hover and on focus', async () => {
+  test('that would cross the Cost section’s edge aligns to its trigger’s right edge, on hover and on focus', async () => {
     const document = await opened()
-    const hovered = legendItem(document, 'output', SIDE_RIGHT - 200, 256)
-    const focused = legendItem(document, 'cacheRead', SIDE_RIGHT - 120, 256)
+    const hovered = legendItem(document, 'output', BOUND_RIGHT - 200, 256)
+    const focused = legendItem(document, 'cacheRead', BOUND_RIGHT - 120, 256)
 
     hovered.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     if (!(focused instanceof HTMLElement)) throw new Error('Expected the legend item to be an element that takes focus')
@@ -81,9 +81,9 @@ describe('a tooltip in the side column', () => {
 
   test('is placed again each time it shows, so one that fits now is left-aligned again', async () => {
     const document = await opened()
-    const item = legendItem(document, 'output', SIDE_RIGHT - 200, 256)
+    const item = legendItem(document, 'output', BOUND_RIGHT - 200, 256)
     item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
-    placed(item, SIDE_RIGHT - 310, SIDE_RIGHT - 250)
+    placed(item, BOUND_RIGHT - 310, BOUND_RIGHT - 250)
 
     item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
@@ -91,8 +91,8 @@ describe('a tooltip in the side column', () => {
   })
 
   test('that would cross the viewport’s edge, in a viewport narrower than the page, aligns to its trigger’s right edge', async () => {
-    const document = await opened({ viewport: SIDE_RIGHT - 100 })
-    const item = legendItem(document, 'input', SIDE_RIGHT - 310, 256)
+    const document = await opened({ viewport: BOUND_RIGHT - 100 })
+    const item = legendItem(document, 'input', BOUND_RIGHT - 310, 256)
 
     item.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
@@ -104,7 +104,7 @@ describe('a tooltip in the side column', () => {
     const tooltip = document.getElementById('cost-segment-cacheRead')
     const segment = tooltip?.parentElement
     if (!tooltip || !segment) throw new Error('Expected Cache read’s segment')
-    placed(segment, SIDE_RIGHT - 155, SIDE_RIGHT)
+    placed(segment, BOUND_RIGHT - 155, BOUND_RIGHT)
     Object.defineProperty(tooltip, 'offsetWidth', { value: 256 })
 
     segment.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))

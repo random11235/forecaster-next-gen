@@ -15,7 +15,7 @@ import { INPUT_LABELS } from './inputsScreen.js'
 import { renderPaceTrend } from './paceTrendGraph.js'
 import { capacitySentence, renderCapacity } from './lib/capacitySection.js'
 import { costWarningLines } from './agentSetupsScreen.js'
-import { costLede, renderCostSection, renderCostSide } from './lib/forecastCost.js'
+import { renderCostSection } from './lib/forecastCost.js'
 import { renderLaterFinishes } from './lib/laterFinishes.js'
 import { TOOLTIP_SCRIPT } from './lib/tooltipShell.js'
 import { CAPACITY_SCRIPT } from './lib/capacityScript.js'
@@ -45,7 +45,7 @@ export const FORECAST_FORMS: ReadonlyMap<string, FormReader> = new Map<string, F
 
 /**
  * The screen's script: Capacity's, which opens and folds it in place (`CAPACITY_SCRIPT`), run with the tooltip's
- * (`TOOLTIP_SCRIPT`), which keeps the Agent setup section's tooltips in view; the web build's CSP hashes it (#541).
+ * (`TOOLTIP_SCRIPT`), which keeps the Cost section's tooltips in view; the web build's CSP hashes it (#541).
  */
 export const FORECAST_SCREEN_SCRIPT = `${CAPACITY_SCRIPT};${TOOLTIP_SCRIPT}`
 
@@ -69,7 +69,7 @@ export function renderMilestoneForecastScreen(view: MilestoneForecastView, sideb
     <div class="forecast-layout">
       <div class="forecast-main">${renderForecast(view, sidebar)}
       </div>${renderPaceSide(view)}
-    </div>${renderCostSection(view.costSection)}`,
+    </div>${renderCostSection(view.cost, view.costSection)}`,
         { sidebar, script: FORECAST_SCREEN_SCRIPT },
       )
   }
@@ -93,11 +93,9 @@ function problemsHeader(name: string, problems: number): PageHeader {
  * capacity does to it.
  */
 function forecastHeader(view: Forecast): PageHeader {
-  const lines = [
-    restsOn(view),
-    costLede(view.cost),
-    view.capacityLine === undefined ? '' : `<span class="quiet">${escapeHtml(view.capacityLine)}</span>`,
-  ].filter((line) => line !== '')
+  const lines = [restsOn(view), view.capacityLine === undefined ? '' : `<span class="quiet">${escapeHtml(view.capacityLine)}</span>`].filter(
+    (line) => line !== '',
+  )
   return { ...headline(view), ...(lines.length > 0 && { lede: lines.join(' ') }) }
 }
 
@@ -256,7 +254,7 @@ function renderPaceSide(view: Forecast): string {
           view.pace.source === 'tracker'
             ? [view.pace.said.fellBack, view.pace.said.lastFinished].map((said) => (said ? `\n        <p class="note">${escapeHtml(said)}</p>` : '')).join('')
             : ''
-        }${renderPaceTrend(view.paceTrend, period, '        ')}${renderPacePattern(view.pacePattern, view.paceActionRefusal, view.horizonDate)}${renderCapacity(view.capacity, period)}${renderCostSide(view.cost)}
+        }${renderPaceTrend(view.paceTrend, period, '        ')}${renderPacePattern(view.pacePattern, view.paceActionRefusal, view.horizonDate)}${renderCapacity(view.capacity, period)}
       </aside>`
 }
 

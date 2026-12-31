@@ -5,7 +5,7 @@ import { drawn, entered, forecast, withCost } from './milestoneForecastScreenHar
 
 // The Milestone forecast screen's cost with a subscription costed (spec #451, ticket #458; ticket #703): prorated,
 // assuming usage fits the plan's limits, "more than" beyond the horizon in the Cost section, and its seats, fee and
-// months in place of the split; drawn from a forecast Seam B gives, its cost written here as a costing would give it.
+// months in place of the split, all in the Cost section (ticket #704); drawn from a forecast Seam B gives, its cost written here as a costing would give it.
 
 const SETUP = { id: 2, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'subscription · 4 seats × $100/mo, prorated' }
 /** What the subscription bills at each level: 95% lands beyond the horizon. */
@@ -36,8 +36,11 @@ describe('with a subscription costed', () => {
   test('the Cost section names the plan, prorated, assumes usage fits its limits, and is in US dollars; the lede says none of it', async () => {
     const { page } = await costedForecast(SUBSCRIPTION)
 
-    expect(all(byRole(page, 'region', { name: 'Cost' }), 'p').map(text)).toContain(
-      'Costed with Claude Code · claude-opus-5-5 · medium, subscription · 4 seats × $100/mo, prorated. Assumes usage fits the plan’s limits. In US dollars.',
+    expect(all(byRole(page, 'region', { name: 'Cost' }), 'p').map(text)).toEqual(
+      expect.arrayContaining([
+        'Costed with Claude Code · claude-opus-5-5 · medium, subscription · 4 seats × $100/mo, prorated. Change',
+        'Assumes usage fits the plan’s limits. In US dollars.',
+      ]),
     )
     expect(text(one(page, 'header'))).not.toMatch(/\$|plan’s limits/)
   })
@@ -55,9 +58,28 @@ describe('with a subscription costed', () => {
     expect(text(one(byRole(page, 'region', { name: 'Cost' }), 'h2'))).toBe('Cost: likely $1,200, up to more than $1,600')
   })
 
-  test('the Agent setup section shows its seats, fee and the months to the 85% finish in place of the split, and spent so far, estimated', async () => {
+  test('the Cost section says, in order, spent so far, the costed setup, the other setups and the seats, fee and months', async () => {
     const { page } = await costedForecast(SUBSCRIPTION)
-    const section = byRole(page, 'region', { name: 'Agent setup' })
+    const section = byRole(page, 'region', { name: 'Cost' })
+
+    expect(
+      all(section, ':scope > p, :scope > ul')
+        .map((part) => part.getAttribute('aria-label') ?? text(part))
+        .slice(1),
+    ).toEqual([
+      'Spent so far: $310, estimated',
+      'Costed with Claude Code · claude-opus-5-5 · medium, subscription · 4 seats × $100/mo, prorated. Change',
+      'Assumes usage fits the plan’s limits. In US dollars.',
+      'Other setups at 85%, against the costed one:',
+      'Other setups at 85%',
+      '4 seats × $100 a seat a month (as of 1 Dec 2026) × 4.0 months to the 85% finish, prorated',
+    ])
+    expect(byRole(section, 'link', { name: 'Change' }).getAttribute('href')).toBe('/agent-setups?setup=2')
+  })
+
+  test('the Cost section shows its seats, fee and the months to the 85% finish in place of the split, and spent so far, estimated', async () => {
+    const { page } = await costedForecast(SUBSCRIPTION)
+    const section = byRole(page, 'region', { name: 'Cost' })
 
     expect(hasRole(section, 'img')).toBe(false)
     expect(text(one(section, '.subscription'))).toBe('4 seats × $100 a seat a month (as of 1 Dec 2026) × 4.0 months to the 85% finish, prorated')
@@ -68,7 +90,7 @@ describe('with a subscription costed', () => {
   test('the months to a finish beyond the horizon are “more than”', async () => {
     const { page } = await costedForecast({ ...SUBSCRIPTION, months: { percent: 85, months: 6.2, moreThan: true } } as CostShown)
 
-    expect(text(one(byRole(page, 'region', { name: 'Agent setup' }), '.subscription'))).toContain('× more than 6.2 months to the 85% finish')
+    expect(text(one(byRole(page, 'region', { name: 'Cost' }), '.subscription'))).toContain('× more than 6.2 months to the 85% finish')
   })
 
   test('another setup on a subscription is labelled with its seats and fee, prorated', async () => {
@@ -81,7 +103,7 @@ describe('with a subscription costed', () => {
       perTicket: { typical: 1, low: 1, high: 1 },
       others: { percent: 85, setups: [{ kind: 'differs', setup: SETUP, dollars: 1_020.4 }] },
     } as CostShown)
-    const others = byRole(byRole(page, 'region', { name: 'Agent setup' }), 'list', { name: 'Other setups at 85%' })
+    const others = byRole(byRole(page, 'region', { name: 'Cost' }), 'list', { name: 'Other setups at 85%' })
 
     expect(allByRole(others, 'listitem').map(text)).toEqual(['Claude Code · claude-opus-5-5 · medium · subscription · 4 seats × $100/mo, prorated +$1,020'])
   })
@@ -91,7 +113,7 @@ describe('with a subscription costed', () => {
       ...SUBSCRIPTION,
       others: { percent: 85, setups: [{ kind: 'differs', setup: { id: 1, name: 'Codex · gpt-6 · high', plan: 'metered' }, dollars: -412, toHorizon: true }] },
     })
-    const others = byRole(byRole(page, 'region', { name: 'Agent setup' }), 'list', { name: 'Other setups at 85%' })
+    const others = byRole(byRole(page, 'region', { name: 'Cost' }), 'list', { name: 'Other setups at 85%' })
 
     expect(allByRole(others, 'listitem').map(text)).toEqual(['Codex · gpt-6 · high · metered −$412 to the horizon'])
   })

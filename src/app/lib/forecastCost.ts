@@ -12,9 +12,8 @@ import {
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate } from '../html.js'
 import { focusableTrigger, tooltip } from './tooltip.js'
 
-// The cost on the Milestone forecast screen (spec #451; spec #701, ticket #703): the Cost section below the dates, what
-// a costed setup still needs under the headline, and the side column's Agent setup section. With no cost, each draws
-// nothing, so the screen is as it is without cost.
+// The cost on the Milestone forecast screen (spec #451; spec #701, tickets #703 and #704): the Cost section below the
+// dates, which holds all the screen says of Cost. With no cost it draws nothing, so the screen is as it is without cost.
 
 type Costed = Extract<CostShown, { kind: 'costed' }>
 
@@ -34,22 +33,6 @@ const costMeaning = (likely: number, upTo: number): string =>
 /** A Cost figure as said: "$412", or, a subscription's beyond the horizon, "more than $412". */
 const figureSaid = ({ dollars: amount, moreThan }: CostAtPercent): string => `${moreThan ? 'more than ' : ''}<span class="cost">${dollars(amount)}</span>`
 
-/**
- * The Cost section, below the dates and apart from them, compared with no amount: "Cost: likely $412, up to $584", what
- * those words mean and what Cost leaves out, and what it is costed with, in US dollars. Nothing unless costed.
- */
-export function renderCostSection(section: CostSection | undefined): string {
-  if (!section) return ''
-  const { setup, billing, likely, upTo } = section
-  const limits = billing === 'subscription' ? ' Assumes usage fits the plan’s limits.' : ''
-  return `
-    <section class="brief cost-section" aria-label="${COST_HEADING}">
-      <div class="heading"><h2>${COST_HEADING}: likely ${figureSaid(likely)}, up to ${figureSaid(upTo)}</h2></div>
-      <p class="note">${costMeaning(likely.percent, upTo.percent)}</p>
-      <p class="note">Costed with ${escapeHtml(setup.name)}, ${escapeHtml(setup.plan)}.${limits} In US dollars.</p>
-    </section>`
-}
-
 /** The Agent setups screen, at the costed setup's form. */
 const setupPath = (setup: number): string => `${AGENT_SETUPS_PATH}?setup=${setup}`
 
@@ -58,29 +41,40 @@ const NEEDS: Record<SetupNeed, string> = { usage: 'usage per ticket', prices: 'p
 /** What a setup needs, as the screen says it: "usage per ticket and prices". */
 const needsSaid = (needs: readonly SetupNeed[]): string => needs.map((need) => NEEDS[need]).join(' and ')
 
-/** The line under the headline when the costed setup can't be costed: what it needs, linking to Agent setups. Nothing otherwise. */
-export function costLede(cost: CostShown | undefined): string {
-  if (cost?.kind !== 'needs') return ''
-  return `<span class="warning">⚠ ${escapeHtml(cost.setup.name)}, the costed setup, needs ${needsSaid(cost.needs)} before the forecast can be costed: <a href="${setupPath(cost.setup.id)}">Agent setups</a>.</span>`
+/**
+ * The Cost section, below the dates and apart from them, compared with no amount, and all the screen says of Cost:
+ * "Cost: likely $412, up to $584" and what those words mean; spent so far; the costed setup, with Change, and in US
+ * dollars; each other setup's difference; the split by token kind, or a subscription's seats, fee and months; and the
+ * Cost for each ticket left. A costed setup that needs something says what, under the heading alone. Nothing with no
+ * cost.
+ */
+export function renderCostSection(cost: CostShown | undefined, section: CostSection | undefined): string {
+  if (!cost) return ''
+  const heading = section ? `${COST_HEADING}: likely ${figureSaid(section.likely)}, up to ${figureSaid(section.upTo)}` : COST_HEADING
+  const body = cost.kind === 'needs' ? renderNeeds(cost) : renderCosted(cost, section)
+  return `
+    <section class="brief cost-section" aria-label="${COST_HEADING}" data-tooltip-bound>
+      <div class="heading"><h2>${heading}</h2></div>${body}
+    </section>
+    <style>${FORECAST_COST_STYLE}</style>`
 }
 
-/** The side column's Agent setup section, under Pace and Capacity, its Change linking to the costed setup; nothing with no cost. */
-export function renderCostSide(cost: CostShown | undefined): string {
-  if (!cost) return ''
-  const body =
-    cost.kind === 'needs'
-      ? `        <p class="note">Needs ${needsSaid(cost.needs)} to be costed.</p>`
-      : cost.billing === 'subscription'
-        ? `${renderSubscription(cost)}${renderOthers(cost)}`
-        : `${renderSplit(cost)}
-        <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}${cost.measured ? `, measured from ${cost.measured.tickets} ${cost.measured.tickets === 1 ? 'ticket' : 'tickets'}` : ''}</p>${renderMeteredSpent(cost)}${renderOthers(cost)}`
+/** A costed setup that can't be costed yet: what it needs, linking to its form on Agent setups, with no figure. */
+function renderNeeds({ setup, needs }: Extract<CostShown, { kind: 'needs' }>): string {
   return `
-        <section class="agent-setup" aria-label="Agent setup" data-tooltip-bound>
-          <div class="heading"><h2>Agent setup</h2><a href="${setupPath(cost.setup.id)}">Change</a></div>
-          <p class="note">${escapeHtml(cost.setup.name)} · ${escapeHtml(cost.setup.plan)}</p>
-${body}
-        </section>
-        <style>${FORECAST_COST_STYLE}</style>`
+      <p class="warning">⚠ ${escapeHtml(setup.name)}, the costed setup, needs ${needsSaid(needs)} before the forecast can be costed: <a href="${setupPath(setup.id)}">Agent setups</a>.</p>`
+}
+
+/** A costed setup's Cost, under the heading line, in the section's order. */
+function renderCosted(cost: Costed, section: CostSection | undefined): string {
+  const meaning = section ? `\n      <p class="note">${costMeaning(section.likely.percent, section.upTo.percent)}</p>` : ''
+  const limits = cost.billing === 'subscription' ? 'Assumes usage fits the plan’s limits. ' : ''
+  const setup = `
+      <p class="note costed-setup">Costed with ${escapeHtml(cost.setup.name)}, ${escapeHtml(cost.setup.plan)}. <a href="${setupPath(cost.setup.id)}">Change</a></p>
+      <p class="note">${limits}In US dollars.</p>`
+  if (cost.billing === 'subscription') return `${meaning}${renderSubscriptionSpent(cost)}${setup}${renderOthers(cost)}${renderSubscription(cost)}`
+  return `${meaning}${renderMeteredSpent(cost)}${setup}${renderOthers(cost)}${renderSplit(cost)}
+      <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}${cost.measured ? `, measured from ${cost.measured.tickets} ${cost.measured.tickets === 1 ? 'ticket' : 'tickets'}` : ''}</p>`
 }
 
 /** A difference in US dollars, signed: +$120 more, −$85 less, ±$0.00 the same to the cent. */
@@ -106,19 +100,25 @@ function renderOthers({ others: { percent, setups } }: Costed): string {
     })
     .join('')
   return `
-        <p class="note">Other setups at ${percent}%, against the costed one:</p>
-        <ul class="others" aria-label="Other setups at ${percent}%">${items}</ul>`
+      <p class="note">Other setups at ${percent}%, against the costed one:</p>
+      <ul class="others" aria-label="Other setups at ${percent}%">${items}</ul>`
+}
+
+/** A subscription's spent so far, estimated. */
+function renderSubscriptionSpent({ spent }: SubscriptionBreakdown): string {
+  return `
+      <p class="note spent">Spent so far: ${dollars(spent)}, estimated</p>`
 }
 
 /**
  * In place of the split, where a subscription's cost comes from: its seats × its fee, as of the date typed, × the
- * months to the 85% finish, prorated; and what has been spent so far, estimated.
+ * months to the 85% finish, prorated.
  */
-function renderSubscription({ seats, fee, feeAsOf, months, spent }: SubscriptionBreakdown): string {
+function renderSubscription({ seats, fee, feeAsOf, months }: SubscriptionBreakdown): string {
   const asOf = feeAsOf === undefined ? '' : ` (as of ${formatDate(feeAsOf)})`
   const monthsSaid = `${months.moreThan ? 'more than ' : ''}${months.months.toFixed(1)} months`
-  return `        <p class="note subscription">${seats} ${seats === 1 ? 'seat' : 'seats'} × ${dollars(fee)} a seat a month${asOf} × ${monthsSaid} to the ${months.percent}% finish, prorated</p>
-        <p class="note spent">Spent so far: ${dollars(spent)}, estimated</p>`
+  return `
+      <p class="note subscription">${seats} ${seats === 1 ? 'seat' : 'seats'} × ${dollars(fee)} a seat a month${asOf} × ${monthsSaid} to the ${months.percent}% finish, prorated</p>`
 }
 
 /** How a metered setup's spent so far is estimated, shown in a tooltip on hovering or focusing its line. */
@@ -144,7 +144,7 @@ function renderMeteredSpent(cost: Costed & MeteredBreakdown): string {
     ? ` This includes ${dollars(spent.shared.dollars)} of shared usage from parent tickets, split over ${spent.shared.tickets} of this milestone’s tickets.`
     : ''
   return `
-        <p class="note spent has-tooltip" ${focusableTrigger('cost-spent')}>Spent so far: <span class="estimate">an estimated <span class="cost">${dollars(at.dollars)}</span> or less (${at.percent}% confident)</span>, from ${tickets}, ${spent.measured} of them measured.${shared}${tooltip('cost-spent', spent.shared ? `${SPENT_HOW_ESTIMATED} ${SHARED_HOW_PRICED}` : SPENT_HOW_ESTIMATED)}</p>`
+      <p class="note spent has-tooltip" ${focusableTrigger('cost-spent')}>Spent so far: <span class="estimate">an estimated <span class="cost">${dollars(at.dollars)}</span> or less (${at.percent}% confident)</span>, from ${tickets}, ${spent.measured} of them measured.${shared}${tooltip('cost-spent', spent.shared ? `${SPENT_HOW_ESTIMATED} ${SHARED_HOW_PRICED}` : SPENT_HOW_ESTIMATED)}</p>`
 }
 
 /** Each kind's shade in the split, by its place in it: the screen's bar colours, darkest last. */
@@ -178,25 +178,24 @@ function renderSplit({ split }: MeteredBreakdown): string {
         `<li class="has-tooltip" ${focusableTrigger(`cost-kind-${kind}`)}><span class="swatch" style="background: ${SHADES[at]}"></span><span class="kind">${name}</span> ${percent(share)}%${tooltip(`cost-kind-${kind}`, KIND_MEANINGS[kind])}</li>`,
     )
     .join('')
-  return `        <div class="split" role="img" aria-label="Cost by token kind: ${split.map(({ name, share }) => `${name} ${percent(share)}%`).join(', ')}">${segments}</div>
-        <ul class="split-legend">${legend}</ul>`
+  return `
+      <div class="split" role="img" aria-label="Cost by token kind: ${split.map(({ name, share }) => `${name} ${percent(share)}%`).join(', ')}">${segments}</div>
+      <ul class="split-legend">${legend}</ul>`
 }
 
 /** The section's style, as the page holds it; the web build's CSP hashes it (#541). */
 export const FORECAST_COST_STYLE = `
-    .agent-setup { border-top: 1px solid var(--hairline); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-    .agent-setup > .heading { display: flex; justify-content: space-between; align-items: baseline; }
-    .agent-setup > .heading a { font-size: 13px; }
-    .agent-setup p { margin: 0; }
-    .agent-setup .split { display: flex; height: 12px; border-radius: 3px; background: var(--hairline); margin: 8px 0 6px; }
+    /* full width, but no line of it, the bar and the other setups' list above all, stretched past reading length */
+    .cost-section > :not(.heading) { max-width: 560px; }
+    .cost-section .split { display: flex; height: 12px; border-radius: 3px; background: var(--hairline); margin: 8px 0 0; }
     /* the bar's corners rounded on its end segments, not by clipping it, which would clip their tooltips */
-    .agent-setup .split .segment:first-child { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
-    .agent-setup .split .segment:last-child { border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
-    .agent-setup .split-legend { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
-    .agent-setup .others { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-    .agent-setup .others li { display: flex; justify-content: space-between; gap: 8px; }
-    .agent-setup .others .difference { font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .agent-setup .split-legend li, .agent-setup .spent { cursor: help; }
-    .agent-setup .split-legend .kind, .agent-setup .spent .estimate { text-decoration: underline dotted; text-underline-offset: 2px; }
-    .agent-setup .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+    .cost-section .split .segment:first-child { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
+    .cost-section .split .segment:last-child { border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
+    .cost-section .split-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+    .cost-section .others { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+    .cost-section .others li { display: flex; justify-content: space-between; gap: 8px; }
+    .cost-section .others .difference { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cost-section .split-legend li, .cost-section .spent.has-tooltip { cursor: help; }
+    .cost-section .split-legend .kind, .cost-section .spent .estimate { text-decoration: underline dotted; text-underline-offset: 2px; }
+    .cost-section .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
 `
