@@ -45,6 +45,16 @@ export const enter = (page: Page, label: string, value: string): void => {
   page.run('press', 'Tab')
 }
 
+/**
+ * Types `value` into the field `selector` picks, staying in it, once the page has settled, for filling in fields
+ * unrecorded: a save's swap landing mid-fill types into the field left (#684, docs/agents/browser.md, "What bites").
+ * An action's own `act` needs no wait: the recording before it ends only once nothing has moved for a while.
+ */
+export const fillAt = (page: Page, selector: string, value: string): void => {
+  page.run('wait', '--load', 'networkidle')
+  page.run('fill', selector, value)
+}
+
 /** Types `value` into the field `selector` picks, then leaves it. */
 export const enterAt = (page: Page, selector: string, value: string): void => {
   page.run('fill', selector, value)

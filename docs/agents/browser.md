@@ -20,7 +20,9 @@ Start the app as in step 1 of [`demos.md`](demos.md), on a new data file with `F
 ```bash
 agent-browser open http://127.0.0.1:5199/inputs
 agent-browser snapshot -i                 # the controls, each with a ref (e26) to act on
-agent-browser fill e26 "Launch"           # or: find label "Tickets remaining" fill 30
+agent-browser fill e26 "Launch"           # or: find label Name fill Launch
+agent-browser wait --load networkidle     # the save of the field just left, before the next fill
+agent-browser find label "Tickets remaining" fill 30
 agent-browser press Tab                   # the save fires on change and focus-out
 agent-browser wait --load networkidle     # and finishes here
 agent-browser errors --clear
@@ -35,6 +37,7 @@ agent-browser close
 ## What bites
 
 - **Navigating straight after a `fill` loses the edit.** Inputs saves with a `fetch` on `change` or focus-out, so `open` straight after `fill` leaves before the save is sent. `press Tab`, then `wait --load networkidle`, before you move on.
+- **A fill straight after a fill can type into the wrong field.** Moving into a field leaves the one before, whose save swaps its section in when the reply lands, and gives the focus back to the field it had. Landing while `fill` (or `find … fill`) runs, between finding the field and typing, it makes the fill type into the field before, or fail with "Element not found" (#684). `wait --load networkidle` before each fill, as `scripts/browserCheck.ts` does.
 - **Plain `errors` hides the message.** In 0.41.2 it prints a bare `✗` for each error. `errors --json` gives each one's text and stack. Errors pile up across pages, so `errors --clear` before the step you're checking.
 - **A command can fail without saying whether it ran.** Something like `Resource temporarily unavailable (os error 35) … it may or may not have run` means re-read the state before assuming either way. When a later command reports `page_wedged`, `agent-browser close` and open the page again.
 - **A rebuilt app reloads open pages.** Each page reloads itself when `/live` reports a version other than the one it was served with (`src/app/launch.ts`). Restart the app between checks, not in the middle of one.
