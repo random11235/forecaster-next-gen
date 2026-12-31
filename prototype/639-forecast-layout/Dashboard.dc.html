@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Metrics dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#111316}
+a{color:#84b9f3}a:hover{color:#cce3fd}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #84b9f3;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 680px; background: #111316; color: #E8EAED; font-family: IBM Plex Sans, system-ui, sans-serif; font-size: 13px; line-height: 1.4; padding: 14px 16px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<header style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600; padding-right: 6px">Forecaster <span style="color: #A0A7B4; font-weight: 400">/ Milestones /</span> Checkout rewrite</h1>
+<span style="border: 1px solid #3A404B; border-radius: 999px; padding: 1px 10px; font-size: 12px; color: #A0A7B4">Example data</span>
+<span style="flex: 1 1 20px"></span>
+<div role="group" aria-label="Time range" style="display: flex; border: 1px solid #3A404B; border-radius: 6px; overflow: hidden">
+<button type="button" style="background: #1B1E24; color: #A0A7B4; border: 0; padding: 7px 12px; min-height: 32px">7 days</button>
+<button type="button" style="background: #1B1E24; color: #A0A7B4; border: 0; border-left: 1px solid #3A404B; padding: 7px 12px; min-height: 32px">30 days</button>
+<button type="button" aria-pressed="true" style="background: #2B3340; color: #E8EAED; border: 0; border-left: 1px solid #3A404B; padding: 7px 12px; min-height: 32px; font-weight: 600">Whole milestone</button>
+</div>
+<button type="button" style="background: #1B1E24; color: #E8EAED; border: 1px solid #3A404B; border-radius: 6px; padding: 7px 12px; min-height: 32px">All agent setups ▾</button>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<sc-for list="{{tiles}}" as="t" hint-placeholder-count="6">
+<section style="flex: 1 1 170px; min-width: 0; background: #1B1E24; border: 1px solid #2A2F38; border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+<div style="color: #A0A7B4; font-size: 12px">{{t.label}}</div>
+<div style="font-size: 26px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums">{{t.value}}</div>
+<svg viewBox="0 0 100 22" aria-hidden="true" preserveAspectRatio="none" style="width: 100%; height: 22px"><polyline points="{{t.pts}}" fill="none" stroke="#338ced" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
+<div style="font-size: 12px; color: {{t.ink}}">{{t.note}}</div>
+</section>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<section style="flex: 1 1 380px; min-width: 0; background: #1B1E24; border: 1px solid #2A2F38; border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Spent so far and forecast</h2>
+<svg viewBox="-4 0 428 164" role="img" aria-label="Spent so far $1,840 on 22 Dec. Forecast for 8 Feb from $3,050 at 50% to $4,100 at 95%, against $3,200 agreed." style="width: 100%; height: auto; font-family: IBM Plex Mono, monospace; font-size: 11px">
+<g stroke="#2A2F38" stroke-width="1"><line x1="36" y1="10" x2="350" y2="10"/><line x1="36" y1="53.3" x2="350" y2="53.3"/><line x1="36" y1="96.7" x2="350" y2="96.7"/><line x1="36" y1="140" x2="350" y2="140" stroke="#3A404B"/></g>
+<g fill="#A0A7B4" text-anchor="end"><text x="31" y="13">$4.5k</text><text x="31" y="57">$3k</text><text x="31" y="100">$1.5k</text><text x="31" y="143">$0</text></g>
+<polygon points="196.2,86.8 350,21.6 350,62" fill="#338ced" fill-opacity="0.16"/>
+<polygon points="196.2,86.8 350,34.6 350,51.9" fill="#338ced" fill-opacity="0.26"/>
+<line x1="36" y1="47.6" x2="350" y2="47.6" stroke="#E8EAED" stroke-opacity="0.75" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="40" y="42" fill="#E8EAED">Agreed $3,200</text>
+<polyline points="36,140 58.4,134.8 80.9,127.9 103.3,119.8 125.7,112.3 148.1,102.7 170.6,94.9 193,86.8 196.2,86.8" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="196.2" cy="86.8" r="4" fill="#338ced" stroke="#1B1E24" stroke-width="2"/>
+<g fill="#E8EAED"><text x="355" y="25">95% $4,100</text><text x="355" y="38">85% $3,650</text><text x="355" y="56">50% $3,050</text></g>
+<g fill="#A0A7B4"><text x="36" y="156">2 Nov</text><text x="196.2" y="156" text-anchor="middle">22 Dec</text><text x="350" y="156" text-anchor="end">8 Feb</text></g>
+</svg>
+</section>
+<section style="flex: 1 1 380px; min-width: 0; background: #1B1E24; border: 1px solid #2A2F38; border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Spent per week</h2>
+<svg viewBox="0 0 360 164" role="img" aria-label="Spent per week, from $180 in the week of 2 Nov to $280 in the week of 14 Dec, highest $330 in the week of 30 Nov." style="width: 100%; height: auto; font-family: IBM Plex Mono, monospace; font-size: 10px">
+<g stroke="#2A2F38" stroke-width="1"><line x1="36" y1="10" x2="350" y2="10"/><line x1="36" y1="75" x2="350" y2="75"/><line x1="36" y1="140" x2="350" y2="140" stroke="#3A404B"/></g>
+<g fill="#A0A7B4" text-anchor="end"><text x="31" y="13">$400</text><text x="31" y="78">$200</text><text x="31" y="143">$0</text></g>
+<sc-for list="{{spendBars}}" as="b" hint-placeholder-count="7"><rect x="{{b.x}}" y="{{b.y}}" width="28" height="{{b.h}}" rx="3" fill="#338ced"/></sc-for>
+<text x="234" y="28" fill="#E8EAED" text-anchor="middle">$330</text>
+<g fill="#A0A7B4"><text x="44" y="156">2 Nov</text><text x="234" y="156" text-anchor="middle">30 Nov</text><text x="336" y="156" text-anchor="end">14 Dec</text></g>
+</svg>
+</section>
+<section style="flex: 1 1 380px; min-width: 0; background: #1B1E24; border: 1px solid #2A2F38; border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Tickets finished per week</h2>
+<svg viewBox="0 0 360 164" role="img" aria-label="Tickets finished per week, between 3 and 7, 38 in all." style="width: 100%; height: auto; font-family: IBM Plex Mono, monospace; font-size: 10px">
+<g stroke="#2A2F38" stroke-width="1"><line x1="36" y1="10" x2="350" y2="10"/><line x1="36" y1="75" x2="350" y2="75"/><line x1="36" y1="140" x2="350" y2="140" stroke="#3A404B"/></g>
+<g fill="#A0A7B4" text-anchor="end"><text x="31" y="13">8</text><text x="31" y="78">4</text><text x="31" y="143">0</text></g>
+<sc-for list="{{ticketBars}}" as="b" hint-placeholder-count="7"><rect x="{{b.x}}" y="{{b.y}}" width="28" height="{{b.h}}" rx="3" fill="#00a888"/></sc-for>
+<text x="234" y="21" fill="#E8EAED" text-anchor="middle">7</text>
+<g fill="#A0A7B4"><text x="44" y="156">2 Nov</text><text x="234" y="156" text-anchor="middle">30 Nov</text><text x="336" y="156" text-anchor="end">14 Dec</text></g>
+</svg>
+</section>
+<section style="flex: 1 1 380px; min-width: 0; background: #1B1E24; border: 1px solid #2A2F38; border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Cost by token kind</h2>
+<div role="img" aria-label="Cache read 41%, cache write 27%, output 24%, input 8% of $1,840" style="display: flex; gap: 2px; height: 18px">
+<sc-for list="{{kinds}}" as="k" hint-placeholder-count="4"><div style="width: {{k.w}}; background: {{k.color}}; border-radius: 2px"></div></sc-for>
+</div>
+<sc-for list="{{kinds}}" as="k" hint-placeholder-count="4">
+<div style="display: flex; gap: 8px; align-items: center; font-variant-numeric: tabular-nums"><span style="flex: none; width: 10px; height: 10px; border-radius: 2px; background: {{k.color}}"></span><span style="flex: 1">{{k.name}}</span><span style="color: #A0A7B4">{{k.w}}</span><span style="flex: 0 0 52px; text-align: right">{{k.cost}}</span></div>
+</sc-for>
+</section>
+<section style="flex: 1 1 380px; min-width: 0; background: #1B1E24; border: 1px solid #2A2F38; border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Spent so far by agent setup</h2>
+<sc-for list="{{setups}}" as="s" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; gap: 8px; font-variant-numeric: tabular-nums"><span style="flex: 1">{{s.name}}</span><span>{{s.cost}}</span></div><div style="height: 8px; background: #2A2F38; border-radius: 2px"><div style="width: {{s.w}}; height: 8px; background: #338ced; border-radius: 2px"></div></div></div>
+</sc-for>
+</section>
+<section style="flex: 1 1 380px; min-width: 0; background: #1B1E24; border: 1px solid #2A2F38; border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Costliest finished tickets</h2>
+<sc-for list="{{tickets}}" as="s" hint-placeholder-count="5">
+<div style="display: flex; gap: 10px; align-items: center; font-variant-numeric: tabular-nums"><span style="flex: 0 0 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.name}}</span><span style="flex: 1; height: 8px; background: #2A2F38; border-radius: 2px"><span style="display: block; width: {{s.w}}; height: 8px; background: #338ced; border-radius: 2px"></span></span><span style="flex: 0 0 40px; text-align: right">{{s.cost}}</span></div>
+</sc-for>
+<div style="color: #A0A7B4; font-size: 12px">Dead ends: $210 on 4 tickets that were dropped.</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":680}}'>
+class Component extends DCLogic {
+renderVals() {
+const bars = (vals, k) => vals.map((v, i) => ({ x: 44 + i * 44, h: v * k, y: 140 - v * k }));
+const muted = '#A0A7B4';
+return {
+tiles: [
+{ label: 'Spent so far', value: '$1,840', note: '$280 last week', ink: muted, pts: '0,21 14,19 28,17 42,14 57,12 71,8 85,5 100,2' },
+{ label: 'Forecast at 85%', value: '$3,650', note: '▲ $450 over agreed', ink: '#f18a59', pts: '0,12 14,14 28,11 42,10 57,9 71,7 85,6 100,4' },
+{ label: 'Agreed amount', value: '$3,200', note: '58% spent', ink: muted, pts: '0,11 100,11' },
+{ label: 'Tickets finished', value: '38 of 64', note: '6 last week', ink: muted, pts: '0,21 14,19 28,16 42,13 57,10 71,7 85,4 100,2' },
+{ label: 'Cost per finished ticket', value: '$48', note: '$2 less than 4 weeks ago', ink: muted, pts: '0,2 17,10 33,12 50,8 67,10 83,9 100,7' },
+{ label: 'Finished tickets measured', value: '82%', note: '31 of 38', ink: muted, pts: '0,18 14,16 28,15 42,11 57,9 71,8 85,6 100,5' }
+],
+spendBars: bars([180, 240, 280, 260, 330, 270, 280], 0.325),
+ticketBars: bars([3, 5, 6, 5, 7, 6, 6], 16.25),
+kinds: [
+{ name: 'Cache read', w: '41%', cost: '$754', color: '#338ced' },
+{ name: 'Cache write', w: '27%', cost: '$497', color: '#e76624' },
+{ name: 'Output', w: '24%', cost: '$442', color: '#00a888' },
+{ name: 'Input', w: '8%', cost: '$147', color: '#d28e05' }
+],
+setups: [
+{ name: 'Claude Code · Opus 5.6 · medium', cost: '$1,420', w: '100%' },
+{ name: 'Claude Code · Opus 5.6 · high', cost: '$310', w: '22%' },
+{ name: 'Claude Code · Haiku 5.5 · medium', cost: '$110', w: '8%' }
+],
+tickets: [
+{ name: '#412 Payment retries', cost: '$164', w: '100%' },
+{ name: '#398 Address form', cost: '$131', w: '80%' },
+{ name: '#405 Tax rounding', cost: '$118', w: '72%' },
+{ name: '#421 Cart merge', cost: '$96', w: '59%' },
+{ name: '#417 Receipt email', cost: '$88', w: '54%' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

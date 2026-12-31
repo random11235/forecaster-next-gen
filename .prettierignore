@@ -10,3 +10,5 @@ docs/research/
 docs/demos/
 .claude/
 docs/design/**/*.html
+prototype/639-forecast-layout/*.dc.html
+prototype/639-forecast-layout/canvas.json

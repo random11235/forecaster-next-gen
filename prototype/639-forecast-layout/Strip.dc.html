@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forecast page with a metrics strip</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F7F5F0}
+a{color:#1F5F6B}a:hover{color:#123F47}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #1F5F6B;outline-offset:2px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1290px; background: #F7F5F0; color: #1C1B18; font-family: Geist, system-ui, sans-serif; font-size: 15px; line-height: 1.45">
+<nav aria-label="Screens" style="flex: 1 1 190px; max-width: 220px; background: #EFEBE3; padding: 28px 16px; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box">
+<div style="font-weight: 700; font-size: 16px; padding: 0 10px 18px">Forecaster</div>
+<a href="#forecast" style="padding: 8px 10px; border-radius: 6px; background: #E4DFD4; color: #1C1B18; text-decoration: none; font-weight: 600">Milestone forecast</a>
+<a href="#forecast" style="padding: 8px 10px; border-radius: 6px; color: #3F3C35; text-decoration: none">Inputs</a>
+<a href="#forecast" style="padding: 8px 10px; border-radius: 6px; color: #3F3C35; text-decoration: none">Agent setups</a>
+<a href="#forecast" style="padding: 8px 10px; border-radius: 6px; color: #3F3C35; text-decoration: none">Recording usage</a>
+</nav>
+<main id="forecast" style="flex: 999 1 560px; min-width: 0; padding: 36px 48px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: #5E5A52; font-size: 14px">
+<span>Checkout rewrite · started 2 Nov 2026 · 26 of 64 tickets left</span>
+<span style="border: 1px solid #D6D0C3; border-radius: 999px; padding: 1px 10px; font-size: 12px; color: #3F3C35">Example data</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 40px; line-height: 1.12; font-weight: 600; letter-spacing: -0.02em; max-width: 21em; text-wrap: balance">85% confident of finishing by 8 Feb 2027</h1>
+<p style="margin: 0; font-size: 17px; max-width: 46em">Half the simulations finish by 25 Jan. 26 tickets are left, and the team has finished 3 to 7 a week.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+<figure style="flex: 2 1 460px; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 8px">
+<figcaption style="font-weight: 600">When the simulations finish</figcaption>
+<svg viewBox="-10 0 810 262" role="img" aria-label="Of 100 simulations, 50 finish by 25 Jan, 70 by 1 Feb, 85 by 8 Feb and 95 by 22 Feb. The most common week is the one starting 18 Jan, with 38." style="width: 100%; height: auto; font-family: Geist Mono, monospace; font-size: 15px">
+<g stroke="#E2DDD2" stroke-width="1"><line x1="56" y1="30" x2="696" y2="30"/><line x1="56" y1="130" x2="696" y2="130"/><line x1="56" y1="230" x2="696" y2="230" stroke="#D6D0C3"/></g>
+<g fill="#5E5A52" text-anchor="end"><text x="48" y="35">40</text><text x="48" y="135">20</text><text x="48" y="235">0</text></g>
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="9"><rect x="{{b.x}}" y="{{b.y}}" width="50" height="{{b.h}}" rx="4" fill="#1F5F6B" fill-opacity="{{b.o}}"/></sc-for>
+<g stroke="#8C877C" stroke-width="1" stroke-dasharray="3 4"><line x1="346.9" y1="20" x2="346.9" y2="230"/><line x1="405.1" y1="20" x2="405.1" y2="230"/><line x1="579.6" y1="20" x2="579.6" y2="230"/></g>
+<line x1="463.3" y1="20" x2="463.3" y2="230" stroke="#1C1B18" stroke-width="1.5"/>
+<g text-anchor="middle"><text x="346.9" y="14" fill="#5E5A52">50%</text><text x="405.1" y="14" fill="#5E5A52">70%</text><text x="463.3" y="14" fill="#1C1B18" font-weight="500">85%</text><text x="579.6" y="14" fill="#5E5A52">95%</text></g>
+<g fill="#5E5A52"><text x="56" y="252">Today, 22 Dec</text><text x="346.9" y="252" text-anchor="middle">25 Jan</text><text x="463.3" y="252" text-anchor="middle" fill="#1C1B18" font-weight="500">8 Feb</text><text x="579.6" y="252" text-anchor="middle">22 Feb</text><text x="696" y="252" text-anchor="end">8 Mar</text></g>
+</svg>
+<div style="color: #5E5A52; font-size: 13px">Each bar is the number of simulations, out of 100, that finish in that week. Bars after the 85% line are lighter.</div>
+</figure>
+<section aria-label="When it could finish" style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column">
+<div style="font-weight: 600; padding-bottom: 8px">When it could finish</div>
+<div style="display: flex; gap: 12px; padding: 6px 0; color: #5E5A52; font-size: 13px; border-bottom: 1px solid #D6D0C3"><span style="flex: 0 0 84px">Confident</span><span style="flex: 1">Finished by</span></div>
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="4">
+<div style="display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid #E2DDD2; font-variant-numeric: tabular-nums; font-weight: {{row.weight}}"><span style="flex: 0 0 84px">{{row.level}}</span><span style="flex: 1">{{row.date}}</span></div>
+</sc-for>
+</section>
+</div>
+<section aria-label="Metrics to watch" style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #D6D0C3; padding-top: 20px">
+<div style="display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Worth watching</h2><span style="color: #5E5A52; font-size: 13px">Each line is the seven weeks since 2 Nov.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<sc-for list="{{metrics}}" as="m" hint-placeholder-count="4">
+<div style="flex: 1 1 180px; min-width: 0; border: 1px solid #D6D0C3; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+<div style="color: #5E5A52; font-size: 13px">{{m.label}}</div>
+<div style="display: flex; gap: 12px; align-items: flex-end"><span style="font-size: 24px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; line-height: 1.15">{{m.value}}</span><svg viewBox="0 0 100 24" aria-hidden="true" preserveAspectRatio="none" style="flex: 1; min-width: 0; height: 24px"><polyline points="{{m.pts}}" fill="none" stroke="#1F5F6B" stroke-width="1.75" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div>
+<div style="color: #3F3C35; font-size: 13px">{{m.note}}</div>
+</div>
+</sc-for>
+</div>
+</section>
+<section aria-label="Agent cost" style="display: flex; flex-direction: column; gap: 20px; border-top: 1px solid #D6D0C3; padding-top: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">Agent cost: likely $3,050, up to $3,650</h2>
+<p style="margin: 0; display: flex; gap: 10px; align-items: baseline; max-width: 50em"><span style="flex: none; background: #B5482A; color: #FFFFFF; border-radius: 4px; padding: 1px 8px; font-size: 13px; font-weight: 600">Over</span><span>The upper figure is <b style="color: #B5482A">$450 more than the $3,200 agreed</b>. The milestone stays within the agreed amount in 62 of 100 simulations.</span></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+<figure style="flex: 1.5 1 420px; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 8px">
+<figcaption style="font-weight: 600">Agent cost so far, and what the rest could add</figcaption>
+<svg viewBox="-16 0 836 262" role="img" aria-label="Spent so far reaches $1,840 on 22 Dec. By 8 Feb the forecast runs from $3,050 at 50% to $4,100 at 95%, against $3,200 agreed." style="width: 100%; height: auto; font-family: Geist Mono, monospace; font-size: 17px">
+<g stroke="#E2DDD2" stroke-width="1"><line x1="56" y1="10" x2="696" y2="10"/><line x1="56" y1="83.3" x2="696" y2="83.3"/><line x1="56" y1="156.7" x2="696" y2="156.7"/><line x1="56" y1="230" x2="696" y2="230" stroke="#D6D0C3"/></g>
+<g fill="#5E5A52" text-anchor="end"><text x="48" y="14">$4,500</text><text x="48" y="87">$3,000</text><text x="48" y="160">$1,500</text><text x="48" y="234">$0</text></g>
+<polygon points="382.5,140 696,29.6 696,98" fill="#1F5F6B" fill-opacity="0.13"/>
+<polygon points="382.5,140 696,51.6 696,80.9" fill="#1F5F6B" fill-opacity="0.2"/>
+<line x1="382.5" y1="140" x2="696" y2="80.9" stroke="#1F5F6B" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>
+<line x1="56" y1="73.6" x2="696" y2="73.6" stroke="#1C1B18" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="60" y="66" fill="#1C1B18" font-weight="500">Agreed $3,200</text>
+<polyline points="56,230 101.7,221 147.4,209.5 193.1,195.8 238.9,183.1 284.6,166.9 330.3,153.7 376,140 382.5,140" fill="none" stroke="#1F5F6B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="382.5" cy="140" r="5" fill="#1F5F6B" stroke="#F7F5F0" stroke-width="2"/>
+<text x="374.5" y="128" fill="#1C1B18" text-anchor="end" font-weight="500">Spent so far $1,840</text>
+<line x1="382.5" y1="150" x2="382.5" y2="230" stroke="#8C877C" stroke-width="1" stroke-dasharray="2 3"/>
+<g fill="#1C1B18"><text x="704" y="34">95% $4,100</text><text x="704" y="56" font-weight="500">85% $3,650</text><text x="704" y="85">50% $3,050</text></g>
+<g fill="#5E5A52"><text x="56" y="252">2 Nov</text><text x="238.9" y="252" text-anchor="middle">30 Nov</text><text x="382.5" y="252" text-anchor="middle">Today, 22 Dec</text><text x="696" y="252" text-anchor="end">8 Feb</text></g>
+</svg>
+<div style="color: #5E5A52; font-size: 13px">Likely is the 50% figure and up to is the 85% one. Agent cost is what the agents bill, not people's time, and it is read on its own: 85% for the date and 85% for the cost is not 85% for both.</div>
+</figure>
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 600">Spent so far</h3>
+<div style="font-size: 28px; font-weight: 600; letter-spacing: -0.01em">$1,840 <span style="font-size: 14px; font-weight: 400; color: #5E5A52">estimated</span></div>
+<div style="color: #3F3C35">31 of 38 finished tickets have measured usage. The other 7 are counted at what each ticket left costs in the forecast.</div>
+<div style="color: #3F3C35">$210 more went on 4 tickets that were dropped.</div>
+</section>
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 600">Agent setup</h3>
+<div>Costed with <b>Claude Code · Opus 5.6 · medium</b>. Other setups, against the $3,650:</div>
+<sc-for list="{{setups}}" as="s" hint-placeholder-count="2">
+<div style="display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 9px 0; border-top: 1px solid #E2DDD2"><span style="flex: 1 1 200px">{{s.name}}</span><span style="flex: none; font-variant-numeric: tabular-nums; font-weight: 600">{{s.diff}}</span><span style="flex: 1 1 100%; color: #5E5A52; font-size: 13px">{{s.basis}}</span></div>
+</sc-for>
+</section>
+</div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1290}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+metrics: [
+{ label: 'Cost per finished ticket', value: '$48', note: '$2 less than 4 weeks ago', pts: '0,2 17,10 33,12 50,8 67,10 83,9 100,7' },
+{ label: 'Spent last week', value: '$280', note: 'Highest was $330, week of 30 Nov', pts: '0,22 17,14 33,9 50,11 67,2 83,10 100,9' },
+{ label: 'Tickets finished last week', value: '6', note: 'Between 3 and 7 a week', pts: '0,22 17,12 33,7 50,12 67,2 83,7 100,7' },
+{ label: 'Finished tickets measured', value: '82%', note: '31 of 38', pts: '0,20 17,18 33,16 50,12 67,9 83,7 100,5' }
+],
+bars: [0, 12, 38, 20, 15, 7, 3, 3, 2].map((v, i) => ({ x: (60 + (i + 2) * 58.18).toFixed(1), h: v * 5, y: 230 - v * 5, o: i < 5 ? 1 : 0.35 })),
+rows: [
+{ level: '50%', date: '25 Jan 2027', weight: 400 },
+{ level: '70%', date: '1 Feb 2027', weight: 400 },
+{ level: '85%', date: '8 Feb 2027', weight: 700 },
+{ level: '95%', date: '22 Feb 2027', weight: 400 }
+],
+setups: [
+{ name: 'Claude Code · Sonnet 5.6 · medium', diff: '$1,150 less', basis: 'Typed usage, not measured. Treat it as a what-if.' },
+{ name: 'Claude Code · Opus 5.6 · high', diff: '$720 more', basis: 'Measured on 5 finished tickets.' }
+]
+};
+}
+}
+</script>
+</body>
+</html>
