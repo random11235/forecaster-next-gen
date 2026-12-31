@@ -11,6 +11,10 @@ export const MILESTONE_FORECAST_STYLE = `    /* Milestone forecast: sections und
     ul.dates li { display: flex; gap: 8px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--hairline); font-size: 15px; }
     ul.dates .percent { font-family: var(--mono); font-weight: 600; min-width: 3.5em; }
     ul.dates .date { font-family: var(--mono); font-weight: 600; }
+    /* the Cost section's heading line is its answer, so it reads as one, not as a label */
+    .cost-section h2 { font-size: 18px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+    .cost-section h2 .cost { font-variant-numeric: tabular-nums; }
+    .cost-section p { margin: 0; }
 
     /* Milestone forecast: the forecast, with its pace and capacity beside it. */
     .forecast-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 28px; align-items: start; }

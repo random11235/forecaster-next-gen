@@ -1,6 +1,7 @@
 import {
   spentStated,
   type CostAtPercent,
+  type CostSection,
   type CostShown,
   type MeteredBreakdown,
   type OtherSetupCost,
@@ -11,9 +12,9 @@ import {
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate } from '../html.js'
 import { focusableTrigger, tooltip } from './tooltip.js'
 
-// The cost on the Milestone forecast screen (spec #451, variant B): the costed setup's bill beside each date, its
-// setup and plan under the headline, and the side column's Agent setup section. With no cost, each draws nothing, so
-// the screen is as it is without cost.
+// The cost on the Milestone forecast screen (spec #451; spec #701, ticket #703): the Cost section below the dates, what
+// a costed setup still needs under the headline, and the side column's Agent setup section. With no cost, each draws
+// nothing, so the screen is as it is without cost.
 
 type Costed = Extract<CostShown, { kind: 'costed' }>
 
@@ -23,24 +24,30 @@ export function dollars(amount: number): string {
   return `$${amount.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })}`
 }
 
-/** What the costed setup bills at `percent`, or none. */
-const billAt = (cost: CostShown | undefined, percent: number): CostAtPercent | undefined =>
-  cost?.kind === 'costed' ? cost.costs.find((each) => each.percent === percent) : undefined
+/** The Cost section's heading word, the owner's to confirm (spec #701, Open point 1): said here alone. */
+const COST_HEADING = 'Cost'
 
-/** A bill as said: "no more than $412", or, a subscription's beyond the horizon, "more than $412". */
-const billSaid = ({ dollars: amount, moreThan }: CostAtPercent): string =>
-  `${moreThan ? 'more than' : 'no more than'} <span class="cost">${dollars(amount)}</span>`
+/** What likely and up to mean, and what Cost leaves out, the owner's to confirm with the heading: said here alone. */
+const costMeaning = (likely: number, upTo: number): string =>
+  `Likely is the ${likely}% figure and up to is the ${upTo}% one. Cost is what the agents bill, not people’s time, and each is read on its own: ${upTo}% for the date and ${upTo}% for the Cost is not ${upTo}% for both.`
 
-/** The headline's cost, after its date: ", for no more than $584"; nothing with no cost. */
-export function headlineCost(cost: CostShown | undefined, percent: number): string {
-  const bill = billAt(cost, percent)
-  return bill === undefined ? '' : `, for ${billSaid(bill)}`
-}
+/** A Cost figure as said: "$412", or, a subscription's beyond the horizon, "more than $412". */
+const figureSaid = ({ dollars: amount, moreThan }: CostAtPercent): string => `${moreThan ? 'more than ' : ''}<span class="cost">${dollars(amount)}</span>`
 
-/** A date row's cost: " and bills no more than $412", or "more than $412" beyond the horizon; nothing with no cost. */
-export function billsAt(cost: CostShown | undefined, percent: number): string {
-  const bill = billAt(cost, percent)
-  return bill === undefined ? '' : ` <span class="bills">and bills ${billSaid(bill)}</span>`
+/**
+ * The Cost section, below the dates and apart from them, compared with no amount: "Cost: likely $412, up to $584", what
+ * those words mean and what Cost leaves out, and what it is costed with, in US dollars. Nothing unless costed.
+ */
+export function renderCostSection(section: CostSection | undefined): string {
+  if (!section) return ''
+  const { setup, billing, likely, upTo } = section
+  const limits = billing === 'subscription' ? ' Assumes usage fits the plan’s limits.' : ''
+  return `
+    <section class="brief cost-section" aria-label="${COST_HEADING}">
+      <div class="heading"><h2>${COST_HEADING}: likely ${figureSaid(likely)}, up to ${figureSaid(upTo)}</h2></div>
+      <p class="note">${costMeaning(likely.percent, upTo.percent)}</p>
+      <p class="note">Costed with ${escapeHtml(setup.name)}, ${escapeHtml(setup.plan)}.${limits} In US dollars.</p>
+    </section>`
 }
 
 /** The Agent setups screen, at the costed setup's form. */
@@ -51,17 +58,10 @@ const NEEDS: Record<SetupNeed, string> = { usage: 'usage per ticket', prices: 'p
 /** What a setup needs, as the screen says it: "usage per ticket and prices". */
 const needsSaid = (needs: readonly SetupNeed[]): string => needs.map((need) => NEEDS[need]).join(' and ')
 
-/**
- * The line under the headline: the costed setup and its plan, and what the cost covers; or, when it can't be costed,
- * what it needs, linking to Agent setups. Nothing with no cost.
- */
+/** The line under the headline when the costed setup can't be costed: what it needs, linking to Agent setups. Nothing otherwise. */
 export function costLede(cost: CostShown | undefined): string {
-  if (!cost) return ''
-  const setup = escapeHtml(cost.setup.name)
-  if (cost.kind === 'needs')
-    return `<span class="warning">⚠ ${setup}, the costed setup, needs ${needsSaid(cost.needs)} before the forecast can be costed: <a href="${setupPath(cost.setup.id)}">Agent setups</a>.</span>`
-  const limits = cost.billing === 'subscription' ? ' Assumes usage fits the plan’s limits.' : ''
-  return `<span class="quiet">Costed with ${setup}, ${escapeHtml(cost.setup.plan)}.${limits} AI spend only. In US dollars.</span>`
+  if (cost?.kind !== 'needs') return ''
+  return `<span class="warning">⚠ ${escapeHtml(cost.setup.name)}, the costed setup, needs ${needsSaid(cost.needs)} before the forecast can be costed: <a href="${setupPath(cost.setup.id)}">Agent setups</a>.</span>`
 }
 
 /** The side column's Agent setup section, under Pace and Capacity, its Change linking to the costed setup; nothing with no cost. */

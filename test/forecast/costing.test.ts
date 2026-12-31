@@ -101,6 +101,32 @@ describe('the forecast, with a costing', () => {
     expect(costs.every(({ dollars }, at) => dollars > 0 && dollars < 40 * 2 * 1.7 && dollars >= (costs[at - 1]?.dollars ?? 0))).toBe(true)
   })
 
+  test('with a costed setup, the Cost section gives the costing’s 50% figure as likely and its 85% as up to', async () => {
+    const team = await costingTeam()
+    await costWith(team)
+
+    const view = await forecastOf(team)
+
+    const costs = view.cost?.kind === 'costed' ? view.cost.costs : []
+    expect(view.costSection).toEqual({
+      setup: { id: 1, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered' },
+      billing: 'metered',
+      likely: costs.find(({ percent }) => percent === 50),
+      upTo: costs.find(({ percent }) => percent === 85),
+    })
+    expect(view.dates.every((date) => Object.keys(date).sort().join() === 'date,percent')).toBe(true)
+  })
+
+  test('with no costed setup, or one that needs prices, there is no Cost section', async () => {
+    const team = await costingTeam()
+    const without = await forecastOf(team)
+    await team.submit({ form: 'cost', edit: { kind: 'addSetup', harness: 'codex', effort: 'high', provider: 'openai', model: 'gpt-6' } })
+    await costWith(team, 2)
+
+    expect(without).not.toHaveProperty('costSection')
+    expect(await forecastOf(team)).not.toHaveProperty('costSection')
+  })
+
   test('with capacity in use, costs only the forecast shown: its date compared at usual capacity carries none', async () => {
     const team = await costingTeam()
     await costWith(team)

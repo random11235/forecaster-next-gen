@@ -1,7 +1,7 @@
 import { periodEndDate, simulateCase, ENGINE_VERSION, type ForecastResult, type SimulationCase } from '../../engine/index.js'
 import type { Ambiguity, GrowthRange } from '../../model/ambiguity.js'
 import type { CapacityEntry } from '../../model/capacity.js'
-import type { CostForecast, CostShown, CostWarning } from '../costingPort.js'
+import type { CostAtPercent, CostedSetup, CostForecast, CostShown, CostWarning } from '../costingPort.js'
 import {
   capacityFactors,
   capacityLine,
@@ -32,6 +32,20 @@ export type { CapacityView, ComparedDate } from './capacity.js'
 
 /** The confidence level the headline states. */
 export const HEADLINE_PERCENT = 85
+
+/** The confidence level whose Cost the Cost section calls likely; the headline's is its up to. */
+const LIKELY_PERCENT = 50
+
+/**
+ * The Cost section, below the dates: the costed setup and how it bills, and its Cost at 50%, likely, and at 85%, up to,
+ * each read as its own percentile.
+ */
+export interface CostSection {
+  setup: CostedSetup
+  billing: 'metered' | 'subscription'
+  likely: CostAtPercent
+  upTo: CostAtPercent
+}
 
 /** The confidence levels the comparison of capacity with usual capacity gives. */
 export const COMPARED_PERCENTS: readonly number[] = [50, HEADLINE_PERCENT, 95]
@@ -125,6 +139,8 @@ export type MilestoneForecastView =
       capacityLine: string | undefined
       /** What the costed setup bills, as the costing gives it, or what it needs first; none with no costing or no costed setup. */
       cost?: CostShown
+      /** The Cost section below the dates, apart from them; none unless the costed setup is costed. */
+      costSection?: CostSection
       /** What the Warnings section warns of about the prices the cost is read at, as the costing gives it; none without. */
       costWarnings?: CostWarning[]
       /** The forecast log the ledger kept of this forecast, by its place in the team's ledger; none where it kept none. */
@@ -232,6 +248,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     comparison,
     capacityLine: capacityLine(use),
     ...(cost && { cost: cost.shown }),
+    ...costSectionOf(cost?.shown),
     ...(cost?.warnings && { costWarnings: cost.warnings }),
     ...(logId !== undefined && { logId }),
   }
@@ -255,6 +272,14 @@ async function costedRun(
   const context = { teamId, today: at.today }
   const cost = await costing.costForecast({ context, trials, seed, startDate, periodDays, maxPeriods, percentiles, ...milestone })
   return { result, ...(cost && { cost }) }
+}
+
+/** The Cost section, from what the costed setup bills at 50% and at 85%; nothing unless it is costed at both. */
+function costSectionOf(cost: CostShown | undefined): { costSection?: CostSection } {
+  if (cost?.kind !== 'costed') return {}
+  const at = (level: number) => cost.costs.find(({ percent }) => percent === level)
+  const [likely, upTo] = [at(LIKELY_PERCENT), at(HEADLINE_PERCENT)]
+  return likely && upTo ? { costSection: { setup: cost.setup, billing: cost.billing, likely, upTo } } : {}
 }
 
 /** A date with capacity and at usual capacity, and how far capacity moves it, in periods and in words. */

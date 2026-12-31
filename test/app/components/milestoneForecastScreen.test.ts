@@ -4,7 +4,7 @@ import { submitInputs } from '../../forecast/forecastingForTest.js'
 import { keptFromBeforeTheMvp, newTeam } from '../../forecast/forecastViewScenario.js'
 import { withTypedCounts } from '../../forecast/pacePatternScenario.js'
 import { all, allByRole, byRole, hasRole, one, text } from '../dom.js'
-import { drawn, forecast, dateSaid, headline, entered, problems, whatToFix, labelled } from './milestoneForecastScreenHarness.js'
+import { drawn, forecast, dateSaid, half, headline, entered, problems, whatToFix, labelled } from './milestoneForecastScreenHarness.js'
 
 // The Milestone forecast screen (#236), rendered from the views Seam B gives (test/forecast/forecastingForTest.ts),
 // started no server: empty, problems to fix, and the forecast with its headline, dates and warnings; the finish graph,
@@ -51,7 +51,7 @@ describe('the Milestone forecast screen', () => {
     const page = drawn(view)
 
     expect(text(one(page, 'header'))).toBe(
-      `Checkout v2 · 100 tickets remaining Starting 1 Sep 2026: ${view.headlinePercent}% confident of finishing by ${headline(view)}`,
+      `Checkout v2 · 100 tickets remaining Starting 1 Sep 2026: ${view.headlinePercent}% confident of finishing by ${headline(view)} Half the simulations finish by ${half(view)}. 100 tickets are left. Pace: 4–8 tickets per week (range).`,
     )
     // the headline's date, still to come, stressed as good news
     expect(text(one(page, 'h1 .good'))).toBe(headline(view))
@@ -87,7 +87,9 @@ describe('the Milestone forecast screen', () => {
     const page = drawn(view)
     const horizon = dateSaid(view.horizonDate)
 
-    expect(text(one(page, 'header'))).toBe(`Checkout v2 · 10 tickets remaining Starting 1 Sep 2026: not 85% confident of finishing by ${horizon}`)
+    expect(text(one(page, 'header'))).toBe(
+      `Checkout v2 · 10 tickets remaining Starting 1 Sep 2026: not 85% confident of finishing by ${horizon} Half the simulations finish later than ${horizon}. 10 tickets are left. Pace: 0–0 tickets per week (range).`,
+    )
     expect(text(one(page, 'h1 .risk'))).toBe(horizon)
     expect(allByRole(byRole(page, 'region', { name: 'Forecast' }), 'listitem').map((date) => text(date))).toEqual(
       [50, 70, 85, 95].map((percent) => `${percent}% confident: later than ${horizon}`),
@@ -120,7 +122,7 @@ describe('the Milestone forecast screen', () => {
     const page = drawn(view)
 
     expect(text(one(page, 'header'))).toBe(
-      `Checkout v2 · 0 tickets remaining Starting 1 Sep 2026: ${view.headlinePercent}% confident of finishing by ${dateSaid('2026-09-01')}`,
+      `Checkout v2 · 0 tickets remaining Starting 1 Sep 2026: ${view.headlinePercent}% confident of finishing by ${dateSaid('2026-09-01')} Half the simulations finish by 1 Sep 2026. 0 tickets are left. Pace: 4–8 tickets per week (range).`,
     )
     expect(hasRole(page, 'figure')).toBe(false)
   })
@@ -129,7 +131,8 @@ describe('the Milestone forecast screen', () => {
     // newTeam's today is 24 Aug 2026
     const view = forecast(await (await entered('40', ['4', '8'], { startDate: '2026-03-02' })).milestoneForecastView())
 
-    expect(text(one(drawn(view), 'header'))).toBe(`Checkout v2 · 40 tickets remaining Starting 24 Aug 2026: 85% confident of finishing by ${headline(view)}`)
+    expect(text(one(drawn(view), 'h1'))).toBe(`Starting 24 Aug 2026: 85% confident of finishing by ${headline(view)}`)
+    expect(text(one(drawn(view), '.lede'))).toContain('40 tickets are left.')
   })
 
   test('a start date past: warned, and the dates still to come', async () => {

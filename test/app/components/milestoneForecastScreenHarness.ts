@@ -43,6 +43,8 @@ export function dateSaid(isoDate: string | null): string {
 }
 /** The date `view` gives at its headline's percent, as the screens say it. */
 export const headline = (view: Forecast) => dateSaid(view.dates.find(({ percent }) => percent === view.headlinePercent)?.date ?? null)
+/** The date `view` gives at 50%, as the screens say it: the lede's half of the simulations. */
+export const half = (view: Forecast) => dateSaid(view.dates.find(({ percent }) => percent === 50)?.date ?? null)
 /** Whether the screens say `share` of the simulations as under 1%: above none, but fewer than 1 in 200. */
 export const saidUnderOnePercent = (share: number) => share > 0 && share < 0.005
 /** Whether the screens say `share` of the simulations as a whole percent of 1% or more: 1 in 200 or more. */
@@ -87,4 +89,18 @@ export const COSTED: Extract<CostShown, { kind: 'costed' }> = {
   ],
   perTicket: { typical: 2.1, low: 1.2, high: 3.4 },
   others: { percent: 85, setups: [] },
+}
+
+/**
+ * `view` with `cost` as a costing gives it, and, costed at 50% and 85%, the Cost section Seam B gives with it
+ * (test/forecast/costing.test.ts): its setup and billing, its 50% figure likely and its 85% up to.
+ */
+export function withCost(view: Forecast, cost: CostShown): Forecast {
+  const at = (level: number) => (cost.kind === 'costed' ? cost.costs.find(({ percent }) => percent === level) : undefined)
+  const [likely, upTo] = [at(50), at(85)]
+  return {
+    ...view,
+    cost,
+    ...(cost.kind === 'costed' && likely && upTo && { costSection: { setup: cost.setup, billing: cost.billing, likely, upTo } }),
+  }
 }
