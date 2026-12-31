@@ -177,11 +177,18 @@ describe('a logged cost, re-run without a costing', () => {
 // carries no Cost at all, as it has no Agent setups screen to send the EM to.
 
 describe('the forecast, with no costed setup', () => {
-  test('with a costing and no setups at all, says Cost needs an agent setup, with no figure', async () => {
+  /** A costing team with a forecast to show and no setups at all. */
+  async function noSetups() {
     const team = await forecastingForTest({ costing: true, clock: { now: `${TODAY}T09:00:00Z` } })
     await enter(team, { startDate: '2026-09-01', ticketsRemaining: '40' }, { low: '3', high: '8' })
+    return team
+  }
 
-    const view = await forecastOf(team)
+  test.each([
+    { setups: 'no setups at all', arranged: noSetups },
+    { setups: 'setups, none costed', arranged: costingTeam },
+  ])('with a costing and $setups, says Cost needs an agent setup, with no figure', async ({ arranged }) => {
+    const view = await forecastOf(await arranged())
 
     expect(view.costNeedsSetup).toBe(true)
     expect(view).not.toHaveProperty('cost')

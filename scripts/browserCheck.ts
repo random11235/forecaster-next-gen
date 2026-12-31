@@ -40,7 +40,8 @@ function fill(label: string, value: string): void {
 
 /**
  * The milestone and pace typed on Inputs, and what the forecast screen must then say: both builds have a costing, and
- * no setup is costed, so the Cost section is its heading alone, with no figure (#705).
+ * no setup is costed, so the Cost section has no figure in its heading (#705): the check stops at the heading, "Cost"
+ * alone on its line, and leaves the line under it, on what Cost needs, to the component test.
  */
 const TYPED = { name: 'Launch', ticketsRemaining: '30', low: '5', high: '10' }
 const SHOWN = [`${TYPED.name} · ${TYPED.ticketsRemaining} tickets remaining`, /85% confident of finishing by \d{1,2} \w{3} \d{4}/, /^Cost$/m] as const
