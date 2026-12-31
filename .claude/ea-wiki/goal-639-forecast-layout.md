@@ -96,7 +96,44 @@ The subagent's five questions. The first four restate calls [#639](https://githu
 
 [#639](https://github.com/random11235/forecaster-next-gen/issues/639) lists a sixth call, the share of tickets agents build, as "Deferred, not dropped".
 
-None was answered when this was written.
+None was answered when this was written. (Superseded later on 2026-12-31: he answered most of them; see "Decisions of 2026-12-31" below.)
+
+## Decisions of 2026-12-31
+
+The EA interviewed Ralph on 2026-12-31, after the sections above were written. His words are quoted as he typed them. A subagent then wrote the spec, [#701](https://github.com/random11235/forecaster-next-gen/issues/701), "Spec: The Milestone forecast leads with the date, with a Worth watching strip and Cost below", published that day and labelled `enhancement` only. It supersedes the route's step 3 above in one respect: [#639](https://github.com/random11235/forecaster-next-gen/issues/639) was left open and as labelled, with a [comment](https://github.com/random11235/forecaster-next-gen/issues/639#issuecomment-8243962388) linking the spec.
+
+What he decided:
+
+1. **The term.** "Honestly: keep Cost.  We don't know enough to rename yet". The glossary keeps Cost; nothing is renamed "agent cost" or "Token cost". He had said "Token cost" earlier that day and withdrew it. This supersedes the claim of 2026-12-22 above that the figure is named "agent cost". The EA's reading, which he had not confirmed: the section is headed "Cost", with one plain line saying what the figure leaves out.
+2. **No agreed amount.** "We're not into budgeting, just reports". The Cost section reports likely and upper Cost and spent so far, and compares them with nothing. The prototype's line against an agreed amount goes.
+3. **The strip.** "yes, keep those four figures.  Ideally they're pluginnable widgets and could be swapped in and out in the future". The EA's reading of "pluggable", which he had not confirmed: each figure is built behind one common shape (name, last week's value, weekly series, a "can't show this" state), the strip lays out the figures it is given, and no screen lets the EM choose figures.
+4. **Usage without tickets.** On the EA's claim about what the hosted page reads: "I suspect this isn't sound.  We're wanting to have this run without tickets". Asked how usage with no ticket reaches a milestone: "yes, repo and date, local app only for now". So usage recorded in the milestone's repo since the milestone started counts towards it whether or not it names a ticket, and Cost per finished ticket is that spend over the tracker's count of tickets finished in the period.
+5. **The fourth figure, no costed setup, and the date of spend.** "yes to the fourth figure, the agent setup link and usage date". So: the fourth figure is the share of spend that is measured rather than estimated; a team with no costed agent setup sees the Cost heading with one line saying Cost needs an agent setup and a link to Agent setups, the strip's cost figures show "can't show this", and the date, chart and table are unchanged; weekly spend is counted by the date of the usage. The first of these he had earlier answered inside a compound "yes".
+6. **Builds.** The strip and measured spend are in the local app only for now. The hosted page shows the date and the forecast Cost. A team store is out of scope.
+
+The EA's error, corrected the same day:
+
+- The EA told Ralph that the hosted page reads usage from ticket comments only. It had not verified that. A research subagent (`agent-a83b2e8c8170aa863`, citing `random11235/forecaster-next-gen@6f2fe5cd`) found otherwise: the docs said the web build read no usage at all (`docs/design/cost-usage-records.md`, the comment on `CostContext.readMarked` in `src/forecast/costingPort.ts`), while the code appeared to hand a signed-in hosted page the reader of marked comments (`src/forecast/lib/usageRecordsRead.ts`, through `src/forecast/lib/teamCall.ts`). The spec's writer checked those two code paths at that commit and did not run the hosted page. The spec lists the mismatch as a finding for Ralph to settle, and fixes nothing.
+- The same research found that usage with no ticket counted towards nothing: as of `random11235/forecaster-next-gen@6f2fe5cd`, `src/cost/lib/ledgerUsage.ts` only counted a ledger line naming no ticket, and ADR 0010 said its tokens "count in no ticket's measured usage or spent so far".
+
+What the spec's writer found, as of `random11235/forecaster-next-gen@6f2fe5cd`:
+
+- A ledger line held a repo only inside its ticket (`docs/design/usage-record.schema.json`), so a line with no ticket named no repo. Usage by repo and date therefore needs the line to name its repo, a version 2 of the line. It is the only slice of the spec that needs new data.
+- No weekly history needs storing: each part of spend has a date, so the spec works the history out on each showing.
+- The spec proposes amending ADR 0010's consequence quoted above, and entry L1 of `docs/design/usage-accuracy-keeping.md`. It found no conflict with ADRs 0008, 0013 or 0014.
+- It was published as an issue and not committed under `docs/specs/`: `docs/agents/issue-tracker.md` keeps that folder for a map ticket that rewrites a spec.
+
+The spec's slices: (1) the date-only headline and the Cost section, on both builds, from data the app already kept; (2) usage by repo and date; (3) the weekly history and the Cost section's chart; (4) the strip and its four figures.
+
+Open with Ralph when this was written on 2026-12-31, as [#701](https://github.com/random11235/forecaster-next-gen/issues/701) lists them:
+
+- The two readings of the EA's above (the "Cost" heading and its line; "pluggable").
+- [#618](https://github.com/random11235/forecaster-next-gen/issues/618) fixed before Cost is promoted; the spec recommends before slice 2.
+- The share of tickets agents build: still deferred.
+- Five choices in usage by repo and date: whether unmeasured finished tickets are still estimated beside it; whether it takes ticketed lines outside the milestone; a team with no GitHub connection, which has no repo; lines recorded before the slice, which name no repo; which repos a line names.
+- The hosted page and usage comments, as above; and the spec's test seams.
+
+Next step on 2026-12-31: Ralph reviews [#701](https://github.com/random11235/forecaster-next-gen/issues/701), then `/to-tickets`. Nothing was labelled `ready-for-agent`.
 
 ## The board (2026-12-31)
 
@@ -106,4 +143,5 @@ None was answered when this was written.
 
 - Open your first report with this goal and the next step on it. On 2026-12-31 that step was Ralph's answers to the five questions.
 - Read [#639](https://github.com/random11235/forecaster-next-gen/issues/639) and `origin/main` again before acting; both will have moved.
+- (Added later on 2026-12-31: the next step became Ralph's review of spec [#701](https://github.com/random11235/forecaster-next-gen/issues/701), then `/to-tickets`; see "Decisions of 2026-12-31" below.)
 - When Ralph answers a question, or a spec replaces [#639](https://github.com/random11235/forecaster-next-gen/issues/639), add the date and the link here, and mark what it supersedes.
