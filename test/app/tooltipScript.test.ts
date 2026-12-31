@@ -67,7 +67,7 @@ describe('a tooltip in the Cost section', () => {
     expect(item.classList.contains('tooltip-end')).toBe(false)
   })
 
-  test('that would cross the Cost section’s edge aligns to its trigger’s right edge, on hover and on focus', async () => {
+  test('that would cross the Cost section’s edge aligns to its trigger’s right edge, hovered or focused', async () => {
     const document = await opened()
     const hovered = legendItem(document, 'output', BOUND_RIGHT - 200, 256)
     const focused = legendItem(document, 'cacheRead', BOUND_RIGHT - 120, 256)

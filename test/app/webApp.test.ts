@@ -51,7 +51,7 @@ describe('web app', () => {
     expect(hasRole(render(page.html), 'region', { name: 'Forecast' })).toBe(true)
   })
 
-  test('with a costed setup, the forecast gives the date alone in its headline and rows, and all of Cost in a section below', async () => {
+  test('costed, the forecast gives the date alone in its headline and rows, and all of Cost below', async () => {
     const storage = openWebStorage(undefined)
     const clock = { now: () => `${TODAY}T09:00:00Z`, timeZone: 'UTC' }
     const costing = openAppCosting(storage, () => Promise.reject(new Error('Nothing is fetched.')), clock)
@@ -81,10 +81,7 @@ describe('web app', () => {
         .join(),
     ).not.toContain('$')
     expect(text(one(byRole(page, 'region', { name: 'Cost' }), 'h2'))).toMatch(/^Cost: likely \$[\d,]+, up to \$[\d,]+$/)
-    const section = byRole(page, 'region', { name: 'Cost' })
-    expect(byRole(section, 'link', { name: 'Change' }).getAttribute('href')).toBe('/agent-setups?setup=1')
-    expect(byRole(section, 'img').getAttribute('aria-label')).toMatch(/^Cost by token kind: /)
-    expect(hasRole(page, 'region', { name: 'Agent setup' })).toBe(false)
+    expect(hasRole(byRole(page, 'region', { name: 'Cost' }), 'img', { name: /^Cost by token kind: / })).toBe(true)
   })
 
   test('a save in place answers with the Inputs screen', async () => {

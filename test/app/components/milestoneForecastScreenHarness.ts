@@ -93,7 +93,7 @@ export const COSTED: Extract<CostShown, { kind: 'costed' }> = {
 
 /**
  * `view` with `cost` as a costing gives it, and, costed at 50% and 85%, the Cost section Seam B gives with it
- * (test/forecast/costing.test.ts): its setup and billing, its 50% figure likely and its 85% up to.
+ * (test/forecast/costing.test.ts): its 50% figure likely and its 85% up to.
  */
 export function withCost(view: Forecast, cost: CostShown): Forecast {
   const at = (level: number) => (cost.kind === 'costed' ? cost.costs.find(({ percent }) => percent === level) : undefined)
@@ -101,6 +101,6 @@ export function withCost(view: Forecast, cost: CostShown): Forecast {
   return {
     ...view,
     cost,
-    ...(cost.kind === 'costed' && likely && upTo && { costSection: { setup: cost.setup, billing: cost.billing, likely, upTo } }),
+    ...(cost.kind === 'costed' && likely && upTo && { costSection: { likely, upTo } }),
   }
 }

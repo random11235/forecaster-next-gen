@@ -69,7 +69,7 @@ export function renderMilestoneForecastScreen(view: MilestoneForecastView, sideb
     <div class="forecast-layout">
       <div class="forecast-main">${renderForecast(view, sidebar)}
       </div>${renderPaceSide(view)}
-    </div>${renderCostSection(view.cost, view.costSection)}`,
+    </div>${renderCostSection(view)}`,
         { sidebar, script: FORECAST_SCREEN_SCRIPT },
       )
   }

@@ -1,7 +1,7 @@
 import { periodEndDate, simulateCase, ENGINE_VERSION, type ForecastResult, type SimulationCase } from '../../engine/index.js'
 import type { Ambiguity, GrowthRange } from '../../model/ambiguity.js'
 import type { CapacityEntry } from '../../model/capacity.js'
-import type { CostAtPercent, CostedSetup, CostForecast, CostShown, CostWarning } from '../costingPort.js'
+import type { CostAtPercent, CostForecast, CostShown, CostWarning } from '../costingPort.js'
 import {
   capacityFactors,
   capacityLine,
@@ -37,12 +37,10 @@ export const HEADLINE_PERCENT = 85
 const HALF_PERCENT = 50
 
 /**
- * The Cost section, below the dates: the costed setup and how it bills, and its Cost at 50%, likely, and at 85%, up to,
- * each read as its own percentile.
+ * The Cost section's heading figures, below the dates: the costed setup's Cost at 50%, likely, and at 85%, up to, each
+ * read as its own percentile. The rest of the section is the view's `cost`.
  */
 export interface CostSection {
-  setup: CostedSetup
-  billing: 'metered' | 'subscription'
   likely: CostAtPercent
   upTo: CostAtPercent
 }
@@ -141,7 +139,7 @@ export type MilestoneForecastView =
       capacityLine: string | undefined
       /** What the costed setup bills, as the costing gives it, or what it needs first; none with no costing or no costed setup. */
       cost?: CostShown
-      /** The Cost section below the dates, apart from them; none unless the costed setup is costed. */
+      /** The Cost section's heading figures, likely and up to; none unless the costed setup is costed at both. */
       costSection?: CostSection
       /** What the Warnings section warns of about the prices the cost is read at, as the costing gives it; none without. */
       costWarnings?: CostWarning[]
@@ -282,7 +280,7 @@ function costSectionOf(cost: CostShown | undefined): { costSection?: CostSection
   if (cost?.kind !== 'costed') return {}
   const at = (level: number) => cost.costs.find(({ percent }) => percent === level)
   const [likely, upTo] = [at(HALF_PERCENT), at(HEADLINE_PERCENT)]
-  return likely && upTo ? { costSection: { setup: cost.setup, billing: cost.billing, likely, upTo } } : {}
+  return likely && upTo ? { costSection: { likely, upTo } } : {}
 }
 
 /** A date with capacity and at usual capacity, and how far capacity moves it, in periods and in words. */

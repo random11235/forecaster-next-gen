@@ -48,7 +48,7 @@ const needsSaid = (needs: readonly SetupNeed[]): string => needs.map((need) => N
  * Cost for each ticket left. A costed setup that needs something says what, under the heading alone. Nothing with no
  * cost.
  */
-export function renderCostSection(cost: CostShown | undefined, section: CostSection | undefined): string {
+export function renderCostSection({ cost, costSection: section }: { cost?: CostShown; costSection?: CostSection }): string {
   if (!cost) return ''
   const heading = section ? `${COST_HEADING}: likely ${figureSaid(section.likely)}, up to ${figureSaid(section.upTo)}` : COST_HEADING
   const body = cost.kind === 'needs' ? renderNeeds(cost) : renderCosted(cost, section)
@@ -68,13 +68,19 @@ function renderNeeds({ setup, needs }: Extract<CostShown, { kind: 'needs' }>): s
 /** A costed setup's Cost, under the heading line, in the section's order. */
 function renderCosted(cost: Costed, section: CostSection | undefined): string {
   const meaning = section ? `\n      <p class="note">${costMeaning(section.likely.percent, section.upTo.percent)}</p>` : ''
-  const limits = cost.billing === 'subscription' ? 'Assumes usage fits the plan’s limits. ' : ''
-  const setup = `
+  const costedWith = (limits: string): string => `
       <p class="note costed-setup">Costed with ${escapeHtml(cost.setup.name)}, ${escapeHtml(cost.setup.plan)}. <a href="${setupPath(cost.setup.id)}">Change</a></p>
       <p class="note">${limits}In US dollars.</p>`
-  if (cost.billing === 'subscription') return `${meaning}${renderSubscriptionSpent(cost)}${setup}${renderOthers(cost)}${renderSubscription(cost)}`
-  return `${meaning}${renderMeteredSpent(cost)}${setup}${renderOthers(cost)}${renderSplit(cost)}
-      <p class="note per-ticket">${dollars(cost.perTicket.typical)} a ticket, typically; ${dollars(cost.perTicket.low)}–${dollars(cost.perTicket.high)}${cost.measured ? `, measured from ${cost.measured.tickets} ${cost.measured.tickets === 1 ? 'ticket' : 'tickets'}` : ''}</p>`
+  if (cost.billing === 'subscription')
+    return `${meaning}${renderSubscriptionSpent(cost)}${costedWith('Assumes usage fits the plan’s limits. ')}${renderOthers(cost)}${renderSubscription(cost)}`
+  return `${meaning}${renderMeteredSpent(cost)}${costedWith('')}${renderOthers(cost)}${renderSplit(cost)}${renderPerTicket(cost)}`
+}
+
+/** A metered setup's Cost for each ticket left: "$2.10 a ticket, typically; $1.20–$3.40", and what it is measured from. */
+function renderPerTicket({ perTicket: { typical, low, high }, measured }: MeteredBreakdown): string {
+  const from = measured ? `, measured from ${measured.tickets} ${measured.tickets === 1 ? 'ticket' : 'tickets'}` : ''
+  return `
+      <p class="note per-ticket">${dollars(typical)} a ticket, typically; ${dollars(low)}–${dollars(high)}${from}</p>`
 }
 
 /** A difference in US dollars, signed: +$120 more, −$85 less, ±$0.00 the same to the cent. */
@@ -185,6 +191,10 @@ function renderSplit({ split }: MeteredBreakdown): string {
 
 /** The section's style, as the page holds it; the web build's CSP hashes it (#541). */
 export const FORECAST_COST_STYLE = `
+    /* the Cost section's heading line is its answer, so it reads as one, not as a label */
+    .cost-section h2 { font-size: 18px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+    .cost-section h2 .cost { font-variant-numeric: tabular-nums; }
+    .cost-section p { margin: 0; }
     /* full width, but no line of it, the bar and the other setups' list above all, stretched past reading length */
     .cost-section > :not(.heading) { max-width: 560px; }
     .cost-section .split { display: flex; height: 12px; border-radius: 3px; background: var(--hairline); margin: 8px 0 0; }

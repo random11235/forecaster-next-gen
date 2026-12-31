@@ -109,8 +109,6 @@ describe('the forecast, with a costing', () => {
 
     const costs = view.cost?.kind === 'costed' ? view.cost.costs : []
     expect(view.costSection).toEqual({
-      setup: { id: 1, name: 'Claude Code · claude-opus-5-5 · medium', plan: 'metered' },
-      billing: 'metered',
       likely: costs.find(({ percent }) => percent === 50),
       upTo: costs.find(({ percent }) => percent === 85),
     })

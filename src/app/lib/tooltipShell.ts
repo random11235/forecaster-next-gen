@@ -22,7 +22,7 @@ export const TOOLTIP_STYLE = `
 /**
  * Before a tooltip shows, as its trigger is hovered or focused: aligns it to the trigger's right edge (`tooltip-end`) where,
  * left-aligned, it would cross the viewport's right edge, or its trigger's bound's: the nearest element marked
- * `data-tooltip-bound`, such as a side column. It listens on the body, which the web build replaces with each page.
+ * `data-tooltip-bound`, such as the Cost section. It listens on the body, which the web build replaces with each page.
  */
 export const TOOLTIP_SCRIPT = `
 (() => {
