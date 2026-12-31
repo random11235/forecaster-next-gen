@@ -40,8 +40,11 @@ const CANDIDATES = '#comparable-work > div:1 > div:1'
 const BELOW_CANDIDATES = ['#comparable-work > div:1 > div:2', '#milestone-message']
 /** The foot of an agent setup's form, below its sections: Cost the forecast, and Remove. */
 const SETUP_FOOT = 'body > main > div:1 > div > div'
-/** The page's footer, the only thing below Capacity at 800 px. */
-const FOOTER = 'body > main > footer'
+/**
+ * What is below Capacity at 800 px: the Cost section, which with no costed setup says Cost needs one (#705), and the
+ * page's footer.
+ */
+const BELOW_CAPACITY = ['body > main > section', 'body > main > footer']
 
 const SWITCHES_TO_COUNTS = 'switches Pace from the range to typed counts'
 const SWITCHES_TO_RANGE = 'switches Pace back to the range'
@@ -110,10 +113,12 @@ export const INTENDED_MOVES: readonly IntendedMove[] = [
     })),
   ),
   { action: 'opens Override prices', element: SETUP_FOOT, reason: 'opening a section' },
-  // at 800 px the side column is under the forecast, so only the footer is below Capacity (#649)
-  { action: OPENS_CAPACITY, element: FOOTER, reason: 'opening a section', widths: [800] },
-  { action: OPENS_WITH_ENTRY, element: FOOTER, reason: 'opening a section; its effects fill in without moving it again', widths: [800] },
-  { action: FOLDS_CAPACITY, element: FOOTER, reason: 'folding a section', widths: [800] },
+  // at 800 px the side column is under the forecast, so only the Cost section and the footer are below Capacity (#649)
+  ...BELOW_CAPACITY.flatMap((element) => [
+    { action: OPENS_CAPACITY, element, reason: 'opening a section', widths: [800] },
+    { action: OPENS_WITH_ENTRY, element, reason: 'opening a section; its effects fill in without moving it again', widths: [800] },
+    { action: FOLDS_CAPACITY, element, reason: 'folding a section', widths: [800] },
+  ]),
   {
     action: FOLDS_CAPACITY,
     element: SCROLL,

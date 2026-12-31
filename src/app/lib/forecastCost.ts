@@ -13,7 +13,8 @@ import { AGENT_SETUPS_PATH, escapeHtml, formatDate } from '../html.js'
 import { focusableTrigger, tooltip } from './tooltip.js'
 
 // The cost on the Milestone forecast screen (spec #451; spec #701, tickets #703 and #704): the Cost section below the
-// dates, which holds all the screen says of Cost. With no cost it draws nothing, so the screen is as it is without cost.
+// dates, which holds all the screen says of Cost. With a costing and no costed setup, it says Cost needs one (ticket
+// #705); without a costing it draws nothing, so the screen is as it is without cost.
 
 type Costed = Extract<CostShown, { kind: 'costed' }>
 
@@ -45,19 +46,31 @@ const needsSaid = (needs: readonly SetupNeed[]): string => needs.map((need) => N
  * The Cost section, below the dates and apart from them, compared with no amount, and all the screen says of Cost:
  * "Cost: likely $412, up to $584" and what those words mean; spent so far; the costed setup, with Change, and in US
  * dollars; each other setup's difference; the split by token kind, or a subscription's seats, fee and months; and the
- * Cost for each ticket left. A costed setup that needs something says what, under the heading alone. Nothing with no
- * cost.
+ * Cost for each ticket left. A costed setup that needs something says what, under the heading alone; with no costed
+ * setup, the heading says Cost needs one, linking to Agent setups. Nothing without a costing.
  */
-export function renderCostSection({ cost, costSection: section }: { cost?: CostShown; costSection?: CostSection }): string {
-  if (!cost) return ''
+export function renderCostSection({
+  cost,
+  costSection: section,
+  costNeedsSetup,
+}: {
+  cost?: CostShown
+  costSection?: CostSection
+  costNeedsSetup?: true
+}): string {
+  if (!cost && !costNeedsSetup) return ''
   const heading = section ? `${COST_HEADING}: likely ${figureSaid(section.likely)}, up to ${figureSaid(section.upTo)}` : COST_HEADING
-  const body = cost.kind === 'needs' ? renderNeeds(cost) : renderCosted(cost, section)
+  const body = !cost ? NEEDS_SETUP : cost.kind === 'needs' ? renderNeeds(cost) : renderCosted(cost, section)
   return `
     <section class="brief cost-section" aria-label="${COST_HEADING}" data-tooltip-bound>
       <div class="heading"><h2>${heading}</h2></div>${body}
     </section>
     <style>${FORECAST_COST_STYLE}</style>`
 }
+
+/** With no costed setup: what Cost needs, linking to Agent setups, with no figure. */
+const NEEDS_SETUP = `
+      <p class="note">${COST_HEADING} needs an agent setup: add one, and cost the forecast with it, on <a href="${AGENT_SETUPS_PATH}">Agent setups</a>.</p>`
 
 /** A costed setup that can't be costed yet: what it needs, linking to its form on Agent setups, with no figure. */
 function renderNeeds({ setup, needs }: Extract<CostShown, { kind: 'needs' }>): string {

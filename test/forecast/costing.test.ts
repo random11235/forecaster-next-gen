@@ -172,3 +172,43 @@ describe('a logged cost, re-run without a costing', () => {
     expect(logged && (await withoutCosting.rerunForecast(logged))).toEqual({ kind: 'rerun', result: logged?.result, cost: { kind: 'notRechecked' } })
   })
 })
+
+// With no costed setup (ticket #705): a costing's forecast says Cost needs an agent setup; one opened without a costing
+// carries no Cost at all, as it has no Agent setups screen to send the EM to.
+
+describe('the forecast, with no costed setup', () => {
+  test('with a costing and no setups at all, says Cost needs an agent setup, with no figure', async () => {
+    const team = await forecastingForTest({ costing: true, clock: { now: `${TODAY}T09:00:00Z` } })
+    await enter(team, { startDate: '2026-09-01', ticketsRemaining: '40' }, { low: '3', high: '8' })
+
+    const view = await forecastOf(team)
+
+    expect(view.costNeedsSetup).toBe(true)
+    expect(view).not.toHaveProperty('cost')
+    expect(view).not.toHaveProperty('costSection')
+  })
+
+  test('with a costing and setups, none costed, says the same', async () => {
+    const team = await costingTeam()
+
+    expect((await forecastOf(team)).costNeedsSetup).toBe(true)
+  })
+
+  test('with a costed setup, does not say Cost needs one', async () => {
+    const team = await costingTeam()
+    await costWith(team)
+
+    expect(await forecastOf(team)).not.toHaveProperty('costNeedsSetup')
+  })
+
+  test('opened without a costing, carries no Cost', async () => {
+    const team = await forecastingForTest({ clock: { now: `${TODAY}T09:00:00Z` } })
+    await enter(team, { startDate: '2026-09-01', ticketsRemaining: '40' }, { low: '3', high: '8' })
+
+    const view = await forecastOf(team)
+
+    expect(view).not.toHaveProperty('costNeedsSetup')
+    expect(view).not.toHaveProperty('cost')
+    expect(view).not.toHaveProperty('costSection')
+  })
+})
