@@ -1,6 +1,6 @@
 # The scheduled static-mutants run never passed
 
-A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, static mutants" failing on its first run, the diagnosis, the fix and what the fix's proof run showed. Related: [factory-mutation-tickets](factory-mutation-tickets.md), [retros](retros.md), [waiting-on-ralph](waiting-on-ralph.md), [watching-long-runs](watching-long-runs.md), [handoff-2026-12-30](handoff-2026-12-30.md), [index](index.md).
+A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, static mutants" failing on its first run, the diagnosis, the fix and what the fix's proof run showed. Related: [factory-mutation-tickets](factory-mutation-tickets.md), [retros](retros.md), [waiting-on-ralph](waiting-on-ralph.md), [watching-long-runs](watching-long-runs.md), [handoff-2026-12-30](handoff-2026-12-30.md), [handoff-2026-12-31](handoff-2026-12-31.md), [index](index.md).
 
 ## Sources
 
@@ -8,6 +8,7 @@ A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, st
 - [#673](https://github.com/random11235/forecaster-next-gen/issues/673) and the body of [PR #674](https://github.com/random11235/forecaster-next-gen/pull/674), which hold the logs and the local measurements. This page gives their findings in brief and does not copy them.
 - The EA's session `5d0b3d65-220a-4de3-a913-3f788c0bf530` of 2026-12-29.
 - From 2026-12-30: [#679](https://github.com/random11235/forecaster-next-gen/issues/679) and the body of [PR #680](https://github.com/random11235/forecaster-next-gen/pull/680), the job logs of [run 52447732397](https://github.com/random11235/forecaster-next-gen/actions/runs/52447732397), and [run 52650371830](https://github.com/random11235/forecaster-next-gen/actions/runs/52650371830), as read with `gh` on 2026-12-30 between 01:39 and 01:46 UTC.
+- For the proof's result: the final report of the EA's read-only subagent `agent-a9ebaf829f86c1acc`, delivered at 07:47 UTC on 2026-12-30. "Verified", "inferred" and "estimate" below are that report's own words. The run's state was read with `gh` at 08:27 UTC that day.
 
 ## The red run (2026-12-27)
 
@@ -81,9 +82,9 @@ A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, st
 
 - At 01:00 UTC on 2026-12-30 the EA advised Ralph to hold the merge until the proof ended, since the first fix's proof had failed after its merge.
 - Ralph merged [PR #680](https://github.com/random11235/forecaster-next-gen/pull/680) at 01:30 UTC, as `random11235/forecaster-next-gen@77070faa`, with the proof running. [#679](https://github.com/random11235/forecaster-next-gen/issues/679) closed with it. CI on `main` passed on it in [run 52654997254](https://github.com/random11235/forecaster-next-gen/actions/runs/52654997254).
-- At 01:46 UTC on 2026-12-30, when this was written, [run 52650371830](https://github.com/random11235/forecaster-next-gen/actions/runs/52650371830) was in progress with all twelve parts running, 48 minutes in. A part's 330 minutes would end at about 06:28 UTC that day.
+- At 01:46 UTC on 2026-12-30, when this was written, [run 52650371830](https://github.com/random11235/forecaster-next-gen/actions/runs/52650371830) was in progress with all twelve parts running, 48 minutes in. A part's 330 minutes would end at about 06:28 UTC that day. (Superseded later on 2026-12-30: the run ended in failure at 06:29 UTC, with part 8 cut off at 330 minutes. See "The second proof failed: twelve parts were not enough (2026-12-30)" below.)
 - So when this was written the fix was on `main` with [#679](https://github.com/random11235/forecaster-next-gen/issues/679)'s third acceptance criterion unproven.
-- The options the EA had named if a part timed out: sixteen parts, or Stryker's incremental file.
+- The options the EA had named if a part timed out: sixteen parts, or Stryker's incremental file. (A part did time out. The subagent that read the result recommended sixteen parts; Ralph had not decided when that was written. See below.)
 - On 2026-12-30 the workflow's schedule at `77070faa` was Sundays at 04:23 UTC, so the next scheduled run on `main` was due on 2027-01-03. The run of 2026-12-27 had started at 11:18 UTC.
 
 ## The proof still running, and what it cost the queue (2026-12-30)
@@ -91,6 +92,47 @@ A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, st
 - At 03:24 UTC on 2026-12-30 [run 52650371830](https://github.com/random11235/forecaster-next-gen/actions/runs/52650371830) was in progress, with all twelve parts running and none ended, 2 hours 26 minutes after they started. The EA's next session had set a watch on it at 03:18 UTC.
 - By the EA's account to Ralph at 02:41 UTC that day, the twelve parts held runners while the factory's PRs and `main` wanted them: CI on [PR #682](https://github.com/random11235/forecaster-next-gen/pull/682) sat queued from 02:24 UTC, with `check` and `browser` still waiting at 02:52. The EA had named this cost as a risk of twelve parts. It bears on the choice of sixteen parts, should a part time out. Nobody measured the queue.
 - The retro of the first fix ran that day and gave two candidates for this workflow, a dry-run-only input and a wider review rule. Ralph had decided on neither at 03:24 UTC. See "Retro 1" in [retros](retros.md).
+
+## The second proof failed: twelve parts were not enough (2026-12-30)
+
+- [Run 52650371830](https://github.com/random11235/forecaster-next-gen/actions/runs/52650371830) ended in failure on 2026-12-30 at 06:29 UTC, as read with `gh` at 08:27 UTC that day. It had run on the branch of [PR #680](https://github.com/random11235/forecaster-next-gen/pull/680) at `random11235/forecaster-next-gen@887bdcdc`, 5 hours 31 minutes from its start.
+- Why, by the subagent's report:
+  - Verified: part 8 reached its step's 330 minutes. Its `part.json` gave the outcome `timed-out`, and its last progress line read 221 of 227 tested, 47 survived, 2 timed out, with about 8 minutes remaining. It left no `mutation.json`.
+  - Verified: the `mutation-static` job failed at 06:29:14 UTC in its step "Mutation summary", and uploaded no report. Its log held only the exit code; the reason went to the step summary.
+  - Inferred from `scripts/mergeMutationReports.ts`, lines 37 and 93, at a commit the report did not name: the merge refuses to give a score when a part ran out of time, and exits 1.
+- Each part, by the report. The eleven finished parts' figures came from their `mutation.json`; part 8's from its last progress line:
+
+| Part | Tested | Killed | Survived | Timed out | Minutes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 208 | 152 | 48 | 5 | 309 |
+| 2 | 218 | 171 | 45 | 0 | 185 |
+| 3 | 223 | 164 | 55 | 1 | 265 |
+| 4 | 226 | 169 | 54 | 2 | 294 |
+| 5 | 224 | 174 | 46 | 3 | 243 |
+| 6 | 226 | 174 | 44 | 5 | 246 |
+| 7 | 243 | 186 | 56 | 0 | 204 |
+| 8 | 221 of 227 | not logged | 47 | 2 | 330, cut off |
+| 9 | 225 | 164 | 58 | 0 | 317 |
+| 10 | 225 | 173 | 48 | 2 | 225 |
+| 11 | 228 | 175 | 49 | 1 | 165 |
+| 12 | 229 | 178 | 45 | 3 | 241 |
+| Eleven finished | 2,475 | 1,880 | 548 | 22 | |
+| All twelve | 2,696 of 2,702 | | 595 | | |
+
+- So 2,696 of the 2,702 static mutants were tested and 595 survived, 22%. Six were not tested. The run took about 50 runner-hours, by the report.
+- The run of 2026-12-29 had counted 2,743 static mutants across its four parts, 41 more than this run's 2,702. The report did not explain the difference, and nobody had looked into it when this was written.
+- **Twelve parts were not enough**, by the report: part 9 finished 13 minutes inside the limit, part 1 21 minutes and part 4 36 minutes, and part 8 wanted about 8 minutes more. The parts' times ran from 165 to 330 minutes for nearly equal shares of mutants.
+- **The recommendation**, the subagent's and not a decision: sixteen parts before the scheduled run due on 2027-01-03, with [#688](https://github.com/random11235/forecaster-next-gen/issues/688) kept as the lasting fix. Its estimate for sixteen: about 169 mutants a part, roughly 255 minutes at part 8's pace of 0.71 a minute, and four more runners held. It called Stryker's incremental file unproven, since the first open question of [#688](https://github.com/random11235/forecaster-next-gen/issues/688), whether the file is written when Stryker is stopped, had no answer.
+- Ralph had not decided on sixteen parts when this was written, at 09:30 UTC on 2026-12-30. No issue had been raised for it: [#679](https://github.com/random11235/forecaster-next-gen/issues/679) was closed. [#688](https://github.com/random11235/forecaster-next-gen/issues/688) was open and `ready-for-human` at 08:11 UTC.
+- So [#679](https://github.com/random11235/forecaster-next-gen/issues/679)'s third acceptance criterion stayed unproven, and at `random11235/forecaster-next-gen@3b708cac`, the tip of `main` that day, the workflow still shared the mutants across twelve parts. Unless that changed, the scheduled run of 2027-01-03 would run with twelve.
+
+## The survivors, by file (2026-12-30)
+
+- No merged report existed: the run uploaded no `mutation-report` artifact. The 548 survivors of the eleven finished parts were named in those parts' `mutation.json` files, which GitHub kept for one day, so until about 2026-12-31. Part 8's 47 were a count only.
+- The subagent downloaded the part reports to Ralph's Mac: `~/.claude/jobs/5d0b3d65/tmp/mutants-52650371830-b/` (eleven parts) and `~/.claude/jobs/5d0b3d65/tmp/mutants-52650371830/mutation-part-8/`. Nothing in the repo held them.
+- Two files held 326 of the 548, by the report: `src/app/howItWorksScreen.ts` with 256 and `src/connectors/canned/demo.ts` with 70. The next were `src/forecast/lib/queryLanguage.ts` (15), `src/cost/lib/harnesses.ts` (12), `src/storage/lib/costValues.ts` (11), and `src/connectors/jira/jiraConnector.ts`, `src/cost/lib/commentExport.ts` and `src/engine/lib/simulate.ts` (10 each). The report lists fifteen files; this page does not copy the rest.
+- By module, as the report gave it: app 294, connectors 95, cost 48, forecast 36, engine 24, storage 23, recording 20. Those sum to 540, eight short of 548; the report did not say where the eight were.
+- Nobody had triaged a survivor when this was written, and Ralph had not been asked to decide whether anyone should.
 
 ## The brief's lesson held (2026-12-30)
 
@@ -100,5 +142,8 @@ A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, st
 
 - Read [run 52447732397](https://github.com/random11235/forecaster-next-gen/actions/runs/52447732397)'s result and add it under "Merged before its proof", dated. If a part failed in the initial test run, raise it with Ralph: [#673](https://github.com/random11235/forecaster-next-gen/issues/673) is closed. (Superseded on 2026-12-30: done, under "The proof run ran out of time (2026-12-29)".)
 - The next scheduled run on `main` is the first to hold the fix. Add its run, date and result here. (Superseded on 2026-12-30: the first to hold the twelve parts, due on 2027-01-03.)
-- Read [run 52650371830](https://github.com/random11235/forecaster-next-gen/actions/runs/52650371830)'s result and add it under "Merged before its proof, a second time", dated, with each part's time. If a part timed out, put the two options to Ralph: [#679](https://github.com/random11235/forecaster-next-gen/issues/679) is closed.
-- If the merged report exists, the survivors can be read from it. Put to Ralph whether anyone looks at them.
+- Read [run 52650371830](https://github.com/random11235/forecaster-next-gen/actions/runs/52650371830)'s result and add it under "Merged before its proof, a second time", dated, with each part's time. If a part timed out, put the two options to Ralph: [#679](https://github.com/random11235/forecaster-next-gen/issues/679) is closed. (Superseded on 2026-12-30: done, under "The second proof failed". The per-part times are there; the choice was with Ralph, undecided.)
+- If the merged report exists, the survivors can be read from it. Put to Ralph whether anyone looks at them. (Superseded on 2026-12-30: no merged report existed; the survivors were read from the part reports. See "The survivors, by file".)
+- When Ralph decides on sixteen parts, add the date and the issue or PR here. A change to `.github/workflows/mutation-static.yml` is built locally: the factory does not push `.github/`.
+- The scheduled run of 2027-01-03 at 04:23 UTC is the next proof. Add its run, the number of parts it ran with, and each part's time.
+- If the survivors are to be triaged, the part reports on Ralph's Mac are the only named list once GitHub's copies expire. Start with the two files that held 326.
