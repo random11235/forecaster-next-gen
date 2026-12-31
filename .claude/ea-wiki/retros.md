@@ -1,6 +1,6 @@
 # Retros, and what became of their candidates
 
-A record, started on 2026-12-29, of the retros run on this project since 2026-12-15: what each covered, the candidates it gave and what became of each. Related: [check-retros-on-opening](check-retros-on-opening.md), [static-mutants-run](static-mutants-run.md), [waiting-on-ralph](waiting-on-ralph.md), [factory-review](factory-review.md), [factory-coverage-parks](factory-coverage-parks.md), [skills-lock-rollback](skills-lock-rollback.md), [factory-mutation-tickets](factory-mutation-tickets.md), [spec-641-build](spec-641-build.md), [handoff-2026-12-30](handoff-2026-12-30.md), [factory-timeout-park](factory-timeout-park.md), [browser-check-flake](browser-check-flake.md), [board-auto-close](board-auto-close.md), [index](index.md).
+A record, started on 2026-12-29, of the retros run on this project since 2026-12-15: what each covered, the candidates it gave and what became of each. Related: [check-retros-on-opening](check-retros-on-opening.md), [static-mutants-run](static-mutants-run.md), [waiting-on-ralph](waiting-on-ralph.md), [factory-review](factory-review.md), [factory-coverage-parks](factory-coverage-parks.md), [skills-lock-rollback](skills-lock-rollback.md), [factory-mutation-tickets](factory-mutation-tickets.md), [spec-641-build](spec-641-build.md), [handoff-2026-12-30](handoff-2026-12-30.md), [factory-timeout-park](factory-timeout-park.md), [browser-check-flake](browser-check-flake.md), [board-auto-close](board-auto-close.md), [goal-639-forecast-layout](goal-639-forecast-layout.md), [adlc-serves-the-goal](adlc-serves-the-goal.md), [index](index.md).
 
 ## Why this page exists (2026-12-29)
 
@@ -253,6 +253,27 @@ Sources: the final report of the EA's subagent `agent-ac869a24288007aef`, delive
 - The EA's call, put to Ralph at 03:21 UTC: raise two of the ten as issues, the docs-only pre-push skip (every wiki push paid the full check) and the 1x line (a one-line doc change), and leave the rest until one bites again. **Ralph had not decided at 03:24 UTC on 2026-12-30.**
 - The subagent's report said [#684](https://github.com/random11235/forecaster-next-gen/issues/684) was `parked` because "bundling or uploading the commits failed". That is the park comment's reason, which the diagnosis of the same hour found wrong; see [factory-timeout-park](factory-timeout-park.md).
 
+## The retro of 2026-12-31: the EA session of 2026-12-30 and 31
+
+- Ralph ran `/retro` on 2026-12-31 at 01:08 UTC in the EA's session `7b9b42be-1f82-47d0-8527-2bf634e29b6c`, on that session itself, which had opened on 2026-12-30. He gave it this: "this agent is confused as to priorities.  We were working on a major feature involving using the new recordings but that seems to have been forgotten.  The board updates are ADCL work  and not the goal, they instead accelerate the other goal"
+- At 01:10 UTC he expanded ADCL as "Agentic Development Lifecycle", and at 01:17 UTC he named the goal, as typed: "let's but 639 as the feature milestone/ goal". See [adlc-serves-the-goal](adlc-serves-the-goal.md) and [goal-639-forecast-layout](goal-639-forecast-layout.md).
+- What the retro found: the EA spent 2026-12-30 and 2026-12-31 on the agents' environment, and neither its handoffs nor its routine named the feature. The candidates below are the EA's, as it gave them to this page's writer, who did not read the retro's own working.
+- The evidence, checked by this page's writer at `random11235/forecaster-next-gen@f4abe027`:
+  - "recording" appears zero times in `.claude/ea-wiki/handoff-2026-12-30.md`, `.claude/ea-wiki/handoff-2026-12-31.md` and `.claude/ea-wiki/waiting-on-ralph.md` (`grep -c -i recording`). So does "639".
+  - "goal" appears nowhere in `docs/agents/ea.md` (`grep -c -i goal`).
+  - `.husky/pre-push` ran `npm run check` for any commit no remote held, a docs-only one included.
+- **The owner had not decided on any when this was written.**
+
+| # | Candidate | State on 2026-12-31 |
+| --- | --- | --- |
+| 1 | The handoff opens with a Goal section. | Undecided. A dated "Goal" note was added at the top of [handoff-2026-12-31](handoff-2026-12-31.md) by the change that added this section; `docs/agents/ea.md` was not changed. |
+| 2 | The opening report leads with the goal, and asks if none is named. | Undecided. |
+| 3 | A Goal category in the index. | Done by the change that added this section: "Goal" is the first category of [index](index.md), above Handoff, with [goal-639-forecast-layout](goal-639-forecast-layout.md). |
+| 4 | ADLC work starts when it unblocks the goal. | Undecided. Recorded as the EA's interpretation in [adlc-serves-the-goal](adlc-serves-the-goal.md). |
+| 5 | The "Waiting on you" list holds at most three items, goal first. | Undecided. |
+| 6 | An ambiguous request gets one question before any search. | Undecided. The case behind it: "we were developing a feature", which the EA took for tixflow; see [stay-in-this-repo](stay-in-this-repo.md). |
+| 7 | Pre-push skips the suite for docs-only pushes. | Undecided, and not built. The same candidate as 8 of the retro of 2026-12-23, listed above under "Earlier candidates not followed up". |
+
 ## For the next session
 
 - Run the retros due under "No retro on this session's subagents" and add each here as its own section. (Superseded on 2026-12-30: done, as "The two retros of subagents".)
@@ -261,3 +282,4 @@ Sources: the final report of the EA's subagent `agent-ac869a24288007aef`, delive
 - When Ralph decides on a candidate above, add the date and the issue or PR to its row.
 - For the retro of 2026-12-30, read the state of [#684](https://github.com/random11235/forecaster-next-gen/issues/684), [#685](https://github.com/random11235/forecaster-next-gen/issues/685) and [#687](https://github.com/random11235/forecaster-next-gen/issues/687) (a PR or a park) and of [#686](https://github.com/random11235/forecaster-next-gen/issues/686) and [#688](https://github.com/random11235/forecaster-next-gen/issues/688) (Ralph's decision), and add each to its row, dated.
 - When a new retro runs, add a section here with its date, session, candidates and their fate, and update the line in [index](index.md).
+- When Ralph decides on a candidate of the retro of 2026-12-31, add the date, his words and the issue or change to its row.

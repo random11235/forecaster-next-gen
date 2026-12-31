@@ -5,7 +5,7 @@ A record of a discussion with Ralph on 2026-12-22 about how the Milestone foreca
 ## Sources
 
 - The prototype canvas "Forecast page or metrics dashboard": https://claude.ai/artifact/7JHD1q1VnhEqJDKNrU5R7b (private to Ralph). Three artboards: A forecast page, B metrics dashboard, C forecast page with a metrics strip. Example data, static, never rendered by the EA.
-- Its source files, on 2026-12-22, sat in the git-ignored `reports/prototype-forecast-or-dashboard/project/`. No issue and no `prototype/` branch existed for it on that date.
+- Its source files, on 2026-12-22, sat in the git-ignored `reports/prototype-forecast-or-dashboard/project/`. No issue and no `prototype/` branch existed for it on that date. (Superseded: [#639](https://github.com/random11235/forecaster-next-gen/issues/639) was filed for layout C on 2026-12-23, and on 2026-12-31 the source went onto the branch `prototype/639-forecast-layout`, commit `random11235/forecaster-next-gen@7ebcc7e6`, after Ralph named [#639](https://github.com/random11235/forecaster-next-gen/issues/639) the goal; see [goal-639-forecast-layout](goal-639-forecast-layout.md).)
 - Three comment threads on that canvas, 2026-12-22.
 - The artifact "Token costing use cases": https://claude.ai/artifact/LzVcYJXUGMvV2YBQHdibfD, which the EA reviewed as a product manager on 2026-12-22, adding "Where the opportunity is" and a rivals rating per use case.
 

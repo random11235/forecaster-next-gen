@@ -29,7 +29,7 @@ None of this section is Ralph's words.
 
 ## Left open on 2026-12-31
 
-- Which feature he had meant by "we were developing a feature" was still unanswered when this was written.
+- Which feature he had meant by "we were developing a feature" was still unanswered when this was written. (Superseded later on 2026-12-31: at 01:08 UTC he said it was "a major feature involving using the new recordings", and at 01:17 he named [#639](https://github.com/random11235/forecaster-next-gen/issues/639); see [goal-639-forecast-layout](goal-639-forecast-layout.md).)
 - Whether `forecaster-data` and `forecaster-recording-test` are related repos, and whether there are others.
 
-Related: [tixflow](tixflow.md), [waiting-on-ralph](waiting-on-ralph.md), [index](index.md).
+Related: [tixflow](tixflow.md), [waiting-on-ralph](waiting-on-ralph.md), [goal-639-forecast-layout](goal-639-forecast-layout.md), [adlc-serves-the-goal](adlc-serves-the-goal.md), [index](index.md).

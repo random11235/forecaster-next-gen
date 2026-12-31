@@ -1,6 +1,6 @@
 # The board as the place to read next steps
 
-A record, started on 2026-12-31, of Ralph's request that the [project board](https://github.com/users/random11235/projects/3) show next steps and their priorities, of the EA's first attempt, and of the rework it proposed after he pointed it at Forecaster itself. Related: [board-auto-close](board-auto-close.md), [waiting-on-ralph](waiting-on-ralph.md), [stay-in-this-repo](stay-in-this-repo.md), [index](index.md).
+A record, started on 2026-12-31, of Ralph's request that the [project board](https://github.com/users/random11235/projects/3) show next steps and their priorities, of the EA's first attempt, and of the rework it proposed after he pointed it at Forecaster itself. Related: [board-auto-close](board-auto-close.md), [waiting-on-ralph](waiting-on-ralph.md), [stay-in-this-repo](stay-in-this-repo.md), [goal-639-forecast-layout](goal-639-forecast-layout.md), [adlc-serves-the-goal](adlc-serves-the-goal.md), [index](index.md).
 
 ## Sources
 
@@ -52,6 +52,12 @@ The EA's interpretation, not something Ralph said: the app forecasts from issues
 - Cards are put in order within each priority.
 - Each stream of work gets an epic.
 - Status and Health are left to the sync, `scripts/syncBoard.sh`.
+
+## The goal on the board (2026-12-31)
+
+- At 01:08 UTC on 2026-12-31 Ralph said: "The board updates are ADCL work  and not the goal, they instead accelerate the other goal". See [adlc-serves-the-goal](adlc-serves-the-goal.md).
+- After he named [#639](https://github.com/random11235/forecaster-next-gen/issues/639) as the goal at 01:17 UTC, the EA set it to P0 on the board. Read by this page's writer at 01:23 UTC: Priority P0, Status Ready, and a next step beginning "THE GOAL (set by you on 2026-12-31)". See [goal-639-forecast-layout](goal-639-forecast-layout.md).
+- The rework proposed above was still unanswered.
 
 ## Left open on 2026-12-31
 
