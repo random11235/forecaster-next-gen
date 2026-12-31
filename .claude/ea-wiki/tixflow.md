@@ -1,6 +1,6 @@
 # "Update to latest tixflow"
 
-A record, started on 2026-12-30, of a request of Ralph's that the EA could not act on as it stood, and of what the EA found when it looked. Related: [skills-lock-rollback](skills-lock-rollback.md), [waiting-on-ralph](waiting-on-ralph.md), [handoff-2026-12-31](handoff-2026-12-31.md), [index](index.md).
+A record, started on 2026-12-30, of a request of Ralph's that the EA could not act on as it stood, and of what the EA found when it looked. Related: [skills-lock-rollback](skills-lock-rollback.md), [stay-in-this-repo](stay-in-this-repo.md), [waiting-on-ralph](waiting-on-ralph.md), [handoff-2026-12-31](handoff-2026-12-31.md), [index](index.md).
 
 ## Sources
 
@@ -27,5 +27,12 @@ The EA's readings, not Ralph's words: update the plugin, which was already at it
 ## For the next session
 
 - Ask Ralph again which of the three he meant, before touching the plugin or the skill.
-- If it is the skill: the earlier trouble with pinned skills is in [skills-lock-rollback](skills-lock-rollback.md). Compare the two copies with `diff` first, and record what differs here, with both commits.
+- If it is the skill: the earlier trouble with pinned skills is in [skills-lock-rollback](skills-lock-rollback.md). Compare the two copies with `diff` first, and record what differs here, with both commits. (Superseded on 2026-12-31: comparing the copies means reading the tixflow repo, which Ralph put outside the EA's scope that day. See [stay-in-this-repo](stay-in-this-repo.md).)
 - When he answers, add the date and what was done.
+
+## What followed (2026-12-31)
+
+- On 2026-12-31, in the same session, Ralph had still not said what "update to latest tixflow" meant.
+- That day the EA, guessing that a later request of his was about tixflow, read and ran things in the tixflow repository's working copy and proposed work there. Ralph answered "never do that", then said the agent is for Forecaster and repos related to it, and called tixflow "a sister and separate project". [stay-in-this-repo](stay-in-this-repo.md) has his words and the EA's reading of them.
+- So the findings above that came from the tixflow repo (its tip, its copy of `implement-spec`) were gathered in a way the EA does not repeat. They stay as written.
+- The EA's reading on 2026-12-31: it asks Ralph which of the three he meant, and does nothing in the tixflow repo. It may suggest work there in words.
