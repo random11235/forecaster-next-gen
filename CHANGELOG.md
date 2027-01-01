@@ -2,6 +2,12 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 6.6.0 (2027-01-01)
+
+- The Milestone forecast's headline and date rows give the date alone, with the 50% date, tickets left and pace under the headline, the chart above the table of dates, and Cost in a section of its own below, as "likely" and "up to" (#703, PR #707)
+- The Milestone forecast's Cost section holds all of Cost: spent so far, the costed setup with Change, the other setups, the split by token kind and the cost per ticket, and what a costed setup needs; the side column's Agent setup section goes (#704, PR #707)
+- With no costed setup, the Milestone forecast's Cost section says Cost needs an agent setup and links to Agent setups; a build without a costing still shows no Cost section (#705, PR #707)
+
 ## 6.5.1 (2026-12-31)
 
 - Dev dependencies `ws`, `glob` and `minimatch` updated so CI's dependency audit passes again, with no change to the app (#699, PR #700)
