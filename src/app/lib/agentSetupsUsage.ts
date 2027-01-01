@@ -24,8 +24,9 @@ const averageSaid = (average: Record<TokenKind, number>): string => KIND_ORDER.m
 const ticketsSaid = (count: number): string => `${count} ${count === 1 ? 'ticket' : 'tickets'}`
 
 /**
- * The Source of usage per ticket, above the typed ranges: Typed or Measured once offered, with the measured count and
- * average while Measured is chosen; below that, how many tickets are measured; and, Measured chosen with too few, that the typed ranges are used.
+ * The Source of usage per ticket, above the typed ranges: Typed or Measured once offered, with the measured count
+ * and average while Measured is chosen; below that, how many tickets are measured; and, Measured chosen with too
+ * few, that the typed ranges are used.
  */
 export function usageSourceLines({ id, usageSource, measured }: AgentSetupForm): string {
   if (!measured) return ''
@@ -44,13 +45,12 @@ ${radios('source', 'Source', ['typed', 'measured'] as const, usageSource, (sourc
   // below the offer, how many are measured still is, saying when Measured is offered. Falling back, the warning below
   // says how many are measured.
   const saysMeasured = usageSource === 'measured'
-  const counted = offered
-    ? saysMeasured
+  const counted =
+    offered && saysMeasured
       ? `Measured from the ${ticketsSaid(tickets)} finished most recently.`
-      : ''
-    : fallsBack
-      ? ''
-      : `${tickets} of ${offeredFrom} tickets measured: Measured is offered from ${offeredFrom}.`
+      : offered || fallsBack
+        ? ''
+        : `${tickets} of ${offeredFrom} tickets measured: Measured is offered from ${offeredFrom}.`
   const averaged = average && saysMeasured ? ` On average a ticket took ${averageSaid(average)} tokens.` : ''
   const hint = `${counted}${averaged}`.trim()
   const hinted = hint ? `\n        <p class="hint measured">${hint}</p>` : ''
