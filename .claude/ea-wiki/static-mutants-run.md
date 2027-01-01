@@ -147,3 +147,5 @@ A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, st
 - When Ralph decides on sixteen parts, add the date and the issue or PR here. A change to `.github/workflows/mutation-static.yml` is built locally: the factory does not push `.github/`.
 - The scheduled run of 2027-01-03 at 04:23 UTC is the next proof. Add its run, the number of parts it ran with, and each part's time.
 - If the survivors are to be triaged, the part reports on Ralph's Mac are the only named list once GitHub's copies expire. Start with the two files that held 326.
+
+(Added 2027-01-01: the part reports were copied to `reports/static-mutants-2026-12-30/` in Ralph's checkout, outside the job's temporary folder; see [retriage-2027-01-01](retriage-2027-01-01.md).)
