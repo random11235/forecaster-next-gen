@@ -281,11 +281,26 @@ A subagent's report of 00:56 UTC, from reading the code and running nothing. Its
 
 - Read with `gh` at about 01:00 UTC on 2027-01-01: [#706](https://github.com/random11235/forecaster-next-gen/issues/706) was open, labelled `enhancement` only, with no comment, last updated at 05:36 UTC on 2026-12-31. It still called itself "Not ready to build" and did not hold the rulings.
 - A subagent was rewriting it with the rulings, and raising three issues. `gh issue list --search "706 in:body" --state open` found none at about 01:00 UTC and all three at 01:03 UTC, each raised at 01:02 and labelled `enhancement` only: [#712](https://github.com/random11235/forecaster-next-gen/issues/712) (a team with no GitHub connection gets no usage counted), [#713](https://github.com/random11235/forecaster-next-gen/issues/713) (the hosted page reads posted usage, against the docs: test it, then label whose costs it shows) and [#714](https://github.com/random11235/forecaster-next-gen/issues/714) (several users of one project posting usage to the same tickets). This page's writer read their titles and not their bodies.
-- **The rewrite of the spec itself was in progress, not done**, at 01:03 UTC.
+- **The rewrite of the spec itself was in progress, not done**, at 01:03 UTC. (Superseded later on 2027-01-01: it landed at 01:05 UTC; see the next section.)
+
+### Spec #706 rewritten (2027-01-01, 01:05 UTC)
+
+Read with `gh` at 01:06 UTC. This page's writer read the spec's opening note, its "Open, the owner's to settle" section and the start of its "Further Notes", and not the rest of its 53,000 characters.
+
+- [#706](https://github.com/random11235/forecaster-next-gen/issues/706) was rewritten at 01:05 UTC, by its own note "to carry the owner's eleven rulings of that day, each quoted where it applies and listed under Further Notes". It kept its title and the label `enhancement` only, and still called itself "Not ready to build".
+- [#712](https://github.com/random11235/forecaster-next-gen/issues/712), [#713](https://github.com/random11235/forecaster-next-gen/issues/713) and [#714](https://github.com/random11235/forecaster-next-gen/issues/714) carried `enhancement` only. By the rewriting agent's account, as the EA relayed it, it left `needs-triage` off because that label starts the factory's triage, which can add `ready-for-agent` (ADR 0006).
+- [#618](https://github.com/random11235/forecaster-next-gen/issues/618) gained a [comment](https://github.com/random11235/forecaster-next-gen/issues/618#issuecomment-8269714185) at 01:05 UTC quoting ruling 6. Its labels, `enhancement` and `ready-for-human`, were unchanged. Its triage of 2026-12-22 had called it "Spec-sized", and the rewrite's point 15 says it lists four decisions of its own. So it is triaged against one ticket before it is built beside slice 2.
+- **The spec's "Open" section held fifteen points**, none decided:
+  - Point 1, to approve: the amendment to ADR 0014. A line keeps the `owner/repo` of any GitHub `origin`, a repo no team connects included, and the backfill reads `cwd`. It follows from ruling 3.
+  - Points 2 to 6, wordings on screen, to confirm when built: the line saying whose costs these are; the label for spend from posted usage, on both builds; "Spend tied to tickets" as the fourth figure's name; whether spent so far keeps the word "estimated"; and the lines saying what spent so far leaves out, and from which date usage with no ticket is counted.
+  - Points 7 to 15, found by the rewrite and not settled by the rulings. The spec is written with one reading of each. [handoff-2027-01-01](handoff-2027-01-01.md) lists them in a line each.
+- **Two of the nine change what is counted**, and are the ones to raise first:
+  - Point 9: usage before the start date on one of the milestone's finished tickets counted whenever it happened; the spec as rewritten leaves it out, by ruling 1's words. That lowers spent so far for a ticket started before the milestone.
+  - Point 7: ruling 9's read-back says the costs a user sees are their own, and the EA's reading of ruling 2 counts usage teammates and CI posted. The spec is written as "the recordings this copy can read", each source named on the page.
 
 ### Next step when this was written (2027-01-01)
 
-1. Ralph reads the rewritten [#706](https://github.com/random11235/forecaster-next-gen/issues/706), once it is there.
+1. Ralph reads the rewritten [#706](https://github.com/random11235/forecaster-next-gen/issues/706), once it is there. (Added at 01:06 UTC: it was there. He reads its "Open" section, fifteen points, points 9 and 7 first.)
 2. On his word, `/to-tickets` for slice 2. Its first ticket is the failing test of whether the ledger reaches the Milestone forecast's costing. [#618](https://github.com/random11235/forecaster-next-gen/issues/618), the cache pricing, is built beside it and lands before slice 2 ships.
 3. He merges [PR #711](https://github.com/random11235/forecaster-next-gen/pull/711), the three review fixes. It does not block the list above.
 
@@ -301,5 +316,5 @@ A subagent's report of 00:56 UTC, from reading the code and running nothing. Its
 - Read [#639](https://github.com/random11235/forecaster-next-gen/issues/639) and `origin/main` again before acting; both will have moved.
 - (Added later on 2026-12-31: the next step became Ralph's review of spec [#701](https://github.com/random11235/forecaster-next-gen/issues/701), then `/to-tickets`; see "Decisions of 2026-12-31" below.)
 - (Added later still on 2026-12-31: slice 1 was built as [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707), open and awaiting Ralph's merge at 11:15 UTC. The next step is under "Slice 1: tickets, the split, the build and PR #707". Read the PR's state with `gh` first; if it merged, add the time, the release and the closed issues there, dated.)
-- (Added on 2027-01-01: [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707) merged and version 6.6.0 was released; he ruled on [#706](https://github.com/random11235/forecaster-next-gen/issues/706)'s open points. The next step is under "Next step when this was written (2027-01-01)". Read [#706](https://github.com/random11235/forecaster-next-gen/issues/706) first: if the rewrite is there, add its date under "Spec #706 when this was written".)
+- (Added on 2027-01-01: [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707) merged and version 6.6.0 was released; he ruled on [#706](https://github.com/random11235/forecaster-next-gen/issues/706)'s open points. The next step is under "Next step when this was written (2027-01-01)". Read [#706](https://github.com/random11235/forecaster-next-gen/issues/706) first: if the rewrite is there, add its date under "Spec #706 when this was written". Done at 01:06 UTC that day, as "Spec #706 rewritten".)
 - When Ralph answers a question, or a spec replaces [#639](https://github.com/random11235/forecaster-next-gen/issues/639), add the date and the link here, and mark what it supersedes.
