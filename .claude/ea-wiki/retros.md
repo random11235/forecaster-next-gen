@@ -1,6 +1,6 @@
 # Retros, and what became of their candidates
 
-A record, started on 2026-12-29, of the retros run on this project since 2026-12-15: what each covered, the candidates it gave and what became of each. Related: [check-retros-on-opening](check-retros-on-opening.md), [static-mutants-run](static-mutants-run.md), [waiting-on-ralph](waiting-on-ralph.md), [factory-review](factory-review.md), [factory-coverage-parks](factory-coverage-parks.md), [skills-lock-rollback](skills-lock-rollback.md), [factory-mutation-tickets](factory-mutation-tickets.md), [spec-641-build](spec-641-build.md), [handoff-2026-12-30](handoff-2026-12-30.md), [factory-timeout-park](factory-timeout-park.md), [browser-check-flake](browser-check-flake.md), [board-auto-close](board-auto-close.md), [goal-639-forecast-layout](goal-639-forecast-layout.md), [adlc-serves-the-goal](adlc-serves-the-goal.md), [index](index.md).
+A record, started on 2026-12-29, of the retros run on this project since 2026-12-15: what each covered, the candidates it gave and what became of each. Related: [check-retros-on-opening](check-retros-on-opening.md), [static-mutants-run](static-mutants-run.md), [waiting-on-ralph](waiting-on-ralph.md), [factory-review](factory-review.md), [factory-coverage-parks](factory-coverage-parks.md), [skills-lock-rollback](skills-lock-rollback.md), [factory-mutation-tickets](factory-mutation-tickets.md), [spec-641-build](spec-641-build.md), [handoff-2026-12-30](handoff-2026-12-30.md), [factory-timeout-park](factory-timeout-park.md), [browser-check-flake](browser-check-flake.md), [board-auto-close](board-auto-close.md), [goal-639-forecast-layout](goal-639-forecast-layout.md), [adlc-serves-the-goal](adlc-serves-the-goal.md), [owner-action-block](owner-action-block.md), [index](index.md).
 
 ## Why this page exists (2026-12-29)
 
@@ -284,6 +284,69 @@ Not a retro: a lesson from the three review rounds of [PR #707](https://github.c
 - **The lesson, the EA's own and not a rule of Ralph's:** before a test is cut as overlapping, check each of the ticket's acceptance criteria still has a test. A Standards finding does not weigh the spec, so a fix made on one axis is checked on the other.
 - This page's writer found no offer to Ralph of a change to `docs/agents/review.md` or to a skill for it in the EA's messages up to 11:11 UTC.
 
+## A lesson from PR #707's merge (2027-01-01)
+
+Not a retro: a lesson from the merge of [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707), the date-first Milestone forecast layout, kept here with the other lessons on how the agents work. [goal-639-forecast-layout](goal-639-forecast-layout.md) has what followed. The sources are the EA's and Ralph's messages in session `7b9b42be-1f82-47d0-8527-2bf634e29b6c`, and the PR's state read with `gh`.
+
+- On 2026-12-31 at 11:11 UTC the EA told Ralph the PR was ready for his merge, at head `random11235/forecaster-next-gen@7e741faa`.
+- At 12:47 UTC he asked for a code review of it. A fresh review of the whole diff found three mediums. At 00:21 UTC on 2027-01-01 he said "ok - fix mediums", and the EA sent a fix agent back to the PR's own branch, `spec/701`.
+- At 00:22 UTC the EA's message ended with a "Waiting on you" list whose second item read: "Nothing on the layout PR (#707) until the fix is pushed and checked; I'll tell you when it's ready to merge." The list's first item asked him to merge the wiki's [PR #708](https://github.com/random11235/forecaster-next-gen/pull/708).
+- He merged both. [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707) merged at 00:23:15 UTC, at the head from before the fix, with the fix agent's work unpushed. At 00:23 UTC he wrote "708 is merged".
+- The three mediums went to a follow-up, [#710](https://github.com/random11235/forecaster-next-gen/issues/710) and [PR #711](https://github.com/random11235/forecaster-next-gen/pull/711).
+- **The lesson, the EA's own and not a rule of Ralph's:** once a PR has been reported ready, it stays mergeable in the owner's eyes. A fix found afterwards goes to a follow-up branch and its own PR. If it must go onto the PR's branch, the report says "do not merge yet" in plain words at its top, not in the list at its end.
+- This page's writer found no word of Ralph's on the merge, and no offer to him of a change to `docs/agents/ea.md` for it, in the session's messages up to 00:59 UTC on 2027-01-01.
+
+## The retro of 2027-01-01: issue #709 and the `ready-for-human` pile
+
+Ralph ran `/retro` at 01:14 UTC on 2027-01-01, in the EA's session `7b9b42be-1f82-47d0-8527-2bf634e29b6c`, on the session's work "but also on this ticket", [#709](https://github.com/random11235/forecaster-next-gen/issues/709): "709 is a straight-forward ticket.  It doesn't need human intervention.  Why is it caught again?  We have too many tickets like this". The sources are his messages in that transcript; the retro's findings as the EA relayed them to this page's writer, who did not read the retro's report; and [#709](https://github.com/random11235/forecaster-next-gen/issues/709), [#716](https://github.com/random11235/forecaster-next-gen/issues/716), [PR #717](https://github.com/random11235/forecaster-next-gen/pull/717) and the factory's run, read with `gh` between 01:46 and 01:50 UTC.
+
+### The ticket
+
+- [#709](https://github.com/random11235/forecaster-next-gen/issues/709), "Feedback: manual pace visible if reduced in contrast", raised at 00:19 UTC: on the Inputs screen a pace the forecast does not use is greyed and still takes its space.
+- The factory's [triage comment](https://github.com/random11235/forecaster-next-gen/issues/709#issuecomment-8268930245) of 00:21 UTC called it presentation only ("No storage or forecast change"), a two-way door, with a blast radius of two files under `src/app/`. It wrote a full brief and still decided `ready-for-human`.
+
+### What the retro found
+
+- **Why it stopped.** `factory/triageBatch.ts` sent to the owner "a change to how a screen looks or works that the design docs don't already cover", and anything triage would have asked him. Triage also took his own earlier tickets, [#429](https://github.com/random11235/forecaster-next-gen/issues/429) and [#432](https://github.com/random11235/forecaster-next-gen/issues/432), which chose the greyed look, as a reason to stop.
+- **The pile.** 30 issues were open with `ready-for-human`. Of 13 sampled, the factory's triage had labelled 4. Agents the EA started had labelled 9, under Ralph's account: the EA's standing rule was never to label `ready-for-agent` without his say, and it had no other label to use.
+- **The label.** Its definition, "Requires human implementation", fitted none of the 13. It was covering six different things.
+- This page's writer counted 29 open with the label at 01:50 UTC, after [#709](https://github.com/random11235/forecaster-next-gen/issues/709) lost it, and verified none of the other figures.
+
+### The candidates and what Ralph decided
+
+| # | Candidate | State on 2027-01-01 |
+| --- | --- | --- |
+| 1 | Narrow the rule that sends a screen change to the owner. | **Decided**, 01:15 UTC: "yes, label 709 ready-for-agent and fix the triage rules". Built as [#716](https://github.com/random11235/forecaster-next-gen/issues/716) and [PR #717](https://github.com/random11235/forecaster-next-gen/pull/717), merged at 01:45 UTC. |
+| 2 | The owner's newer request is a decision, not a conflict. | **Decided**, by the same words. In [PR #717](https://github.com/random11235/forecaster-next-gen/pull/717). |
+| 3 | A question gets asked, not parked: the owner's reply sets triage going again. | Not decided: held for him. Not verified that the factory takes triage up again on a reply. |
+| 4 | Follow-ups an agent raises go to triage, not to the owner. | Not decided: held for him. |
+| 5 | Split the label `ready-for-human`. | Not decided: held for him. |
+| 6 | A review finding that removes a test names the test that still covers it. | Not decided: held for him. The lesson of 2026-12-31 above is its case. |
+| 7 | A spec's last step retakes its screenshots. | Not decided: held for him. |
+| 8 | A report says "ready to merge" or "do not merge yet" at its top. | Not decided: held for him. "A lesson from PR #707's merge" above is its case. |
+
+- At 01:18 UTC he added: "often also it is unclear WHAT is required when a ticket is set for human intervention.  The expected action/ decisions should be very clearly articulated and formatted". That became the Owner action block of [PR #717](https://github.com/random11235/forecaster-next-gen/pull/717); [owner-action-block](owner-action-block.md) has it as a rule for the EA.
+
+### What was done
+
+- **[#709](https://github.com/random11235/forecaster-next-gen/issues/709).** At 01:14 UTC a comment under Ralph's account asked the factory to "Sort it out", and the factory replied that it could not relabel from there. At 01:16 UTC the EA posted a [comment](https://github.com/random11235/forecaster-next-gen/issues/709#issuecomment-8269894082) under his account, "Owner's go-ahead, 2027-01-01: build this as the brief has it", with the brief's own answers to its four questions: an unused pace is not drawn at all; a pace holding a refusal is still drawn in full, unlocked; the tracker's unused pace is hidden too; the section's height changing once is fine. `ready-for-human` came off and `ready-for-agent` went on, and the factory began [run 53067859694](https://github.com/random11235/forecaster-next-gen/actions/runs/53067859694) at 01:16 UTC.
+  - Read at 01:50 UTC: the run was still in progress, no PR from a branch `agent/709-…` existed, and the issue carried `enhancement`, `in-progress` and `feedback`.
+- **The rules.** [#716](https://github.com/random11235/forecaster-next-gen/issues/716) and [PR #717](https://github.com/random11235/forecaster-next-gen/pull/717), "Triage builds a small screen change without the owner, and a ticket that waits for him opens with what he must do". By the PR's body:
+  - A small screen change goes to `ready-for-agent`, with triage's own answers to its questions under "Decided by triage". It is small when it is a two-way door (it "changes no stored shape" and "nothing a later release would have to migrate or undo"), stays in one module and fits one ticket.
+  - An issue whose author is the owner supersedes an earlier, closed ticket's choice, or a look a design doc records for a screen.
+  - Every `ready-for-human` comment opens with the Owner action block, defined in `docs/agents/triage-labels.md`, and the plan check refuses one that does not. ADR 0006 was amended.
+- **Its review.** By the EA's account an independent review found three mediums: "two-way door" not defined, the second rule covering behaviour as well as look, and the clause keeping the hard stops not pinned by a test. They were fixed at `random11235/forecaster-next-gen@6b2366a6`. Three lows are in the PR's body under "Left from review".
+- **[PR #717](https://github.com/random11235/forecaster-next-gen/pull/717) when this was written**, read at 01:48 UTC: merged at 01:45:06 UTC as `ce4c10f4`, with [#716](https://github.com/random11235/forecaster-next-gen/issues/716) closed. CI's run on that merge, [run 53071150923](https://github.com/random11235/forecaster-next-gen/actions/runs/53071150923), was in progress.
+
+### What was not proven
+
+- A triage run cannot be made from a PR: triage runs the default branch's prompt. The PR walks [#709](https://github.com/random11235/forecaster-next-gen/issues/709) through the new rules as a reading. The first real test is the next feedback issue after the merge.
+- Releasing a ticket whose action is "Decide" still took a comment and two label edits. One step would need a change under `.github/`, which the PR left out.
+
+### After it
+
+- At 01:46 UTC Ralph said: "also, set ready-for-human tickets to triage again, so we can clear some of that backlog". What followed was not known to this page's writer at 01:50 UTC.
+
 ## For the next session
 
 - Run the retros due under "No retro on this session's subagents" and add each here as its own section. (Superseded on 2026-12-30: done, as "The two retros of subagents".)
@@ -293,3 +356,4 @@ Not a retro: a lesson from the three review rounds of [PR #707](https://github.c
 - For the retro of 2026-12-30, read the state of [#684](https://github.com/random11235/forecaster-next-gen/issues/684), [#685](https://github.com/random11235/forecaster-next-gen/issues/685) and [#687](https://github.com/random11235/forecaster-next-gen/issues/687) (a PR or a park) and of [#686](https://github.com/random11235/forecaster-next-gen/issues/686) and [#688](https://github.com/random11235/forecaster-next-gen/issues/688) (Ralph's decision), and add each to its row, dated.
 - When a new retro runs, add a section here with its date, session, candidates and their fate, and update the line in [index](index.md).
 - When Ralph decides on a candidate of the retro of 2026-12-31, add the date, his words and the issue or change to its row.
+- When Ralph decides one of candidates 3 to 8 of the retro of 2027-01-01, add the date, his words and the issue or change to its row. Read the state of the build of [#709](https://github.com/random11235/forecaster-next-gen/issues/709) and add it under "What was done".
