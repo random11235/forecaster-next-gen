@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { DECISION_MARK, triageBrief } from '../factoryTrust.ts'
-import { checkPlan as checkPlanWith, stateLabel, type State, type Write } from '../triagePlan.ts'
+import { checkPlan as checkPlanWith, OWNER_ACTION_HEADING, stateLabel, type State, type Write } from '../triagePlan.ts'
 import { DEFAULTS } from './workflowConfig.ts'
 
 const { mark: FACTORY_MARK, briefMark: BRIEF_MARK, triageDisclaimer: TRIAGE_DISCLAIMER } = DEFAULTS
@@ -54,10 +54,10 @@ describe("the triage plan's check, accepting", () => {
   })
 
   test('marks a ready-for-human comment as a brief, dispatching nothing, and a needs-info one as neither', () => {
-    const plan = { issues: [issue(5, { state: 'ready-for-human', comment: 'Brief' }), issue(6, { comment: 'Questions' })] }
+    const plan = { issues: [issue(5, { state: 'ready-for-human', comment: `${OWNER_ACTION_HEADING}\n\nBrief` }), issue(6, { comment: 'Questions' })] }
 
     expect(writesOf([5, 6], plan)).toEqual([
-      { kind: 'comment', issue: 5, body: brief('Brief') },
+      { kind: 'comment', issue: 5, body: brief(`${OWNER_ACTION_HEADING}\n\nBrief`) },
       { kind: 'labels', issue: 5, category: 'enhancement', state: 'ready-for-human' },
       { kind: 'comment', issue: 6, body: said('Questions') },
       { kind: 'labels', issue: 6, category: 'enhancement', state: 'needs-info' },
@@ -113,7 +113,7 @@ describe("the triage plan's check, accepting", () => {
   test('never adds in-progress, whatever the states, nor dispatches anything but a ready-for-agent survivor', () => {
     const states = ['needs-info', 'ready-for-agent', 'ready-for-human', 'already-implemented']
     for (const state of states) {
-      const writes = writesOf([5, 6], { issues: [issue(5, { state }), issue(6, { duplicate_of: 5 })] })
+      const writes = writesOf([5, 6], { issues: [issue(5, { state, comment: `${OWNER_ACTION_HEADING}\n\nNotes` }), issue(6, { duplicate_of: 5 })] })
 
       expect(JSON.stringify(writes)).not.toContain('in-progress')
       expect(writes.filter(({ kind }) => kind === 'dispatch')).toEqual(state === 'ready-for-agent' ? [{ kind: 'dispatch', issue: 5 }] : [])
@@ -200,6 +200,17 @@ describe("the triage plan's check, refusing", () => {
       accepted: false,
       reasons: ['#5 is a duplicate of #7, which is newer, but the oldest must survive'],
     })
+  })
+
+  test("refuses a ready-for-human comment that doesn't open with the Owner action heading, but not a duplicate's", () => {
+    const late = issue(5, { state: 'ready-for-human', comment: `Summary first.\n\n${OWNER_ACTION_HEADING}\n\n**Action:** Decide.` })
+    const duplicate = issue(6, { state: 'ready-for-human', comment: 'Same as #5.', duplicate_of: 5 })
+
+    expect(refusal([5], { issues: [late] })).toEqual({
+      accepted: false,
+      reasons: ["issue 1 of the plan is ready-for-human, but its comment doesn't open with `## Owner action`"],
+    })
+    expect(checkPlan([5, 6], { issues: [{ ...late, comment: `\n${OWNER_ACTION_HEADING}\n\n**Action:** Decide.` }, duplicate] }).accepted).toBe(true)
   })
 
   test("refuses a comment holding the decision log's mark", () => {

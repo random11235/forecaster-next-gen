@@ -1,7 +1,7 @@
 ## Agent skills
 
 - **Issues, specs and tickets** (GitHub): `docs/agents/issue-tracker.md`. Before starting, pausing or splitting a ticket, follow its Ticket lifecycle.
-- **Triage** (labels, and sizing an issue against one ticket): `docs/agents/triage-labels.md`.
+- **Triage** (labels, sizing an issue against one ticket, and the Owner action block that opens any issue you make `ready-for-human`): `docs/agents/triage-labels.md`.
 - **Domain terms, glossary and ADRs**: before exploring, or when naming a domain concept, read `docs/agents/domain.md`.
 - **Coding standards**: `CODING_STANDARDS.md`, when writing or reviewing code.
 - **Code review**: when running `/code-review`, or `/implement-spec`'s review loop, follow `docs/agents/review.md`. Its rules override both skills'.

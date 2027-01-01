@@ -1,7 +1,8 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { triageBatch, type BatchIssue } from '../triageBatch.ts'
 import type { Association, Authored } from '../factoryTrust.ts'
+import { OWNER_ACTION_HEADING } from '../triagePlan.ts'
 import { DEFAULTS } from './workflowConfig.ts'
 
 const FILES = { batch: 'triage/batch.json', plan: 'triage/plan.json' }
@@ -68,7 +69,7 @@ describe("the triage agent's prompt", () => {
     })
 
     test.each([
-      ['a spec-sized issue, opening its comment with the /to-spec hand-off', /spec-sized[^\n]*more than one ticket[^\n]*`Spec-sized: run \/to-spec`/],
+      ['a spec-sized issue, its Owner action the /to-spec hand-off', /spec-sized[^\n]*more than one ticket[^\n]*`Run \/to-spec`/],
       ['forecast maths', /how a forecast is worked out \(the engine, growth, pace, samplers\)/],
       ['security', /security \(tokens, `secrets\/`, connectors, the local server's checks\)/],
       ['storage or ledger', /a storage migration, or a change to the forecast ledger/],
@@ -79,6 +80,34 @@ describe("the triage agent's prompt", () => {
       ['a would-be rejection', /would reject[^\n]*`ready-for-human`[^\n]*never close it/],
     ])('sends %s to ready-for-human', (_, rule) => {
       expect(prompt).toMatch(rule)
+    })
+
+    test('makes a small screen change ready-for-agent, its questions answered by triage and listed for the owner to overrule', () => {
+      const rule = prompt.split('\n').find((line) => line.startsWith('- A small screen change'))
+
+      expect(rule).toMatch(/two-way door[^\n]*one module \(`src\/README\.md`\)[^\n]*one ticket[^\n]*`ready-for-agent`/)
+      expect(rule).toMatch(/not the design decision that makes an issue spec-sized/)
+      expect(rule).toMatch(/most conservative reading of what the reporter asked/)
+      expect(rule).toMatch(/`\*\*Decided by triage:\*\*`[^\n]*overrule in the PR/)
+      expect(rule).toMatch(/acceptance criteria[^\n]*design doc[^\n]*before and after screenshots \(`docs\/agents\/demos\.md`\)/)
+      expect(rule).toMatch(/one-way door or spec-sized stays `ready-for-human`/)
+    })
+
+    test("reads the owner's newer request, told by the batch file's author association, as superseding his older choice", () => {
+      const rule = prompt.split('\n').find((line) => line.startsWith("- The owner's newer request"))
+
+      expect(rule).toMatch(/`author_association`[^\n]*`OWNER`[^\n]*supersedes/)
+      expect(rule).toMatch(/name what it supersedes in the brief[^\n]*updates the design doc/)
+      expect(rule).toMatch(/an ADR or an open ticket, and any conflict in an issue someone else opened, stays `ready-for-human`/)
+    })
+
+    test('opens a ready-for-human comment with the Owner action block, as the doc that defines it gives it', () => {
+      const doc = readFileSync(new URL('../../docs/agents/triage-labels.md', import.meta.url), 'utf8')
+
+      expect(prompt).toMatch(/`ready-for-human` comment opens with the Owner action block[^\n]*`docs\/agents\/triage-labels\.md`[^\n]*`## Owner action`/)
+      expect(prompt).toContain(`\`${OWNER_ACTION_HEADING}\``)
+      expect(doc.split('\n').filter((line) => line === OWNER_ACTION_HEADING)).toHaveLength(2)
+      for (const part of ['**Action:**', '**Decisions:**', '(recommended)', '**To release:**', '**If you do nothing:**']) expect(doc).toContain(part)
     })
 
     test('groups related issues first, confirms duplicates from the code, and keeps the oldest', () => {
