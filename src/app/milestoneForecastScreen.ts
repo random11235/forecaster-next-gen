@@ -21,6 +21,7 @@ import { TOOLTIP_SCRIPT } from './lib/tooltipShell.js'
 import { CAPACITY_SCRIPT } from './lib/capacityScript.js'
 
 export { CAPACITY_OPEN, CAPACITY_OPEN_PATH } from './lib/capacitySection.js'
+export { COST_HEADING, COST_LEAVES_OUT } from './lib/forecastCost.js'
 
 type Forecast = Extract<MilestoneForecastView, { kind: 'forecast' }>
 

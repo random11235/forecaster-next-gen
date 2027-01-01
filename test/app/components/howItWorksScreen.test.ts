@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { renderHowItWorksScreen } from '../../../src/app/howItWorksScreen.js'
+import { COST_HEADING, COST_LEAVES_OUT } from '../../../src/app/milestoneForecastScreen.js'
 import type { HowItWorksView } from '../../../src/forecast/index.js'
 import { forecastingForTest } from '../../forecast/forecastingForTest.js'
 import { accessibleName, allByRole, byRole, one, render, text } from '../dom.js'
@@ -86,10 +87,17 @@ describe('the How it works screen', () => {
     const cost = byRole(render(renderHowItWorksScreen(view, { agentSetups: true })), 'region', { name: 'How cost is drawn' })
 
     expect(text(one(cost, '.say'))).toBe(
-      'With a costed setup on Agent setups, the forecast gives what the agents will bill in a Cost section of its own, below the dates, drawn in the same simulations.',
+      `With a costed setup on Agent setups, the forecast gives what the agents will bill in a ${COST_HEADING} section of its own, below the dates, drawn in the same simulations.`,
     )
     expect(allByRole(cost, 'listitem').map(text)).toContainEqual(
       '%“Likely $X” is the 50% figure and “up to $Y” is the 85% one: the bill that half, or 85%, of simulations stay within. Each is read on its own, from the bills themselves, not from the simulations finishing on that date.',
     )
+  })
+
+  test('says what Cost leaves out in the Milestone forecast’s own words', () => {
+    const cost = byRole(render(renderHowItWorksScreen(view, { agentSetups: true })), 'region', { name: 'How cost is drawn' })
+
+    expect(allByRole(cost, 'listitem').map(text).at(-1)).toContain(`${COST_LEAVES_OUT}. In US dollars.`)
+    expect(text(cost)).not.toContain('AI spend')
   })
 })
