@@ -9,6 +9,10 @@ export default defineConfig({
     globalSetup: ['test/buildOnce.ts'],
     // before each test file: none of git's own variables, which name the real repo when a git hook runs the tests
     setupFiles: ['test/withoutGitHookEnv.ts'],
+    // every test's limit, in place of Vitest's 5 seconds, for the tests that start Node, dependency-cruiser or git on a
+    // loaded machine: at a load average of 31.79 a lint-boundaries test that takes 1.6 seconds alone passed 5 (#675).
+    // A test that passes its own limit keeps it, and vitest.stryker.config.ts sets Stryker's over this one.
+    testTimeout: 30_000,
     // with --coverage (`npm run test:coverage`): what the tests run, failing a little below the figures at #101
     coverage: {
       // the web build's page script too: its tests run it in happy-dom, in Vitest's own process (#237); the code alone,
