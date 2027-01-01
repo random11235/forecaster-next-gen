@@ -284,6 +284,18 @@ Not a retro: a lesson from the three review rounds of [PR #707](https://github.c
 - **The lesson, the EA's own and not a rule of Ralph's:** before a test is cut as overlapping, check each of the ticket's acceptance criteria still has a test. A Standards finding does not weigh the spec, so a fix made on one axis is checked on the other.
 - This page's writer found no offer to Ralph of a change to `docs/agents/review.md` or to a skill for it in the EA's messages up to 11:11 UTC.
 
+## A lesson from PR #707's merge (2027-01-01)
+
+Not a retro: a lesson from the merge of [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707), the date-first Milestone forecast layout, kept here with the other lessons on how the agents work. [goal-639-forecast-layout](goal-639-forecast-layout.md) has what followed. The sources are the EA's and Ralph's messages in session `7b9b42be-1f82-47d0-8527-2bf634e29b6c`, and the PR's state read with `gh`.
+
+- On 2026-12-31 at 11:11 UTC the EA told Ralph the PR was ready for his merge, at head `random11235/forecaster-next-gen@7e741faa`.
+- At 12:47 UTC he asked for a code review of it. A fresh review of the whole diff found three mediums. At 00:21 UTC on 2027-01-01 he said "ok - fix mediums", and the EA sent a fix agent back to the PR's own branch, `spec/701`.
+- At 00:22 UTC the EA's message ended with a "Waiting on you" list whose second item read: "Nothing on the layout PR (#707) until the fix is pushed and checked; I'll tell you when it's ready to merge." The list's first item asked him to merge the wiki's [PR #708](https://github.com/random11235/forecaster-next-gen/pull/708).
+- He merged both. [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707) merged at 00:23:15 UTC, at the head from before the fix, with the fix agent's work unpushed. At 00:23 UTC he wrote "708 is merged".
+- The three mediums went to a follow-up, [#710](https://github.com/random11235/forecaster-next-gen/issues/710) and [PR #711](https://github.com/random11235/forecaster-next-gen/pull/711).
+- **The lesson, the EA's own and not a rule of Ralph's:** once a PR has been reported ready, it stays mergeable in the owner's eyes. A fix found afterwards goes to a follow-up branch and its own PR. If it must go onto the PR's branch, the report says "do not merge yet" in plain words at its top, not in the list at its end.
+- This page's writer found no word of Ralph's on the merge, and no offer to him of a change to `docs/agents/ea.md` for it, in the session's messages up to 00:59 UTC on 2027-01-01.
+
 ## For the next session
 
 - Run the retros due under "No retro on this session's subagents" and add each here as its own section. (Superseded on 2026-12-30: done, as "The two retros of subagents".)

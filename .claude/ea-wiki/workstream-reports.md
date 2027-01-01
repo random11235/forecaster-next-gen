@@ -19,4 +19,9 @@ A naming lesson from later on 2026-12-24: the EA had named a workstream "TRIAGE"
 
 A lesson of 2026-12-29 about the list that ends each message: the EA listed the wiki's [PR #677](https://github.com/random11235/forecaster-next-gen/pull/677) as waiting on Ralph in three messages after he had merged it, at 05:26 UTC. At 06:35 UTC he wrote "677 is merged". What the EA adopted that day: read a PR's state with `gh` before listing it as waiting on Ralph.
 
-Related: [factory-mutation-tickets](factory-mutation-tickets.md), [watching-long-runs](watching-long-runs.md), [index](index.md).
+Two additions of 2027-01-01:
+
+- Ralph asked for a title of five words or fewer with every number in a report. See [title-every-number](title-every-number.md).
+- He merged [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707) while the list said "Nothing on the layout PR (#707) until the fix is pushed and checked", because an earlier message had called it ready. What the EA adopted: once a PR is reported ready, a later fix goes to a follow-up branch, or the report opens with "do not merge yet". See "A lesson from PR #707's merge" in [retros](retros.md).
+
+Related: [factory-mutation-tickets](factory-mutation-tickets.md), [watching-long-runs](watching-long-runs.md), [title-every-number](title-every-number.md), [retros](retros.md), [index](index.md).
