@@ -274,6 +274,16 @@ Sources: the final report of the EA's subagent `agent-ac869a24288007aef`, delive
 | 6 | An ambiguous request gets one question before any search. | Undecided. The case behind it: "we were developing a feature", which the EA took for tixflow; see [stay-in-this-repo](stay-in-this-repo.md). |
 | 7 | Pre-push skips the suite for docs-only pushes. | Undecided, and not built. The same candidate as 8 of the retro of 2026-12-23, listed above under "Earlier candidates not followed up". |
 
+## A lesson from PR #707's review loop (2026-12-31)
+
+Not a retro: a lesson from the three review rounds of [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707), kept here with the other lessons on how the agents work. [goal-639-forecast-layout](goal-639-forecast-layout.md) has the rounds. The source is the EA's messages to Ralph in session `7b9b42be-1f82-47d0-8527-2bf634e29b6c`.
+
+- Round one's Standards review rated "overlapping tests" a medium, under "Keep tests lean" in `CODING_STANDARDS.md`. Ralph said "fix mediums" at 09:07 UTC, and the fix removed three tests as duplicates.
+- One of the three was the only test of an acceptance criterion: [#705](https://github.com/random11235/forecaster-next-gen/issues/705)'s case of setups with none costed, where the Cost section says Cost needs a setup. Round two's Spec review caught it. Round two's Standards reviewer thought another test still covered the case, and did not.
+- The test went back at `random11235/forecaster-next-gen@7e741faa`, as a second row on the test of no setups at all.
+- **The lesson, the EA's own and not a rule of Ralph's:** before a test is cut as overlapping, check each of the ticket's acceptance criteria still has a test. A Standards finding does not weigh the spec, so a fix made on one axis is checked on the other.
+- This page's writer found no offer to Ralph of a change to `docs/agents/review.md` or to a skill for it in the EA's messages up to 11:11 UTC.
+
 ## For the next session
 
 - Run the retros due under "No retro on this session's subagents" and add each here as its own section. (Superseded on 2026-12-30: done, as "The two retros of subagents".)

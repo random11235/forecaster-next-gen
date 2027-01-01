@@ -2,7 +2,7 @@
 
 A record, started on 2026-12-31, of the feature Ralph named as the goal that day: [#639](https://github.com/random11235/forecaster-next-gen/issues/639), "The Milestone forecast's target layout: date first, a metrics strip, agent cost below". It is the major feature that uses the usage recordings shipped as spec [#489](https://github.com/random11235/forecaster-next-gen/issues/489). It covers his words, what the feature is, where it had got to, the related issues, the route to building it and the questions open with him.
 
-Related: [adlc-serves-the-goal](adlc-serves-the-goal.md), [forecast-page-look](forecast-page-look.md), [retros](retros.md), [handoff-2026-12-31](handoff-2026-12-31.md), [board-next-steps](board-next-steps.md), [stay-in-this-repo](stay-in-this-repo.md), [index](index.md).
+Related: [adlc-serves-the-goal](adlc-serves-the-goal.md), [forecast-page-look](forecast-page-look.md), [retros](retros.md), [handoff-2026-12-31](handoff-2026-12-31.md), [board-next-steps](board-next-steps.md), [stay-in-this-repo](stay-in-this-repo.md), [browser-check-flake](browser-check-flake.md), [ci-audit-failure](ci-audit-failure.md), [index](index.md).
 
 ## Sources
 
@@ -11,6 +11,7 @@ Related: [adlc-serves-the-goal](adlc-serves-the-goal.md), [forecast-page-look](f
 - [#639](https://github.com/random11235/forecaster-next-gen/issues/639) and the states of the related issues and PRs, read with `gh` at 01:23 UTC on 2026-12-31.
 - The code at `random11235/forecaster-next-gen@f4abe027`, `origin/main` on 2026-12-31, where a line below says "checked".
 - The prototype's source, on the branch under "The prototype".
+- For "Slice 1: tickets, the split, the build and PR #707", added later on 2026-12-31 by another writer: Ralph's messages in the same session's transcript, with their times; the EA's messages to him in that transcript, for the review rounds, which left no comment on the PR; [#701](https://github.com/random11235/forecaster-next-gen/issues/701), [#703](https://github.com/random11235/forecaster-next-gen/issues/703) to [#706](https://github.com/random11235/forecaster-next-gen/issues/706), [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707) and the four factory runs, read with `gh` between 11:11 and 11:15 UTC on 2026-12-31; and `src/app/lib/forecastCost.ts` at `random11235/forecaster-next-gen@7e741faa`, the head of `origin/spec/701`.
 
 ## What Ralph said (2026-12-31)
 
@@ -100,7 +101,7 @@ None was answered when this was written. (Superseded later on 2026-12-31: he ans
 
 ## Decisions of 2026-12-31
 
-The EA interviewed Ralph on 2026-12-31, after the sections above were written. His words are quoted as he typed them. A subagent then wrote the spec, [#701](https://github.com/random11235/forecaster-next-gen/issues/701), "Spec: The Milestone forecast leads with the date, with a Worth watching strip and Cost below", published that day and labelled `enhancement` only. It supersedes the route's step 3 above in one respect: [#639](https://github.com/random11235/forecaster-next-gen/issues/639) was left open and as labelled, with a [comment](https://github.com/random11235/forecaster-next-gen/issues/639#issuecomment-8243962388) linking the spec.
+The EA interviewed Ralph on 2026-12-31, after the sections above were written. His words are quoted as he typed them. A subagent then wrote the spec, [#701](https://github.com/random11235/forecaster-next-gen/issues/701), "Spec: The Milestone forecast leads with the date, with a Worth watching strip and Cost below", published that day and labelled `enhancement` only. (Superseded later on 2026-12-31: retitled "Spec: The Milestone forecast leads with the date, with Cost below" when slices 2 to 4 moved out of it; see "Slice 1: tickets, the split, the build and PR #707" below.) It supersedes the route's step 3 above in one respect: [#639](https://github.com/random11235/forecaster-next-gen/issues/639) was left open and as labelled, with a [comment](https://github.com/random11235/forecaster-next-gen/issues/639#issuecomment-8243962388) linking the spec.
 
 What he decided:
 
@@ -133,7 +134,83 @@ Open with Ralph when this was written on 2026-12-31, as [#701](https://github.co
 - Five choices in usage by repo and date: whether unmeasured finished tickets are still estimated beside it; whether it takes ticketed lines outside the milestone; a team with no GitHub connection, which has no repo; lines recorded before the slice, which name no repo; which repos a line names.
 - The hosted page and usage comments, as above; and the spec's test seams.
 
-Next step on 2026-12-31: Ralph reviews [#701](https://github.com/random11235/forecaster-next-gen/issues/701), then `/to-tickets`. Nothing was labelled `ready-for-agent`.
+Next step on 2026-12-31: Ralph reviews [#701](https://github.com/random11235/forecaster-next-gen/issues/701), then `/to-tickets`. Nothing was labelled `ready-for-agent`. (Superseded later on 2026-12-31: he said to ticket slice 1 and to split the spec, and the factory built slice 1; see the next section.)
+
+## Slice 1: tickets, the split, the build and PR #707 (2026-12-31)
+
+Added later on 2026-12-31, after the sections above. The last bullet of "Sources" has what this section rests on.
+
+### The tickets and the split
+
+- At 05:30 UTC Ralph said: "yes, break slice 1 into tickets". Slice 1 of spec [#701](https://github.com/random11235/forecaster-next-gen/issues/701) became three tickets, raised at 05:33 UTC as its sub-issues:
+  - [#703](https://github.com/random11235/forecaster-next-gen/issues/703), "The Milestone forecast's headline and date rows give the date alone, and Cost is said below as "likely" and "up to"".
+  - [#704](https://github.com/random11235/forecaster-next-gen/issues/704), "The Cost section holds spent so far, the costed setup and what Cost comes from, and the side column's Agent setup section goes".
+  - [#705](https://github.com/random11235/forecaster-next-gen/issues/705), "With no costed setup, the Cost section says Cost needs an agent setup and links to Agent setups".
+- At 05:33 UTC he said: "yes, split then label 701 ready-for-agent". The reason for the split, which the EA had put to him: the factory's spec PR closes the spec and all its sub-issues on merge, so slices 2 to 4, left in [#701](https://github.com/random11235/forecaster-next-gen/issues/701), would have closed untouched.
+- Slices 2 to 4 moved to a new spec, [#706](https://github.com/random11235/forecaster-next-gen/issues/706), "Spec: The Milestone forecast counts usage by repo and date, with a weekly history, a Cost chart and a Worth watching strip", raised at 05:36 UTC. Read at 11:11 UTC: open, labelled `enhancement` only, with no tickets. It calls itself "Not ready to build", and lists ten points under "Open, the owner's to settle", each with the number it had in [#701](https://github.com/random11235/forecaster-next-gen/issues/701).
+- [#701](https://github.com/random11235/forecaster-next-gen/issues/701) was retitled at 05:37 UTC, from "Spec: The Milestone forecast leads with the date, with a Worth watching strip and Cost below" to "Spec: The Milestone forecast leads with the date, with Cost below". It kept one open point, the Cost section's heading and line.
+- [#701](https://github.com/random11235/forecaster-next-gen/issues/701) was labelled `ready-for-agent` at 05:38:06 UTC, and the factory took the label off at 05:38:34 as it started.
+
+### The factory's build
+
+The factory built the three tickets one after another with no park, then reviewed the whole spec and opened [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707) at 07:07 UTC, from `spec/701`. All four runs ended in success, as read with `gh`:
+
+| Run | Started (UTC) | Ended (UTC) | What, by its place in the chain |
+| --- | --- | --- | --- |
+| [run 52909913672](https://github.com/random11235/forecaster-next-gen/actions/runs/52909913672) | 05:38 | 06:07 | The first ticket |
+| [run 52913434897](https://github.com/random11235/forecaster-next-gen/actions/runs/52913434897) | 06:07 | 06:37 | The second ticket |
+| [run 52917127276](https://github.com/random11235/forecaster-next-gen/actions/runs/52917127276) | 06:37 | 07:05 | The third ticket |
+| [run 52920658870](https://github.com/random11235/forecaster-next-gen/actions/runs/52920658870) | 07:05 | 07:07 | The review of the whole spec |
+
+- Each build took about half an hour. Which run built which ticket was read from the order of the branch's commits ([#703](https://github.com/random11235/forecaster-next-gen/issues/703), then [#704](https://github.com/random11235/forecaster-next-gen/issues/704), then [#705](https://github.com/random11235/forecaster-next-gen/issues/705)), not from the runs.
+- At 06:35 UTC, during the second build, Ralph asked: "are you working on this?  I don't see any working agents".
+
+### The review loop
+
+Ralph ran `/code-review 707` at 08:39 UTC. The findings below are the EA's messages to him; the reviews left no comment on the PR.
+
+- **Round one**, reported at 08:43 UTC, on `main` (`2c058457`) to `spec/701` (`e587a9dc`), ten commits and 49 files:
+  - Standards: 0 high, 3 medium, 9 low. Spec: 0 high, 2 medium, 7 low.
+  - The mediums, four between the two axes: How it works still said cost is given "beside each date" (both axes); the page put the table before the chart, against the spec's order (Spec); test titles too long (Standards); overlapping tests (Standards).
+- At 09:07 UTC Ralph said: "fix mediums".
+- **The fix**, commits `e9f33a89` and `fb925658`, pushed at 10:49 UTC, with CI green in [run 52951069251](https://github.com/random11235/forecaster-next-gen/actions/runs/52951069251):
+  - It swapped the page to chart, table, Cost, the order [#701](https://github.com/random11235/forecaster-next-gen/issues/701) lists. **The EA chose that without Ralph's ruling on the order question.** It told him so at 09:08 UTC and offered to have it reverted; he had not answered when this was written.
+  - It rewrote the two How it works sentences, shortened ten test titles, removed three overlapping tests, retook ten "after" screenshots, and listed the sixteen lows in the PR's body under "Left from review".
+  - It was made in a worktree added by hand; see "Friction" below.
+- **Round two**, reported at 11:00 UTC, confirmed round one's mediums fixed and found two new ones, both made by the fix:
+  - Spec: the overlap cut had removed the only test of "setups but none costed", which [#705](https://github.com/random11235/forecaster-next-gen/issues/705) names. The Standards reviewer thought another test covered it; the Spec reviewer was right. [retros](retros.md) has the lesson.
+  - Standards: the screenshots sat outside the PR body's Evidence section, and the ten retaken ones were embedded nowhere.
+  - Both were fixed at `7e741faa`, committed at 11:01 UTC, with CI green in [run 52952721233](https://github.com/random11235/forecaster-next-gen/actions/runs/52952721233).
+- **Round three**, reported at 11:11 UTC: no high or medium finding on either axis, two lows on Standards and nothing on Spec. The loop was done.
+
+### PR #707 when this was written
+
+- Read with `gh` at 11:15 UTC on 2026-12-31: [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707) was **open and not merged**, not a draft, mergeable, at head `random11235/forecaster-next-gen@7e741faa`, with `check`, `browser` and the mutation jobs green. [#701](https://github.com/random11235/forecaster-next-gen/issues/701) and [#703](https://github.com/random11235/forecaster-next-gen/issues/703) to [#705](https://github.com/random11235/forecaster-next-gen/issues/705) were open, the three tickets carrying `in-progress`.
+- The EA told Ralph at 11:11 UTC that it was ready for his merge. Merging is his.
+
+### Open with Ralph when this was written
+
+1. **The four on-screen wordings**, quoted from `src/app/lib/forecastCost.ts` at `random11235/forecaster-next-gen@7e741faa`, whose comments mark the first three "the owner's to confirm":
+   - The heading: "Cost".
+   - The heading line with a costing: "Cost: likely $X, up to $Y".
+   - The line saying what Cost leaves out, with the two confidence levels filled in: "Likely is the 50% figure and up to is the 85% one. Cost is what the agents bill, not people’s time, and each is read on its own: 85% for the date and 85% for the Cost is not 85% for both."
+   - The line with no costed setup: "Cost needs an agent setup: add one, and cost the forecast with it, on Agent setups." "Agent setups" is a link.
+2. **Spent so far.** Whether it needs words saying that Cost is what is still to come. A low of the review, left as it was.
+3. **The 800 px layout.** At that width Pace and Capacity sat between the table and Cost at `7e741faa`. [#701](https://github.com/random11235/forecaster-next-gen/issues/701) and the design doc are silent on the narrow layout, by the fixing subagent's report and round two's Spec reviewer.
+4. **The page's order.** Chart, table, Cost, as the EA chose above.
+5. **[#706](https://github.com/random11235/forecaster-next-gen/issues/706)'s ten open points.**
+
+### Friction
+
+- `npm run worktree` refuses a branch that already exists, so the fix on `spec/701` was made in a worktree added by hand with `git worktree add`, at `.claude/worktrees/spec-701`. It was still there at 11:15 UTC, at `7e741faa`. Item 8 of [handoff-2026-12-31](handoff-2026-12-31.md) has the earlier refusals.
+- The browser check failed twice locally on the fix before passing, once with a symptom not seen before. [browser-check-flake](browser-check-flake.md) has it.
+- One retaken screenshot for [#704](https://github.com/random11235/forecaster-next-gen/issues/704) showed the other setup at +$184 and −$256, where the first take read +$129 and −$311. By the fixing subagent's report the usage first typed for the shot was not recorded, so the retake typed other figures.
+
+### Next step when this was written
+
+1. Ralph merges [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707), or says what to change. On the merge the factory closes [#701](https://github.com/random11235/forecaster-next-gen/issues/701) and [#703](https://github.com/random11235/forecaster-next-gen/issues/703) to [#705](https://github.com/random11235/forecaster-next-gen/issues/705), and CI's run on `main` releases it as a minor version.
+2. Ralph settles [#706](https://github.com/random11235/forecaster-next-gen/issues/706)'s ten open points.
+3. `/to-tickets` on [#706](https://github.com/random11235/forecaster-next-gen/issues/706), slices 2 to 4, then he labels it `ready-for-agent`.
 
 ## The board (2026-12-31)
 
@@ -144,4 +221,5 @@ Next step on 2026-12-31: Ralph reviews [#701](https://github.com/random11235/for
 - Open your first report with this goal and the next step on it. On 2026-12-31 that step was Ralph's answers to the five questions.
 - Read [#639](https://github.com/random11235/forecaster-next-gen/issues/639) and `origin/main` again before acting; both will have moved.
 - (Added later on 2026-12-31: the next step became Ralph's review of spec [#701](https://github.com/random11235/forecaster-next-gen/issues/701), then `/to-tickets`; see "Decisions of 2026-12-31" below.)
+- (Added later still on 2026-12-31: slice 1 was built as [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707), open and awaiting Ralph's merge at 11:15 UTC. The next step is under "Slice 1: tickets, the split, the build and PR #707". Read the PR's state with `gh` first; if it merged, add the time, the release and the closed issues there, dated.)
 - When Ralph answers a question, or a spec replaces [#639](https://github.com/random11235/forecaster-next-gen/issues/639), add the date and the link here, and mark what it supersedes.

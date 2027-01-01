@@ -1,6 +1,6 @@
 # Watching long runs
 
-Lessons the EA drew on 2026-12-29 and 2026-12-30 from watching a factory chain of nearly six hours and two mutation proof runs. The EA's own account of its work, not a rule Ralph gave. Related: [workstream-reports](workstream-reports.md), [spec-641-build](spec-641-build.md), [static-mutants-run](static-mutants-run.md), [index](index.md).
+Lessons the EA drew on 2026-12-29 and 2026-12-30 from watching a factory chain of nearly six hours and two mutation proof runs. The EA's own account of its work, not a rule Ralph gave. Related: [workstream-reports](workstream-reports.md), [spec-641-build](spec-641-build.md), [static-mutants-run](static-mutants-run.md), [ci-audit-failure](ci-audit-failure.md), [index](index.md).
 
 ## A watch prints the whole state on any change (2026-12-29)
 
@@ -16,6 +16,11 @@ Lessons the EA drew on 2026-12-29 and 2026-12-30 from watching a factory chain o
 ## The lesson on a brief's first report held (2026-12-30)
 
 - [static-mutants-run](static-mutants-run.md) records the lesson of 2026-12-29: a brief asks for a report when the PR opens. Both subagents briefed that way on 2026-12-30, for [PR #680](https://github.com/random11235/forecaster-next-gen/pull/680) and for the fix on [PR #678](https://github.com/random11235/forecaster-next-gen/pull/678), reported as soon as their work was up.
+
+## A "still running" that was not checked back (2026-12-31)
+
+- By the EA's account, on 2026-12-31 it told Ralph that CI on `main` was "still running" after the merges of [PR #695](https://github.com/random11235/forecaster-next-gen/pull/695) and [PR #696](https://github.com/random11235/forecaster-next-gen/pull/696), and did not read the result. The runs had failed. Ralph found the failure nearly two hours later on [PR #698](https://github.com/random11235/forecaster-next-gen/pull/698). [ci-audit-failure](ci-audit-failure.md) has the record.
+- The lesson, the EA's own: a run reported as still running is read again before the next report, and its result told.
 
 ## For the next session
 

@@ -1,6 +1,6 @@
 # CI's `browser` job fails, then passes on a rerun
 
-A record, started on 2026-12-24, of CI's `browser` job failing on changes that touched no app code. Related: [ticketless-work](ticketless-work.md), [factory-coverage-parks](factory-coverage-parks.md), [waiting-on-ralph](waiting-on-ralph.md), [spec-641-build](spec-641-build.md), [handoff-2026-12-30](handoff-2026-12-30.md), [factory-timeout-park](factory-timeout-park.md), [retros](retros.md), [handoff-2026-12-31](handoff-2026-12-31.md), [index](index.md).
+A record, started on 2026-12-24, of CI's `browser` job failing on changes that touched no app code. Related: [ticketless-work](ticketless-work.md), [factory-coverage-parks](factory-coverage-parks.md), [waiting-on-ralph](waiting-on-ralph.md), [spec-641-build](spec-641-build.md), [handoff-2026-12-30](handoff-2026-12-30.md), [factory-timeout-park](factory-timeout-park.md), [retros](retros.md), [handoff-2026-12-31](handoff-2026-12-31.md), [goal-639-forecast-layout](goal-639-forecast-layout.md), [index](index.md).
 
 ## The failures
 
@@ -57,7 +57,7 @@ As of `random11235/forecaster-next-gen@458d74c7`, `docs/agents/pull-requests.md`
 - `npm run check` passed on the branch, 3,818 tests, and again in the pre-push hook.
 - Friction the subagent reported: a run took about 7 minutes, and run 7 took 16.
 - The report said `check` and `browser` were still pending in CI. As read with `gh` at 07:49 UTC on 2026-12-30: [PR #695](https://github.com/random11235/forecaster-next-gen/pull/695) was open, not a draft, mergeable, with every CI job green on `random11235/forecaster-next-gen@0212bf0e`. At 08:11 UTC [#684](https://github.com/random11235/forecaster-next-gen/issues/684) was open with `bug` and `in-progress`.
-- No assessment of [PR #695](https://github.com/random11235/forecaster-next-gen/pull/695) for the EA was on record when this was written, and Ralph had not decided on merging it.
+- No assessment of [PR #695](https://github.com/random11235/forecaster-next-gen/pull/695) for the EA was on record when this was written, and Ralph had not decided on merging it. (Superseded on 2026-12-31: it merged at 00:35:30 UTC that day and was released in v6.5.1, as read with `gh`. This page's later writer found no assessment on record.)
 
 ## Three symptoms in one day (2026-12-30)
 
@@ -77,8 +77,18 @@ By the EA's account, 2026-12-30 gave three distinct failures of the browser chec
 - [Run 52677746896](https://github.com/random11235/forecaster-next-gen/actions/runs/52677746896) stayed red from 04:19 UTC until the rerun passed at 05:06. Its `release` job then ran and succeeded at 05:07; the merge was docs only, and the latest release stayed v6.5.0 at 08:27 UTC.
 - The workflow "Restart local app" then ran as [run 52684201270](https://github.com/random11235/forecaster-next-gen/actions/runs/52684201270) and started at 05:07:33 UTC and failed, in its `restart` job, as read with `gh` at 08:27 UTC. An earlier run of it, [run 52678243640](https://github.com/random11235/forecaster-next-gen/actions/runs/52678243640) at 04:21, was skipped, as the red attempt would have it. Nobody had read the failed run's log when this was written, so whether the local app restarted on `random11235/forecaster-next-gen@3b708cac` was not known.
 
+## A third undiagnosed symptom, seen locally (2026-12-31)
+
+- On 2026-12-31 a subagent fixing review findings on `spec/701`, for [PR #707](https://github.com/random11235/forecaster-next-gen/pull/707), ran `npm run check:browser` locally before its push of `random11235/forecaster-next-gen@fb925658`. It failed twice and passed on the third run. The subagent's final report is the source; this page's writer read the report and no log.
+  - The first failure, in the Agent setups movement walk: "Element not found: #usage input[name=output-low]". The report called it "not a known flake".
+  - The second, in the same walk: "still moving after 20000 ms", the second row of the table above.
+- CI's `browser` job passed on that head, in [run 52951069251](https://github.com/random11235/forecaster-next-gen/actions/runs/52951069251), and on the next, `7e741faa`, in [run 52952721233](https://github.com/random11235/forecaster-next-gen/actions/runs/52952721233), where the check was not rerun locally.
+- `spec/701` was cut from `main` after [PR #695](https://github.com/random11235/forecaster-next-gen/pull/695) merged, so the fills' fix was on the branch. The new message names a selector, not the mark of the fills that fix covers. Whether it shares their cause was not established.
+- With it, three symptoms stood undiagnosed on 2026-12-31: "still moving", the timed-out wait, and this one. No issue was raised for any, and Ralph had not been asked about this one when this was written.
+
 ## For the next session
 
+- If "Element not found: #usage input[name=output-low]" comes again, locally or in CI, add the date, the commit and the walk to the section above, and put its diagnosis to Ralph with the other two.
 - If the job fails again on a change with no app code, add the date, the commit, the failing `agent-browser` command and its message to "The failures" above, and raise the diagnosis with Ralph again.
 - Read the rebuild's result (`gh pr list --head fix/684-browser-check-fills-settle`) and add it under "The local rebuild", dated: the PR, how many browser-check runs passed, and what differs from the factory's version. Assess the PR before Ralph merges. (Superseded on 2026-12-30: recorded under "The rebuild's result: PR #695". The assessment was still owed.)
 - Once the fix is on `main`, a later failure of the `browser` job at a fill would show the fix did not hold, and one at a `wait --text` would be the 2026-12-24 form, which the fix may not cover.
