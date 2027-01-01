@@ -242,7 +242,7 @@ Added on 2027-01-01, after the sections above. The last bullet of "Sources" has 
 - The EA told the fix agent to stop pushing to the merged branch. The fixes went to [#710](https://github.com/random11235/forecaster-next-gen/issues/710), raised at 00:25 UTC and labelled `bug` and `in-progress`, and [PR #711](https://github.com/random11235/forecaster-next-gen/pull/711), opened at 00:35 UTC from `fix/710-cost-review-follow-up`.
 - By the fix agent's report: How it works takes the heading word and the words on what Cost leaves out from `src/app/lib/forecastCost.ts`; the screenshot was retaken; four assertions left the web-build tests, each still pinned by a component test. Its change file is `minor`, for the changed wording.
 - An independent review, reported at 00:44 UTC at head `1aaf53f6`: "merge as is", with no high or medium finding and one low.
-- **[PR #711](https://github.com/random11235/forecaster-next-gen/pull/711) when this was written**, read with `gh` at about 01:00 UTC on 2027-01-01: open, not merged, not a draft, mergeable, at head `random11235/forecaster-next-gen@1aaf53f6`, with `check`, `browser` and the mutation jobs green. [#710](https://github.com/random11235/forecaster-next-gen/issues/710) was open. The EA told Ralph at 00:44 UTC that it was ready for his merge.
+- **[PR #711](https://github.com/random11235/forecaster-next-gen/pull/711) when this was written**, read with `gh` at about 01:00 UTC on 2027-01-01: open, not merged, not a draft, mergeable, at head `random11235/forecaster-next-gen@1aaf53f6`, with `check`, `browser` and the mutation jobs green. [#710](https://github.com/random11235/forecaster-next-gen/issues/710) was open. The EA told Ralph at 00:44 UTC that it was ready for his merge. (Superseded later on 2027-01-01: he merged it at 01:42:33 UTC as `5774338d`, and [#710](https://github.com/random11235/forecaster-next-gen/issues/710) closed. CI's run on the merge, [run 53070875964](https://github.com/random11235/forecaster-next-gen/actions/runs/53070875964), was in progress at 01:48 UTC, with no release of it yet.)
 - The worktree `.claude/worktrees/spec-701` held that branch at `1aaf53f6`, and stays until the PR merges.
 
 ### The rulings on spec #706
@@ -302,7 +302,7 @@ Read with `gh` at 01:06 UTC. This page's writer read the spec's opening note, it
 
 1. Ralph reads the rewritten [#706](https://github.com/random11235/forecaster-next-gen/issues/706), once it is there. (Added at 01:06 UTC: it was there. He reads its "Open" section, fifteen points, points 9 and 7 first.)
 2. On his word, `/to-tickets` for slice 2. Its first ticket is the failing test of whether the ledger reaches the Milestone forecast's costing. [#618](https://github.com/random11235/forecaster-next-gen/issues/618), the cache pricing, is built beside it and lands before slice 2 ships.
-3. He merges [PR #711](https://github.com/random11235/forecaster-next-gen/pull/711), the three review fixes. It does not block the list above.
+3. He merges [PR #711](https://github.com/random11235/forecaster-next-gen/pull/711), the three review fixes. It does not block the list above. (Superseded later on 2027-01-01: merged at 01:42 UTC.)
 
 [handoff-2027-01-01](handoff-2027-01-01.md) carries these.
 
