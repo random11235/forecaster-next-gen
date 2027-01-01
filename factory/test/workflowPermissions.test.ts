@@ -49,8 +49,8 @@ const writesAny = (grant: string) => grant === 'write-all' || grant.endsWith(': 
 const writesIssues = (grant: string) => grant === 'write-all' || grant === 'issues: write'
 
 // isActionsBot (factory/factoryTrust.ts) takes a github-actions comment as the factory's only while no other workflow's
-// token may write to issues
-test('every workflow caps its own token at read, and only the factory grants a job issues: write', () => {
+// token may write to issues: but the factory's watch, which writes its own alert issue alone (factory/factoryWatch.ts)
+test('every workflow caps its own token at read, and only the factory and its watch grant a job issues: write', () => {
   for (const name of WORKFLOWS) {
     const all = permissionsIn(name)
     expect([name, all.flatMap(({ grants }) => grants).filter((grant) => !readable(grant))]).toEqual([name, []])
@@ -59,7 +59,8 @@ test('every workflow caps its own token at read, and only the factory grants a j
     expect([name, own[0]!.grants.filter(writesAny)]).toEqual([name, []])
   }
   const granting = WORKFLOWS.filter((name) => permissionsIn(name).some(({ grants }) => grants.some(writesIssues)))
-  expect(granting).toEqual(['factory.yml'])
+  expect(granting).toEqual(['factory-watch.yml', 'factory.yml'])
+  expect(permissionsIn('factory-watch.yml').map(({ grants }) => grants)).toEqual([['contents: read'], ['contents: read', 'actions: read', 'issues: write']])
 })
 
 /** The grants of a job's own `permissions:` in factory.yml, sorted, or undefined if it sets none. */

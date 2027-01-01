@@ -1,0 +1,111 @@
+# The factory's watch (#671): a run of a factory workflow that ends as neither success nor skipped tells the owner, in
+# an issue that mentions them, one that never started (`startup_failure`) included. The factory's own jobs report only
+# from inside a run that started, so 74 startup failures of factory.yml's `pull_request_target` once went unseen for 19
+# days, and four merged specs were never closed. factory/factoryWatch.ts decides what to write, and
+# docs/agents/factory-watch.md says what the owner sees and does.
+#
+# It runs when a watched workflow's run completes, and every hour besides, since GitHub's docs don't say a run that
+# never started sends `workflow_run`, and nothing in this repo's history shows one did. Either way it does the same
+# thing: it reads the last LOOKBACK_HOURS of the repo's runs and tells each bad one no alert names yet, so a run is told
+# once however many times it is read. Its own failed run is not among them: GitHub emails a failed scheduled run to
+# whoever last changed its cron.
+#
+# It is the one workflow besides factory.yml whose job may write to issues (factory/test/workflowPermissions.test.ts).
+# It writes only its own alert issue and that issue's comments, each fixed text around what GitHub sets for a run (its
+# id, attempt, event, conclusion and time), carrying MARK; it runs the default branch's code, and nothing of a PR's.
+name: Factory watch
+
+on:
+  workflow_run:
+    workflows: [Factory, Factory relay, Factory smoke test]
+    types: [completed]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Read and plan only, printing what it would post and posting nothing
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One sweep at a time. A burst of completed runs leaves one waiting, which reads them all.
+concurrency:
+  group: factory-watch
+  cancel-in-progress: false
+
+# factory.yml's config, repeated, as GitHub shares no env between workflows: factory/test/factoryWatch.test.ts pins
+# that they match
+env:
+  NODE_MAJOR: 24
+  MARK: '<!-- forecaster-factory -->'
+  LOOKBACK_HOURS: 48 # how far back each sweep reads: the longest the schedule may stall with no run left untold
+  REPO: ${{ github.repository }}
+  GH_READ: ${{ github.workspace }}/factory/ghRead.sh
+
+jobs:
+  watch:
+    # a completed run that ended well starts no runner; the schedule and a run by hand always sweep
+    if: github.event_name != 'workflow_run' || !contains(fromJSON('["success", "skipped"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # to list the runs and a cancelled run's jobs
+      issues: write # to open the alert, and comment on it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: factory
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_MAJOR }}
+      # The issues github-actions opened that changed since the sweep's start hold every alert that names a run in it.
+      # A cancelled run's jobs that can't be read leave no file, and the run is then told.
+      - name: Read the recent runs and the alerts that name them
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIR: ${{ runner.temp }}/watch
+        run: |
+          mkdir -p "$DIR"
+          since=$(date -u -d "$LOOKBACK_HOURS hours ago" +%Y-%m-%dT%H:%M:%SZ)
+          "$GH_READ" api --paginate --slurp "repos/$REPO/actions/runs?created=%3E%3D$since&per_page=100" > "$DIR/runs.json"
+          "$GH_READ" api --paginate --slurp "repos/$REPO/issues?state=all&creator=github-actions%5Bbot%5D&since=$since&per_page=100" > "$DIR/issues.json"
+          node factory/factoryWatchRun.ts ask
+          while read -r kind id <&3; do
+            case "$kind" in
+              alert) "$GH_READ" api --paginate --slurp "repos/$REPO/issues/$id/comments?per_page=100" > "$DIR/comments-$id.json" ;;
+              run)
+                "$GH_READ" api "repos/$REPO/actions/runs/$id/jobs?per_page=1" > "$DIR/jobs-$id.json" || {
+                  rm -f "$DIR/jobs-$id.json"
+                  echo "::warning::the jobs of cancelled run $id couldn't be read, so it is told"
+                }
+                ;;
+            esac
+          done 3< "$DIR/ask"
+      - name: Decide what to tell the owner
+        id: plan
+        env:
+          DIR: ${{ runner.temp }}/watch
+          OWNER: ${{ github.repository_owner }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: node factory/factoryWatchRun.ts plan
+      - name: Open the alert, or comment on the open one
+        if: steps.plan.outputs.kind != 'none' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIND: ${{ steps.plan.outputs.kind }}
+          TITLE: ${{ steps.plan.outputs.title }}
+          ALERT: ${{ steps.plan.outputs.issue }}
+          DIR: ${{ runner.temp }}/watch
+        run: |
+          case "$KIND" in
+            open) gh issue create --repo "$REPO" --title "$TITLE" --body-file "$DIR/body.md" ;;
+            comment) gh issue comment "$ALERT" --repo "$REPO" --body-file "$DIR/body.md" ;;
+            *) echo "::error::no such plan: $KIND" && exit 1 ;;
+          esac
