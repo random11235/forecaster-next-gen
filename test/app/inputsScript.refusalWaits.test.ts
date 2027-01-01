@@ -127,6 +127,29 @@ describe('a refusal waits until the EM leaves its group of fields (#647)', () =>
     expect(field(page, RANGE, 'high').hasAttribute('aria-invalid')).toBe(false)
   })
 
+  test('a pace not in use, drawn for its refusal, goes with its reason on another save (#709), leaving no reason without its fields', async () => {
+    const COUNTS = '/inputs/pace-counts#pace-counts'
+    const { app, page: shown } = await pages.open(FIXTURE, '/inputs', async (app) => {
+      await app.post('/inputs/milestone', { name: 'Checkout v2', startDate: '2026-10-05', ticketsRemaining: '30' })
+      await app.post('/inputs/pace-mode', { paceMode: 'counts' })
+    })
+    // pace switched back to the range elsewhere, in another tab: this page still shows the typed counts
+    await app.post('/inputs/pace-mode', { paceMode: 'range' })
+    const counts = field(shown, COUNTS, 'counts')
+    counts.focus()
+    change(counts, '5, x')
+    const cadence = field(shown, CADENCE, 'cadenceDays')
+    cadence.focus()
+    await shown.settled()
+    expect(placeOf(shown, 'pace').textContent).not.toBe('')
+
+    change(cadence, '14')
+    await shown.settled()
+
+    expect(shown.document.querySelector(`form[action="${COUNTS}"]`)).toBeNull()
+    expect(placeOf(shown, 'pace').textContent).toBe('')
+  })
+
   test('a new milestone’s fields say no reason until the EM leaves them unfinished', async () => {
     const { page } = await pages.open(FIXTURE, '/inputs')
     const heard = heardIn(page, 'milestone')

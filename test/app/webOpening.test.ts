@@ -169,6 +169,12 @@ describe('a save on its way as the backend answers', () => {
     })
     answer()
     await saved
+    // the typed counts chosen, so they are drawn (#709)
+    await page.window.fetch('/inputs/pace-mode', {
+      method: 'POST',
+      body: 'paceMode=counts',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', [SAVE_IN_PLACE.header]: SAVE_IN_PLACE.value },
+    })
 
     const screen = new page.window.DOMParser().parseFromString(await (await page.window.fetch('/inputs')).text(), 'text/html')
     expect(screen.querySelector<HTMLInputElement>('form[action^="/inputs/pace-counts#"] [name="counts"]')?.value).toBe('7')

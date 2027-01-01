@@ -79,11 +79,9 @@ export const INTENDED_MOVES: readonly IntendedMove[] = [
     reason: 'the EM moved the focus: Tab takes it on to the Recording usage link, below the window, which scrolls to show it',
     widths: [800],
   },
-  // the fields of the source chosen show, its notes and trend beside them, in one swap of the section: the typed counts
-  // move with what the range keeps beside it, and the sections below with what the source in use shows
-  ...[SWITCHES_TO_COUNTS, SWITCHES_TO_RANGE].flatMap((action) =>
-    ['#pace-counts', '#ambiguity'].map((element) => ({ action, element, reason: "choosing Pace's source shows its fields" })),
-  ),
+  // the fields of the source chosen show in place of the other's, its notes and trend beside them, in one swap of the
+  // section (#709): the sections below move with what the source in use shows
+  ...[SWITCHES_TO_COUNTS, SWITCHES_TO_RANGE].map((action) => ({ action, element: '#ambiguity', reason: "choosing Pace's source shows its fields" })),
   // the tracker's fields show at once, by the page's style alone; at 1280 px they fit the space GitHub's took
   { action: 'chooses Jira as the tracker', element: '#connect', reason: 'choosing the tracker shows its fields', widths: [800] },
   ...PAGE_LOADS.map(({ action, reason }) => ({ action, element: EVERY_ELEMENT, reason })),
