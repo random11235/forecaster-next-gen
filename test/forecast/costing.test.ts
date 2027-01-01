@@ -101,6 +101,30 @@ describe('the forecast, with a costing', () => {
     expect(costs.every(({ dollars }, at) => dollars > 0 && dollars < 40 * 2 * 1.7 && dollars >= (costs[at - 1]?.dollars ?? 0))).toBe(true)
   })
 
+  test('with a costed setup, the Cost section gives the costing’s 50% as likely and its 85% as up to', async () => {
+    const team = await costingTeam()
+    await costWith(team)
+
+    const view = await forecastOf(team)
+
+    const costs = view.cost?.kind === 'costed' ? view.cost.costs : []
+    expect(view.costSection).toEqual({
+      likely: costs.find(({ percent }) => percent === 50),
+      upTo: costs.find(({ percent }) => percent === 85),
+    })
+    expect(view.dates.every((date) => Object.keys(date).sort().join() === 'date,percent')).toBe(true)
+  })
+
+  test('with no costed setup, or one that needs prices, there is no Cost section', async () => {
+    const team = await costingTeam()
+    const without = await forecastOf(team)
+    await team.submit({ form: 'cost', edit: { kind: 'addSetup', harness: 'codex', effort: 'high', provider: 'openai', model: 'gpt-6' } })
+    await costWith(team, 2)
+
+    expect(without).not.toHaveProperty('costSection')
+    expect(await forecastOf(team)).not.toHaveProperty('costSection')
+  })
+
   test('with capacity in use, costs only the forecast shown: its date compared at usual capacity carries none', async () => {
     const team = await costingTeam()
     await costWith(team)
@@ -146,5 +170,46 @@ describe('a logged cost, re-run without a costing', () => {
     const withoutCosting = openForecasting({ storage: team.storage, clock: { now: () => `${TODAY}T09:00:00Z`, timeZone: 'UTC' } })
 
     expect(logged && (await withoutCosting.rerunForecast(logged))).toEqual({ kind: 'rerun', result: logged?.result, cost: { kind: 'notRechecked' } })
+  })
+})
+
+// With no costed setup (ticket #705): a costing's forecast says Cost needs an agent setup; one opened without a costing
+// carries no Cost at all, as it has no Agent setups screen to send the EM to.
+
+describe('the forecast, with no costed setup', () => {
+  /** A costing team with a forecast to show and no setups at all. */
+  async function noSetups() {
+    const team = await forecastingForTest({ costing: true, clock: { now: `${TODAY}T09:00:00Z` } })
+    await enter(team, { startDate: '2026-09-01', ticketsRemaining: '40' }, { low: '3', high: '8' })
+    return team
+  }
+
+  test.each([
+    { setups: 'no setups at all', arranged: noSetups },
+    { setups: 'setups, none costed', arranged: costingTeam },
+  ])('with a costing and $setups, says Cost needs an agent setup, with no figure', async ({ arranged }) => {
+    const view = await forecastOf(await arranged())
+
+    expect(view.costNeedsSetup).toBe(true)
+    expect(view).not.toHaveProperty('cost')
+    expect(view).not.toHaveProperty('costSection')
+  })
+
+  test('with a costed setup, does not say Cost needs one', async () => {
+    const team = await costingTeam()
+    await costWith(team)
+
+    expect(await forecastOf(team)).not.toHaveProperty('costNeedsSetup')
+  })
+
+  test('opened without a costing, carries no Cost', async () => {
+    const team = await forecastingForTest({ clock: { now: `${TODAY}T09:00:00Z` } })
+    await enter(team, { startDate: '2026-09-01', ticketsRemaining: '40' }, { low: '3', high: '8' })
+
+    const view = await forecastOf(team)
+
+    expect(view).not.toHaveProperty('costNeedsSetup')
+    expect(view).not.toHaveProperty('cost')
+    expect(view).not.toHaveProperty('costSection')
   })
 })

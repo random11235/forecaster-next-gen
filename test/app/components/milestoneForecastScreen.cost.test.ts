@@ -2,11 +2,11 @@ import { CSSStyleRule, type Document, type Element } from 'happy-dom'
 import { describe, expect, test } from 'vitest'
 import type { CostShown } from '../../../src/forecast/index.js'
 import { all, allByRole, byRole, hasRole, one, text } from '../dom.js'
-import { BILLS, COSTED, SETUP, dateSaid, drawn, entered, forecast, headline } from './milestoneForecastScreenHarness.js'
+import { COSTED, SETUP, dateSaid, drawn, entered, forecast, half, headline, withCost } from './milestoneForecastScreenHarness.js'
 
-// The Milestone forecast screen's cost (spec #451, ticket #456, variant B): the costed setup's bill in the headline and
-// beside each date, its setup under the headline, and the side column's Agent setup section; drawn from a forecast Seam
-// B gives, its cost written here as a costing would give it.
+// The Milestone forecast screen's cost (spec #451; spec #701, ticket #703): the date alone in the headline and the
+// rows, and the Cost section below them, which holds all of Cost (ticket #704); drawn from a forecast Seam B gives,
+// its cost written here as a costing would give it.
 
 /** The team's other setups, as the costing compares them with the costed one at 85%. */
 const OTHERS: CostShown = {
@@ -20,6 +20,16 @@ const OTHERS: CostShown = {
       { kind: 'needs', setup: { id: 5, name: 'Claude Code · claude-haiku-5-5 · low', plan: 'metered' }, needs: ['usage', 'prices'] },
     ],
   },
+}
+
+/** A metered setup's spent so far, as the costing gives it: from 12 finished tickets, 4 of them measured. */
+const SPENT = {
+  finished: 12,
+  measured: 4,
+  costs: [
+    { percent: 50, dollars: 1_100 },
+    { percent: 85, dollars: 1_240.4 },
+  ],
 }
 
 /** What each kind of token is, as the split's tooltips say it: Input, Output, Cache write, Cache read. */
@@ -46,41 +56,108 @@ const styleRules = (page: Document) =>
 /** Checkout v2's forecast, 100 tickets at 4–8 a week from 1 Sep 2026, with `cost` as the costing gave it. */
 async function costedForecast(cost?: CostShown) {
   const view = forecast(await (await entered('100', ['4', '8'])).milestoneForecastView())
-  return { view, page: drawn(cost ? { ...view, cost } : view) }
+  return { view, page: drawn(cost ? withCost(view, cost) : view) }
 }
 
 describe('with a costed setup', () => {
-  test('the headline gives the date and the cost as one answer, and the lede names the setup, its plan and what the cost covers', async () => {
+  test('the headline gives the start, the confidence and the date alone, with no Cost', async () => {
     const { view, page } = await costedForecast(COSTED)
 
-    expect(text(one(page, 'h1'))).toBe(`Starting 1 Sep 2026: 85% confident of finishing by ${headline(view)}, for no more than $584`)
-    expect(text(one(page, 'header'))).toContain('Costed with Claude Code · claude-opus-5-5 · medium, metered. AI spend only. In US dollars.')
+    expect(text(one(page, 'h1'))).toBe(`Starting 1 Sep 2026: 85% confident of finishing by ${headline(view)}`)
   })
 
-  test('each date row adds what the setup bills by it', async () => {
+  test('the lede gives the 50% date, the tickets left and the pace, and nothing of Cost', async () => {
     const { view, page } = await costedForecast(COSTED)
 
-    expect(all(byRole(page, 'region', { name: 'Forecast' }), 'li').map(text)).toEqual(
-      view.dates.map(({ percent, date }) => `${percent}% confident by ${dateSaid(date)} and bills no more than ${BILLS[percent]?.[1]}`),
+    expect(text(one(page, '.lede'))).toBe(`Half the simulations finish by ${half(view)}. 100 tickets are left. Pace: 4–8 tickets per week (range).`)
+    expect(text(one(page, 'header'))).not.toMatch(/\$|Costed with|US dollars|AI spend/)
+  })
+
+  test('a 50% date beyond the horizon is said in the lede as the rows say it, later than the horizon', async () => {
+    const { view } = await costedForecast()
+    const beyond = { ...view, dates: view.dates.map((date) => (date.percent === 50 ? { ...date, date: null } : date)) }
+
+    expect(text(one(drawn(withCost(beyond, COSTED)), '.lede'))).toContain(`Half the simulations finish later than ${dateSaid(view.horizonDate)}.`)
+  })
+
+  test('each date row is a confidence level and a date, one beyond the horizon too, with no Cost', async () => {
+    const { view } = await costedForecast()
+    const beyond = { ...view, dates: view.dates.map((date) => (date.percent === 95 ? { ...date, date: null } : date)) }
+    const rows = all(byRole(drawn(withCost(beyond, COSTED)), 'region', { name: 'Forecast' }), 'li').map(text)
+
+    expect(rows).toEqual([
+      ...view.dates.slice(0, -1).map(({ percent, date }) => `${percent}% confident by ${dateSaid(date)}`),
+      `95% confident: later than ${dateSaid(view.horizonDate)}`,
+    ])
+  })
+
+  test('with capacity compared, each row is a confidence level and its dates, with no Cost', async () => {
+    const { view } = await costedForecast()
+    const comparison = view.dates.map(({ percent, date }) => ({ percent, withCapacity: date, atUsual: date, shift: { periods: 0, words: 'no change' } }))
+    const page = drawn(withCost({ ...view, comparison }, COSTED))
+
+    expect(all(byRole(page, 'region', { name: 'Forecast' }), 'tbody tr').map(text)).toEqual(
+      view.dates.map(({ percent, date }) => `${percent}% confident by ${dateSaid(date)} ${dateSaid(date)} no change`),
     )
   })
+})
 
-  test('a date beyond the horizon still says what the setup bills there, as metered cost counts every trial', async () => {
-    const { view } = await costedForecast()
-    const beyond = { ...view, dates: view.dates.map((date) => (date.percent === 95 ? { ...date, date: null } : date)), cost: COSTED }
+describe('the Cost section', () => {
+  test('holds all of Cost: no Agent setup region, and the side column holds Pace and Capacity alone', async () => {
+    const { page } = await costedForecast(OTHERS)
+    const side = byRole(page, 'complementary', { name: 'Pace' })
 
-    expect(
-      all(byRole(drawn(beyond), 'region', { name: 'Forecast' }), 'li')
-        .map(text)
-        .at(-1),
-    ).toBe(`95% confident: later than ${dateSaid(view.horizonDate)} and bills no more than $1,204`)
+    expect(hasRole(page, 'region', { name: 'Agent setup' })).toBe(false)
+    expect(all(side, 'h2, summary .title').map(text)).toEqual(['Pace', 'Capacity'])
+    expect(text(side)).not.toContain('$')
   })
 
-  test('the Agent setup section changes it on Agent setups, and shows its split by token kind, every kind named, and its cost per ticket', async () => {
+  test('follows the chart, then When it could finish, outside the side column', async () => {
     const { page } = await costedForecast(COSTED)
-    const section = byRole(page, 'region', { name: 'Agent setup' })
+    const regions = allByRole(page, 'region').map((region) => region.getAttribute('aria-label'))
 
+    expect(regions).toEqual(['Finish graph', 'Forecast', 'Cost'])
+    expect(byRole(page, 'region', { name: 'Cost' }).closest('aside')).toBeNull()
+  })
+
+  test('is headed with the likely and up to figures', async () => {
+    const { page } = await costedForecast(COSTED)
+
+    expect(text(one(byRole(page, 'region', { name: 'Cost' }), 'h2'))).toBe('Cost: likely $412, up to $584')
+  })
+
+  test('says what Cost means, then spent so far, the costed setup, the others, the split, per ticket', async () => {
+    const { page } = await costedForecast({ ...OTHERS, spent: SPENT } as CostShown)
+    const section = byRole(page, 'region', { name: 'Cost' })
+    const kinds = ['spent', 'costed-setup', 'others', 'split', 'per-ticket']
+    const parts = all(section, kinds.map((kind) => `.${kind}`).join(', ')).map((part) => kinds.find((kind) => part.classList.contains(kind)))
+
+    expect(text(one(section, 'p'))).toMatch(/^Likely is the 50% figure and up to is the 85% one\./)
+    expect(parts).toEqual(kinds)
+  })
+
+  test('names the costed setup, with Change to its form, and says it is in US dollars', async () => {
+    const { page } = await costedForecast(COSTED)
+    const section = byRole(page, 'region', { name: 'Cost' })
+
+    expect(all(section, 'p').map(text)).toEqual(
+      expect.arrayContaining(['Costed with Claude Code · claude-opus-5-5 · medium, metered. Change', 'In US dollars.']),
+    )
     expect(byRole(section, 'link', { name: 'Change' }).getAttribute('href')).toBe('/agent-setups?setup=2')
+  })
+
+  test('compares Cost with no amount', async () => {
+    const { page } = await costedForecast(COSTED)
+
+    expect(text(byRole(page, 'region', { name: 'Cost' }))).not.toMatch(/\b(over|within|agreed|budget)\b/i)
+  })
+})
+
+describe('the costed setup and the split by token kind', () => {
+  test('shows its split by token kind, every kind named, and its cost per ticket', async () => {
+    const { page } = await costedForecast(COSTED)
+    const section = byRole(page, 'region', { name: 'Cost' })
+
     expect(byRole(section, 'img').getAttribute('aria-label')).toBe('Cost by token kind: Input 20%, Output 30%, Cache write 0%, Cache read 50%')
     expect(all(one(section, '.split-legend'), 'li').map(text)).toEqual(['Input 20%', 'Output 30%', 'Cache write 0%', 'Cache read 50%'])
     expect(text(section)).toContain('$2.10 a ticket, typically; $1.20–$3.40')
@@ -97,7 +174,7 @@ describe('with a costed setup', () => {
 
   test('hovering a segment of the split shows its kind, its share and what that kind of token is', async () => {
     const { page } = await costedForecast(COSTED)
-    const segments = all(byRole(page, 'region', { name: 'Agent setup' }), '.split .segment')
+    const segments = all(byRole(page, 'region', { name: 'Cost' }), '.split .segment')
 
     expect(segments.map((segment) => text(one(segment, '[role="tooltip"]')))).toEqual([
       `Input, 20%: ${MEANINGS[0]}`,
@@ -121,37 +198,28 @@ describe('with a costed setup', () => {
   test('the bar clips nothing, so no segment’s tooltip is cut off', async () => {
     const { page } = await costedForecast(COSTED)
 
-    expect(styleRules(page).find(({ selector }) => selector === '.agent-setup .split')?.style).not.toContain('overflow')
+    expect(styleRules(page).find(({ selector }) => selector === '.cost-section .split')?.style).not.toContain('overflow')
   })
 
   test('measured usage says how many tickets its cost per ticket is measured from', async () => {
     const { page } = await costedForecast({ ...COSTED, measured: { tickets: 12 } } as CostShown)
 
-    expect(text(byRole(page, 'region', { name: 'Agent setup' }))).toContain('$2.10 a ticket, typically; $1.20–$3.40, measured from 12 tickets')
+    expect(text(byRole(page, 'region', { name: 'Cost' }))).toContain('$2.10 a ticket, typically; $1.20–$3.40, measured from 12 tickets')
   })
 })
 
 describe('a metered setup’s spent so far', () => {
-  const spent = {
-    finished: 12,
-    measured: 4,
-    costs: [
-      { percent: 50, dollars: 1_100 },
-      { percent: 85, dollars: 1_240.4 },
-    ],
-  }
-
   test('is an estimate, 85% confident, from how many finished tickets, and how many are measured', async () => {
-    const { page } = await costedForecast({ ...COSTED, spent } as CostShown)
+    const { page } = await costedForecast({ ...COSTED, spent: SPENT } as CostShown)
 
-    expect(text(one(byRole(page, 'region', { name: 'Agent setup' }), '.spent'))).toBe(
+    expect(text(one(byRole(page, 'region', { name: 'Cost' }), '.spent'))).toBe(
       'Spent so far: an estimated $1,240 or less (85% confident), from 12 finished tickets, 4 of them measured.',
     )
   })
 
   test('hovering or focusing it says how it is estimated, in a tooltip', async () => {
-    const { page } = await costedForecast({ ...COSTED, spent } as CostShown)
-    const line = one(byRole(page, 'region', { name: 'Agent setup' }), '.spent')
+    const { page } = await costedForecast({ ...COSTED, spent: SPENT } as CostShown)
+    const line = one(byRole(page, 'region', { name: 'Cost' }), '.spent')
 
     expect(line.classList.contains('has-tooltip')).toBe(true)
     expect(line.getAttribute('tabindex')).toBe('0')
@@ -161,8 +229,8 @@ describe('a metered setup’s spent so far', () => {
   })
 
   test('with shared usage not yet spread says how much, over how many of its tickets, and how it is priced', async () => {
-    const { page } = await costedForecast({ ...COSTED, spent: { ...spent, shared: { tickets: 3, dollars: 42 } } } as CostShown)
-    const line = one(byRole(page, 'region', { name: 'Agent setup' }), '.spent')
+    const { page } = await costedForecast({ ...COSTED, spent: { ...SPENT, shared: { tickets: 3, dollars: 42 } } } as CostShown)
+    const line = one(byRole(page, 'region', { name: 'Cost' }), '.spent')
 
     expect(text(line)).toBe(
       'Spent so far: an estimated $1,240 or less (85% confident), from 12 finished tickets, 4 of them measured. This includes $42.00 of shared usage from parent tickets, split over 3 of this milestone’s tickets.',
@@ -174,7 +242,7 @@ describe('a metered setup’s spent so far', () => {
 describe('the other setups, beside the costed one', () => {
   test('each says how much more or less it would bill at 85%, with its plan', async () => {
     const { page } = await costedForecast(OTHERS)
-    const others = byRole(byRole(page, 'region', { name: 'Agent setup' }), 'list', { name: 'Other setups at 85%' })
+    const others = byRole(byRole(page, 'region', { name: 'Cost' }), 'list', { name: 'Other setups at 85%' })
 
     expect(allByRole(others, 'listitem').map(text)).toEqual([
       'Claude Code · claude-sonnet-5-5 · medium · metered −$232',
@@ -182,12 +250,12 @@ describe('the other setups, beside the costed one', () => {
       'Claude Code · claude-opus-5-5 · high · metered ±$0.00',
       'Claude Code · claude-haiku-5-5 · low · metered needs usage per ticket and prices',
     ])
-    expect(text(byRole(page, 'region', { name: 'Agent setup' }))).toContain('Other setups at 85%, against the costed one')
+    expect(text(byRole(page, 'region', { name: 'Cost' }))).toContain('Other setups at 85%, against the costed one')
   })
 
   test('a setup that needs prices or usage links to its form on Agent setups', async () => {
     const { page } = await costedForecast(OTHERS)
-    const others = byRole(byRole(page, 'region', { name: 'Agent setup' }), 'list', { name: 'Other setups at 85%' })
+    const others = byRole(byRole(page, 'region', { name: 'Cost' }), 'list', { name: 'Other setups at 85%' })
 
     expect(byRole(others, 'link', { name: 'needs usage per ticket and prices' }).getAttribute('href')).toBe('/agent-setups?setup=5')
   })
@@ -200,23 +268,37 @@ describe('the other setups, beside the costed one', () => {
 })
 
 describe('with a costed setup that needs prices or usage', () => {
-  test('says so in place of a cost, linking to the setup on Agent setups, and bills nothing', async () => {
-    const { view, page } = await costedForecast({ kind: 'needs', setup: SETUP, needs: ['usage', 'prices'] })
+  test('the Cost section says so under its heading alone, no figure, linking to the setup’s form', async () => {
+    const { page } = await costedForecast({ kind: 'needs', setup: SETUP, needs: ['usage', 'prices'] })
+    const section = byRole(page, 'region', { name: 'Cost' })
 
-    expect(text(one(page, 'h1'))).toBe(`Starting 1 Sep 2026: 85% confident of finishing by ${headline(view)}`)
-    expect(text(one(page, 'header'))).toContain(
-      'Claude Code · claude-opus-5-5 · medium, the costed setup, needs usage per ticket and prices before the forecast can be costed',
-    )
-    expect(byRole(one(page, 'header'), 'link', { name: 'Agent setups' }).getAttribute('href')).toBe('/agent-setups?setup=2')
-    expect(text(one(page, 'main'))).not.toContain('bills')
+    expect(text(one(section, 'h2'))).toBe('Cost')
+    expect(all(section, 'p').map(text)).toEqual([
+      '⚠ Claude Code · claude-opus-5-5 · medium, the costed setup, needs usage per ticket and prices before the forecast can be costed: Agent setups.',
+    ])
+    expect(byRole(section, 'link', { name: 'Agent setups' }).getAttribute('href')).toBe('/agent-setups?setup=2')
+    expect(text(section)).not.toContain('$')
+  })
+
+  test('the header holds no warning, and the date, chart and table are as with a costed setup', async () => {
+    const needs = (await costedForecast({ kind: 'needs', setup: SETUP, needs: ['usage'] })).page
+    const costed = (await costedForecast(COSTED)).page
+    const shown = (on: typeof needs) => [text(one(on, 'header')), ...['Forecast', 'Finish graph'].map((name) => text(byRole(on, 'region', { name })))]
+
+    expect(shown(needs)).toEqual(shown(costed))
+    expect(text(one(needs, 'header'))).not.toMatch(/⚠|needs/)
   })
 })
 
 describe('with no cost', () => {
-  test('the screen is as it is without cost: no bill, no lede on cost, and no Agent setup section', async () => {
+  test('the headline, lede and rows are as with one, with no Cost section and no Agent setup section', async () => {
     const { page } = await costedForecast()
+    const costed = (await costedForecast(COSTED)).page
+    const shown = (on: typeof page) => [text(one(on, 'header')), text(byRole(on, 'region', { name: 'Forecast' }))]
 
-    expect(text(one(page, 'main'))).not.toMatch(/bills|AI spend|\$/)
+    expect(shown(page)).toEqual(shown(costed))
+    expect(text(one(page, 'main'))).not.toContain('$')
+    expect(hasRole(page, 'region', { name: 'Cost' })).toBe(false)
     expect(hasRole(page, 'region', { name: 'Agent setup' })).toBe(false)
   })
 })

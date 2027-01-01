@@ -81,4 +81,15 @@ describe('the How it works screen', () => {
       `${shareSaid(later.share)} of simulations finish later, the last in week ${later.last.period}.`,
     )
   })
+
+  test('where the forecast is costed, says Cost has a section of its own, as likely and up to', () => {
+    const cost = byRole(render(renderHowItWorksScreen(view, { agentSetups: true })), 'region', { name: 'How cost is drawn' })
+
+    expect(text(one(cost, '.say'))).toBe(
+      'With a costed setup on Agent setups, the forecast gives what the agents will bill in a Cost section of its own, below the dates, drawn in the same simulations.',
+    )
+    expect(allByRole(cost, 'listitem').map(text)).toContainEqual(
+      '%“Likely $X” is the 50% figure and “up to $Y” is the 85% one: the bill that half, or 85%, of simulations stay within. Each is read on its own, from the bills themselves, not from the simulations finishing on that date.',
+    )
+  })
 })

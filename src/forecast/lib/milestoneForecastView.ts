@@ -1,7 +1,7 @@
 import { periodEndDate, simulateCase, ENGINE_VERSION, type ForecastResult, type SimulationCase } from '../../engine/index.js'
 import type { Ambiguity, GrowthRange } from '../../model/ambiguity.js'
 import type { CapacityEntry } from '../../model/capacity.js'
-import type { CostForecast, CostShown, CostWarning } from '../costingPort.js'
+import type { CostAtPercent, CostForecast, CostShown, CostWarning } from '../costingPort.js'
 import {
   capacityFactors,
   capacityLine,
@@ -32,6 +32,18 @@ export type { CapacityView, ComparedDate } from './capacity.js'
 
 /** The confidence level the headline states. */
 export const HEADLINE_PERCENT = 85
+
+/** The confidence level half the simulations finish by, said under the headline; its Cost is the Cost section's likely, and the headline's its up to. */
+const HALF_PERCENT = 50
+
+/**
+ * The Cost section's heading figures, below the dates: the costed setup's Cost at 50%, likely, and at 85%, up to, each
+ * read as its own percentile. The rest of the section is the view's `cost`.
+ */
+export interface CostSection {
+  likely: CostAtPercent
+  upTo: CostAtPercent
+}
 
 /** The confidence levels the comparison of capacity with usual capacity gives. */
 export const COMPARED_PERCENTS: readonly number[] = [50, HEADLINE_PERCENT, 95]
@@ -98,6 +110,8 @@ export type MilestoneForecastView =
       /** ISO calendar date the forecast starts from: the milestone's start date, or today once that has gone by (#466). */
       startDate: string
       headlinePercent: number
+      /** The confidence level half the simulations finish by, whose date the line under the headline gives. */
+      halfPercent: number
       dates: ForecastDate[]
       /** The last date the forecast reaches; a null date is "later than" this. */
       horizonDate: string
@@ -125,6 +139,10 @@ export type MilestoneForecastView =
       capacityLine: string | undefined
       /** What the costed setup bills, as the costing gives it, or what it needs first; none with no costing or no costed setup. */
       cost?: CostShown
+      /** The Cost section's heading figures, likely and up to; none unless the costed setup is costed at both. */
+      costSection?: CostSection
+      /** With a costing and no costed setup, true: the Cost section says Cost needs an agent setup; none without a costing, which has no Agent setups screen. */
+      costNeedsSetup?: true
       /** What the Warnings section warns of about the prices the cost is read at, as the costing gives it; none without. */
       costWarnings?: CostWarning[]
       /** The forecast log the ledger kept of this forecast, by its place in the team's ledger; none where it kept none. */
@@ -173,7 +191,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
   const factors = factorsOf(entries)
   const on = storage.capacityOn(teamId)
   const simulationCase = milestoneCase(forecastInputs, pace, growth, settings, on ? factors : undefined)
-  const { result, cost } = await costedRun(team, simulationCase, assessment.inputs.startDate)
+  const { result, cost, withCosting } = await costedRun(team, simulationCase, assessment.inputs.startDate)
   // the forecast shown, logged; the runs it is compared with below are not shown, so not logged
   const logId = logForecast(storage, {
     teamId,
@@ -207,6 +225,7 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     ticketsRemainingSaid: counted(forecastInputs.ticketsRemaining, 'ticket'),
     startDate: forecastInputs.startDate,
     headlinePercent: HEADLINE_PERCENT,
+    halfPercent: HALF_PERCENT,
     dates: percentiles.map((percent) => ({ percent, date: result.percentileDates[percent] ?? null })),
     horizonDate: periodEndDate(forecastInputs.startDate, periodDays, maxPeriods),
     cadenceDays: forecastInputs.cadenceDays,
@@ -232,6 +251,8 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
     comparison,
     capacityLine: capacityLine(use),
     ...(cost && { cost: cost.shown }),
+    ...costSectionOf(cost?.shown),
+    ...(withCosting && !cost && { costNeedsSetup: true as const }),
     ...(cost?.warnings && { costWarnings: cost.warnings }),
     ...(logId !== undefined && { logId }),
   }
@@ -240,13 +261,13 @@ export async function milestoneForecastView(team: TeamContext, { capacityOpen = 
 /**
  * The forecast shown, run, and with a costing, its trials kept and passed on to it with the case they come from, and
  * the milestone's tickets finished since its start date and its open ones, where it is connected; the result is the same either way, as
- * cost draws on a stream of its own.
+ * cost draws on a stream of its own. `withCosting` says it ran with a costing, which gives no cost with no costed setup.
  */
 async function costedRun(
   { costing, teamId, at, tracker }: TeamContext,
   simulationCase: SimulationCase,
   milestoneStart: string,
-): Promise<{ result: ForecastResult; cost?: CostForecast }> {
+): Promise<{ result: ForecastResult; withCosting?: true; cost?: CostForecast }> {
   if (!costing) return { result: simulateCase(simulationCase) }
   const { result, trials } = simulateCase(simulationCase, { keepTrials: true })
   const { seed, startDate, periodDays, maxPeriods, percentiles } = simulationCase
@@ -254,7 +275,15 @@ async function costedRun(
   const milestone = finishedSinceStart(tracker, teamId, milestoneStart)
   const context = { teamId, today: at.today }
   const cost = await costing.costForecast({ context, trials, seed, startDate, periodDays, maxPeriods, percentiles, ...milestone })
-  return { result, ...(cost && { cost }) }
+  return { result, withCosting: true, ...(cost && { cost }) }
+}
+
+/** The Cost section, from what the costed setup bills at 50% and at 85%; nothing unless it is costed at both. */
+function costSectionOf(cost: CostShown | undefined): { costSection?: CostSection } {
+  if (cost?.kind !== 'costed') return {}
+  const at = (level: number) => cost.costs.find(({ percent }) => percent === level)
+  const [likely, upTo] = [at(HALF_PERCENT), at(HEADLINE_PERCENT)]
+  return likely && upTo ? { costSection: { likely, upTo } } : {}
 }
 
 /** A date with capacity and at usual capacity, and how far capacity moves it, in periods and in words. */

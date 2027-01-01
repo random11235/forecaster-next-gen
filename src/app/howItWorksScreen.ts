@@ -74,11 +74,11 @@ function renderCost(): string {
   return part(
     4,
     'How cost is drawn',
-    'With a costed setup on Agent setups, the forecast gives what the agents will bill beside each date, drawn in the same simulations.',
+    'With a costed setup on Agent setups, the forecast gives what the agents will bill in a Cost section of its own, below the dates, drawn in the same simulations.',
     `      <ul class="points">
         <li><span class="mark">×</span><span>Each simulation bills its own grown work: the tickets left once the work has grown, × the setup’s usage per ticket, × the model’s price per token kind.</span></li>
         <li><span class="mark">u</span><span>Usage is drawn once per simulation from the typed ranges, one draw shared by the four token kinds, as if they move together: an approximation.</span></li>
-        <li><span class="mark">%</span><span>“No more than $X” at 85% is the bill 85% of simulations stay within, read from the bills themselves, not from the simulations finishing on the 85% date.</span></li>
+        <li><span class="mark">%</span><span>“Likely $X” is the 50% figure and “up to $Y” is the 85% one: the bill that half, or 85%, of simulations stay within. Each is read on its own, from the bills themselves, not from the simulations finishing on that date.</span></li>
         <li><span class="mark good">=</span><span>Cost draws on a random stream of its own, so costing a forecast, or changing a setup, never moves its dates. AI spend only, in US dollars.</span></li>
       </ul>`,
   )

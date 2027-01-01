@@ -38,9 +38,13 @@ function fill(label: string, value: string): void {
   browser('find', 'label', label, 'fill', value, '--exact')
 }
 
-/** The milestone and pace typed on Inputs, and what the forecast screen must then say. */
+/**
+ * The milestone and pace typed on Inputs, and what the forecast screen must then say: both builds have a costing, and
+ * no setup is costed, so the Cost section has no figure in its heading (#705): the check stops at the heading, "Cost"
+ * alone on its line, and leaves the line under it, on what Cost needs, to the component test.
+ */
 const TYPED = { name: 'Launch', ticketsRemaining: '30', low: '5', high: '10' }
-const SHOWN = [`${TYPED.name} · ${TYPED.ticketsRemaining} tickets remaining`, /85% confident of finishing by \d{1,2} \w{3} \d{4}/] as const
+const SHOWN = [`${TYPED.name} · ${TYPED.ticketsRemaining} tickets remaining`, /85% confident of finishing by \d{1,2} \w{3} \d{4}/, /^Cost$/m] as const
 
 /** The errors the page's script has thrown since the last `errors --clear`, each with its stack. */
 function pageErrors(): string[] {

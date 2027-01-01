@@ -5,7 +5,7 @@ import { outcomeOf, submitInputs } from '../../forecast/forecastingForTest.js'
 import { DEFAULT_SETTINGS } from '../../../src/forecast/index.js'
 import { newTeam } from '../../forecast/forecastViewScenario.js'
 import { accessibleName, all, allByRole, around, byRole, hasRole, hiddenFields, one, postsTo, text } from '../dom.js'
-import { drawn, forecast, dateSaid, headline, entered } from './milestoneForecastScreenHarness.js'
+import { drawn, forecast, dateSaid, half, headline, entered } from './milestoneForecastScreenHarness.js'
 
 // The Milestone forecast screen (#236), rendered from the views Seam B gives (test/forecast/forecastingForTest.ts),
 // started no server: capacity in use, the Capacity section, and a lasting change against the pace. Shared arrangement
@@ -21,7 +21,7 @@ describe('the Milestone forecast screen: capacity in use', () => {
     const page = drawn(view)
 
     expect(text(one(page, 'header'))).toBe(
-      `Launch · 10 tickets remaining Starting 7 Sep 2026: ${view.headlinePercent}% confident of finishing by ${headline(view)} ${view.capacityLine}`,
+      `Launch · 10 tickets remaining Starting 7 Sep 2026: ${view.headlinePercent}% confident of finishing by ${headline(view)} Half the simulations finish by ${half(view)}. 10 tickets are left. Pace: 5–5 tickets per week (range). ${view.capacityLine}`,
     )
     expect(allByRole(byRole(page, 'table'), 'row').map((row) => text(row))).toEqual([
       'With capacity At usual capacity',

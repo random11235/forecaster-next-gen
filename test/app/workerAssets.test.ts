@@ -106,7 +106,7 @@ describe('the CSP’s hashes cover every script and style the screens render', (
   let app: AppInProcess | undefined
   afterEach(() => app?.close())
 
-  test('on each screen of the web build, empty, then with a forecast', async () => {
+  test('on each screen of the web build, empty, then with a forecast, and with it costed', async () => {
     const storage = openWebStorage(undefined)
     const clock = { now: () => '2099-11-02T09:00:00Z', timeZone: 'UTC' }
     const costing = openAppCosting(storage, () => Promise.reject(new Error('No prices here.')), clock)
@@ -119,8 +119,16 @@ describe('the CSP’s hashes cover every script and style the screens render', (
 
     await show('POST', '/inputs/milestone', 'name=Launch&startDate=2099-11-02&ticketsRemaining=30')
     const forecast = await show('POST', '/inputs/pace', 'low=5&high=10')
+    // costed, the forecast's Cost section holds its split and its style (#704)
+    const usage = ['input', 'output', 'cacheWrite', 'cacheRead'].map((kind) => `${kind}-low=1000000&${kind}-high=1000000`).join('&')
+    await show('POST', '/agent-setups/add', 'harness=claudeCode&effort=medium&provider=anthropic&model=claude-opus-5-5')
+    await show('POST', '/agent-setups/usage', `setup=1&${usage}`)
+    await show('POST', '/agent-setups/prices', 'setup=1&input=5&output=25&cacheWrite=6.25&cacheRead=0.5')
+    await show('POST', '/agent-setups/cost-with', 'setup=1')
+    const costed = await show('GET', '/')
 
-    expect(unhashed([...empty, forecast])).toEqual([])
+    expect(costed).toContain('class="split"')
+    expect(unhashed([...empty, forecast, costed])).toEqual([])
   })
 
   test('through setup’s steps, which the local server shows', async () => {

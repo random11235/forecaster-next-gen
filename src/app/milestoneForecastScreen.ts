@@ -15,7 +15,7 @@ import { INPUT_LABELS } from './inputsScreen.js'
 import { renderPaceTrend } from './paceTrendGraph.js'
 import { capacitySentence, renderCapacity } from './lib/capacitySection.js'
 import { costWarningLines } from './agentSetupsScreen.js'
-import { billsAt, costLede, headlineCost, renderCostSide } from './lib/forecastCost.js'
+import { renderCostSection } from './lib/forecastCost.js'
 import { renderLaterFinishes } from './lib/laterFinishes.js'
 import { TOOLTIP_SCRIPT } from './lib/tooltipShell.js'
 import { CAPACITY_SCRIPT } from './lib/capacityScript.js'
@@ -45,7 +45,7 @@ export const FORECAST_FORMS: ReadonlyMap<string, FormReader> = new Map<string, F
 
 /**
  * The screen's script: Capacity's, which opens and folds it in place (`CAPACITY_SCRIPT`), run with the tooltip's
- * (`TOOLTIP_SCRIPT`), which keeps the Agent setup section's tooltips in view; the web build's CSP hashes it (#541).
+ * (`TOOLTIP_SCRIPT`), which keeps the Cost section's tooltips in view; the web build's CSP hashes it (#541).
  */
 export const FORECAST_SCREEN_SCRIPT = `${CAPACITY_SCRIPT};${TOOLTIP_SCRIPT}`
 
@@ -69,7 +69,7 @@ export function renderMilestoneForecastScreen(view: MilestoneForecastView, sideb
     <div class="forecast-layout">
       <div class="forecast-main">${renderForecast(view, sidebar)}
       </div>${renderPaceSide(view)}
-    </div>`,
+    </div>${renderCostSection(view)}`,
         { sidebar, script: FORECAST_SCREEN_SCRIPT },
       )
   }
@@ -88,11 +88,12 @@ function problemsHeader(name: string, problems: number): PageHeader {
 }
 
 /**
- * The headline answers the screen's question: from the start date, the date it is 85% confident of finishing by. A
- * quiet line under it says whether that date includes capacity, and what capacity does to it.
+ * The headline answers the screen's question, and no other: from the start date, the date it is 85% confident of
+ * finishing by. A line under it says what that date rests on, and a quiet one whether it includes capacity, and what
+ * capacity does to it.
  */
 function forecastHeader(view: Forecast): PageHeader {
-  const lines = [costLede(view.cost), view.capacityLine === undefined ? '' : `<span class="quiet">${escapeHtml(view.capacityLine)}</span>`].filter(
+  const lines = [restsOn(view), view.capacityLine === undefined ? '' : `<span class="quiet">${escapeHtml(view.capacityLine)}</span>`].filter(
     (line) => line !== '',
   )
   return { ...headline(view), ...(lines.length > 0 && { lede: lines.join(' ') }) }
@@ -107,25 +108,37 @@ function headline(view: Forecast): PageHeader {
   }
   return {
     context,
-    heading: `${starting}: ${view.headlinePercent}% confident of finishing by <span class="good">${formatDate(headline.date)}</span>${headlineCost(view.cost, view.headlinePercent)}`,
+    heading: `${starting}: ${view.headlinePercent}% confident of finishing by <span class="good">${formatDate(headline.date)}</span>`,
   }
 }
 
+/**
+ * What the headline's date rests on: "Half the simulations finish by 2 Mar 2027. 100 tickets are left. Pace: 4–8
+ * tickets per week (range).", the half said as the rows say a date beyond the horizon; with no 50% level, the rest.
+ */
+function restsOn(view: Forecast): string {
+  const half = view.dates.find(({ percent }) => percent === view.halfPercent)
+  const finish = half ? `Half the simulations finish ${half.date === null ? 'later than' : 'by'} ${formatDate(half.date ?? view.horizonDate)}. ` : ''
+  return `${finish}${view.ticketsRemainingSaid} ${view.ticketsRemaining === 1 ? 'is' : 'are'} left. Pace: ${escapeHtml(view.paceSaid)}.`
+}
+
+/** Under the headline, top to bottom: the chart of when the simulations finish, then the table of when it could finish (spec #701). */
 function renderForecast(view: Forecast, { exports }: Sidebar): string {
   const dates = view.comparison ? renderComparison(view, view.comparison) : renderDates(view)
-  return `    <section class="brief" aria-label="Forecast">
+  return `${renderFinishGraph(view)}
+    <section class="brief" aria-label="Forecast">
       <div class="heading"><h2>When it could finish</h2><a href="/inputs">Edit</a></div>
 ${dates}
       <p class="note">Ambiguity: ${view.ambiguity.level}, growing ${view.ambiguity.low}–${view.ambiguity.high}×</p>${exports ? `\n      <p class="note"><a href="${EXPORT_PATH}">Export these figures</a></p>` : ''}
-    </section>${renderFinishGraph(view)}`
+    </section>`
 }
 
 function renderDates(view: Forecast): string {
   const dates = view.dates
     .map(({ percent, date }) =>
       date === null
-        ? `          <li><span class="percent">${percent}%</span> confident: later than <span class="date">${formatDate(view.horizonDate)}</span>${billsAt(view.cost, percent)}</li>`
-        : `          <li><span class="percent">${percent}%</span> confident by <span class="date">${formatDate(date)}</span>${billsAt(view.cost, percent)}</li>`,
+        ? `          <li><span class="percent">${percent}%</span> confident: later than <span class="date">${formatDate(view.horizonDate)}</span></li>`
+        : `          <li><span class="percent">${percent}%</span> confident by <span class="date">${formatDate(date)}</span></li>`,
     )
     .join('\n')
   return `      <ul class="dates">
@@ -140,7 +153,7 @@ function renderComparison(view: Forecast, comparison: readonly ComparedDate[]): 
     .map(({ percent, withCapacity, atUsual, shift }) => {
       const { periods } = shift
       const moved = periods === null ? '' : `<span class="${periods > 0 ? 'later' : periods < 0 ? 'sooner' : ''}">${shift.words}</span>`
-      return `          <tr><td><span class="percent">${percent}%</span> confident by</td><td class="date">${date(withCapacity)}${billsAt(view.cost, percent)}</td><td>${date(atUsual)}</td><td>${moved}</td></tr>`
+      return `          <tr><td><span class="percent">${percent}%</span> confident by</td><td class="date">${date(withCapacity)}</td><td>${date(atUsual)}</td><td>${moved}</td></tr>`
     })
     .join('\n')
   return `      <table class="compared">
@@ -243,7 +256,7 @@ function renderPaceSide(view: Forecast): string {
           view.pace.source === 'tracker'
             ? [view.pace.said.fellBack, view.pace.said.lastFinished].map((said) => (said ? `\n        <p class="note">${escapeHtml(said)}</p>` : '')).join('')
             : ''
-        }${renderPaceTrend(view.paceTrend, period, '        ')}${renderPacePattern(view.pacePattern, view.paceActionRefusal, view.horizonDate)}${renderCapacity(view.capacity, period)}${renderCostSide(view.cost)}
+        }${renderPaceTrend(view.paceTrend, period, '        ')}${renderPacePattern(view.pacePattern, view.paceActionRefusal, view.horizonDate)}${renderCapacity(view.capacity, period)}
       </aside>`
 }
 

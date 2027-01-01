@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import { APP_VERSION } from '../../src/forecast/index.js'
+import { openAppCosting } from '../../src/app/costing.js'
 import { openWebApp } from '../../src/app/webApp.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
 import { defaultTeam } from './defaultTeam.js'
-import { capacitySection, hasRole, render } from './dom.js'
+import { all, byRole, capacitySection, hasRole, one, render, text } from './dom.js'
 
 // The web build's screens, as its page asks for them (#114): no server, so the app answers each request itself and
 // follows a redirect to the screen it names.
@@ -48,6 +49,52 @@ describe('web app', () => {
 
     expect(page).toMatchObject({ path: '/', status: 200 })
     expect(hasRole(render(page.html), 'region', { name: 'Forecast' })).toBe(true)
+  })
+
+  test('costed, the forecast gives the date alone in its headline and rows, and all of Cost below', async () => {
+    const storage = openWebStorage(undefined)
+    const clock = { now: () => `${TODAY}T09:00:00Z`, timeZone: 'UTC' }
+    const costing = openAppCosting(storage, () => Promise.reject(new Error('Nothing is fetched.')), clock)
+    const app = openWebApp({ storage, clock, ...(costing && { costing }) })
+    const usage = Object.fromEntries(
+      ['input', 'output', 'cacheWrite', 'cacheRead'].flatMap((kind) => [
+        [`${kind}-low`, '1000000'],
+        [`${kind}-high`, '1000000'],
+      ]),
+    )
+    for (const [path, fields] of [
+      ['/inputs/milestone', { name: 'Launch', startDate: '2026-11-02', ticketsRemaining: '30' }],
+      ['/inputs/pace', { low: '5', high: '10' }],
+      ['/agent-setups/add', { harness: 'claudeCode', effort: 'medium', provider: 'anthropic', model: 'claude-opus-5-5' }],
+      ['/agent-setups/usage', { setup: '1', ...usage }],
+      ['/agent-setups/prices', { setup: '1', input: '5', output: '25', cacheWrite: '6.25', cacheRead: '0.5' }],
+      ['/agent-setups/cost-with', { setup: '1' }],
+    ] as const)
+      await app.show(post(path, fields))
+
+    const page = render((await app.show({ method: 'GET', path: '/' })).html)
+
+    expect(text(one(page, 'h1'))).not.toContain('$')
+    expect(
+      all(byRole(page, 'region', { name: 'Forecast' }), 'li')
+        .map(text)
+        .join(),
+    ).not.toContain('$')
+    expect(text(one(byRole(page, 'region', { name: 'Cost' }), 'h2'))).toMatch(/^Cost: likely \$[\d,]+, up to \$[\d,]+$/)
+    expect(hasRole(byRole(page, 'region', { name: 'Cost' }), 'img', { name: /^Cost by token kind: / })).toBe(true)
+  })
+
+  test('with a costing and no costed setup, the Cost section links to Agent setups', async () => {
+    const storage = openWebStorage(undefined)
+    const clock = { now: () => `${TODAY}T09:00:00Z`, timeZone: 'UTC' }
+    const costing = openAppCosting(storage, () => Promise.reject(new Error('Nothing is fetched.')), clock)
+    const app = openWebApp({ storage, clock, ...(costing && { costing }) })
+    await app.show(post('/inputs/milestone', { name: 'Launch', startDate: '2026-11-02', ticketsRemaining: '30' }))
+    await app.show(post('/inputs/pace', { low: '5', high: '10' }))
+
+    const section = byRole(render((await app.show({ method: 'GET', path: '/' })).html), 'region', { name: 'Cost' })
+
+    expect(hasRole(section, 'link', { name: 'Agent setups' })).toBe(true)
   })
 
   test('a save in place answers with the Inputs screen', async () => {
