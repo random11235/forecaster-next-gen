@@ -21,7 +21,6 @@ on:
     types: [completed]
   schedule:
     - cron: '23 * * * *'
-  pull_request: # TEMPORARY, for the PR's evidence run (docs/agents/pull-requests.md): reads and plans, posts nothing
   workflow_dispatch:
     inputs:
       dry_run:
@@ -97,7 +96,7 @@ jobs:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: node factory/factoryWatchRun.ts plan
       - name: Open the alert, or comment on the open one
-        if: steps.plan.outputs.kind != 'none' && inputs.dry_run != true && github.event_name != 'pull_request'
+        if: steps.plan.outputs.kind != 'none' && inputs.dry_run != true
         env:
           GH_TOKEN: ${{ github.token }}
           KIND: ${{ steps.plan.outputs.kind }}
