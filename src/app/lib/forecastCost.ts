@@ -25,11 +25,14 @@ export function dollars(amount: number): string {
 }
 
 /** The Cost section's heading word, the owner's to confirm (spec #701, Open point 1): said here alone. */
-const COST_HEADING = 'Cost'
+export const COST_HEADING = 'Cost'
 
-/** What likely and up to mean, and what Cost leaves out, the owner's to confirm with the heading: said here alone. */
+/** What Cost leaves out, the owner's to confirm with the heading: said here alone, for How it works to say it too. */
+export const COST_LEAVES_OUT = `${COST_HEADING} is what the agents bill, not people’s time`
+
+/** What likely and up to mean, and what Cost leaves out. */
 const costMeaning = (likely: number, upTo: number): string =>
-  `Likely is the ${likely}% figure and up to is the ${upTo}% one. ${COST_HEADING} is what the agents bill, not people’s time, and each is read on its own: ${upTo}% for the date and ${upTo}% for the ${COST_HEADING} is not ${upTo}% for both.`
+  `Likely is the ${likely}% figure and up to is the ${upTo}% one. ${COST_LEAVES_OUT}, and each is read on its own: ${upTo}% for the date and ${upTo}% for the ${COST_HEADING} is not ${upTo}% for both.`
 
 /** A Cost figure as said: "$412", or, a subscription's beyond the horizon, "more than $412". */
 const figureSaid = ({ dollars: amount, moreThan }: CostAtPercent): string => `${moreThan ? 'more than ' : ''}<span class="cost">${dollars(amount)}</span>`

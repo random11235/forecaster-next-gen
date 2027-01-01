@@ -8,6 +8,7 @@ import { openWebApp } from '../../src/app/webApp.js'
 import { workerHeaders } from '../../src/app/contentSecurity.js'
 import { openWebStorage } from '../../src/storage/webStorage.js'
 import { appInProcess, connectAndPick, type AppInProcess } from './appInProcess.js'
+import { COSTED_SETUP_FORMS } from './costedSetupForms.js'
 
 // The Worker's files, as the web build writes them (#541): dist/worker/index.html, the page it serves at `/`, and
 // dist/worker/_headers, the headers Cloudflare serves it with. test/buildOnce.ts runs `npm run build:web` first.
@@ -120,11 +121,7 @@ describe('the CSP’s hashes cover every script and style the screens render', (
     await show('POST', '/inputs/milestone', 'name=Launch&startDate=2099-11-02&ticketsRemaining=30')
     const forecast = await show('POST', '/inputs/pace', 'low=5&high=10')
     // costed, the forecast's Cost section holds its split and its style (#704)
-    const usage = ['input', 'output', 'cacheWrite', 'cacheRead'].map((kind) => `${kind}-low=1000000&${kind}-high=1000000`).join('&')
-    await show('POST', '/agent-setups/add', 'harness=claudeCode&effort=medium&provider=anthropic&model=claude-opus-5-5')
-    await show('POST', '/agent-setups/usage', `setup=1&${usage}`)
-    await show('POST', '/agent-setups/prices', 'setup=1&input=5&output=25&cacheWrite=6.25&cacheRead=0.5')
-    await show('POST', '/agent-setups/cost-with', 'setup=1')
+    for (const [path, fields] of COSTED_SETUP_FORMS) await show('POST', path, new URLSearchParams(fields).toString())
     const costed = await show('GET', '/')
 
     expect(costed).toContain('class="split"')
