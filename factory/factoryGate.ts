@@ -15,21 +15,31 @@
 // brief is on it: a customer's report reaches a build only once triage has checked it, and sent on to a human one too
 // big for a ticket. Triage's own dispatch comes after its brief, so it builds. Taking the feedback label off builds it
 // as it stands.
+//
+// A ticket outside any spec the factory couldn't publish is refused here, with a comment, before an agent spends a run
+// on it (#668): `publish` pushes no change under .github/, as a workflow it changed would run with the repo's secrets.
+// One whose body, or whose newest brief from triage, names a path under .github/ is taken to change it: triage sends
+// such a ticket to a human, but a label added by hand skips triage. So is one whose last park was for commits that
+// change .github/, as a rebuild would end the same way (#478 was built and parked three times). Only the last park
+// counts, so a ticket parked since for another reason is built again. A spec is never refused so: the frontier picks
+// its tickets, and leaves a parked one out.
 
 import type { FactoryConfig } from './factoryConfig.ts'
-import { type Author, isActionsBot } from './factoryTrust.ts'
+import { type Author, factoryWords, isActionsBot } from './factoryTrust.ts'
 
 /** The issue a run names, as GitHub's GraphQL API gives it. */
 export type GateIssue = {
   number: number
   title: string
+  /** What the issue says, which may name the files it changes. */
+  body: string
   state: 'OPEN' | 'CLOSED'
   parent: { number: number } | null
   subIssuesSummary: { total: number }
   labels: { nodes: readonly { name: string }[] }
   /** `includeClosedPrs: false` leaves closed PRs out but keeps merged ones, so each says its state. */
   closedByPullRequestsReferences: { nodes: readonly { number: number; state: 'OPEN' | 'CLOSED' | 'MERGED' }[] }
-  /** Its newest comments, where triage's brief is. */
+  /** Its newest comments, oldest first, where triage's brief and the factory's park comments are. */
   comments: { nodes: readonly { body: string; author: Author | null }[] }
 }
 
@@ -58,7 +68,35 @@ const openPullsFor = (each: GateIssue, pulls: readonly OpenPull[]): number[] => 
 const briefed = (each: GateIssue, briefMark: string): boolean =>
   each.comments.nodes.some(({ body, author }) => isActionsBot(author) && body.trimStart().startsWith(briefMark))
 
-type GateConfig = Pick<FactoryConfig, 'triggerLabel' | 'triageLabel' | 'feedbackLabel' | 'briefMark'>
+/** The path under .github/ the text names first, if any: `.github/` alone names none. A sentence's full stop isn't part of it. */
+const githubPath = (text: string): string | undefined => /\.github\/[\w-][\w./-]*/.exec(text)?.[0].replace(/\.+$/, '')
+
+/** Where the ticket's text names a path under .github/: its body, or else the newest brief triage wrote for it. */
+const namedGithubPath = (each: GateIssue, briefMark: string): { where: string; path: string } | undefined => {
+  const inBody = githubPath(each.body)
+  if (inBody) return { where: 'body', path: inBody }
+  const brief = each.comments.nodes.findLast(({ body, author }) => isActionsBot(author) && body.trimStart().startsWith(briefMark))
+  const inBrief = brief && githubPath(brief.body)
+  return inBrief ? { where: 'brief from triage', path: inBrief } : undefined
+}
+
+/**
+ * How factory.yml's park job opens its comment, after the factory's mark, and the reason it gives for commits that
+ * change .github/: factory/test/factoryGate.test.ts fails if the workflow words either differently.
+ */
+const PARKED = 'The factory parked this ticket: '
+const REFUSED_PUSH = "the agent's commits change files under .github/, which the factory doesn't push"
+
+/** Whether the ticket's last park, a comment of the factory's that github-actions wrote, was for commits that change .github/. */
+const lastParkedForGithub = (each: GateIssue, mark: string): boolean => {
+  const parks = each.comments.nodes.flatMap(({ body, author }) => {
+    const words = isActionsBot(author) ? factoryWords(body, mark) : undefined
+    return words?.startsWith(PARKED) ? [words.slice(PARKED.length)] : []
+  })
+  return parks.at(-1)?.startsWith(REFUSED_PUSH) ?? false
+}
+
+type GateConfig = Pick<FactoryConfig, 'triggerLabel' | 'triageLabel' | 'feedbackLabel' | 'mark' | 'briefMark'>
 
 /** What the gate makes of the issue a run names: build it as a spec or a ticket, skip it, or refuse it, saying why. */
 export function admit(response: IssueResponse, pulls: readonly OpenPull[], trigger: Trigger, config: GateConfig): Admission {
@@ -96,7 +134,21 @@ export function admit(response: IssueResponse, pulls: readonly OpenPull[], trigg
       say: `${n} is Feedback that triage hasn't briefed: label it ${config.triageLabel} to triage it, or take ${feedback} off and label it ${label} to build it as it stands`,
     }
   }
-  return isSpec ? { kind: 'spec' } : { kind: 'ticket', title: each.title }
+  if (isSpec) return { kind: 'spec' }
+  const named = namedGithubPath(each, config.briefMark)
+  if (named) {
+    return {
+      kind: 'refuse',
+      say: `${n}'s ${named.where} names ${named.path}, and the factory doesn't push a change under .github/: build it locally. If it changes no file there, reword its ${named.where} and label it ${label} again`,
+    }
+  }
+  if (lastParkedForGithub(each, config.mark)) {
+    return {
+      kind: 'refuse',
+      say: `${n} was last parked because its commits change files under .github/, which the factory doesn't push, and a rebuild would be refused the same way: build it locally`,
+    }
+  }
+  return { kind: 'ticket', title: each.title }
 }
 
 /**

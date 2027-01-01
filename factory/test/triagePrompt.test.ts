@@ -75,6 +75,7 @@ describe("the triage agent's prompt", () => {
       ['storage or ledger', /a storage migration, or a change to the forecast ledger/],
       ['screen design', /how a screen looks or works that the design docs don't already cover/],
       ['a change under .github/', /a change under `\.github\/`[^\n]*the factory doesn't push/],
+      ['mutation-testing work', /only a mutation run can prove done[^\n]*the sandbox can't finish one in the build's time/],
       ['unclear intent', /intent is still unclear after reading the code/],
       ['a conflict', /conflicts with an open ticket, an ADR or a design doc, naming what it conflicts with/],
       ['a would-be rejection', /would reject[^\n]*`ready-for-human`[^\n]*never close it/],
