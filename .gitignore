@@ -20,6 +20,8 @@ coverage-folders/
 reports/
 .stryker-tmp/
 .wrangler/
+# npm run check's full output (scripts/check.ts)
+check.log
 
 # wrangler dev reads the dev GitHub App's values from it (scripts/githubAppSetup.sh)
 .dev.vars
