@@ -86,7 +86,9 @@ describe("the triage agent's prompt", () => {
       const rule = prompt.split('\n').find((line) => line.startsWith('- A small screen change'))
 
       expect(rule).toMatch(/two-way door[^\n]*one module \(`src\/README\.md`\)[^\n]*one ticket[^\n]*`ready-for-agent`/)
-      expect(rule).toMatch(/not the design decision that makes an issue spec-sized/)
+      expect(rule).toMatch(/A two-way door changes no stored shape \(persisted JSON, web storage\) and nothing a later release would have to migrate or undo/)
+      expect(rule).toMatch(/When no other item of the list applies, make it `ready-for-agent`/)
+      expect(rule).toMatch(/How it looks or works is not the design decision that makes an issue spec-sized/)
       expect(rule).toMatch(/most conservative reading of what the reporter asked/)
       expect(rule).toMatch(/`\*\*Decided by triage:\*\*`[^\n]*overrule in the PR/)
       expect(rule).toMatch(/acceptance criteria[^\n]*design doc[^\n]*before and after screenshots \(`docs\/agents\/demos\.md`\)/)
@@ -98,7 +100,10 @@ describe("the triage agent's prompt", () => {
 
       expect(rule).toMatch(/`author_association`[^\n]*`OWNER`[^\n]*supersedes/)
       expect(rule).toMatch(/name what it supersedes in the brief[^\n]*updates the design doc/)
-      expect(rule).toMatch(/an ADR or an open ticket, and any conflict in an issue someone else opened, stays `ready-for-human`/)
+      expect(rule).toMatch(/or a look a design doc records for a screen, supersedes it/)
+      expect(rule).toMatch(
+        /an ADR, an open ticket or a behaviour a design doc records, and any conflict in an issue someone else opened, stays `ready-for-human`/,
+      )
     })
 
     test('opens a ready-for-human comment with the Owner action block, as the doc that defines it gives it', () => {
