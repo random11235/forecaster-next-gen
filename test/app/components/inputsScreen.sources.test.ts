@@ -102,10 +102,8 @@ describe('each source of tickets remaining and pace', () => {
     byRole(following, 'img', { name: /^Pace trend/ })
     expect(hasRole(pace, 'button', { name: 'GitHub reads differently' })).toBe(false)
     expect(all(following, '.was')).toEqual([])
-    // the range and the typed counts greyed out, not in use (#429)
-    expect(all(pace, '.unused').map((part) => part.id || part.className)).toEqual(['pace-range', 'pace-counts', 'counts unused'])
-    // and locked, the tracker's weeks still there to type into (#432)
-    expect(all(pace, '#pace-range input, #pace-counts input, .counts input').every((field) => field.hasAttribute('disabled'))).toBe(true)
+    // the range and the typed counts not drawn, not in use (#709), the tracker's weeks still there to type into
+    expect(all(pace, '#pace-range, #pace-counts, .counts')).toEqual([])
     expect(all(following, 'input').some((field) => field.hasAttribute('disabled'))).toBe(false)
     const weeks = one(following, 'details')
     expect(text(one(weeks, 'summary'))).toBe('Show weeks')
@@ -117,6 +115,19 @@ describe('each source of tickets remaining and pace', () => {
     expect(
       allByRole(weeks, 'button', { name: 'skip' }).map((skip) => [skip.getAttribute('formaction'), skip.getAttribute('name'), skip.getAttribute('value')]),
     ).toEqual(WEEKS.map((week) => ['/inputs/pace-skip#pace-tracker', 'period', week]))
+  })
+
+  test('pace not following GitHub: GitHub’s weeks not drawn (#709), only the range or the typed counts in use', async () => {
+    const paces = async () =>
+      all(section(await screen(team), 'Pace'), '#pace-tracker, #pace-range, #pace-counts, .counts').map((part) => part.id || part.className)
+
+    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'range' })
+    expect(await paces()).toEqual(['pace-range'])
+    await submitInputs(team, { kind: 'setPaceCounts', counts: '5, 6, 4, 7, 5' })
+    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'counts' })
+    expect(await paces()).toEqual(['pace-counts', 'counts'])
+    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'tracker' })
+    expect(await paces()).toEqual(['pace-tracker'])
   })
 
   test('pace following GitHub: a bar for each week, a quiet one a stub', async () => {

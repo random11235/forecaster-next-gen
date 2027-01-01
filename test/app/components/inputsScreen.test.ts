@@ -57,7 +57,8 @@ describe('the Inputs screen in the browser build', () => {
   })
 
   test('every form posts to a fragment naming where it sits, so the browser lands on why, should it be refused; and the fields they carry', async () => {
-    const page = await screen(team)
+    // the typed counts refused, so they are drawn beside the range in use (#709), and every pace's forms are there
+    const page = await refused(team, { kind: 'setPaceCounts', counts: '5, x' })
 
     const forms = all(page, 'form')
     expect(forms.map((form) => form.getAttribute('action'))).toEqual([
@@ -206,37 +207,38 @@ describe('the Inputs screen in the browser build', () => {
     expect(byRole(page, 'radio', { name: 'Typed counts' }).hasAttribute('checked')).toBe(true)
   })
 
-  test('the pace not in use greyed out (#429): the range at first, the typed counts once they are used', async () => {
-    const unused = (page: ReturnType<typeof render>) => all(section(page, 'Pace'), '.unused').map((part) => part.id || part.className)
+  test('only the pace in use drawn (#709): the range at first, the typed counts once they are used, the range kept as typed', async () => {
+    const paces = (page: ReturnType<typeof render>) =>
+      all(section(page, 'Pace'), '#pace-range, #pace-counts, .counts, #pace-tracker').map((part) => part.id || part.className)
 
-    expect(unused(await screen(team))).toEqual(['pace-counts', 'counts unused'])
+    expect(paces(await screen(team))).toEqual(['pace-range'])
     await submitInputs(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: START, ticketsRemaining: '40' })
+    await submitInputs(team, { kind: 'setPaceRange', low: '3', high: '7' })
     await submitInputs(team, { kind: 'setPaceCounts', counts: '5, 6, 4, 7, 5' })
     await submitInputs(team, { kind: 'setPaceMode', paceMode: 'counts' })
-    expect(unused(await screen(team))).toEqual(['pace-range'])
+    const counting = await screen(team)
+    expect(paces(counting)).toEqual(['pace-counts', 'counts'])
+    expect(hasRole(section(counting, 'Pace'), 'button', { name: 'Add count' })).toBe(true)
+    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'range' })
+    const ranging = await screen(team)
+    expect(paces(ranging)).toEqual(['pace-range'])
+    expect(allByRole(one(ranging, '#pace-range'), 'spinbutton').map((field) => field.getAttribute('value'))).toEqual(['3', '7'])
+    expect(hasRole(section(ranging, 'Pace'), 'button', { name: 'Add count' })).toBe(false)
+    expect(all(section(ranging, 'Pace'), '[disabled]')).toEqual([])
   })
 
-  test('the pace not in use locked (#432): the typed counts at first, the range once the counts are used', async () => {
-    const locked = (page: ReturnType<typeof render>) =>
-      all(section(page, 'Pace'), 'input:not([type=radio]), form:not([action^="/inputs/pace-mode"]) button')
-        .filter((control) => control.hasAttribute('disabled'))
-        .map((control) => control.getAttribute('name') ?? text(control))
-
-    expect(locked(await screen(team))).toEqual(['counts', 'Save counts', 'count', 'Add count', 'Remove last'])
-    await submitInputs(team, { kind: 'setMilestone', name: 'Checkout v2', startDate: START, ticketsRemaining: '40' })
-    await submitInputs(team, { kind: 'setPaceCounts', counts: '5, 6, 4, 7, 5' })
-    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'counts' })
-    expect(locked(await screen(team))).toEqual(['low', 'high', 'Save and forecast'])
-  })
-
-  test('the pace not in use, refused, left open (#432): so what was typed can be put right', async () => {
+  test('the pace not in use, refused, drawn open (#432, #709): so what was typed can be put right', async () => {
     const page = await refused(team, { kind: 'setPaceCounts', counts: '5, x' })
 
     const counts = one(section(page, 'Pace'), '#pace-counts')
     expect(text(byRole(section(page, 'Pace'), 'status'))).toBe('Enter the milestone first.')
     expect(all(counts, 'input, button').filter((control) => control.hasAttribute('disabled'))).toEqual([])
-    // and shown in full, the newest count's row with it
-    expect(all(section(page, 'Pace'), '.unused').map((part) => part.id || part.className)).toEqual([])
+    // and shown in full, the newest count's row with it, beside the range in use
+    expect(all(section(page, 'Pace'), '#pace-range, #pace-counts, .counts').map((part) => part.id || part.className)).toEqual([
+      'pace-range',
+      'pace-counts',
+      'counts',
+    ])
     expect(all(section(page, 'Pace'), '.counts input, .counts button').filter((control) => control.hasAttribute('disabled'))).toEqual([])
   })
 })

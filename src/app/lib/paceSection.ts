@@ -40,17 +40,49 @@ export function paceSection(screen: InputsView, error: FormError, period: Period
   const trendIfUsed = (mode: PaceMode): string => (mode === inUse ? renderPaceTrend(paceTrend, period, '          ') : '')
   const { paceRange: range, paceCounts: counts } = screen.forms
   const chipIfUsed = (mode: PaceMode): string => (mode === inUse ? paceChip(trackerPace, period) : '')
-  // a pace the forecast doesn't use is greyed out (#429) and locked (#432), unless it holds a refusal to put right
-  const open = (mode: PaceMode): boolean => mode === inUse || error(PACE_FORMS[mode]) !== undefined
-  const unusedIf = (mode: PaceMode): string => (open(mode) ? '' : ' unused')
-  const rangeLock = open('range') ? '' : ' disabled'
-  const countsLock = open('counts') ? '' : ' disabled'
+  // a pace the forecast doesn't use isn't drawn (#709), its values kept, unless it holds a refusal to put right
+  const drawn = (mode: PaceMode): boolean => mode === inUse || error(PACE_FORMS[mode]) !== undefined
   const modes: readonly PaceMode[] = trackerPace ? ['tracker', 'counts', 'range'] : ['range', 'counts']
   const name = (mode: PaceMode): string => (mode === 'tracker' ? escapeHtml(trackerPace?.tracker ?? '') : PACE_MODE_NAMES[mode])
-  const tracker = trackerPace
-    ? `
-        <div class="pace-following${unusedIf('tracker')}" id="pace-tracker">
+  const tracker =
+    trackerPace && drawn('tracker')
+      ? `
+        <div class="pace-following" id="pace-tracker">
           <h3>${escapeHtml(trackerPace.tracker)}</h3>${trackerReading(trackerPace, period, inUse === 'tracker')}${notesIfUsed('tracker')}${trendIfUsed('tracker')}
+        </div>`
+      : ''
+  const rangeForm = drawn('range')
+    ? `
+        <form method="post" action="/inputs/pace#pace-range" id="pace-range">
+          <h3>${PACE_MODE_NAMES.range}</h3>
+          <div class="pace">
+            <label>Low <input type="number" name="low" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.low)}" required></label>
+            <span class="to">to</span>
+            <label>High <input type="number" name="high" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.high)}" required></label>
+            <span class="unit">tickets per ${period}</span>${chipIfUsed('range')}
+          </div>${rangeNotes(inUse === 'range', notesIfUsed('range'))}
+          <div class="actions"><button type="submit" class="primary">Save and forecast</button></div>
+        </form>`
+    : ''
+  const countsForms = drawn('counts')
+    ? `
+        <form method="post" action="/inputs/pace-counts#pace-counts" id="pace-counts">
+          <h3>${PACE_MODE_NAMES.counts}</h3>
+          <div class="fields">
+            <label class="wide">Tickets done each ${period}, oldest first <input type="text" name="counts" value="${escapeHtml(counts.counts)}" inputmode="numeric" placeholder="6, 4, 9"></label>${chipIfUsed('counts')}
+          </div>${notesIfUsed('counts')}${trendIfUsed('counts')}
+          <div class="actions"><button type="submit">Save counts</button></div>
+        </form>
+        <div class="counts">
+          <form method="post" action="/inputs/pace-counts/add#pace-counts">
+            <div class="fields">
+              <label>Newest ${period} <input type="number" name="count" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(counts.count)}" required></label>
+              <button type="submit">Add count</button>
+            </div>
+          </form>
+          <form method="post" action="/inputs/pace-counts/remove-last#pace-counts">
+            <button type="submit">Remove last</button>
+          </form>
         </div>`
     : ''
   return inputSection(
@@ -60,35 +92,7 @@ export function paceSection(screen: InputsView, error: FormError, period: Period
     `        <form method="post" action="${formAction(PACE_MODE_TARGET)}">
 ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
           <div class="actions"><button type="submit" class="primary">Use this pace</button></div>
-        </form>${chipForms(PACE_CHIP, trackerPace?.readsDifferently)}${tracker}
-        <form method="post" action="/inputs/pace#pace-range" id="pace-range"${classIf(unusedIf('range'))}>
-          <h3>${PACE_MODE_NAMES.range}</h3>
-          <div class="pace">
-            <label>Low <input type="number" name="low" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.low)}" required${rangeLock}></label>
-            <span class="to">to</span>
-            <label>High <input type="number" name="high" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(range.high)}" required${rangeLock}></label>
-            <span class="unit">tickets per ${period}</span>${chipIfUsed('range')}
-          </div>${rangeNotes(inUse === 'range', notesIfUsed('range'))}
-          <div class="actions"><button type="submit" class="primary"${rangeLock}>Save and forecast</button></div>
-        </form>
-        <form method="post" action="/inputs/pace-counts#pace-counts" id="pace-counts"${classIf(unusedIf('counts'))}>
-          <h3>${PACE_MODE_NAMES.counts}</h3>
-          <div class="fields">
-            <label class="wide">Tickets done each ${period}, oldest first <input type="text" name="counts" value="${escapeHtml(counts.counts)}" inputmode="numeric" placeholder="6, 4, 9"${countsLock}></label>${chipIfUsed('counts')}
-          </div>${notesIfUsed('counts')}${trendIfUsed('counts')}
-          <div class="actions"><button type="submit"${countsLock}>Save counts</button></div>
-        </form>
-        <div class="counts${unusedIf('counts')}">
-          <form method="post" action="/inputs/pace-counts/add#pace-counts">
-            <div class="fields">
-              <label>Newest ${period} <input type="number" name="count" min="0" max="${MAX_TICKETS_PER_PERIOD}" step="1" value="${escapeHtml(counts.count)}" required${countsLock}></label>
-              <button type="submit"${countsLock}>Add count</button>
-            </div>
-          </form>
-          <form method="post" action="/inputs/pace-counts/remove-last#pace-counts">
-            <button type="submit"${countsLock}>Remove last</button>
-          </form>
-        </div>`,
+        </form>${chipForms(PACE_CHIP, trackerPace?.readsDifferently)}${tracker}${rangeForm}${countsForms}`,
     { refusal: refusalOf(error, 'paceMode', 'paceSkip', 'paceRange', 'paceCounts') },
   )
 }
@@ -99,11 +103,6 @@ ${radios('paceMode', 'Pace the forecast uses', modes, paceMode, name)}
  */
 function rangeNotes(inUse: boolean, notes: string): string {
   return inUse ? `\n          <div class="pace-notes">${notes}\n          </div>` : ''
-}
-
-/** A class attribute holding `names`, given with a leading space, or none without them. */
-function classIf(names: string): string {
-  return names ? ` class="${names.trim()}"` : ''
 }
 
 /** The typed counts or the range in use, with its chip when the tracker reads pace differently: its periods' counts as bars. */
