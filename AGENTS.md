@@ -7,6 +7,7 @@
 - **Code review**: when running `/code-review`, or `/implement-spec`'s review loop, follow `docs/agents/review.md`. Its rules override both skills'.
 - **Module layout**: `src/README.md`. Import a module only through its root files; `npm run lint:boundaries` checks it.
 - **Checks for a merged branch** (`/implement-spec`'s merger): `npm run check`, the pre-push hook's checks, and `npm run coverage:folders` (each module's coverage by its own tests, which CI's `check` job fails on a drop).
+- **Pre-push hook**: it runs `npm run check`, so it is the check's last run: don't run the whole check by hand just before you push. A failed check ends on what failed and the path of its full log: read the log rather than running the check again. The hook doesn't run `npm run coverage:folders`: run that yourself where the merger's checks above ask for it.
 - **Production code**: test-first via `/tdd`, at the seams in `docs/design/architecture-test-seams.md`.
 - **Demos**: a ticket with a visible change ships screenshots in its PR. When writing, building or reviewing one, follow `docs/agents/demos.md`.
 - **Browser**: to check a change in the running app, or reproduce a reported UI bug, follow `docs/agents/browser.md`.
