@@ -19,8 +19,10 @@ const run: StepRun = (args) =>
   new Promise((resolve, reject) => {
     const step = spawn('npm', args, { cwd: root, env, stdio: ['inherit', 'pipe', 'pipe'] })
     let output = ''
-    const tee = (to: NodeJS.WriteStream) => (chunk: Buffer) => {
-      const text = chunk.toString('utf8')
+    // decoded as a stream, so a character split between two chunks stays whole
+    step.stdout.setEncoding('utf8')
+    step.stderr.setEncoding('utf8')
+    const tee = (to: NodeJS.WriteStream) => (text: string) => {
       to.write(text)
       log(text)
       output += text
@@ -33,5 +35,6 @@ const run: StepRun = (args) =>
 
 const { code, ending } = await runCheck(run, logPath)
 log(`\n${ending}`)
-;(code === 0 ? process.stdout : process.stderr).write(`\n${ending}`)
+// on stdout, as the tests' summary is, so `npm run check | tail` ends on it
+process.stdout.write(`\n${ending}`)
 process.exitCode = code

@@ -31,23 +31,23 @@ src/forecast/pace.ts(3,7): error TS2322: Type 'string' is not assignable to type
 
 const TESTS_FAILED = ` RUN  v5.0.5 /repo
 
- ❯ test/zzTmp2.test.ts (0 test)
- ❯ test/zzTmp.test.ts (3 tests | 2 failed) 7ms
+ ❯ test/forecast/load.test.ts (0 test)
+ ❯ test/forecast/pace.test.ts (3 tests | 2 failed) 7ms
    ❯ outer (2)
      × fails here 5ms
    × top fail 0ms
 
 ⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
 
- \u001b[31mFAIL\u001b[39m  test/zzTmp2.test.ts [ test/zzTmp2.test.ts ]
-Error: Cannot find module './nonexist.ts' imported from /repo/test/zzTmp2.test.ts
+ \u001b[31mFAIL\u001b[39m  test/forecast/load.test.ts [ test/forecast/load.test.ts ]
+Error: Cannot find module './nonexist.ts' imported from /repo/test/forecast/load.test.ts
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
 
- FAIL  test/zzTmp.test.ts > outer > fails here
+ FAIL  test/forecast/pace.test.ts > outer > fails here
 AssertionError: expected 1 to be 2 // Object.is equality
 
- FAIL  test/zzTmp.test.ts > top fail
+ FAIL  test/forecast/pace.test.ts > top fail
 Error: x
 
  Test Files  2 failed (2)
@@ -100,9 +100,9 @@ describe('npm run check, with what runs each step injected', () => {
     expect(ending).toBe(
       [
         'npm run check failed: 3 failed in npm test:',
-        '  test/zzTmp2.test.ts [ test/zzTmp2.test.ts ]',
-        '  test/zzTmp.test.ts > outer > fails here',
-        '  test/zzTmp.test.ts > top fail',
+        '  test/forecast/load.test.ts [ test/forecast/load.test.ts ]',
+        '  test/forecast/pace.test.ts > outer > fails here',
+        '  test/forecast/pace.test.ts > top fail',
         'Full log: /repo/check.log',
         '',
       ].join('\n'),
