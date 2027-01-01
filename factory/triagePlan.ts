@@ -22,6 +22,12 @@ export const STATES = ['needs-info', 'ready-for-agent', 'ready-for-human', 'alre
 export type State = (typeof STATES)[number]
 
 /**
+ * The heading a `ready-for-human` comment opens with: its Owner action block, which says what the owner must do
+ * (docs/agents/triage-labels.md, Owner action, defines it, and factory/test/triagePrompt.test.ts pins that it does).
+ */
+export const OWNER_ACTION_HEADING = '## Owner action'
+
+/**
  * One issue of the agent's plan. A duplicate names the issue it duplicates in `duplicate_of`; its category and state, if
  * it gives them, must be known, but its labels are its survivor's.
  */
@@ -124,6 +130,8 @@ function checkEntry(entry: unknown, index: number, marks: readonly string[]): Ch
   if (!(duplicate && state === undefined) && !isOneOf(STATES, state)) problems.push(`${at} has an unknown state: ${show(state)}`)
   if (typeof comment !== 'string' || comment.trim() === '') problems.push(`${at} has an empty comment`)
   else if (marks.some((mark) => comment.includes(mark))) problems.push(`${at} has a comment holding a mark only the check adds`)
+  else if (!duplicate && state === 'ready-for-human' && !comment.trimStart().startsWith(`${OWNER_ACTION_HEADING}\n`))
+    problems.push(`${at} is ready-for-human, but its comment doesn't open with \`${OWNER_ACTION_HEADING}\``)
   const read: CheckedEntry = { problems, ...(isIssueNumber(number) && { number }), ...(isIssueNumber(duplicateOf) && { duplicateOf }) }
   if (problems.length > 0) return read
   const issue = { number, category, state, comment, ...(duplicate && { duplicate_of: duplicateOf }) } as PlannedIssue

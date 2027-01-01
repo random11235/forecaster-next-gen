@@ -12,7 +12,7 @@
 
 import type { FactoryConfig } from './factoryConfig.ts'
 import { byFactory, isTriageNote, isTrusted, type Association, type Authored } from './factoryTrust.ts'
-import { CATEGORIES, STATES, type TriagePlan } from './triagePlan.ts'
+import { CATEGORIES, OWNER_ACTION_HEADING, STATES, type TriagePlan } from './triagePlan.ts'
 
 /** An open `needs-triage` issue as GitHub's REST API gives it (`gh api repos/<o>/<r>/issues/<n>`), the fields the batch keeps. */
 export type BatchIssue = Authored & { number: number; title: string; labels: readonly { name: string }[] }
@@ -189,16 +189,18 @@ const triagePrompt = (numbers: string, files: TriageFiles, disclaimer: string): 
     '',
     '- Make no call to GitHub at all, read or write: no `gh`, no labels, comments or closes. You hold no GitHub token. Your plan is your only output: the factory checks it whole, then writes it.',
     '- Verify each claim against the code, by reading the code path or by a failing test you write and then throw away. Leave the checkout as you found it: commit nothing.',
-    "- Skip step 2 (Recommend) and step 4 (Grill): where `/triage` would wait for the maintainer or grill, make the issue `ready-for-human`, saying what you'd have asked.",
+    "- Skip step 2 (Recommend) and step 4 (Grill): where `/triage` would wait for the maintainer or grill, make the issue `ready-for-human`, with what you'd have asked as its Owner action's decisions. A small screen change, below, is the one issue whose questions you answer yourself.",
     '- Make an issue `ready-for-human`, saying why, when it touches any of these:',
-    "  - a spec-sized issue, too big for one ticket: it needs a design decision the design docs don't already make, would split into more than one ticket, or changes more than one module (`src/README.md`). Open its comment with `Spec-sized: run /to-spec`, then a draft Problem Statement and Solution from the user's side.",
+    "  - a spec-sized issue, too big for one ticket: it needs a design decision the design docs don't already make, would split into more than one ticket, or changes more than one module (`src/README.md`). Its Owner action is `Run /to-spec`, with a draft Problem Statement and Solution from the user's side under the block.",
     '  - how a forecast is worked out (the engine, growth, pace, samplers)',
     "  - security (tokens, `secrets/`, connectors, the local server's checks)",
     '  - a storage migration, or a change to the forecast ledger',
-    "  - a change to how a screen looks or works that the design docs don't already cover",
+    "  - a change to how a screen looks or works that the design docs don't already cover, unless it is a small screen change, below",
     "  - a change under `.github/`: the factory doesn't push one, so its build would be refused after the agent's work",
     '  - an issue whose intent is still unclear after reading the code',
-    '  - an issue that conflicts with an open ticket, an ADR or a design doc, naming what it conflicts with',
+    "  - an issue that conflicts with an open ticket, an ADR or a design doc, naming what it conflicts with, unless it is the owner's newer request, below",
+    "- A small screen change is yours to decide: a change to how a screen looks or works that the design docs don't already cover, that is a two-way door, stays in one module (`src/README.md`) and fits one ticket. A two-way door changes no stored shape (persisted JSON, web storage) and nothing a later release would have to migrate or undo. When no other item of the list applies, make it `ready-for-agent`. How it looks or works is not the design decision that makes an issue spec-sized. Answer each open question yourself with the most conservative reading of what the reporter asked, the one that changes least beyond the request. In the brief, list each question with your answer under `**Decided by triage:**`, for the owner to overrule in the PR, and add acceptance criteria that the PR records the new look or behaviour in the screen's design doc (`docs/design/README.md` indexes them) and ships before and after screenshots (`docs/agents/demos.md`): the PR is the owner's gate. A screen change that is a one-way door or spec-sized stays `ready-for-human`.",
+    "- The owner's newer request is a decision, not a conflict. An issue whose `author_association` in the batch file is `OWNER`, and that reverses a choice an earlier, closed ticket made, or a look a design doc records for a screen, supersedes it: triage it as if the older choice weren't there, name what it supersedes in the brief, and add an acceptance criterion that the PR updates the design doc. A conflict with an ADR, an open ticket or a behaviour a design doc records, and any conflict in an issue someone else opened, stays `ready-for-human`.",
     "- The batch file's `open_issues` lists the other open issues the owner and collaborators opened, by number, title and labels: check each issue against them for a conflict with an open ticket, and link the ones it relates to. An issue duplicating one of them goes to `ready-for-human`, naming it: `duplicate_of` names only an issue in the batch.",
     '- An issue you would reject goes to `ready-for-human` with your reasons: never close it as rejected, and write nothing to `.out-of-scope/`.',
     "- An issue whose claims don't hold up says so, with the evidence. An issue already built is `already-implemented`, its comment pointing at where it lives.",
@@ -207,7 +209,7 @@ const triagePrompt = (numbers: string, files: TriageFiles, disclaimer: string): 
     '</factory-rules>',
     '',
     '<comment>',
-    `The factory opens every comment with \`/triage\`'s AI disclaimer, \`${disclaimer}\`, and adds its own hidden marks, so leave both out, and write no HTML comment. Open each comment with a top section that reads in thirty seconds: the decision and one line on why; whether the claims held up, with file and line evidence; the blast radius, the 2-3 places that matter, any migration first; whether it is a one-way or two-way door; the duplicates closed onto it; and the open questions. Under it, a \`ready-for-agent\` or \`ready-for-human\` issue gets a brief in AGENT-BRIEF.md's form, a \`ready-for-human\` one saying why it stopped, and a \`needs-info\` one gets the Needs-info template.`,
+    `The factory opens every comment with \`/triage\`'s AI disclaimer, \`${disclaimer}\`, and adds its own hidden marks, so leave both out, and write no HTML comment. A \`ready-for-human\` comment opens with the Owner action block, before anything else: read \`docs/agents/triage-labels.md\` (Owner action) and write the block as it gives it, under its heading \`${OWNER_ACTION_HEADING}\`. Every question for the owner is one of the block's decisions, and why the issue stopped is its Action line: the rest of the comment repeats neither. Then every comment has a top section that reads in thirty seconds: the decision and one line on why; whether the claims held up, with file and line evidence; the blast radius, the 2-3 places that matter, any migration first; whether it is a one-way or two-way door; the duplicates closed onto it; and, in a \`needs-info\` comment, the open questions. Under it, a \`ready-for-agent\` or \`ready-for-human\` issue gets a brief in AGENT-BRIEF.md's form, and a \`needs-info\` one gets the Needs-info template, closed with the release lines \`docs/agents/triage-labels.md\` (Owner action) gives for it.`,
     '</comment>',
     '',
     '<plan-format>',
@@ -221,6 +223,6 @@ const triagePrompt = (numbers: string, files: TriageFiles, disclaimer: string): 
     '}',
     '```',
     '',
-    'An unknown value, an empty comment, an issue missing or listed twice, or a duplicate of an issue outside the batch or of another duplicate refuses the whole plan, and the factory writes nothing.',
+    `An unknown value, an empty comment, a \`ready-for-human\` comment that doesn't open with \`${OWNER_ACTION_HEADING}\`, an issue missing or listed twice, or a duplicate of an issue outside the batch or of another duplicate refuses the whole plan, and the factory writes nothing.`,
     '</plan-format>',
   ].join('\n')
