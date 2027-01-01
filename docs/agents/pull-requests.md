@@ -46,7 +46,7 @@ The PR doesn't set `version` in `package.json` or `package-lock.json`, or edit t
 - After each merge, the orchestrator updates the body: the ticket's status, its diff-sketch, and its demo screenshots, which replace the proposed ones for the states it builds.
 - The body ends with `Closes #n` for the spec and every ticket.
 
-The factory's spec PR, from `spec/<n>`, is generated and follows its own rules instead: [`factory.md`](factory.md#a-specs-pr).
+The factory's spec PR, from `spec/<n>`, is generated and follows its own rules instead: [`factory-spec-pr.md`](factory-spec-pr.md).
 
 ## A PR merges only on a green `check` and `browser`
 
