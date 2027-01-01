@@ -4,7 +4,7 @@ import { KIND_NAMES } from './agentSetupsPrices.js'
 import { radios } from './inputSection.js'
 
 // Behind agentSetupsScreen.ts: usage per ticket's source (ticket #463), Typed or Measured, in 03 Usage per ticket: the
-// measured tickets' count and average beside the typed ranges, the note below 5 measured tickets, the fallback, and
+// measured tickets' count and average while Measured is chosen, the note below 5 measured tickets, the fallback, and
 // the "reads differently" chip offering to follow the records. Nothing in the browser build, which reads no tracker.
 // Reached only through agentSetupsScreen.ts, which a build without cost swaps for a stub, so it holds none of this.
 
@@ -24,8 +24,9 @@ const averageSaid = (average: Record<TokenKind, number>): string => KIND_ORDER.m
 const ticketsSaid = (count: number): string => `${count} ${count === 1 ? 'ticket' : 'tickets'}`
 
 /**
- * The Source of usage per ticket, above the typed ranges: Typed or Measured once offered, with the measured average;
- * below that, how many tickets are measured; and, Measured chosen with too few, that the typed ranges are used.
+ * The Source of usage per ticket, above the typed ranges: Typed or Measured once offered, with the measured count
+ * and average while Measured is chosen; below that, how many tickets are measured; and, Measured chosen with too
+ * few, that the typed ranges are used.
  */
 export function usageSourceLines({ id, usageSource, measured }: AgentSetupForm): string {
   if (!measured) return ''
@@ -40,18 +41,23 @@ ${radios('source', 'Source', ['typed', 'measured'] as const, usageSource, (sourc
           <div class="actions"><button type="submit">Save source</button></div>
         </form>`
       : ''
-  // falling back, the warning below says how many are measured
-  const counted = offered
-    ? `Measured from the ${ticketsSaid(tickets)} finished most recently.`
-    : fallsBack
-      ? ''
-      : `${tickets} of ${offeredFrom} tickets measured: Measured is offered from ${offeredFrom}.`
-  const averaged = average ? ` On average a ticket took ${averageSaid(average)} tokens.` : ''
+  // With Typed chosen, the forecast uses the typed ranges, so the measured count and average aren't said (ticket #589);
+  // below the offer, how many are measured still is, saying when Measured is offered. Falling back, the warning below
+  // says how many are measured.
+  const saysMeasured = usageSource === 'measured'
+  const counted =
+    offered && saysMeasured
+      ? `Measured from the ${ticketsSaid(tickets)} finished most recently.`
+      : offered || fallsBack
+        ? ''
+        : `${tickets} of ${offeredFrom} tickets measured: Measured is offered from ${offeredFrom}.`
+  const averaged = average && saysMeasured ? ` On average a ticket took ${averageSaid(average)} tokens.` : ''
+  const hint = `${counted}${averaged}`.trim()
+  const hinted = hint ? `\n        <p class="hint measured">${hint}</p>` : ''
   const fallback = fallsBack
     ? `\n        <p class="warning">⚠ ${tickets} of ${offeredFrom} tickets measured: Measured needs ${offeredFrom}, so the typed ranges are used.</p>`
     : ''
-  return `${choice}
-        <p class="hint measured">${`${counted}${averaged}`.trim()}</p>${fallback}${recordsReadDifferently({ id, usageSource, measured })}`
+  return `${choice}${hinted}${fallback}${recordsReadDifferently({ id, usageSource, measured })}`
 }
 
 /** The "reads differently" chip on the typed ranges, offering to follow the records; and the form it posts, outside the ranges' own. */

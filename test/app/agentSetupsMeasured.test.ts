@@ -60,7 +60,8 @@ describe('the local server build', () => {
   test('below 5 measured tickets, says how many are measured, offering no Source', async () => {
     const usage = byRole(await screenOf(await team(tickets(3))), 'region', { name: 'Usage per ticket' })
 
-    expect(text(usage)).toContain('3 of 5 tickets measured')
+    expect(text(usage)).toContain('3 of 5 tickets measured: Measured is offered from 5.')
+    expect(text(usage)).not.toContain('On average')
     expect(hasRole(usage, 'radio', { name: 'Measured' })).toBe(false)
   })
 
@@ -69,7 +70,6 @@ describe('the local server build', () => {
     const usage = byRole(await screenOf(forecasting), 'region', { name: 'Usage per ticket' })
     const measured = byRole(usage, 'radio', { name: 'Measured' })
     expect(postsTo(around(measured, 'form'))).toBe('/agent-setups/usage-source')
-    expect(text(usage)).toContain('Measured from the 5 tickets finished most recently. On average a ticket took Input 1,000')
 
     expect(await post(forecasting, '/agent-setups/usage-source', { setup: '1', source: 'measured' })).toEqual({
       kind: 'redirect',
@@ -78,6 +78,15 @@ describe('the local server build', () => {
 
     const screen = await screenOf(forecasting)
     expect(text(byRole(screen, 'region', { name: 'Agent setups' }))).toContain('metered · usage measured')
+  })
+
+  test('with Typed chosen, says nothing of the measured tickets, which the forecast does not use (ticket #589)', async () => {
+    const usage = byRole(await screenOf(await team(tickets(5))), 'region', { name: 'Usage per ticket' })
+
+    expect(byRole(usage, 'radio', { name: 'Typed' }).hasAttribute('checked')).toBe(true)
+    expect(text(usage)).not.toContain('Measured from')
+    expect(text(usage)).not.toContain('On average a ticket took')
+    expect(usage.querySelector('p.hint.measured')).toBeNull()
   })
 
   test('typed ranges the records read differently carry the chip, which follows the records', async () => {
@@ -117,7 +126,7 @@ describe('the local server build', () => {
 
       expect(rangesShown(usage)).toBe(false)
       expect(byRole(usage, 'radio', { name: 'Measured' }).hasAttribute('checked')).toBe(true)
-      expect(text(usage)).toContain('On average a ticket took Input 1,000')
+      expect(text(usage)).toContain('Measured from the 5 tickets finished most recently. On average a ticket took Input 1,000')
       expect(text(usage)).toContain('Recording usage')
     })
 
