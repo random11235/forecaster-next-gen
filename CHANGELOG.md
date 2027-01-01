@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 6.8.0 (2027-01-01)
+
+- The Inputs screen's Pace section shows only the pace the forecast uses, not greyed-out copies of the others (#709, PR #718)
+
 ## 6.7.0 (2027-01-01)
 
 - How it works says what Cost leaves out as the Milestone forecast does, "not people's time" in place of "AI spend only", and takes the Cost heading word from the same place (#710, PR #711)
