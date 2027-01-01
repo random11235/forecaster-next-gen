@@ -207,7 +207,7 @@ describe('the Inputs screen in the browser build', () => {
     expect(byRole(page, 'radio', { name: 'Typed counts' }).hasAttribute('checked')).toBe(true)
   })
 
-  test('only the pace in use drawn (#709): the range at first, the typed counts once they are used, the range kept as typed', async () => {
+  test('only the pace in use drawn (#709), the one not in use kept as typed', async () => {
     const paces = (page: ReturnType<typeof render>) =>
       all(section(page, 'Pace'), '#pace-range, #pace-counts, .counts, #pace-tracker').map((part) => part.id || part.className)
 

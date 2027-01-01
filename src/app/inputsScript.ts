@@ -227,7 +227,8 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
       const next = reply.getElementById(id)
       if (!now || !next) continue
       const shown = refusedIn.get(placeIn(now))
-      const keeping = shown && shown !== sent.action ? { id, keeps: true, refused: shown } : undefined
+      // another form's reason stays while that form does: a pace not in use, drawn for its refusal, goes on a save (#709)
+      const keeping = shown && shown !== sent.action && formIn(next, shown) ? { id, keeps: true, refused: shown } : undefined
       const opened = openedIn(now)
       const section = adopt(now, next, saying && saying.id === id ? saying : keeping)
       for (const details of section.querySelectorAll('details')) if (opened.has(foldOf(details))) details.open = true
@@ -270,6 +271,9 @@ export const INPUTS_SCRIPT = `${READING_SCRIPT};${READING_ON_SUBMIT_SCRIPT};
     }
     return typing
   }
+
+  /** Whether \`section\` holds the form posting to \`action\`. */
+  const formIn = (section, action) => [...section.querySelectorAll('form')].some((form) => form.getAttribute('action') === action)
 
   /** Puts \`values\`, as \`refusedTyping\` took them, back into the form posting to \`action\`, field by field. */
   function retype(action, values) {

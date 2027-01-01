@@ -117,17 +117,10 @@ describe('each source of tickets remaining and pace', () => {
     ).toEqual(WEEKS.map((week) => ['/inputs/pace-skip#pace-tracker', 'period', week]))
   })
 
-  test('pace not following GitHub: GitHub’s weeks not drawn (#709), only the range or the typed counts in use', async () => {
-    const paces = async () =>
-      all(section(await screen(team), 'Pace'), '#pace-tracker, #pace-range, #pace-counts, .counts').map((part) => part.id || part.className)
-
+  test('pace not following GitHub: GitHub’s weeks not drawn (#709)', async () => {
     await submitInputs(team, { kind: 'setPaceMode', paceMode: 'range' })
-    expect(await paces()).toEqual(['pace-range'])
-    await submitInputs(team, { kind: 'setPaceCounts', counts: '5, 6, 4, 7, 5' })
-    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'counts' })
-    expect(await paces()).toEqual(['pace-counts', 'counts'])
-    await submitInputs(team, { kind: 'setPaceMode', paceMode: 'tracker' })
-    expect(await paces()).toEqual(['pace-tracker'])
+
+    expect(all(section(await screen(team), 'Pace'), '#pace-tracker')).toEqual([])
   })
 
   test('pace following GitHub: a bar for each week, a quiet one a stub', async () => {
