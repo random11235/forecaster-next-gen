@@ -75,7 +75,7 @@ const githubPath = (text: string): string | undefined => /\.github\/[\w-][\w./-]
 const namedGithubPath = (each: GateIssue, briefMark: string): { where: string; path: string } | undefined => {
   const inBody = githubPath(each.body)
   if (inBody) return { where: 'body', path: inBody }
-  const brief = each.comments.nodes.findLast(({ body, author }) => isActionsBot(author) && body.trimStart().startsWith(briefMark))
+  const brief = each.comments.nodes.filter(({ body, author }) => isActionsBot(author) && body.trimStart().startsWith(briefMark)).at(-1)
   const inBrief = brief && githubPath(brief.body)
   return inBrief ? { where: 'brief from triage', path: inBrief } : undefined
 }
