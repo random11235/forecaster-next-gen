@@ -5,5 +5,6 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 export default function buildOnce(): void {
-  execFileSync('npm', ['run', 'build:web'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: 'ignore' })
+  // on Windows npm is `npm.cmd`, which only a shell runs
+  execFileSync('npm', ['run', 'build:web'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: 'ignore', shell: process.platform === 'win32' })
 }

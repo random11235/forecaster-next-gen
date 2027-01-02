@@ -123,6 +123,11 @@ const ALLOWED_BEYOND_SEAM: Exception[] = [
     imported: 'secrets/memorySecrets.js',
     why: 'the hook is handed a keychain in memory in the OS keychain’s place, as recording/’s seam is, to post whatever the tracker answers',
   },
+  {
+    file: 'test/app/windowsRecording.test.ts',
+    imported: 'secrets/keychainSecrets.js',
+    why: 'the app is launched on the OS keychain itself, Windows Credential Manager, which the built hook then reads: the check is of that keychain (#624)',
+  },
   ...['test/storage/migrations.beforeTheMvp.test.ts', 'test/storage/migrations.v6to9.test.ts', 'test/storage/migrations.v21.test.ts'].map((file) => ({
     file,
     imported: 'forecast/index.js',
