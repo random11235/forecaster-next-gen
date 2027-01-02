@@ -195,7 +195,8 @@ describe('the sweep', () => {
     expect(await at.open().lines()).toHaveLength(4)
   })
 
-  test('a transcript, subagents’ folder and project folder it can’t read are counted, and the rest recorded', async () => {
+  // chmod takes no read permission away on Windows, so the folders are read
+  test.skipIf(process.platform === 'win32')('a transcript, subagents’ folder and project folder it can’t read are counted, and the rest recorded', async () => {
     await threeSessions()
     // a folder where a file should be fails its read as a file it may not read does
     mkdirSync(join(projects(), '-home-dev-other', '00000000-0000-4000-8000-000000000014.jsonl'))

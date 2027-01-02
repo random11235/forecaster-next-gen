@@ -11,6 +11,7 @@ import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { assistantLine } from '../recording/recordingForTest.js'
 import { byRole, render, text } from './dom.js'
+import { PLATFORM } from './recordingPlatform.js'
 
 // What Record on this computer counts once on (spec #489, story 36; #608), through the routes: what wasn't recorded,
 // the turns held by Claude Code version and the lines lost; and apart from those, the lines recorded with no ticket. How recording/ counts them is test/recording/'s
@@ -45,7 +46,7 @@ async function recordStep(sessions: string[][]) {
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: process.execPath,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => [{ id: 'team-1', tracker: 'github', repo: 'acme/shop' }],

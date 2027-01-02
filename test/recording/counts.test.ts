@@ -103,7 +103,8 @@ describe('lines with no ticket', () => {
     expect(await at.open().counts()).toMatchObject({ noTicket: { lines: 1, unconnected: 0 } })
   })
 
-  test('a transcript that can’t be opened hides no count, its lines’ repo untold until it can be', async () => {
+  // chmod takes no read permission away on Windows, so the transcript still opens
+  test.skipIf(process.platform === 'win32')('a transcript that can’t be opened hides no count, its lines’ repo untold until it can be', async () => {
     const path = at.transcript('closed', [response(1, { cwd: at.repo })])
     await at.open().record(at.session(path))
     const recording = at.open()
@@ -200,20 +201,24 @@ test('a file newer than this app reads stops the count', async () => {
   expect(await at.open().counts()).toEqual({ status: 'stopped', why: 'newer', file: expect.stringContaining('teams.json') })
 })
 
-test('a session whose own or a subagent’s transcript can’t be read counts as unread once, as does a folder that can’t be listed', async () => {
-  const [own, beneath, readable] = [SESSION, OTHER, THIRD].map((id) => at.transcript(id, [response(1)]))
-  if (!own || !beneath || !readable) throw new Error('no transcripts')
-  const subagents = ['a1', 'a2'].map((id) => at.subagent(beneath, id, [response(2)], {}))
-  const projects = dirname(dirname(own))
-  const closed = join(projects, 'closed')
-  mkdirSync(closed)
-  expect(await at.open().counts({ projects })).not.toHaveProperty('unread')
+// chmod takes no read permission away on Windows, so every transcript and folder is read
+test.skipIf(process.platform === 'win32')(
+  'a session whose own or a subagent’s transcript can’t be read counts as unread once, as does a folder that can’t be listed',
+  async () => {
+    const [own, beneath, readable] = [SESSION, OTHER, THIRD].map((id) => at.transcript(id, [response(1)]))
+    if (!own || !beneath || !readable) throw new Error('no transcripts')
+    const subagents = ['a1', 'a2'].map((id) => at.subagent(beneath, id, [response(2)], {}))
+    const projects = dirname(dirname(own))
+    const closed = join(projects, 'closed')
+    mkdirSync(closed)
+    expect(await at.open().counts({ projects })).not.toHaveProperty('unread')
 
-  const locked = [own, ...subagents, closed]
-  for (const path of locked) chmodSync(path, 0o000)
-  try {
-    expect(await at.open().counts({ projects })).toMatchObject({ status: 'counted', unread: 3 })
-  } finally {
-    for (const path of locked) chmodSync(path, 0o755)
-  }
-})
+    const locked = [own, ...subagents, closed]
+    for (const path of locked) chmodSync(path, 0o000)
+    try {
+      expect(await at.open().counts({ projects })).toMatchObject({ status: 'counted', unread: 3 })
+    } finally {
+      for (const path of locked) chmodSync(path, 0o755)
+    }
+  },
+)

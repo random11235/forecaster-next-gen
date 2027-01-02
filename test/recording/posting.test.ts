@@ -24,7 +24,8 @@ const end = (name: string, lines: readonly string[], session?: string) => at.ope
 const waiting = async () => (await at.open().posting())[0]
 
 describe('exporting, cut off partway', () => {
-  test('lines whose comment couldn’t be queued are exported by the next try', async () => {
+  // chmod takes no write permission away on Windows, so the comment is queued
+  test.skipIf(process.platform === 'win32')('lines whose comment couldn’t be queued are exported by the next try', async () => {
     await connected()
     const queue = join(at.folder, 'queue')
     mkdirSync(queue)

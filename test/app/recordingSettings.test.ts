@@ -6,6 +6,7 @@ import { route } from '../../src/app/routes.js'
 import { launchRecording } from '../../src/app/recordingSwitch.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
+import { ON_WINDOWS, PLATFORM } from './recordingPlatform.js'
 
 // What turning recording on and off leaves of the user's own Claude Code settings (spec #489, #603): who can read the
 // file, what they changed in it since, and a hook of theirs in the app's own group. Through the routes, on a switch
@@ -44,7 +45,7 @@ async function launched() {
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: NODE,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => [],
@@ -56,8 +57,8 @@ async function launched() {
   return (form: string) => route({ method: 'POST', path: `${PAGE}/${form}`, form: new URLSearchParams() }, team, undefined, recording)
 }
 
-// settings.json can hold keys, in its `env`
-describe('who can read settings.json', () => {
+// settings.json can hold keys, in its `env`; Windows keeps no modes, so a file's reads as 0666 whatever was set
+describe.skipIf(ON_WINDOWS)('who can read settings.json', () => {
   test.each([
     ['the user alone', 0o600],
     ['the user and their group', 0o640],

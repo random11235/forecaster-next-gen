@@ -99,7 +99,8 @@ describe('pruning, with a clock at 2026-12-20', () => {
     expect(usage()).toEqual([])
   })
 
-  test('a month that can’t be deleted is an error, never said to be deleted', async () => {
+  // chmod takes no write permission away on Windows, so the month is deleted
+  test.skipIf(process.platform === 'win32')('a month that can’t be deleted is an error, never said to be deleted', async () => {
     at.write('usage/2025-08.jsonl', ledgerLine('2025-08', '1'))
     const folder = join(at.folder, 'usage')
     chmodSync(folder, 0o555)
@@ -223,7 +224,8 @@ describe('sessions’ files', () => {
     await at.open().prune()
 
     expect(existsSync(sessionFile())).toBe(true)
-    expect(readFileSync(sessionFile(), 'utf8')).toContain(path)
+    // as JSON text holds the path: on Windows, each `\\` doubled
+    expect(readFileSync(sessionFile(), 'utf8')).toContain(JSON.stringify(path))
   })
 })
 

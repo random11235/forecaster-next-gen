@@ -7,6 +7,7 @@ import { route } from '../../src/app/routes.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { allByRole, hasRole, render, text } from './dom.js'
+import { ON_WINDOWS, PLATFORM } from './recordingPlatform.js'
 
 // Turning recording on and off where the files aren't plain ones the app can write (spec #489), through the routes, on a
 // switch launched on a real temp folder: a settings.json that is a link, and settings or a recording folder the app
@@ -38,7 +39,7 @@ async function launched() {
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: claude() },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: process.execPath,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => [],
@@ -68,7 +69,8 @@ describe('a settings.json that is a link', () => {
     await post('stop')
 
     expect(readFileSync(target, 'utf8')).toBe(THEIRS)
-    expect(readlinkSync(settings())).toBe('../dotfiles/settings.json')
+    // Windows keeps a link's target with its own separators
+    expect(readlinkSync(settings()).replaceAll('\\', '/')).toBe('../dotfiles/settings.json')
   })
 
   test('to a file not there yet: turning on makes the file, and stopping takes it away, not the link', async () => {
@@ -85,8 +87,8 @@ describe('a settings.json that is a link', () => {
   })
 })
 
-// a root user can write anything, so nothing here is refused
-describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
+// a root user can write anything, so nothing here is refused; nor on Windows, where chmod takes no write permission away
+describe.skipIf(process.getuid?.() === 0 || ON_WINDOWS)('what the app can’t write', () => {
   test('settings, turning on: left alone, the dialog saying why', async () => {
     writeFileSync(settings(), THEIRS)
     const { post } = await launched()

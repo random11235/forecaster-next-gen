@@ -10,6 +10,7 @@ import type { MarkedTicket } from '../../src/forecast/index.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { checkoutFixture, forecastingForTest } from '../forecast/forecastingForTest.js'
 import { render } from './dom.js'
+import { ON_WINDOWS, PLATFORM } from './recordingPlatform.js'
 
 // Write CI runs' usage to their tickets (spec #489, "The CI step"; #609), through the routes: the step to paste, naming
 // the release, version and sha256 of the recorder this copy of the app ships, until a usage comment stamped `ci` is
@@ -60,7 +61,7 @@ async function page(comments: string[], source: Partial<CiRecorderSource> = {}) 
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: '/opt/node/bin/node',
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => [],
@@ -110,7 +111,8 @@ describe('before CI records', () => {
   })
 })
 
-describe('the step, run as a runner runs it', () => {
+// the step is bash for a Linux runner, its `curl` and `node` stood in by shell scripts on a `:`-joined PATH: on Windows its curl finds no stand-in, and downloads nothing
+describe.skipIf(ON_WINDOWS)('the step, run as a runner runs it', () => {
   /**
    * The step's script, run with bash on a PATH whose `curl` downloads `downloaded` (or fails, where it's undefined) and
    * whose `node` notes the file it ran and exits with `nodeExit`: its exit code, its log and the file node ran, if any.

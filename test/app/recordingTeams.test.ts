@@ -8,6 +8,7 @@ import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { CONNECTIONS, forecastingForTest, TEAM } from '../forecast/forecastingForTest.js'
 import { neverDeleting, refusingToDelete } from '../recording/recordingForTest.js'
 import { render, text } from './dom.js'
+import { PLATFORM } from './recordingPlatform.js'
 
 // The teams the recording hook reads (spec #489), kept to the app's connections as the Connect step's forms change
 // them, through the routes, on a switch launched on a real temp folder; and that opening the page writes nothing.
@@ -37,7 +38,7 @@ async function launched(connected: boolean, { keychain = memoryKeychain(), app }
     dataFolder: join(dir, 'data'),
     env: {},
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: process.execPath,
     sources: { script: join(dir, 'sessionEndHook.js'), addon: join(dir, 'keyring.node') },
     teams: () => {

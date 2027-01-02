@@ -70,7 +70,7 @@ const launched = (addon = keyringAddon()) =>
   })
 
 describe.skipIf(process.platform !== 'win32')('on Windows', () => {
-  test('a session’s end runs the installed entry, which reads the token from Credential Manager and posts to the tracker', async () => {
+  test('the installed entry reads the token from Credential Manager and posts the session’s usage comment', async () => {
     writeFileSync(settingsFile(), JSON.stringify(THEIRS, null, 2))
     const recording = await launched()
     expect(await recording.saveToken({ team, token: PAT })).toEqual({ status: 'saved' })
@@ -136,7 +136,7 @@ globalThis.fetch = async (to, init) => {
     expect(hooks.SessionEnd[0]).toEqual(THEIRS.hooks.SessionEnd[0])
   })
 
-  test('an upgraded addon, while a running hook has the old one loaded: the app starts, the old one stays, and it is replaced once let go', async () => {
+  test('an addon a running process has loaded is left as the app starts, and replaced once let go', async () => {
     await launched()
     const [name] = readdirSync(hookFolder()).filter((file) => file.endsWith('.node'))
     const addon = join(hookFolder(), name ?? '')
