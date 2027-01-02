@@ -1,13 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { chmod, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 // The hook's files in the app's data folder (spec #489, "The script"; ADR 0014): its script, and beside it the
-// keychain's native addon (`@napi-rs/keyring`), which the bundled script can't hold. The app rewrites both from its own
+// keychain's native addon (`@napi-rs/keyring`), which the bundled script can't hold. The app writes both from its own
 // copies at each launch, into a folder only the user can write: mode 0700 on macOS and Linux, where the files are made
 // the user's alone too; on Windows, the folder is in the user's own `%LOCALAPPDATA%`, which only they can write.
 // Before rewriting, it compares each with the sha256 it last wrote, kept in `hook.json` beside the folder, and notes a
-// change, with when it was found, for the page. A folder or file other users can write is tightened, and noted; one
+// change, with when it was found, for the page. A file whose bytes are already the app's is left alone, and one a running
+// hook holds, which Windows won't replace, is left for the next launch, and noted (#624). A folder or file other users can write is tightened, and noted; one
 // that can't be is said. The hook loads the addon only where its sha256 is the one `hook.json` holds. `hook.json` also says whether the app installed the hook's entry, so the page can tell an
 // entry taken out of the settings from one never added. A `hook.json` that can't be read is kept aside, and said.
 
@@ -27,12 +28,14 @@ export interface HookFiles {
 
 /**
  * What the app found of the hook's files: one changed on disk since it wrote it, with its sha256 then; one others could
- * write, tightened; or `hook.json` damaged, and what it held lost to the page, kept aside as `file`.
+ * write, tightened; `hook.json` damaged, and what it held lost to the page, kept aside as `file`; or one the app's copy
+ * couldn't replace, as a running hook held it, left as it was until a launch can.
  */
 export type HookFinding =
   | { kind: 'changed'; file: string; sha256: string; foundAt: string }
   | { kind: 'tightened'; file: string; foundAt: string }
   | { kind: 'damaged'; file: string; foundAt: string }
+  | { kind: 'notReplaced'; file: string; foundAt: string }
 
 /** `hook.json`: each hook file's sha256 as last written, whether the app installed the entry, and what it found, until dismissed. */
 interface HookRecord {
@@ -65,29 +68,46 @@ export function hookFolder(from: HookSources, base: string, platform: NodeJS.Pla
 }
 
 /**
- * Rewrites the hook's script and addon from `from`, after noting each changed since it was last written, and making
- * their folders and them writable by the user alone: the paths still writable by others.
+ * Makes the hook's script and addon the app's copies `from`, after noting each changed since it was last written, and
+ * making their folders and them writable by the user alone: the paths still writable by others. One it can't replace, as
+ * a running hook holds it, is left as it was and noted, and loads as before.
  */
 export async function writeHookFiles(from: HookSources, hook: HookFolder): Promise<{ loose: string[] }> {
   const posix = hook.platform !== 'win32'
   await mkdir(hook.folder, { recursive: true, ...(posix && { mode: 0o700 }) })
   const record = await readRecord(hook)
   const changed: HookFinding[] = []
+  /** Each file's sha256 as it is on disk now. */
+  const onDisk: Record<string, string | undefined> = {}
   for (const file of [hook.files.script, hook.files.addon]) {
-    const sha256 = await sha256Of(file)
+    const sha256 = (onDisk[file] = await sha256Of(file))
     const last = record.written[file]
     if (sha256 !== undefined && last !== undefined && sha256 !== last) changed.push({ kind: 'changed', file, sha256, foundAt: hook.now() })
   }
   const paths = [hook.base, hook.folder, hook.files.script, hook.files.addon]
   const looseBefore = posix ? await looseOf(paths) : []
   if (posix) for (const folder of [hook.base, hook.folder]) await chmod(folder, 0o700).catch(cantChange)
-  const written = {
-    [hook.files.script]: await copyWhole(from.script, hook.files.script, posix ? 0o600 : undefined),
-    [hook.files.addon]: await copyWhole(from.addon, hook.files.addon, posix ? 0o700 : undefined),
+  const copies = [
+    { file: hook.files.script, from: from.script, mode: 0o600 },
+    { file: hook.files.addon, from: from.addon, mode: 0o700 },
+  ]
+  const written: Record<string, string> = {}
+  /** The files a launch before this one couldn't replace, and said so: each is said once, until it is replaced. */
+  const saidHeld = record.found.filter((one) => one.kind === 'notReplaced').map((one) => one.file)
+  const notReplaced: HookFinding[] = []
+  const replaced: string[] = []
+  for (const { file, from, mode } of copies) {
+    const sha256 = await copyWhole(from, file, posix ? mode : undefined, onDisk[file])
+    // a file left as it was loads by the sha256 the app last wrote, as before: never by what is on disk now
+    const loads = sha256 ?? record.written[file]
+    if (loads !== undefined) written[file] = loads
+    if (sha256 !== undefined) replaced.push(file)
+    else if (!saidHeld.includes(file)) notReplaced.push({ kind: 'notReplaced', file, foundAt: hook.now() })
   }
+  const found = record.found.filter((one) => one.kind !== 'notReplaced' || !replaced.includes(one.file))
   const loose = posix ? await looseOf(paths) : []
   const tightened = looseBefore.filter((file) => !loose.includes(file)).map((file): HookFinding => ({ kind: 'tightened', file, foundAt: hook.now() }))
-  await writeRecord(hook, { ...record, written, found: [...record.found, ...changed, ...tightened] })
+  await writeRecord(hook, { ...record, written, found: [...found, ...changed, ...notReplaced, ...tightened] })
   return { loose }
 }
 
@@ -198,7 +218,7 @@ function isFinding(value: unknown): value is HookFinding {
   return (
     typeof file === 'string' &&
     typeof foundAt === 'string' &&
-    (kind === 'tightened' || kind === 'damaged' || (kind === 'changed' && typeof sha256 === 'string'))
+    (kind === 'tightened' || kind === 'damaged' || kind === 'notReplaced' || (kind === 'changed' && typeof sha256 === 'string'))
   )
 }
 
@@ -227,12 +247,31 @@ async function sha256Of(file: string): Promise<string | undefined> {
   }
 }
 
-/** Copies `from` to a temporary name beside `to`, sets its mode, then renames it over `to`: the sha256 of what it wrote. */
-async function copyWhole(from: string, to: string, mode: number | undefined): Promise<string> {
+/**
+ * Makes `to` the app's copy `from`, with `mode`: the sha256 of the app's copy. A file whose bytes are already the
+ * app's is left as it is, its mode set in place; any other is copied to a temporary name beside `to`, then renamed over
+ * it. None where the rename is refused because a program holds the file there, as Windows refuses one over an addon a
+ * running hook has loaded (#624): the file stays as it was, and the temporary one is removed.
+ */
+async function copyWhole(from: string, to: string, mode: number | undefined, existing: string | undefined): Promise<string | undefined> {
   const content = await readFile(from)
+  const sha256 = createHash('sha256').update(content).digest('hex')
+  if (existing === sha256) {
+    if (mode !== undefined) await chmod(to, mode).catch(cantChange)
+    return sha256
+  }
   const temporary = `${to}.${process.pid}.tmp`
   await writeFile(temporary, content)
   if (mode !== undefined) await chmod(temporary, mode)
-  await rename(temporary, to)
-  return createHash('sha256').update(content).digest('hex')
+  try {
+    await rename(temporary, to)
+  } catch (error) {
+    await rm(temporary, { force: true })
+    if (existing !== undefined && HELD.includes((error as NodeJS.ErrnoException).code ?? '')) return undefined
+    throw error
+  }
+  return sha256
 }
+
+/** What a rename over a file a program holds open fails with on Windows: `EPERM`, or `EBUSY` or `EACCES`. */
+const HELD = ['EPERM', 'EBUSY', 'EACCES']

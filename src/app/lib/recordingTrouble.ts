@@ -35,3 +35,7 @@ export const scriptGoneSaid = (script: string): string =>
 /** The app's record of the hook's files was damaged, and is kept aside. */
 export const damagedSaid = (file: string): string =>
   `<p role="alert">Forecaster’s record of the hook’s files was damaged. Any earlier warnings in it are gone from this page. The damaged file is kept as ${code(file)}.</p>`
+
+/** A hook file the app's copy couldn't replace at launch, as a running hook held it: `name` is what it is, `file` where. */
+export const notReplacedSaid = (name: string, file: string, at: string): string =>
+  `<p>Forecaster couldn’t replace the hook’s ${name} with its own copy when it started on ${escapeHtml(at)}, because another program was using the file. This happens on Windows when a Claude Code session is ending as Forecaster starts. Recording carries on with the copy that was there, ${code(file)}. Forecaster tries again each time it starts.</p>`
