@@ -138,6 +138,25 @@ A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, st
 
 - Both subagents briefed on 2026-12-30 to report as soon as the PR was open did so. See [watching-long-runs](watching-long-runs.md).
 
+## A part keeps what it tested: #688 and PR #726 (2027-01-02)
+
+- On 2027-01-02 a subagent built [#688](https://github.com/random11235/forecaster-next-gen/issues/688) locally as [PR #726](https://github.com/random11235/forecaster-next-gen/pull/726), taking triage's recommended option for each of its three decisions, since Ralph had not answered them one by one. The PR's body lists them for him to overrule.
+- What it found, each shown by a local run of one file's static mutants, by the PR's account:
+  - StrykerJS 10.1.1 writes the results it has to its incremental file when one SIGTERM stops it, and exits at once, writing nothing, on a second.
+  - `timeout` signalled the process it started twice, and `npx` passed the signal on to Stryker once more. So the part's limit as it stood would have left no file. The PR puts a shell that traps the signal in front and starts Stryker without `npx`.
+  - Stryker never reuses an `Ignored` result, so the mutants a part leaves to others are dealt out afresh each run.
+- The four evidence runs, dispatched on the PR's branch with the workflow cut down for them to four parts of the 347 static mutants of `src/app/howItWorksScreen.ts` (a temporary commit, reverted in the PR):
+
+| Run | Limit | What it showed |
+| --- | --- | --- |
+| [run 53229398261](https://github.com/random11235/forecaster-next-gen/actions/runs/53229398261) | 4 minutes | Every part was cut off, wrote its incremental file and saved it to the cache, with 6, 11, 10 and 14 mutants tested. No score. |
+| [run 53229987568](https://github.com/random11235/forecaster-next-gen/actions/runs/53229987568) | 4 minutes | Every part restored its file and went on: 81, 76, 78 and 71 mutants left to test, where the first run had 87, 87, 88 and 85. Cut off again. No score. |
+| [run 53230558941](https://github.com/random11235/forecaster-next-gen/actions/runs/53230558941) | 90 minutes | Every part finished, in 19 to 24 minutes, testing only what was left. Score 30.84%: 60 killed, 47 timed out, 240 survived. |
+| [run 53233406803](https://github.com/random11235/forecaster-next-gen/actions/runs/53233406803) | 90 minutes | Nothing had changed. Every part reused all its results (87, 87, 88 and 85), tested none, and ended in 50 to 75 seconds. The merged report gave each mutant the status the run before had: 30.84% again. |
+
+- Not shown by any run when this was written: the full twelve parts of all of `src/` with the file carried; a run after a change to `src/` or to a test; and a cache surviving the week between scheduled runs, as GitHub drops one nothing has read for 7 days.
+- If [PR #726](https://github.com/random11235/forecaster-next-gen/pull/726) is merged before it, the scheduled run of 2027-01-03 at 04:23 UTC starts from nothing and is the first to save each part's file on `main`. The run of 2027-01-10 is the first that can carry one over.
+
 ## For the next session
 
 - Read [run 52447732397](https://github.com/random11235/forecaster-next-gen/actions/runs/52447732397)'s result and add it under "Merged before its proof", dated. If a part failed in the initial test run, raise it with Ralph: [#673](https://github.com/random11235/forecaster-next-gen/issues/673) is closed. (Superseded on 2026-12-30: done, under "The proof run ran out of time (2026-12-29)".)
@@ -147,5 +166,6 @@ A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, st
 - When Ralph decides on sixteen parts, add the date and the issue or PR here. A change to `.github/workflows/mutation-static.yml` is built locally: the factory does not push `.github/`.
 - The scheduled run of 2027-01-03 at 04:23 UTC is the next proof. Add its run, the number of parts it ran with, and each part's time.
 - If the survivors are to be triaged, the part reports on Ralph's Mac are the only named list once GitHub's copies expire. Start with the two files that held 326.
+- After [PR #726](https://github.com/random11235/forecaster-next-gen/pull/726) merges: read each part's log of the next scheduled run for `Cache saved with key: mutation-incremental-static-`, and of the one after for `mutant result(s) are reused`. Add both here. (Added 2027-01-02.)
 
 (Added 2027-01-01: the part reports were copied to `reports/static-mutants-2026-12-30/` in Ralph's checkout, outside the job's temporary folder; see [retriage-2027-01-01](retriage-2027-01-01.md).)
