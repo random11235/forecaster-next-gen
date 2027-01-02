@@ -11,7 +11,8 @@
 // a Bot, which no user account can be, and only a workflow in this repo writes as github-actions here. That makes it
 // the factory only while factory.yml is the one workflow whose jobs may write to issues. factory/test/workflowPermissions.test.ts
 // pins it: every workflow sets its own token read-only, and no job outside factory.yml grants `issues: write` or
-// `write-all`.
+// `write-all`, but factory-watch.yml's, which writes only its own alert issue, in fixed text around a run's id, event
+// and conclusion (factory/factoryWatch.ts), so nothing it writes says a ticket merged or briefs a build.
 //
 // Triage's brief for a ticket is a comment opening with the config's brief mark, which only counts when github-actions wrote it: the
 // owner's or a collaborator's by hand is a comment like any other, and anyone else's is left out. It reaches the prompt
