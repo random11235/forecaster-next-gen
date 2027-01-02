@@ -8,6 +8,7 @@ import { launchRecording } from '../../src/app/recordingSwitch.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { allByRole, byRole, render, text } from './dom.js'
+import { PLATFORM } from './recordingPlatform.js'
 
 // The hook's files at launch, where one can't be replaced (#624): on Windows a running hook holds the keychain addon it
 // loaded, and a rename over it fails. Held here by a `rename` that refuses as Windows does, with EPERM, for the paths a
@@ -60,7 +61,7 @@ async function launched(now = '2026-12-20T09:00:00.000Z') {
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: process.execPath,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: appAddon() },
     teams: () => [],

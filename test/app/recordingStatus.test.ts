@@ -9,6 +9,7 @@ import type { AgentSetupsView } from '../../src/forecast/index.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { one, render, text } from './dom.js'
+import { PLATFORM } from './recordingPlatform.js'
 
 // Whether recording is on, at the top of Agent setups (#489): off, with Turn on recording; on, with a link to manage
 // it; or what's wrong, in a sentence, with a link to the Recording usage page, which says how to fix it.
@@ -95,7 +96,7 @@ describe('through the routes', () => {
         dataFolder: join(dir, 'data'),
         env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
         home: join(dir, 'home'),
-        platform: 'linux',
+        platform: PLATFORM,
         node: process.execPath,
         sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.node') },
         teams: () => [],

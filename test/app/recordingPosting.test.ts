@@ -10,6 +10,7 @@ import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { assistantLine } from '../recording/recordingForTest.js'
 import { allByRole, byRole, hasRole, render, text } from './dom.js'
+import { PLATFORM } from './recordingPlatform.js'
 
 // The Recording usage page's posting line, and a refused usage comment's Post again and Remove (spec #489, ADR 0013,
 // #606), through the routes, on a switch launched on a real temp folder, with a keychain in memory and a fake tracker:
@@ -39,7 +40,7 @@ async function launched({ tokenSaved = true } = {}) {
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: process.execPath,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => teams,

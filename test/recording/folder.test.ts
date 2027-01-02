@@ -10,11 +10,15 @@ import { assistantLine, GITHUB_TEAM, NOW, recordingForTest, SESSION } from './re
 // strictly, a newer or unreadable one stopping a read before it writes anything; and each read in a turn of its own.
 const at = recordingForTest()
 
-/** Every file under the folder, by its path in it. */
+/** Every file under the folder, by its path in it, with `/` between its folders on Windows too. */
 const filesIn = (dir: string): string[] =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
+    .map((entry) =>
+      join(entry.parentPath, entry.name)
+        .slice(dir.length + 1)
+        .replaceAll('\\', '/'),
+    )
     .sort()
 
 describe('files written whole', () => {
@@ -132,7 +136,8 @@ describe('turns at the folder', () => {
   const lockText = () => (existsSync(join(at.folder, 'lock')) ? at.read('lock') : '')
   const aWhile = () => new Promise((resolve) => setTimeout(resolve, 300))
 
-  test('a read waits while another’s, begun less than 10 s before, still holds its turn', async () => {
+  // a read is held open by a named pipe for its transcript (mkfifo), which Windows' file system has none of
+  test.skipIf(process.platform === 'win32')('a read waits while another’s, begun less than 10 s before, still holds its turn', async () => {
     const first = heldRead('first')
     await vi.waitFor(() => expect(lockText()).not.toBe(''))
     const second = read('second')
@@ -144,7 +149,8 @@ describe('turns at the folder', () => {
     expect(early).toBe(false)
   })
 
-  test('a read that outlasts its turn leaves the turn of the one that took over, which a third waits for', async () => {
+  // held open by a named pipe too
+  test.skipIf(process.platform === 'win32')('a read that outlasts its turn leaves the turn of the one that took over, which a third waits for', async () => {
     const first = heldRead('first')
     await vi.waitFor(() => expect(lockText()).toContain(NOW))
     at.setNow('2026-12-20T09:00:11.000Z')

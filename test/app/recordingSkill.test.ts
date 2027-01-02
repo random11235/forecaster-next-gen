@@ -11,6 +11,7 @@ import { openSqliteStorage } from '../../src/storage/sqliteStorage.js'
 import { costingForTest } from '../cost/costingForTest.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { byRole, hasRole, render } from './dom.js'
+import { PLATFORM } from './recordingPlatform.js'
 
 // The Forecaster skill (spec #489, "The Recording usage page"; #610): on the Off page, a Claude Code skill to copy into
 // `~/.claude/skills/`, written by this copy of the app with its own address and the CI step's release, version and
@@ -37,7 +38,7 @@ function launch(source: Partial<CiRecorderSource> = {}): Promise<RecordingSwitch
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: '/opt/node/bin/node',
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => [],

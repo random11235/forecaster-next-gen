@@ -89,6 +89,29 @@ jobs:
           path: reports/browser/
           if-no-files-found: ignore
 
+  # Recording usage on Windows (#624), where the hook's files, the keychain and Claude Code's settings all differ: the
+  # app writes the built hook and the real keychain addon, saves a made-up recording token in Windows Credential
+  # Manager, and the installed entry is run as Claude Code runs it, posting to a fake tracker
+  # (test/app/windowsRecording.test.ts); then the recording and keychain tests. On pull requests alone, and
+  # nothing waits on it: a merge needs `check` and `browser`, and the release after it never sees this job.
+  windows:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: The Windows version this run checks
+        run: Get-ComputerInfo -Property OsName, OsVersion, OsBuildNumber, OsArchitecture | Format-List
+      - name: Recording on Windows itself
+        run: npx vitest run test/app/windowsRecording.test.ts
+      # Every test of the keychain (on Credential Manager where one opens the OS keychain), of recording/, of the built
+      # hook and of the app's recording, by folder and by name, so a new one runs here too. A test that can't pass on
+      # Windows says so where it is written, with `skipIf(process.platform === 'win32')` and why.
+      - name: The recording and keychain tests
+        if: ${{ !cancelled() }}
+        run: npx vitest run test/secrets/ test/recording/ test/scripts/sessionEndHook.test.ts test/app/recording
+
   # Mutation tests only the lines of source a pull request adds or changes, and the source files its changed tests name
   # in a `// Mutation targets:` line, so a pull request that only adds tests shows what they catch (scripts/mutateDiff.ts),
   # shared out across four machines, each with 45 minutes (scripts/mutationParts.ts, #625). Each part passes, whatever its run did; the

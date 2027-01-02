@@ -9,6 +9,7 @@ import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { assistantLine } from '../recording/recordingForTest.js'
 import { byRole, render, text } from './dom.js'
+import { ON_WINDOWS, PLATFORM } from './recordingPlatform.js'
 
 // The app's wiring of past sessions (spec #489, "Past sessions" and "The app"; #604): the Turn on recording dialog shows
 // recording/'s count of the sessions Claude Code still keeps, confirming records them and cancelling nothing, and each
@@ -61,7 +62,7 @@ async function launched(moved = true) {
     dataFolder: join(dir, 'data'),
     env: moved ? { CLAUDE_CONFIG_DIR: claude() } : {},
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: '/opt/node/bin/node',
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.node') },
     teams: () => teams,
@@ -176,7 +177,9 @@ describe('the sweep at launch', () => {
     const file = join(claude(), 'settings.json')
     writeFileSync(file, change(readFileSync(file, 'utf8')))
   }
-  const nodeGone = (settings: string) => settings.replace('/opt/node/bin/node', join(dir, 'gone', 'node'))
+  /** A path as JSON text holds it: on Windows, each `\\` doubled. */
+  const inJson = (path: string) => JSON.stringify(path).slice(1, -1)
+  const nodeGone = (settings: string) => settings.replace('/opt/node/bin/node', inJson(join(dir, 'gone', 'node')))
   const ledger = () => join(dir, 'data', 'recording', 'ledger')
 
   test('with the hook’s Node gone, records and exports the missed sessions, once, and still says the hook is broken', async () => {
@@ -195,7 +198,7 @@ describe('the sweep at launch', () => {
   })
 
   test.each([
-    ['its entry records into another folder', (settings: string) => nodeGone(settings).replace(ledger(), join(dir, 'another-ledger'))],
+    ['its entry records into another folder', (settings: string) => nodeGone(settings).replace(inJson(ledger()), inJson(join(dir, 'another-ledger')))],
     ['its entry was removed', () => '{}'],
     ['the settings can’t be read', (settings: string) => `${nodeGone(settings)}{`],
   ])('with the hook’s Node gone, sweeps nothing where %s', async (_, change) => {
@@ -207,7 +210,8 @@ describe('the sweep at launch', () => {
     expect((await recording.lines()).map((line) => line['gen_ai.conversation.id'])).toEqual([S1])
   })
 
-  test('a sweep that fails leaves the sessions to the next launch, and the app starts', async () => {
+  // chmod takes no read permission away on Windows, so the sweep there doesn't fail
+  test.skipIf(ON_WINDOWS)('a sweep that fails leaves the sessions to the next launch, and the app starts', async () => {
     const first = await launched()
     await first.post(`${PAGE}/turn-on`)
     session(S1, '214-checkout', '2026-12-10T09:00:00.000Z')

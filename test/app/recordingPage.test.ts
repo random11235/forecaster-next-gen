@@ -10,6 +10,7 @@ import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { assistantLine } from '../recording/recordingForTest.js'
 import { openPage } from './browserPage.js'
 import { all, allByRole, byRole, hasRole, render, text } from './dom.js'
+import { PLATFORM } from './recordingPlatform.js'
 
 // The Recording usage page as a whole (#621): short, with what isn't needed at once closed; its dialogs by keyboard,
 // its script running; a refused token brought back to its field; and what it says of privacy and Jira.
@@ -43,7 +44,7 @@ async function launched({ teams = [TEAM], jira = false, status = 201 }: Launch =
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: process.execPath,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.node') },
     teams: () => teams,

@@ -11,6 +11,7 @@ import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { assistantLine } from '../recording/recordingForTest.js'
 import { byRole, hasRole, render, text } from './dom.js'
+import { ON_WINDOWS, PLATFORM } from './recordingPlatform.js'
 
 // Turning recording on and off from the Recording usage page (spec #489, #603), through the routes, on a switch
 // launched on a real temp folder: Claude Code's folder, by `CLAUDE_CONFIG_DIR`, holding a `settings.json` each case
@@ -47,7 +48,7 @@ async function launched(written?: string) {
   }
 }
 
-function launch(platform: NodeJS.Platform = 'linux'): Promise<RecordingSwitch> {
+function launch(platform: NodeJS.Platform = PLATFORM): Promise<RecordingSwitch> {
   return launchRecording({
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
@@ -211,7 +212,8 @@ describe('On', () => {
 })
 
 describe('at launch', () => {
-  test('the script and the addon beside it are written into a folder only the user can write', async () => {
+  // Windows keeps no modes: a folder's reads as 0666 whatever the app sets
+  test.skipIf(ON_WINDOWS)('the script and the addon beside it are written into a folder only the user can write', async () => {
     await launch()
     const hook = join(dir, 'data', 'recording', 'hook')
 

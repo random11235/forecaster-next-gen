@@ -9,6 +9,7 @@ import { launchRecording } from '../../src/app/recordingSwitch.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { allByRole, byRole, hasRole, render, text } from './dom.js'
+import { ON_WINDOWS, PLATFORM } from './recordingPlatform.js'
 
 // Recording that broke (spec #489, "The Recording usage page"; #607), through the routes, on a switch launched on a
 // real temp folder: Claude Code's folder, holding a `settings.json` each case writes; the app's data folder, whose
@@ -51,7 +52,7 @@ const theirs = (entry?: object) => ({
 })
 
 /** The switch, launched at `dir` at `now`; and the page's requests, answered with it. */
-async function launched(now = NOW, platform: NodeJS.Platform = 'linux') {
+async function launched(now = NOW, platform: NodeJS.Platform = PLATFORM) {
   const recording = await launchRecording({
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: join(dir, 'claude') },
@@ -129,10 +130,11 @@ describe('the hook’s entry', () => {
     expect(hasRole(step, 'button', { name: 'Put the hook back' })).toBe(true)
   })
 
-  test.each([
+  test.each<[string, () => object]>([
     ['with a longer timeout', () => ours({ timeout: 30 })],
     ['naming another Node that’s there', () => ours({ timeout: 10 }, otherNode())],
-    ['as the one quoted command the app first wrote', quoted],
+    // launched as Windows, one quoted command is broken, as its own test below says: this case is for macOS and Linux
+    ...(ON_WINDOWS ? [] : [['as the one quoted command the app first wrote', quoted] as [string, () => object]]),
   ])('%s: on, swept at launch, and left as it is until the page posts', async (_, entry) => {
     write(theirs(entry()))
     const { recording, get, post } = await launched()
@@ -238,7 +240,8 @@ describe('the hook’s files', () => {
     expect(alerts(await get())).toEqual([])
   })
 
-  test('made where new folders are open to other users: the user’s alone from the start, so no warning', async () => {
+  // Windows keeps no modes: a folder's reads as 0666 whatever the app sets
+  test.skipIf(ON_WINDOWS)('made where new folders are open to other users: the user’s alone from the start, so no warning', async () => {
     const umask = process.umask(0)
     try {
       const { get } = await launched()
@@ -250,7 +253,8 @@ describe('the hook’s files', () => {
     }
   })
 
-  test('a folder, script or addon others can write is tightened, and the page says so', async () => {
+  // Windows keeps no modes to loosen or tighten, and the app reads none there
+  test.skipIf(ON_WINDOWS)('a folder, script or addon others can write is tightened, and the page says so', async () => {
     write(theirs())
     const first = await launched()
     await first.post(`${PAGE}/turn-on`)
@@ -336,7 +340,8 @@ describe('the hook’s files', () => {
     expect(alerts(await get()).join(' ')).toContain('entry was removed from')
   })
 
-  test('loosened while the app runs: tightened as the page looks', async () => {
+  // Windows keeps no modes to loosen or tighten, and the app reads none there
+  test.skipIf(ON_WINDOWS)('loosened while the app runs: tightened as the page looks', async () => {
     write(theirs())
     const { post, get } = await launched()
     await post(`${PAGE}/turn-on`)

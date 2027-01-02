@@ -7,6 +7,7 @@ import { route } from '../../src/app/routes.js'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { forecastingForTest } from '../forecast/forecastingForTest.js'
 import { allByRole, hasRole, render, text } from './dom.js'
+import { ON_WINDOWS, PLATFORM } from './recordingPlatform.js'
 
 // Turning recording on and off where the files aren't plain ones the app can write (spec #489), through the routes, on a
 // switch launched on a real temp folder: a settings.json that is a link, and settings or a recording folder the app
@@ -38,7 +39,7 @@ async function launched() {
     dataFolder: join(dir, 'data'),
     env: { CLAUDE_CONFIG_DIR: claude() },
     home: join(dir, 'home'),
-    platform: 'linux',
+    platform: PLATFORM,
     node: process.execPath,
     sources: { script: join(dir, 'app', 'sessionEndHook.js'), addon: join(dir, 'app', 'keyring.linux-x64-gnu.node') },
     teams: () => [],
@@ -68,7 +69,8 @@ describe('a settings.json that is a link', () => {
     await post('stop')
 
     expect(readFileSync(target, 'utf8')).toBe(THEIRS)
-    expect(readlinkSync(settings())).toBe('../dotfiles/settings.json')
+    // Windows keeps a link's target with its own separators
+    expect(readlinkSync(settings()).replaceAll('\\', '/')).toBe('../dotfiles/settings.json')
   })
 
   test('to a file not there yet: turning on makes the file, and stopping takes it away, not the link', async () => {
@@ -87,7 +89,10 @@ describe('a settings.json that is a link', () => {
 
 // a root user can write anything, so nothing here is refused
 describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
-  test('settings, turning on: left alone, the dialog saying why', async () => {
+  /** A test whose write must be refused: chmod takes no write permission away on Windows, so there it is skipped. */
+  const refused = test.skipIf(ON_WINDOWS)
+
+  refused('settings, turning on: left alone, the dialog saying why', async () => {
     writeFileSync(settings(), THEIRS)
     const { post } = await launched()
     chmodSync(claude(), 0o500)
@@ -99,7 +104,7 @@ describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
     expect(readFileSync(settings(), 'utf8')).toBe(THEIRS)
   })
 
-  test('settings, stopping: still on, the page saying it wasn’t stopped', async () => {
+  refused('settings, stopping: still on, the page saying it wasn’t stopped', async () => {
     const { post, get } = await launched()
     await post('turn-on')
     chmodSync(claude(), 0o500)
@@ -112,7 +117,7 @@ describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
     expect((await get()).alerts).toBe('')
   })
 
-  test.each([
+  refused.each([
     ['the ledger’s folder', ledger],
     ['the recording folder', base],
   ])('%s, as the app runs: the page says so, and turning on adds nothing', async (_, folder) => {
@@ -126,7 +131,7 @@ describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
     expect((await get()).alerts).toBe('')
   })
 
-  test('the ledger’s folder, unreadable too, with recording on: the page still opens, and Stop recording works', async () => {
+  refused('the ledger’s folder, unreadable too, with recording on: the page still opens, and Stop recording works', async () => {
     const { get, post } = await launched()
     await post('turn-on')
     chmodSync(ledger(), 0o000)
@@ -151,7 +156,7 @@ describe.skipIf(process.getuid?.() === 0)('what the app can’t write', () => {
     expect(hasRole(page, 'link', { name: 'Turn on recording' })).toBe(true)
   })
 
-  test('the data folder, as the app starts: it starts, and the page says so', async () => {
+  refused('the data folder, as the app starts: it starts, and the page says so', async () => {
     chmodSync(join(dir, 'data'), 0o500)
     const { recording, get } = await launched()
 
