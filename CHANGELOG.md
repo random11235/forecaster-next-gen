@@ -2,6 +2,10 @@
 
 What each version of the app shipped, newest first. The version is the one in every screen's footer: a fix is in the app you're running if its version is the footer's or older. Each merge's release ([`docs/design/architecture.md`](docs/design/architecture.md#release)) writes its section here, a line from each change file (`changes/<ticket>.md`) a PR that changes the app adds: a PR doesn't edit the entries below ([`docs/agents/pull-requests.md`](docs/agents/pull-requests.md#version)).
 
+## 6.10.0 (2027-01-02)
+
+- Starting Forecaster leaves the recording hook's files alone when they are already its own copies. On Windows, when a Claude Code session that is ending holds the keychain addon, Forecaster still starts, keeps the older copy recording, says so on the Recording usage page and tries again at the next start (#624, PR #727)
+
 ## 6.9.0 (2027-01-01)
 
 - Agent setups' 03 Usage per ticket no longer gives the measured tickets' count and average while Typed is chosen, as the forecast then uses the typed ranges (#589, PR #721)
