@@ -34,11 +34,15 @@ export type Share = { part: number; of: number; mode: 'changes' | 'static' }
 /**
  * Leaves to run only the plans this part runs. The mutants the run tests are dealt out by id, in turn, so neighbours,
  * which often run the same tests, go to different parts and each gets about the same work. Dealing by id alone, not
- * by time, keeps every part's choice the same whatever its machine measured.
+ * by time, keeps every part's choice the same whatever its machine measured, and whatever results it carried over.
  */
 export function shareOut(plans: Plan[], { part, of, mode }: Share): void {
   for (const plan of plans) {
-    if (plan.plan !== 'Run') continue
+    // A result Stryker carried from the part's last run (its incremental file, #688) is dealt out like a mutant to
+    // run. A change to src/ renumbers the mutants after it, so a carried result can be of a mutant that is now another
+    // part's: that part tests it, and keeping it here too would give the merge the mutant twice.
+    const carried = plan.plan === 'EarlyResult' && plan.mutant.status !== 'Ignored'
+    if (plan.plan !== 'Run' && !carried) continue
     const tested = mode === 'static' ? plan.mutant.static === true : plan.mutant.static !== true
     const runsOn = (Number(plan.mutant.id) % of) + 1
     if (tested && runsOn === part) continue

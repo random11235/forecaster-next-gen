@@ -10,6 +10,10 @@ export default {
   vitest: { pool: 'forks', configFile: 'vitest.stryker.config.ts' },
   // the initial test run of all of src/ instrumented takes longer than Stryker's default 5 minutes (#673)
   dryRunTimeoutMinutes: 120,
+  // The scheduled run's parts alone (.github/actions/mutation-part sets it, #688): Stryker reads the results of the
+  // part's last run from reports/stryker-incremental.json, tests only the mutants whose code or tests changed since,
+  // and writes the file again at the end, or when a signal stops it.
+  incremental: process.env.MUTATION_INCREMENTAL === 'true',
   mutate: ['src/**/*.ts'],
   // parts first, so the reporters after it see its share: on CI it leaves to run only the mutants this machine runs
   // (scripts/mutationParts.ts); with no MUTATION_PART it does nothing.

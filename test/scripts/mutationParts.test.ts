@@ -53,3 +53,37 @@ describe('sharing a run of mutants out across parts', () => {
     expect(plans[0]!.mutant).toMatchObject({ status: 'Ignored', statusReason: 'Disabled by a comment' })
   })
 })
+
+describe("sharing out a run that carries results from an earlier one (Stryker's incremental file)", () => {
+  /** A plan whose result Stryker took from the part's incremental file: an early result with the status it had. */
+  const carried = (id: number, status: string, isStatic = true): Plan => ({ plan: 'EarlyResult', mutant: { id: String(id), static: isStatic, status } })
+
+  test('a carried result of a mutant this part runs stays, and the part does not run it again', () => {
+    const plans = [carried(0, 'Killed'), plan(2, { isStatic: true }), carried(4, 'Survived')]
+
+    shareOut(plans, { part: 1, of: 2, mode: 'static' })
+
+    expect(plans.map((p) => [p.plan, p.mutant.status])).toEqual([
+      ['EarlyResult', 'Killed'],
+      ['Run', undefined],
+      ['EarlyResult', 'Survived'],
+    ])
+  })
+
+  test("a carried result of a mutant that is now another part's, its id moved by a change, is left to that part", () => {
+    const plans = [carried(1, 'Killed'), carried(3, 'Survived')]
+
+    shareOut(plans, { part: 1, of: 2, mode: 'static' })
+
+    expect(outcome(plans).reasons).toEqual({ '1': 'Run on part 2 of 2', '3': 'Run on part 2 of 2' })
+    expect(plans.map((p) => p.mutant.status)).toEqual(['Ignored', 'Ignored'])
+  })
+
+  test('a carried result of a mutant that is no longer static is left to pull requests', () => {
+    const plans = [carried(0, 'Killed', false)]
+
+    shareOut(plans, { part: 1, of: 2, mode: 'static' })
+
+    expect(plans[0]!.mutant).toMatchObject({ status: 'Ignored', statusReason: TESTED_ON_PULL_REQUESTS })
+  })
+})

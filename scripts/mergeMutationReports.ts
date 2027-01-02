@@ -34,7 +34,9 @@ function problem(run: PartRun | undefined, name: string): string | undefined {
   if (run.outcome === 'completed' && run.report) return undefined
   const progress = run.log.match(/^.*Mutation testing.*$/gm)?.at(-1)
   const last = progress === undefined ? '' : ` Its last progress: \`${progress.trim()}\``
-  if (run.outcome === 'timed-out') return `${name} ran out of time (${run.minutes} minutes) before its report.${last}`
+  // Stryker's line when, stopped, it wrote the results it had to its incremental file (.github/actions/mutation-part)
+  const kept = run.log.includes('Saved a partial incremental report') ? ' It kept what it tested: its next run carries on from there.' : ''
+  if (run.outcome === 'timed-out') return `${name} ran out of time (${run.minutes} minutes) before its report.${last}${kept}`
   return `${name} stopped before its report.${last}`
 }
 
