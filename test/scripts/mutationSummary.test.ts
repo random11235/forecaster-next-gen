@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { LEFT_FOR_SCHEDULE } from '../../scripts/mutationParts.ts'
 import { mutationSummary, type MutationReport } from '../../scripts/mutationSummary.ts'
 
 type Mutant = MutationReport['files'][string]['mutants'][number]
@@ -72,5 +73,66 @@ describe('the summary of a mutation run', () => {
     const summary = mutationSummary(report, ['src/engine/pace.ts:10-11'])
 
     expect(summary).toContain('| `src/engine/pace.ts` | 10 | LogicalOperator | Survived | `a \\|\\| b` |')
+  })
+})
+
+describe("the summary's section on the source the changed tests name", () => {
+  const report = reportOf({
+    'src/cost/setups.ts': {
+      lines: 50,
+      mutants: [
+        mutant(12, 'Survived', 'EqualityOperator', 'a >= b'),
+        mutant(10, 'Killed'),
+        mutant(11, 'Timeout'),
+        mutant(13, 'NoCoverage'),
+        { ...mutant(2, 'Ignored'), statusReason: LEFT_FOR_SCHEDULE },
+      ],
+    },
+    'src/engine/pace.ts': { lines: 50, mutants: [mutant(20, 'Killed')] },
+  })
+  const declared = [{ target: 'src/cost/setups.ts', tests: ['test/cost/a.test.ts', 'test/cost/b.test.ts'] }]
+
+  test("counts each named file's mutants by how they ended, with the tests that name it", () => {
+    const summary = mutationSummary(report, ['src/cost/setups.ts', 'src/engine/pace.ts:20-20'], { declared, refused: [] })
+
+    expect(summary).toContain('| `src/cost/setups.ts` | `test/cost/a.test.ts`, `test/cost/b.test.ts` | 1 | 1 | 1 | 1 | 1 |')
+    expect(summary).not.toContain('| `src/engine/pace.ts` | `')
+  })
+
+  test('lists every mutant tested in a named file by line, caught or not, folded under its file', () => {
+    const summary = mutationSummary(report, ['src/cost/setups.ts'], { declared, refused: [] })
+
+    expect(summary).toContain('<details><summary><code>src/cost/setups.ts</code>: 2 caught, 2 not</summary>')
+    expect(summary).toContain(
+      [
+        '| 10 | ConditionalExpression | `true` | Killed |',
+        '| 11 | ConditionalExpression | `true` | Timeout |',
+        '| 12 | EqualityOperator | `a >= b` | Survived |',
+        '| 13 | ConditionalExpression | `true` | NoCoverage |',
+      ].join('\n'),
+    )
+    expect(summary).not.toContain('| 2 | ConditionalExpression')
+  })
+
+  test("a file named on some lines shows them, as one row with the file's other named lines", () => {
+    const lines = [
+      { target: 'src/cost/setups.ts:10-11', tests: ['test/cost/a.test.ts'] },
+      { target: 'src/cost/setups.ts:13-13', tests: ['test/cost/b.test.ts'] },
+    ]
+
+    const summary = mutationSummary(report, ['src/cost/setups.ts:10-11', 'src/cost/setups.ts:13-13'], { declared: lines, refused: [] })
+
+    expect(summary).toContain('| `src/cost/setups.ts` lines 10-11, 13-13 | `test/cost/a.test.ts`, `test/cost/b.test.ts` | 1 |')
+  })
+
+  test('names each target it refused, with the test that named it', () => {
+    const summary = mutationSummary(report, ['src/cost/setups.ts'], { declared, refused: [{ entry: 'src/cost/gone.ts', test: 'test/cost/a.test.ts' }] })
+
+    expect(summary).toContain('**Not mutated:** `src/cost/gone.ts`, which `test/cost/a.test.ts` names')
+  })
+
+  test('a run whose changed tests name nothing has no such section', () => {
+    expect(mutationSummary(report, ['src/engine/pace.ts:20-20'], { declared: [], refused: [] })).not.toContain('tests name')
+    expect(mutationSummary(report, ['src/engine/pace.ts:20-20'])).not.toContain('tests name')
   })
 })

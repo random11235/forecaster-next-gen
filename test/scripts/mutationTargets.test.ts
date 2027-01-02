@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { mutationTargets } from '../../scripts/mutationTargets.ts'
+import { declaredTargets, isTestFile, mutatePatterns, mutationTargets, nothingToMutate } from '../../scripts/mutationTargets.ts'
 
 /**
  * `git diff -U0` of one file, as mutateDiff.ts asks for it, with the given hunks. `from` is the path it had, or
@@ -106,5 +106,91 @@ describe('the lines a branch mutates', () => {
     const diff = diffOf('src/app/webMain.ts', [['@@ -1 +1 @@', '+x']])
 
     expect(mutationTargets(diff, ['src/app/webMain.ts'])).toEqual(['src/app/webMain.ts:1-1', 'src/app/webMain.ts'])
+  })
+})
+
+describe('the source a changed test names as its mutation targets', () => {
+  const inSrc = (path: string): boolean => ['src/cost/setups.ts', 'src/cost/forecast.ts'].includes(path)
+  const testOf = (file: string, ...lines: string[]) => ({ file, source: [...lines, "import { test } from 'vitest'", ''].join('\n') })
+
+  test('a changed test names source files to mutate throughout, or on the lines it gives', () => {
+    const tests = [testOf('test/cost/setups.test.ts', '// Mutation targets: src/cost/setups.ts, src/cost/forecast.ts:10-40')]
+
+    expect(declaredTargets(tests, inSrc)).toEqual({
+      declared: [
+        { target: 'src/cost/setups.ts', tests: ['test/cost/setups.test.ts'] },
+        { target: 'src/cost/forecast.ts:10-40', tests: ['test/cost/setups.test.ts'] },
+      ],
+      refused: [],
+    })
+  })
+
+  test('a target two tests name, or one names twice, is mutated once and lists each test', () => {
+    const tests = [
+      testOf('test/cost/a.test.ts', '// Mutation targets: src/cost/setups.ts', '  // Mutation targets: src/cost/setups.ts'),
+      testOf('test/cost/b.test.ts', '// Mutation targets: src/cost/setups.ts'),
+    ]
+
+    expect(declaredTargets(tests, inSrc).declared).toEqual([{ target: 'src/cost/setups.ts', tests: ['test/cost/a.test.ts', 'test/cost/b.test.ts'] }])
+  })
+
+  test('a changed test that names none leaves nothing to mutate', () => {
+    const tests = [testOf('test/cost/setups.test.ts', "const text = '// Mutation targets: src/cost/setups.ts'")]
+
+    expect(declaredTargets(tests, inSrc)).toEqual({ declared: [], refused: [] })
+  })
+
+  test.each([
+    ['a file src/ lacks', 'src/cost/gone.ts'],
+    ['a file outside src/', 'scripts/check.ts'],
+    ['a pattern of files', 'src/cost/*.ts'],
+    ['lines that end before they start', 'src/cost/setups.ts:9-3'],
+    ['one line number, not a range', 'src/cost/setups.ts:9'],
+  ])('%s is refused, named with its test, and the rest are still mutated', (_, entry) => {
+    const tests = [testOf('test/cost/setups.test.ts', `// Mutation targets: ${entry}, src/cost/forecast.ts`)]
+
+    expect(declaredTargets(tests, inSrc)).toEqual({
+      declared: [{ target: 'src/cost/forecast.ts', tests: ['test/cost/setups.test.ts'] }],
+      refused: [{ entry, test: 'test/cost/setups.test.ts' }],
+    })
+  })
+
+  test('only a test file under test/ counts as a changed test', () => {
+    const changed = ['test/cost/setups.test.ts', 'test/cost/costing.ts', 'src/cost/setups.ts', 'factory/test/factoryGate.test.ts', 'test/README.md']
+
+    expect(changed.filter(isTestFile)).toEqual(['test/cost/setups.test.ts'])
+  })
+})
+
+describe('what one run mutates, of changed lines and named targets', () => {
+  test('a file named throughout is mutated once, not on its changed lines as well', () => {
+    const changed = ['src/cost/setups.ts:3-4', 'src/engine/pace.ts:10-12', 'src/cost/new.ts']
+
+    expect(mutatePatterns(changed, ['src/cost/setups.ts', 'src/cost/new.ts'])).toEqual(['src/engine/pace.ts:10-12', 'src/cost/new.ts', 'src/cost/setups.ts'])
+  })
+
+  test('named lines join the changed lines of the same file; lines named in a file changed throughout add nothing', () => {
+    const changed = ['src/cost/setups.ts:3-4', 'src/cost/new.ts']
+
+    expect(mutatePatterns(changed, ['src/cost/setups.ts:20-30', 'src/cost/new.ts:1-5'])).toEqual([
+      'src/cost/setups.ts:3-4',
+      'src/cost/new.ts',
+      'src/cost/setups.ts:20-30',
+    ])
+  })
+})
+
+describe('the line a run with nothing to mutate ends on', () => {
+  test('says no source changed and no changed test names any, on the one line the merged summary shows', () => {
+    expect(nothingToMutate('origin/main', [])).toBe(
+      'No source lines added or changed since origin/main, and no changed test names source to mutate (`// Mutation targets: src/…`): nothing to mutate.',
+    )
+  })
+
+  test('names what a changed test named that is not source, so a mistyped path does not pass as nothing', () => {
+    const line = nothingToMutate('origin/main', [{ entry: 'src/cost/gone.ts', test: 'test/cost/a.test.ts' }])
+
+    expect(line).toContain(': nothing to mutate. **Not mutated:** `src/cost/gone.ts`, which `test/cost/a.test.ts` names')
+    expect(line).not.toContain('\n')
   })
 })

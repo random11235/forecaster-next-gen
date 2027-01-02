@@ -10,6 +10,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { onAnotherPart, testedElsewhere } from './mutationParts.ts'
 import { mutationSummary, type MutationReport } from './mutationSummary.ts'
+import type { Declarations } from './mutationTargets.ts'
 
 /** What one part left: how its run ended, after how long and under what limit, its log, and its report if it wrote one. */
 export type PartRun = {
@@ -19,6 +20,7 @@ export type PartRun = {
   log: string
   report?: MutationReport
   targets?: string[]
+  declarations?: Declarations
 }
 
 type Mutant = MutationReport['files'][string]['mutants'][number]
@@ -95,7 +97,8 @@ export function mergeParts(parts: (PartRun | undefined)[], mode: 'changes' | 'st
     return { ok: false, summary: [...problems, '', 'No score: one from the other parts would leave these out.', '', times].join('\n') }
   }
   const targets = mode === 'changes' ? (parts.find((run) => run?.targets)?.targets ?? []) : undefined
-  return { ok: true, summary: [times, '', mutationSummary(merged.report, targets)].join('\n'), report: merged.report }
+  const declarations = parts.find((run) => run?.declarations)?.declarations
+  return { ok: true, summary: [times, '', mutationSummary(merged.report, targets, declarations)].join('\n'), report: merged.report }
 }
 
 /**
@@ -110,7 +113,7 @@ function html(report: MutationReport): string {
 
 if (import.meta.main) {
   // Each part's artifact holds its reports/mutation/: part.json (outcome, seconds, minutes), mutation.txt, its log, and
-  // Stryker's mutation.json and mutateDiff.ts's targets.json when it wrote them.
+  // Stryker's mutation.json and mutateDiff.ts's targets.json and declared.json when it wrote them.
   const [dir = 'parts', count = '4', mode = 'changes'] = process.argv.slice(2)
   const read = (path: string): unknown => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined)
   const parts = Array.from({ length: Number(count) }, (_, i): PartRun | undefined => {
@@ -119,7 +122,8 @@ if (import.meta.main) {
     if (part === undefined) return undefined
     const log = existsSync(join(at, 'mutation.txt')) ? readFileSync(join(at, 'mutation.txt'), 'utf8') : ''
     const [report, targets] = [read(join(at, 'mutation.json')), read(join(at, 'targets.json'))] as [MutationReport?, string[]?]
-    return { ...part, log, ...(report && { report }), ...(targets && { targets }) }
+    const declarations = read(join(at, 'declared.json')) as Declarations | undefined
+    return { ...part, log, ...(report && { report }), ...(targets && { targets }), ...(declarations && { declarations }) }
   })
   const { ok, summary, report } = mergeParts(parts, mode === 'static' ? 'static' : 'changes')
   // targets.json even when a part is missing, so a run that stopped still says what it set out to mutate

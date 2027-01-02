@@ -116,6 +116,17 @@ describe("the one result of a run's parts", () => {
     expect(summary).toBe('No source lines added or changed since origin/main: nothing to mutate.')
   })
 
+  test('shows the source the changed tests name, from the part that recorded it', () => {
+    const declarations = { declared: [{ target: 'src/engine/pace.ts', tests: ['test/engine/pace.test.ts'] }], refused: [] }
+
+    const { summary } = mergeParts(
+      [{ ...completed([mutant(0, 'Killed'), elsewhere(1, 2)]), declarations }, completed([elsewhere(0, 1), mutant(1, 'Survived')])],
+      'changes',
+    )
+
+    expect(summary).toContain('| `src/engine/pace.ts` | `test/engine/pace.test.ts` | 1 | 0 | 1 | 0 | 0 |')
+  })
+
   test('the scheduled run keeps only the static mutants, leaving out those pull requests test', () => {
     const { report, summary } = mergeParts(
       [

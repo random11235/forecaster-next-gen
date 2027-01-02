@@ -1,4 +1,5 @@
-// Mutation testing: `npm run test:mutation` mutates the source lines a branch changes (scripts/mutateDiff.ts);
+// Mutation testing: `npm run test:mutation` mutates the source lines a branch changes and the source its changed tests
+// name (scripts/mutateDiff.ts);
 // `npx stryker run` mutates all of it. The report is in reports/mutation/. CI shares a run out across machines
 // (scripts/mutationParts.ts); `MUTATION_PART=1/1 MUTATION_MODE=static npx stryker run` runs its scheduled run's static
 // mutants on one.

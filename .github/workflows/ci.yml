@@ -89,8 +89,9 @@ jobs:
           path: reports/browser/
           if-no-files-found: ignore
 
-  # Mutation tests only the lines of source a pull request adds or changes (scripts/mutateDiff.ts), shared out across four
-  # machines, each with 45 minutes (scripts/mutationParts.ts, #625). Each part passes, whatever its run did; the
+  # Mutation tests only the lines of source a pull request adds or changes, and the source files its changed tests name
+  # in a `// Mutation targets:` line, so a pull request that only adds tests shows what they catch (scripts/mutateDiff.ts),
+  # shared out across four machines, each with 45 minutes (scripts/mutationParts.ts, #625). Each part passes, whatever its run did; the
   # `mutation` job below makes their reports one and is the pull request's one result. It reports the score and the
   # survivors (scripts/mergeMutationReports.ts), and fails only if a part is missing (its machine failed, Stryker
   # couldn't run, or it ran out of time) or the parts disagree on which ran which mutant. The uploaded report keeps mutation.json and targets.json for counting survivors
@@ -132,7 +133,7 @@ jobs:
         with:
           of: 4
           mode: changes
-          heading: Mutation testing (the source lines this pull request changes)
+          heading: Mutation testing (the source lines this pull request changes, and the source its changed tests name)
 
   # Each merge to main is a release: once the checks and the browser check pass, scripts/release.ts commits, tags and
   # pushes the version the change files set, and a GitHub release of the last tag carries the built app and the web
