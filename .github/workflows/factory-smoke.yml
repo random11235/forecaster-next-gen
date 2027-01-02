@@ -1,10 +1,29 @@
-# The factory's smoke test (#335): Claude Code runs in Sandcastle's bwrap() sandbox on a hosted runner, on a skill typed
-# as `/factory-smoke`, and factory/factorySmoke.ts reports what it found. It builds nothing and pushes nothing. Started by
+# The factory's smoke test, in two jobs that share only their sandbox.
+#
+# `smoke` (#335): Claude Code runs in Sandcastle's bwrap() sandbox on a hosted runner, on a skill typed as
+# `/factory-smoke`, and factory/factorySmoke.ts reports what it found. It builds nothing and pushes nothing. Started by
 # hand only; each run spends a little of the owner's model usage. Background: docs/research/sandcastle-factory.md.
+#
+# `check` (#670): the default branch's install and check commands in the sandbox factory.yml's `check` job runs a
+# ticket's in (factory/checkSandbox.sh), with no ticket, no agent and no secret, every day and after a push that changes
+# the workflows or the factory. It fails on a failed check, and on a test the sandbox skips that the plain runner runs,
+# so a difference between the sandbox and CI shows here, not as an unrelated ticket parked.
+# docs/agents/factory-sandbox-check.md says what the owner sees and does.
 name: Factory smoke test
 
 on:
   workflow_dispatch:
+    inputs:
+      agent:
+        description: Run the agent's smoke test too, which spends model usage
+        required: false
+        type: boolean
+        default: true
+  schedule:
+    - cron: '41 3 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/**', 'factory/**']
 
 permissions:
   contents: read
@@ -14,9 +33,12 @@ permissions:
 env:
   NODE_MAJOR: 24
   INSTALL_COMMAND: npm ci
+  CHECK_COMMAND: npm run check:ci && npm run coverage:folders
+  TEST_COMMAND: npm run test:coverage # the tests check:ci runs, run twice more by `check` for what each run skips
 
 jobs:
   smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.agent
     # pinned: bwrap needs AppArmor to let it make user namespaces, which a new image may change (R1)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -43,3 +65,47 @@ jobs:
           GITHUB_TOKEN: decoy-github-token
           GH_TOKEN: decoy-gh-token
         run: node factory/factorySmoke.ts
+
+  check:
+    runs-on: ubuntu-24.04 # pinned, for bwrap, as factory.yml's check
+    timeout-minutes: 45
+    env:
+      # in the checkout, the one place the sandbox can write that outlasts it; untracked, so no check reads them
+      REPORTS: ${{ github.workspace }}/.sandbox-check
+      # Vitest's own output, and its JSON report at the path that follows
+      REPORTERS: --reporter=default --reporter=json --outputFile.json
+    steps:
+      # All of it, as factory.yml's check clones it: the migration check reads the default branch's schema, and the
+      # change-file check diffs from it
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Node, set up here, not by ci.yml's .github/actions/setup, and linked where the sandbox's PATH looks for it
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_MAJOR }}
+      - name: Link Node at /opt/node
+        run: sudo ln -sfn "$(dirname "$(dirname "$(readlink -f "$(command -v node)")")")" /opt/node
+      - uses: ./factory/actions/sandbox
+        with:
+          claude-code: false
+      - name: ${{ env.INSTALL_COMMAND }} and ${{ env.CHECK_COMMAND }}, in bwrap
+        env:
+          CHECK_BASE: origin/${{ github.event.repository.default_branch || 'main' }}
+        run: bash factory/checkSandbox.sh check
+      # The check has passed, so a test that fails in one of these two runs is flaky: it only warns, and the comparison
+      # counts it as run
+      - name: The tests again in bwrap, for what they skip there
+        env:
+          CHECK_BASE: origin/${{ github.event.repository.default_branch || 'main' }}
+        run: |
+          mkdir -p "$REPORTS"
+          bash factory/checkSandbox.sh run "$TEST_COMMAND -- $REPORTERS=$REPORTS/sandbox.json" \
+            || echo "::warning::The tests failed in bwrap after the check passed there"
+      - name: The tests on the plain runner, as CI runs them
+        run: |
+          $TEST_COMMAND -- $REPORTERS="$REPORTS/runner.json" \
+            || echo "::warning::The tests failed on the plain runner"
+      - name: Fail on a test the sandbox skipped that the runner ran
+        run: node factory/sandboxSkipsRun.ts "$REPORTS/sandbox.json" "$REPORTS/runner.json"

@@ -14,10 +14,11 @@ const job = (name: string): string => {
 }
 
 test('the check runs a second time when it fails, saying so, before the ticket is parked', () => {
-  const check = job('check')
+  const sandbox = readFileSync(new URL('../checkSandbox.sh', import.meta.url), 'utf8')
 
-  expect(check).toContain("{ $CHECK_COMMAND; } || { echo '::warning::")
-  expect(check.match(/\$CHECK_COMMAND; \}/g)).toHaveLength(2)
+  expect(job('check')).toContain('checkSandbox.sh" check\n')
+  expect(sandbox).toContain("{ $CHECK_COMMAND; } || { echo '::warning::")
+  expect(sandbox.match(/\$CHECK_COMMAND; \}/g)).toHaveLength(2)
 })
 
 test("park starts the spec's next run only when the failure was the ticket's own and spec/<n> is unchanged", () => {

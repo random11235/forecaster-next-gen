@@ -116,13 +116,13 @@ test("triage's park says the plan was refused only when apply's check step said 
   expect(refusedReasons[0]).toContain('[ "$REFUSED" = true ]')
 })
 
-// GitHub shares no env between workflows, so the smoke test repeats the factory's Node and install, which it sets up as
-// the build does
-test('the smoke test installs the Node and runs the install command the config sets', () => {
+// GitHub shares no env between workflows, so the smoke test repeats the factory's Node, install and check, which it
+// sets up as the build does
+test('the smoke test installs the Node and runs the install and check commands the config sets', () => {
   const env = workflowEnv()
   const smoke = readFileSync(new URL('factory-smoke.yml', DIR), 'utf8')
 
-  expect(workflowEnv('factory-smoke.yml')).toEqual({ NODE_MAJOR: env.NODE_MAJOR, INSTALL_COMMAND: env.INSTALL_COMMAND })
+  expect(workflowEnv('factory-smoke.yml')).toMatchObject({ NODE_MAJOR: env.NODE_MAJOR, INSTALL_COMMAND: env.INSTALL_COMMAND, CHECK_COMMAND: env.CHECK_COMMAND })
   expect(smoke).toContain('node-version: ${{ env.NODE_MAJOR }}')
   expect(smoke).toContain('run: $INSTALL_COMMAND')
 })

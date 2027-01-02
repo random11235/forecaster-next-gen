@@ -708,9 +708,10 @@ jobs:
   # branch's caches (an `issues` run is the default branch's), the npm cache `build` and CI restore among them; and
   # actions/checkout's post step runs git in the checkout, whose .git/config the agent's code could write. So the branch
   # comes from a plain clone of this public repo, Node from nodejs.org, and nothing is cached. INSTALL_COMMAND and
-  # CHECK_COMMAND run in bwrap: only the checkout writable; the environment cleared; /home (the runner's actions, its
-  # temp dir with the step command files), the runner's own directory, /run (docker's socket) and the runner's processes
-  # out of sight; and no new privileges, so no sudo.
+  # CHECK_COMMAND run in bwrap, as factory/checkSandbox.sh sets it up: only the checkout writable; the environment
+  # cleared; /home (the runner's actions, its temp dir with the step command files), the runner's own directory, /run
+  # (docker's socket) and the runner's processes out of sight; and no new privileges, so no sudo. factory-smoke.yml's
+  # `check` job runs the same script on the default branch, on a schedule (#670).
   check:
     needs: [gate, build]
     runs-on: ubuntu-24.04 # pinned, for bwrap, as build
@@ -749,21 +750,17 @@ jobs:
         run: |
           echo "::error::The bundle's branch isn't the commit build made"
           exit 1
+      # The default branch's copy of the sandbox, which the ticket's commits can't change: bwrap's tmpfs on /home hides
+      # the runner's temp dir from the code it runs
+      - name: Keep the default branch's sandbox script
+        run: cp factory/checkSandbox.sh "$RUNNER_TEMP/checkSandbox.sh"
       - name: Check out the ticket's commits
         run: git -c core.hooksPath=/dev/null checkout --quiet "$BRANCH"
-      # What the pre-push hook runs, which the push in `publish`, with hooks off, skips. The step's parent is the runner's
-      # Runner.Worker, in <runner>/bin, which is hidden too, wherever the image puts it.
+      # What the pre-push hook runs, which the push in `publish`, with hooks off, skips. A check that fails runs a
+      # second time before the ticket is parked.
       - name: ${{ env.INSTALL_COMMAND }} and ${{ env.CHECK_COMMAND }}, in bwrap
         id: check
-        run: |
-          worker=$(readlink -f "/proc/$PPID/exe")
-          bwrap --die-with-parent --unshare-all --share-net --clearenv \
-            --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --dir /tmp/home \
-            --tmpfs /home --tmpfs /run --ro-bind-try /run/systemd/resolve /run/systemd/resolve \
-            --tmpfs "${worker%/bin/*}" \
-            --bind "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" --chdir "$GITHUB_WORKSPACE" \
-            --setenv HOME /tmp/home --setenv PATH /opt/node/bin:/usr/bin:/bin --setenv CI true --setenv CHECK_BASE "origin/$BASE" \
-            sh -c "$INSTALL_COMMAND && { { $CHECK_COMMAND; } || { echo '::warning::The check failed once, so the factory runs it again before it parks the ticket'; $CHECK_COMMAND; }; }"
+        run: CHECK_BASE="origin/$BASE" bash "$RUNNER_TEMP/checkSandbox.sh" check
 
   publish:
     needs: [gate, build, check]
