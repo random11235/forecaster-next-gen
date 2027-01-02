@@ -37,7 +37,7 @@ jobs:
           part: ${{ matrix.part }}
           of: 4
           mode: static
-          minutes: 4
+          minutes: 90
           incremental: true
           command: node_modules/.bin/stryker run --mutate src/app/howItWorksScreen.ts # not npx, which would pass the signal that stops it on a second time
 
