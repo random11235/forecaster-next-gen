@@ -22,24 +22,24 @@ permissions:
 
 jobs:
   part:
-    name: static mutants part ${{ matrix.part }} of 12
+    name: static mutants part ${{ matrix.part }} of 4
     runs-on: ubuntu-latest
     timeout-minutes: 345 # the run's 330 minutes, and the setup and upload around it, under GitHub's 360
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        part: [1, 2, 3, 4] # TEMPORARY, for #688's evidence runs: four parts of one file's static mutants
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/mutation-part
         with:
           part: ${{ matrix.part }}
-          of: 12
+          of: 4
           mode: static
-          minutes: 330 # the 4 hours a part may take, and half as long again
+          minutes: 4
           incremental: true
-          command: node_modules/.bin/stryker run # not npx, which would pass the signal that stops it on a second time
+          command: node_modules/.bin/stryker run --mutate src/app/howItWorksScreen.ts # not npx, which would pass the signal that stops it on a second time
 
   mutation-static:
     needs: part
@@ -51,6 +51,6 @@ jobs:
       - uses: ./.github/actions/setup # mutation-testing-elements, for the HTML report
       - uses: ./.github/actions/mutation-merge
         with:
-          of: 12
+          of: 4
           mode: static
           heading: Mutation testing (the static mutants of all of src/, which pull requests leave out)
