@@ -69,6 +69,18 @@ describe("the one result of a run's parts", () => {
     expect(summary).not.toContain('Mutation score')
   })
 
+  test('says a part that ran out of time kept what it tested, when its log says Stryker saved its incremental file', () => {
+    const log =
+      'Mutation testing 52% 13/25 tested\nINFO MutationTestReportHelper Saved a partial incremental report to "reports/stryker-incremental.json" after an unexpected interrupt.\n'
+    const timedOut: PartRun = { outcome: 'timed-out', seconds: 2700, minutes: 45, log }
+
+    const { ok, summary } = mergeParts([completed([mutant(0, 'Killed'), elsewhere(1, 2)]), timedOut], 'static')
+
+    expect(ok).toBe(false)
+    expect(summary).toContain('Its last progress: `Mutation testing 52% 13/25 tested` It kept what it tested: its next run carries on from there.')
+    expect(summary).not.toContain('Mutation score')
+  })
+
   test('fails with no score when a part is missing, as when its machine stopped before uploading its report', () => {
     const { ok, summary } = mergeParts([completed([mutant(0, 'Killed'), elsewhere(1, 2)]), undefined], 'changes')
 
@@ -102,6 +114,17 @@ describe("the one result of a run's parts", () => {
 
     expect(ok).toBe(true)
     expect(summary).toBe('No source lines added or changed since origin/main: nothing to mutate.')
+  })
+
+  test('shows the source the changed tests name, from the part that recorded it', () => {
+    const declarations = { declared: [{ target: 'src/engine/pace.ts', tests: ['test/engine/pace.test.ts'] }], refused: [] }
+
+    const { summary } = mergeParts(
+      [{ ...completed([mutant(0, 'Killed'), elsewhere(1, 2)]), declarations }, completed([elsewhere(0, 1), mutant(1, 'Survived')])],
+      'changes',
+    )
+
+    expect(summary).toContain('| `src/engine/pace.ts` | `test/engine/pace.test.ts` | 1 | 0 | 1 | 0 | 0 |')
   })
 
   test('the scheduled run keeps only the static mutants, leaving out those pull requests test', () => {

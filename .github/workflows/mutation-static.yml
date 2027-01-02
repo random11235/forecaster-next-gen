@@ -6,6 +6,10 @@
 # Twelve parts, where a pull request's run has four (#679): a part tested 1.1 to 1.5 of the 2,743 static mutants a
 # minute, after an initial test run of up to 18 minutes, so a twelfth of them, about 229, takes up to 4 hours. With
 # four parts each needed 8 to 10.7 hours, and GitHub stops a job at 6.
+#
+# Each part carries Stryker's incremental file over from its last run (#688, ./.github/actions/mutation-part): one that
+# ran out of time goes on next time from the mutants it had tested, and a run tests only the mutants whose code or
+# tests changed since. The run gives a score once every part has finished.
 name: Mutation testing, static mutants
 
 on:
@@ -34,7 +38,8 @@ jobs:
           of: 12
           mode: static
           minutes: 330 # the 4 hours a part may take, and half as long again
-          command: npx stryker run
+          incremental: true
+          command: node_modules/.bin/stryker run # not npx, which would pass the signal that stops it on a second time
 
   mutation-static:
     needs: part
