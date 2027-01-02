@@ -2,8 +2,8 @@
 // survivors, or, when a part is missing, a summary saying which, with no score, as a partial one would pass for the
 // whole. CI's `mutation` job runs it on the parts' artifacts:
 // `node scripts/mergeMutationReports.ts <parts directory> <parts> [static]`. It writes the merged report to
-// reports/mutation/ (mutation.json, mutation.html, and targets.json, which it writes even when a part is missing), prints
-// the summary, and exits 1 when a part is missing.
+// reports/mutation/ (mutation.json, mutation.html, and targets.json and declared.json, which it writes even when a part
+// is missing), prints the summary, and exits 1 when a part is missing.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -130,6 +130,8 @@ if (import.meta.main) {
   mkdirSync('reports/mutation', { recursive: true })
   const targets = parts.find((run) => run?.targets)?.targets
   if (targets) writeFileSync('reports/mutation/targets.json', `${JSON.stringify(targets)}\n`)
+  const declarations = parts.find((run) => run?.declarations)?.declarations
+  if (declarations) writeFileSync('reports/mutation/declared.json', `${JSON.stringify(declarations)}\n`)
   if (report) {
     writeFileSync('reports/mutation/mutation.json', `${JSON.stringify(report)}\n`)
     writeFileSync('reports/mutation/mutation.html', html(report))

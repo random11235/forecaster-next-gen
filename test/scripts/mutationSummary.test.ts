@@ -125,6 +125,12 @@ describe("the summary's section on the source the changed tests name", () => {
     expect(summary).toContain('| `src/cost/setups.ts` lines 10-11, 13-13 | `test/cost/a.test.ts`, `test/cost/b.test.ts` | 1 |')
   })
 
+  test('marks a file named with its static mutants, which the run tested rather than left', () => {
+    const summary = mutationSummary(report, ['src/cost/setups.ts'], { declared: [{ ...declared[0]!, staticToo: true }], refused: [] })
+
+    expect(summary).toContain('| `src/cost/setups.ts`, static too | `test/cost/a.test.ts`')
+  })
+
   test('names each target it refused, with the test that named it', () => {
     const summary = mutationSummary(report, ['src/cost/setups.ts'], { declared, refused: [{ entry: 'src/cost/gone.ts', test: 'test/cost/a.test.ts' }] })
 

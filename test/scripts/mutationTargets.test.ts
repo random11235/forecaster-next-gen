@@ -134,6 +134,18 @@ describe('the source a changed test names as its mutation targets', () => {
     expect(declaredTargets(tests, inSrc).declared).toEqual([{ target: 'src/cost/setups.ts', tests: ['test/cost/a.test.ts', 'test/cost/b.test.ts'] }])
   })
 
+  test('a line that says "static too" names source whose static mutants run as well, whichever line names it first', () => {
+    const tests = [
+      testOf('test/cost/a.test.ts', '// Mutation targets: src/cost/setups.ts, src/cost/forecast.ts'),
+      testOf('test/cost/b.test.ts', '// Mutation targets, static too: src/cost/setups.ts'),
+    ]
+
+    expect(declaredTargets(tests, inSrc).declared).toEqual([
+      { target: 'src/cost/setups.ts', tests: ['test/cost/a.test.ts', 'test/cost/b.test.ts'], staticToo: true },
+      { target: 'src/cost/forecast.ts', tests: ['test/cost/a.test.ts'] },
+    ])
+  })
+
   test('a changed test that names none leaves nothing to mutate', () => {
     const tests = [testOf('test/cost/setups.test.ts', "const text = '// Mutation targets: src/cost/setups.ts'")]
 

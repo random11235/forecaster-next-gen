@@ -95,7 +95,8 @@ jobs:
   # `mutation` job below makes their reports one and is the pull request's one result. It reports the score and the
   # survivors (scripts/mergeMutationReports.ts), and fails only if a part is missing (its machine failed, Stryker
   # couldn't run, or it ran out of time) or the parts disagree on which ran which mutant. The uploaded report keeps mutation.json and targets.json for counting survivors
-  # across pull requests. Static mutants, which run every test, are left to mutation-static.yml's scheduled run. A push
+  # across pull requests. Static mutants, which run every test, are left to mutation-static.yml's scheduled run, but for
+  # those of source a test names with `// Mutation targets, static too:`. A push
   # to main has no branch to diff, so this runs on pull requests alone.
   mutation-part:
     if: github.event_name == 'pull_request'

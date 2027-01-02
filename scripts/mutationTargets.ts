@@ -6,6 +6,10 @@
 // Each is a TypeScript file under src/, mutated throughout, or on the lines given as `:start-end`. While the line
 // stays, every branch that changes that test mutates them, so a branch that only adds tests still shows which mutants
 // its tests catch (#474 was such work, and its run mutated nothing).
+//
+// CI leaves static mutants to the scheduled run (scripts/mutationParts.ts). `// Mutation targets, static too: …` has
+// the pull request run the named source's as well, each on every test: four parts test about 17 a minute between
+// them, so name lines, not a large file.
 
 const SOURCE = /^src\/.*\.ts$/
 /** A `git diff -U0` hunk header: the lines it adds start at `start` and run for `count`, 1 when it's left out. */
@@ -70,11 +74,11 @@ function isMutationSource(path: string): boolean {
 }
 
 const TEST = /^test\/.*\.test\.ts$/
-const DECLARATION = /^\s*\/\/ Mutation targets:(.*)$/gm
+const DECLARATION = /^\s*\/\/ Mutation targets(, static too)?:(.*)$/gm
 const TARGET = /^(.+?)(?::(\d+)-(\d+))?$/
 
-/** A target the changed tests name, as a `--mutate` pattern, and the tests that name it. */
-export type Declared = { target: string; tests: string[] }
+/** A target the changed tests name, as a `--mutate` pattern, the tests that name it, and whether any says static too. */
+export type Declared = { target: string; tests: string[]; staticToo?: true }
 /** What a changed test named that can't be mutated, as written, and that test. */
 export type Refused = { entry: string; test: string }
 /** What the changed tests name: mutateDiff.ts records it in declared.json, for the summary. */
@@ -91,20 +95,26 @@ export function isTestFile(path: string): boolean {
  * rather than passed to Stryker, which would take a mistyped path as a pattern matching nothing and mutate nothing.
  */
 export function declaredTargets(tests: { file: string; source: string }[], isSource: (path: string) => boolean): Declarations {
-  const declared = new Map<string, Set<string>>()
+  const declared = new Map<string, { tests: Set<string>; staticToo: boolean }>()
   const refused: Refused[] = []
   for (const { file, source } of tests) {
-    const entries = [...source.matchAll(DECLARATION)].flatMap((line) => (line[1] ?? '').split(',')).map((entry) => entry.trim())
-    for (const entry of entries.filter(Boolean)) {
-      const [, path = '', start, end] = TARGET.exec(entry) ?? []
-      if (isMutationSource(path) && isSource(path) && (start === undefined || Number(start) <= Number(end))) {
-        declared.set(entry, (declared.get(entry) ?? new Set()).add(file))
-      } else {
-        refused.push({ entry, test: file })
+    for (const [, staticToo, list = ''] of source.matchAll(DECLARATION)) {
+      for (const entry of list
+        .split(',')
+        .map((each) => each.trim())
+        .filter(Boolean)) {
+        const [, path = '', start, end] = TARGET.exec(entry) ?? []
+        if (isMutationSource(path) && isSource(path) && (start === undefined || Number(start) <= Number(end))) {
+          const target = declared.get(entry) ?? { tests: new Set(), staticToo: false }
+          declared.set(entry, { tests: target.tests.add(file), staticToo: target.staticToo || staticToo !== undefined })
+        } else {
+          refused.push({ entry, test: file })
+        }
       }
     }
   }
-  return { declared: [...declared].map(([target, by]) => ({ target, tests: [...by] })), refused }
+  const all = [...declared].map(([target, { tests, staticToo }]): Declared => ({ target, tests: [...tests], ...(staticToo && { staticToo }) }))
+  return { declared: all, refused }
 }
 
 /** The file a `--mutate` pattern is of, and whether the pattern is the whole file, not lines of it. */

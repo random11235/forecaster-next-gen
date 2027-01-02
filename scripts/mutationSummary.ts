@@ -42,23 +42,24 @@ function score(byStatus: Map<string, number>): string {
  */
 function declaredSection(report: MutationReport, { declared, refused }: Declarations): string[] {
   if (declared.length === 0 && refused.length === 0) return []
-  const files = new Map<string, { lines: string[]; tests: Set<string> }>()
-  for (const { target, tests } of declared) {
+  const files = new Map<string, { lines: string[]; tests: Set<string>; staticToo: boolean }>()
+  for (const { target, tests, staticToo } of declared) {
     const range = RANGE.exec(target)
-    const file = files.get(range?.[1] ?? target) ?? { lines: [], tests: new Set() }
+    const file = files.get(range?.[1] ?? target) ?? { lines: [], tests: new Set(), staticToo: false }
     if (range) file.lines.push(`${range[2]}-${range[3]}`)
+    file.staticToo ||= staticToo === true
     for (const test of tests) file.tests.add(test)
     files.set(range?.[1] ?? target, file)
   }
   const rows: string[] = []
   const lists: string[] = []
-  for (const [path, { lines, tests }] of files) {
+  for (const [path, { lines, tests, staticToo }] of files) {
     const mutants = report.files[path]?.mutants ?? []
     const count = (...statuses: string[]): number => mutants.filter((m) => statuses.includes(m.status)).length
     const left = mutants.filter((m) => m.statusReason === LEFT_FOR_SCHEDULE).length
     const named = [...tests].map((test) => `\`${test}\``).join(', ')
     rows.push(
-      `| \`${path}\`${lines.length === 0 ? '' : ` lines ${lines.join(', ')}`} | ${named} | ${count('Killed')} | ${count('Timeout')} | ${count('Survived')} | ${count('NoCoverage')} | ${left} |`,
+      `| \`${path}\`${lines.length === 0 ? '' : ` lines ${lines.join(', ')}`}${staticToo ? ', static too' : ''} | ${named} | ${count('Killed')} | ${count('Timeout')} | ${count('Survived')} | ${count('NoCoverage')} | ${left} |`,
     )
     const tested = mutants.filter((m) => TESTED.includes(m.status)).sort((a, b) => a.location.start.line - b.location.start.line)
     if (tested.length === 0) continue
@@ -77,7 +78,7 @@ function declaredSection(report: MutationReport, { declared, refused }: Declarat
     '',
     '#### The source the changed tests name',
     '',
-    'A test this pull request changes names each file below in a `// Mutation targets:` line, so it was mutated throughout, or on the lines shown, changed or not. Static mutants are left for the scheduled run, as everywhere.',
+    'A test this pull request changes names each file below in a `// Mutation targets:` line, so it was mutated throughout, or on the lines shown, changed or not. Its static mutants, each run on every test, are left for the scheduled run unless the line says `// Mutation targets, static too:`.',
     ...(rows.length === 0
       ? []
       : [

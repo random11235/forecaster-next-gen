@@ -51,7 +51,10 @@ console.log(
 )
 if (declarations.refused.length > 0) console.log(`${notMutated(declarations.refused)}\n`)
 try {
-  execFileSync('npx', ['stryker', 'run', '--mutate', targets.join(',')], { cwd: root, stdio: 'inherit' })
+  // the parts plugin (scripts/mutationParts.ts) runs these targets' static mutants too, as their tests asked
+  const staticToo = declarations.declared.filter((target) => target.staticToo).map(({ target }) => target)
+  const env = { ...process.env, MUTATION_STATIC_TOO: staticToo.join(',') }
+  execFileSync('npx', ['stryker', 'run', '--mutate', targets.join(',')], { cwd: root, stdio: 'inherit', env })
 } catch {
   process.exit(1)
 }
