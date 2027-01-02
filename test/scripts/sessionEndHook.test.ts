@@ -3,6 +3,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { memoryKeychain } from '../../src/secrets/memorySecrets.js'
 import { sessionEndHook } from '../../scripts/sessionEndHook.ts'
@@ -11,8 +12,9 @@ import { sessionEndHook } from '../../scripts/sessionEndHook.ts'
 // when a session ends: `SessionEnd`'s JSON on stdin, the recording folder its one argument. What it records, and how,
 // is recording/'s, tested at test/recording/; here, that the built copy records, and exits 0 whatever goes wrong.
 
-const built = new URL('../../dist/sessionEndHook.js', import.meta.url).pathname
-const transcript = new URL('../recording/fixtures/transcripts/fork-session/00000000-0000-4000-8000-000000000001.jsonl', import.meta.url).pathname
+// as paths of this computer's: on Windows a URL's own pathname, `/D:/…`, names no file
+const built = fileURLToPath(new URL('../../dist/sessionEndHook.js', import.meta.url))
+const transcript = fileURLToPath(new URL('../recording/fixtures/transcripts/fork-session/00000000-0000-4000-8000-000000000001.jsonl', import.meta.url))
 
 let dir = ''
 beforeEach(() => {
