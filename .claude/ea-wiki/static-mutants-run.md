@@ -169,3 +169,5 @@ A record, started on 2026-12-29, of the scheduled workflow "Mutation testing, st
 - After [PR #726](https://github.com/random11235/forecaster-next-gen/pull/726) merges: read each part's log of the next scheduled run for `Cache saved with key: mutation-incremental-static-`, and of the one after for `mutant result(s) are reused`. Add both here. (Added 2027-01-02.)
 
 (Added 2027-01-01: the part reports were copied to `reports/static-mutants-2026-12-30/` in Ralph's checkout, outside the job's temporary folder; see [retriage-2027-01-01](retriage-2027-01-01.md).)
+
+(Added 2027-01-02: [PR #726](https://github.com/random11235/forecaster-next-gen/pull/726), merged that day, also lets a test name the source a pull request's mutation run covers, with a `// Mutation targets:` line; see [handoff-2027-01-02](handoff-2027-01-02.md).)
