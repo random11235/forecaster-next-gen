@@ -6,7 +6,7 @@ import { howSaid, otherWaysSaid, tokenSaid } from './recordingMore.js'
 import { code, plural, shownAt } from './recordingParts.js'
 import { skillSaid } from './recordingSkill.js'
 import { POSTING_FORMS, postStep, RECORDING_POST_STYLE, removeDialog, TOKEN_FORM_PATH, type TokenRefused } from './recordingPostStep.js'
-import { damagedSaid, hooksOffSaid, notStoppedSaid, quotedSaid, scriptGoneSaid, unusableSaid } from './recordingTrouble.js'
+import { damagedSaid, hooksOffSaid, notReplacedSaid, notStoppedSaid, quotedSaid, scriptGoneSaid, unusableSaid } from './recordingTrouble.js'
 import { POSTING_FOCUS, recordingUsageScript, STATUS_FOCUS } from './recordingUsageScript.js'
 import { AGENT_SETUPS_PATH, escapeHtml, formatDate, htmlPage, type PageHeader } from '../html.js'
 
@@ -226,6 +226,7 @@ function foundSaid(found: readonly HookFinding[]): string {
       return `<p>Other users of this computer could write to ${code(one.file)}. Forecaster changed it on ${escapeHtml(shownAt(one.foundAt))} so only you can.</p>`
     }
     if (one.kind === 'damaged') return damagedSaid(one.file)
+    if (one.kind === 'notReplaced') return notReplacedSaid(name, one.file, shownAt(one.foundAt))
     return `<div role="alert" class="recording-found"><p>The hook’s ${name} was changed on disk after Forecaster wrote it. Forecaster found this when it started on ${escapeHtml(shownAt(one.foundAt))}, and replaced the file with its own copy.</p>
           <details><summary>Details</summary><p>Path: ${code(one.file)}</p><p>sha256 of the changed file: ${code(one.sha256)}</p></details></div>`
   })

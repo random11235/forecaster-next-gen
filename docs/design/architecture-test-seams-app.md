@@ -10,7 +10,7 @@ The launch smoke test builds the app and runs the built `npm start` entry point 
 
 ## Recording
 
-Turning recording on and off (`app/recordingSwitch.ts`, #603) is tested through the routes, with a switch `launchRecording` opens on a real temp folder: Claude Code's folder, by `CLAUDE_CONFIG_DIR`, holding the `settings.json` each test writes, and the app's data folder, the hook's files written into it from stand-ins for the app's copies. A run the page shows as recorded is recorded through `recording/`'s entry point, as the hook records it.
+Turning recording on and off (`app/recordingSwitch.ts`, #603) is tested through the routes, with a switch `launchRecording` opens on a real temp folder: Claude Code's folder, by `CLAUDE_CONFIG_DIR`, holding the `settings.json` each test writes, and the app's data folder, the hook's files written into it from stand-ins for the app's copies. A hook file a running hook holds, which Windows won't replace (#624), is held by a `rename` of `node:fs/promises` that refuses those paths with `EPERM`, and passes every other to the file system (`recordingHookFiles.test.ts`). A run the page shows as recorded is recorded through `recording/`'s entry point, as the hook records it.
 
 ## Web build
 
