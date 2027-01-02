@@ -2,14 +2,15 @@
 // survivors, or, when a part is missing, a summary saying which, with no score, as a partial one would pass for the
 // whole. CI's `mutation` job runs it on the parts' artifacts:
 // `node scripts/mergeMutationReports.ts <parts directory> <parts> [static]`. It writes the merged report to
-// reports/mutation/ (mutation.json, mutation.html, and targets.json, which it writes even when a part is missing), prints
-// the summary, and exits 1 when a part is missing.
+// reports/mutation/ (mutation.json, mutation.html, and targets.json and declared.json, which it writes even when a part
+// is missing), prints the summary, and exits 1 when a part is missing.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { onAnotherPart, testedElsewhere } from './mutationParts.ts'
 import { mutationSummary, type MutationReport } from './mutationSummary.ts'
+import type { Declarations } from './mutationTargets.ts'
 
 /** What one part left: how its run ended, after how long and under what limit, its log, and its report if it wrote one. */
 export type PartRun = {
@@ -19,6 +20,7 @@ export type PartRun = {
   log: string
   report?: MutationReport
   targets?: string[]
+  declarations?: Declarations
 }
 
 type Mutant = MutationReport['files'][string]['mutants'][number]
@@ -34,7 +36,9 @@ function problem(run: PartRun | undefined, name: string): string | undefined {
   if (run.outcome === 'completed' && run.report) return undefined
   const progress = run.log.match(/^.*Mutation testing.*$/gm)?.at(-1)
   const last = progress === undefined ? '' : ` Its last progress: \`${progress.trim()}\``
-  if (run.outcome === 'timed-out') return `${name} ran out of time (${run.minutes} minutes) before its report.${last}`
+  // Stryker's line when, stopped, it wrote the results it had to its incremental file (.github/actions/mutation-part)
+  const kept = run.log.includes('Saved a partial incremental report') ? ' It kept what it tested: its next run carries on from there.' : ''
+  if (run.outcome === 'timed-out') return `${name} ran out of time (${run.minutes} minutes) before its report.${last}${kept}`
   return `${name} stopped before its report.${last}`
 }
 
@@ -93,7 +97,8 @@ export function mergeParts(parts: (PartRun | undefined)[], mode: 'changes' | 'st
     return { ok: false, summary: [...problems, '', 'No score: one from the other parts would leave these out.', '', times].join('\n') }
   }
   const targets = mode === 'changes' ? (parts.find((run) => run?.targets)?.targets ?? []) : undefined
-  return { ok: true, summary: [times, '', mutationSummary(merged.report, targets)].join('\n'), report: merged.report }
+  const declarations = parts.find((run) => run?.declarations)?.declarations
+  return { ok: true, summary: [times, '', mutationSummary(merged.report, targets, declarations)].join('\n'), report: merged.report }
 }
 
 /**
@@ -108,7 +113,7 @@ function html(report: MutationReport): string {
 
 if (import.meta.main) {
   // Each part's artifact holds its reports/mutation/: part.json (outcome, seconds, minutes), mutation.txt, its log, and
-  // Stryker's mutation.json and mutateDiff.ts's targets.json when it wrote them.
+  // Stryker's mutation.json and mutateDiff.ts's targets.json and declared.json when it wrote them.
   const [dir = 'parts', count = '4', mode = 'changes'] = process.argv.slice(2)
   const read = (path: string): unknown => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined)
   const parts = Array.from({ length: Number(count) }, (_, i): PartRun | undefined => {
@@ -117,13 +122,16 @@ if (import.meta.main) {
     if (part === undefined) return undefined
     const log = existsSync(join(at, 'mutation.txt')) ? readFileSync(join(at, 'mutation.txt'), 'utf8') : ''
     const [report, targets] = [read(join(at, 'mutation.json')), read(join(at, 'targets.json'))] as [MutationReport?, string[]?]
-    return { ...part, log, ...(report && { report }), ...(targets && { targets }) }
+    const declarations = read(join(at, 'declared.json')) as Declarations | undefined
+    return { ...part, log, ...(report && { report }), ...(targets && { targets }), ...(declarations && { declarations }) }
   })
   const { ok, summary, report } = mergeParts(parts, mode === 'static' ? 'static' : 'changes')
   // targets.json even when a part is missing, so a run that stopped still says what it set out to mutate
   mkdirSync('reports/mutation', { recursive: true })
   const targets = parts.find((run) => run?.targets)?.targets
   if (targets) writeFileSync('reports/mutation/targets.json', `${JSON.stringify(targets)}\n`)
+  const declarations = parts.find((run) => run?.declarations)?.declarations
+  if (declarations) writeFileSync('reports/mutation/declared.json', `${JSON.stringify(declarations)}\n`)
   if (report) {
     writeFileSync('reports/mutation/mutation.json', `${JSON.stringify(report)}\n`)
     writeFileSync('reports/mutation/mutation.html', html(report))

@@ -101,27 +101,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      # the Windows version this run checked, for the log
-      - run: Get-ComputerInfo -Property OsName, OsVersion, OsBuildNumber, OsArchitecture | Format-List
+      - name: The Windows version this run checks
+        run: Get-ComputerInfo -Property OsName, OsVersion, OsBuildNumber, OsArchitecture | Format-List
       - name: Recording on Windows itself
         run: npx vitest run test/app/windowsRecording.test.ts
-      # The keychain's tests, on Credential Manager where they open the OS keychain, the built hook's, and recording/'s
-      # but for the five files with a test that needs what Windows lacks: a mode to take away (chmod), a named pipe
-      # (mkfifo), or `/` between a path's folders. test/app/'s recording tests launch the app as on Linux, so on NTFS
-      # they check nothing of Windows: only the hook's files held open is run from them.
+      # Every test of the keychain (on Credential Manager where one opens the OS keychain), of recording/, of the built
+      # hook and of the app's recording, by folder and by name, so a new one runs here too. A test that can't pass on
+      # Windows says so where it is written, with `skipIf(process.platform === 'win32')` and why.
       - name: The recording and keychain tests
         if: ${{ !cancelled() }}
-        run: >-
-          npx vitest run test/secrets/ test/recording/ test/scripts/sessionEndHook.test.ts test/app/recordingHookFiles.test.ts
-          --exclude "**/recording/counts.test.ts" --exclude "**/recording/folder.test.ts" --exclude "**/recording/posting.test.ts"
-          --exclude "**/recording/retention.test.ts" --exclude "**/recording/sweep.test.ts"
+        run: npx vitest run test/secrets/ test/recording/ test/scripts/sessionEndHook.test.ts test/app/recording
 
-  # Mutation tests only the lines of source a pull request adds or changes (scripts/mutateDiff.ts), shared out across four
-  # machines, each with 45 minutes (scripts/mutationParts.ts, #625). Each part passes, whatever its run did; the
+  # Mutation tests only the lines of source a pull request adds or changes, and the source files its changed tests name
+  # in a `// Mutation targets:` line, so a pull request that only adds tests shows what they catch (scripts/mutateDiff.ts),
+  # shared out across four machines, each with 45 minutes (scripts/mutationParts.ts, #625). Each part passes, whatever its run did; the
   # `mutation` job below makes their reports one and is the pull request's one result. It reports the score and the
   # survivors (scripts/mergeMutationReports.ts), and fails only if a part is missing (its machine failed, Stryker
   # couldn't run, or it ran out of time) or the parts disagree on which ran which mutant. The uploaded report keeps mutation.json and targets.json for counting survivors
-  # across pull requests. Static mutants, which run every test, are left to mutation-static.yml's scheduled run. A push
+  # across pull requests. Static mutants, which run every test, are left to mutation-static.yml's scheduled run, but for
+  # those of source a test names with `// Mutation targets, static too:`. A push
   # to main has no branch to diff, so this runs on pull requests alone.
   mutation-part:
     if: github.event_name == 'pull_request'
@@ -159,7 +157,7 @@ jobs:
         with:
           of: 4
           mode: changes
-          heading: Mutation testing (the source lines this pull request changes)
+          heading: Mutation testing (the source lines this pull request changes, and the source its changed tests name)
 
   # Each merge to main is a release: once the checks and the browser check pass, scripts/release.ts commits, tags and
   # pushes the version the change files set, and a GitHub release of the last tag carries the built app and the web

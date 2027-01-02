@@ -2,6 +2,10 @@
 # run: runs `command` under a time limit, records how it ended in reports/mutation/part.json, and uploads that folder as
 # the artifact `mutation-part-<part>` for the merging job (scripts/mergeMutationReports.ts). It passes even when the run
 # fails or runs out of time, so the merging job's result is the run's one result, and its summary says which part.
+#
+# With `incremental` (the scheduled run's, #688) a part carries Stryker's incremental file from its last run to its
+# next, in the cache: a part that ran out of time goes on from the mutants it had tested, and a later run tests only
+# those whose code or tests changed (scripts/mutationCarryOver.ts says which results it doesn't carry).
 name: Mutation part
 description: Runs one part of a mutation run and uploads its report
 inputs:
@@ -18,11 +22,26 @@ inputs:
     description: The time limit for the run
     required: true
   command:
-    description: The command that runs Stryker, run by bash
+    description: The command that runs Stryker, run by bash. With `incremental`, Stryker itself, not npx or npm
     required: true
+  incremental:
+    description: true to carry Stryker's incremental file over from this part's last run
+    required: false
+    default: 'false'
 runs:
   using: composite
   steps:
+    # The newest file this part saved, on this branch or else on main: the key itself is this run's, which no cache
+    # has yet, so the restore falls to the newest whose key starts as restore-keys does. A run with another count of
+    # parts starts from nothing.
+    - uses: actions/cache/restore@v6
+      if: inputs.incremental == 'true'
+      with:
+        path: |
+          reports/stryker-incremental.json
+          reports/stryker-incremental.tests
+        key: mutation-incremental-${{ inputs.mode }}-${{ inputs.part }}-of-${{ inputs.of }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: mutation-incremental-${{ inputs.mode }}-${{ inputs.part }}-of-${{ inputs.of }}-
     - name: Mutation tests
       shell: bash
       env:
@@ -30,16 +49,35 @@ runs:
         MUTATION_MODE: ${{ inputs.mode }}
         MINUTES: ${{ inputs.minutes }}
         COMMAND: ${{ inputs.command }}
+        MUTATION_INCREMENTAL: ${{ inputs.incremental }} # stryker.config.mjs turns incremental mode on by it
       # Stops itself inside the job's time limit, so the part still records that it ran out of time: GitHub reports a
       # job its timeout kills only as cancelled. timeout signals Stryker's workers too, as its group, and exits 124, or 137
       # when it had to kill them a minute later.
+      #
+      # Stopped by one SIGTERM, Stryker writes the results it has to its incremental file; on a second it exits at
+      # once and writes nothing (#688). timeout signals the process it started twice, once itself and once in its
+      # group. So that process is a shell that traps the signal and waits, and Stryker, in the group, gets one. npx
+      # and npm pass a signal on to what they started, a second one, so an incremental run's command starts Stryker
+      # itself.
       run: |
         set -o pipefail
         mkdir -p reports/mutation
+        if [ "$MUTATION_INCREMENTAL" = true ]; then
+          node scripts/mutationCarryOver.ts reports/stryker-incremental.json reports/stryker-incremental.tests
+        fi
         status=0
-        timeout --kill-after=1m "${MINUTES}m" bash -c "$COMMAND" 2>&1 | tee reports/mutation/mutation.txt || status=$?
+        timeout --kill-after=1m "${MINUTES}m" bash -c "trap : TERM; $COMMAND" 2>&1 | tee reports/mutation/mutation.txt || status=$?
         case "$status" in 0) outcome=completed ;; 124 | 137) outcome=timed-out ;; *) outcome=failed ;; esac
         printf '{"outcome":"%s","seconds":%d,"minutes":%d}\n' "$outcome" "$SECONDS" "$MINUTES" > reports/mutation/part.json
+    # Saved however the run ended, a part that ran out of time above all; under a key of its own, as a cache is never
+    # written twice. GitHub drops a cache nothing has read for 7 days.
+    - uses: actions/cache/save@v6
+      if: always() && inputs.incremental == 'true' && hashFiles('reports/stryker-incremental.json') != ''
+      with:
+        path: |
+          reports/stryker-incremental.json
+          reports/stryker-incremental.tests
+        key: mutation-incremental-${{ inputs.mode }}-${{ inputs.part }}-of-${{ inputs.of }}-${{ github.run_id }}-${{ github.run_attempt }}
     - uses: actions/upload-artifact@v7
       if: always()
       with:

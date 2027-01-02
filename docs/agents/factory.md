@@ -36,6 +36,10 @@ Not built yet: the factory answers a review's `@claude` questions but builds not
 
 Adding `needs-triage` to an issue triages every open issue carrying it, as one batch, in five jobs of `factory.yml`: [`factory-triage.md`](factory-triage.md).
 
+## Watching runs
+
+A factory run that fails or never starts opens an alert issue for the owner: [`factory-watch.md`](factory-watch.md).
+
 ## Setting up a fork
 
 A fork runs the factory on its own issues, a fork's Feedback (#360) among them. The build and triage share these:
