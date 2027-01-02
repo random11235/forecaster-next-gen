@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { admissionOutputs, admit as gateAdmit, type GateIssue, type OpenPull, type Trigger } from '../factoryGate.ts'
 import { DEFAULTS } from './workflowConfig.ts'
@@ -12,6 +13,7 @@ const issue = (more: Partial<GateIssue> = {}): GateIssue => ({
   subIssuesSummary: { total: 0 },
   labels: { nodes: [{ name: LABEL }] },
   closedByPullRequestsReferences: { nodes: [] },
+  body: 'Add a CSV export to the forecast screen.',
   comments: { nodes: [] },
   ...more,
 })
@@ -116,6 +118,85 @@ describe('what the gate makes of Feedback', () => {
 
   test('builds an issue without the Feedback label unbriefed, as before', () => {
     expect(admit(issue(), LABELLED)).toEqual({ kind: 'ticket', title: 'Export the forecast' })
+  })
+})
+
+describe("what the gate makes of a ticket the factory can't publish, as it pushes no change under .github/ (#668)", () => {
+  const factory = { __typename: 'Bot', login: 'github-actions' } as const
+  const owner = { __typename: 'User', login: 'random11235' } as const
+  const BUILT = { kind: 'ticket', title: 'Export the forecast' }
+  const brief = (text: string) => ({ body: `${DEFAULTS.briefMark}\n\n${text}`, author: factory })
+  const parked = (why: string) => ({ body: `${DEFAULTS.mark}\nThe factory parked this ticket: ${why}. Logs: https://example.test/run`, author: factory })
+  const REFUSED_PUSH = "the agent's commits change files under .github/, which the factory doesn't push"
+  const FAILED_CHECK = '`npm ci` or `npm run check:ci` failed on agent/12-7 with the ticket’s commits'
+  const commented = (...nodes: GateIssue['comments']['nodes']): GateIssue => issue({ comments: { nodes } })
+
+  test('refuses a ticket whose body names a path under .github/, naming the path and saying to build it locally', () => {
+    const named = issue({ body: 'Cache the install in `.github/workflows/ci.yml`.' })
+    const say = `#12's body names .github/workflows/ci.yml, and the factory doesn't push a change under .github/: build it locally. If it changes no file there, reword its body and label it ${LABEL} again`
+
+    expect(admit(named, LABELLED)).toEqual({ kind: 'refuse', say })
+    expect(admit(named, DISPATCHED)).toEqual({ kind: 'refuse', say })
+  })
+
+  test('refuses a ticket whose newest brief from triage names a path under .github/, saying so and to build it locally', () => {
+    const briefed = commented(brief('The gate reads the issue through a query in .github/workflows/factory.yml.'))
+
+    expect(admit(briefed, LABELLED)).toEqual({
+      kind: 'refuse',
+      say: `#12's brief from triage names .github/workflows/factory.yml, and the factory doesn't push a change under .github/: build it locally. If it changes no file there, reword its brief from triage and label it ${LABEL} again`,
+    })
+  })
+
+  test.each([
+    ['nowhere', commented()],
+    ['without a path under it', issue({ body: 'It changes nothing under `.github/`. Nor does it touch .github.' })],
+    ["in a comment that isn't the factory's", commented({ body: 'See .github/workflows/ci.yml', author: owner })],
+    ['in a brief someone other than github-actions wrote', commented({ ...brief('Change .github/workflows/ci.yml'), author: owner })],
+    ["in a factory comment that isn't triage's brief", commented({ body: `${DEFAULTS.mark}\nSee .github/workflows/ci.yml`, author: factory })],
+    ['in a brief a later brief replaced', commented(brief('Change .github/workflows/ci.yml'), brief('Change src/export.ts'))],
+  ])('builds a ticket that names .github/ %s, as before', (_, each) => {
+    expect(admit(each, LABELLED)).toEqual(BUILT)
+  })
+
+  test('takes a spec whose body names a path under .github/ as a spec, as its tickets are picked one by one', () => {
+    expect(admit(issue({ body: 'See .github/workflows/ci.yml', subIssuesSummary: { total: 2 } }), LABELLED)).toEqual({ kind: 'spec' })
+  })
+
+  test('refuses to rebuild a ticket whose last park was for commits that change .github/, saying to build it locally', () => {
+    const say =
+      "#12 was last parked because its commits change files under .github/, which the factory doesn't push, and a rebuild would be refused the same way: build it locally"
+
+    expect(admit(commented(parked(FAILED_CHECK), parked(REFUSED_PUSH), { body: 'Trying again', author: owner }), LABELLED)).toEqual({ kind: 'refuse', say })
+  })
+
+  test.each([
+    ['whose last park had another reason, though an earlier one was for .github/', commented(parked(REFUSED_PUSH), parked(FAILED_CHECK))],
+    ['whose .github/ park comment someone other than github-actions wrote', commented({ ...parked(REFUSED_PUSH), author: owner })],
+    [
+      "that quotes the .github/ park's reason in a factory comment that parks nothing",
+      commented({ body: `${DEFAULTS.mark}\nThe factory built nothing: ${REFUSED_PUSH}`, author: factory }),
+    ],
+  ])('rebuilds a ticket %s', (_, each) => {
+    expect(admit(each, LABELLED)).toEqual(BUILT)
+  })
+
+  // The gate reads the park job's own words, so a reworded park comment must fail here, not go unrecognised.
+  test("recognises the park comment as factory.yml's park job writes it for commits that change .github/", () => {
+    const workflow = readFileSync(new URL('../../.github/workflows/factory.yml', import.meta.url), 'utf8')
+    const why = /\[ "\$REFUSED" = true \]; then why="([^"]+)"/.exec(workflow)?.[1] ?? ''
+    const comment = /gh issue comment "\$TICKET" --repo "\$REPO" --body "\$MARK\n\s*(The factory parked this ticket: )\$why\. /.exec(workflow)?.[1]
+
+    expect(admit(commented({ body: `${DEFAULTS.mark}\n${comment}${why}. Build this ticket locally. `, author: factory }), LABELLED)).toMatchObject({
+      kind: 'refuse',
+    })
+  })
+
+  test("asks GitHub for the issue's body, which the refusal reads", () => {
+    const workflow = readFileSync(new URL('../../.github/workflows/factory.yml', import.meta.url), 'utf8')
+    const query = /query='([^']*)' > "\$ISSUE_JSON"/.exec(workflow)?.[1]
+
+    expect(query).toContain('issue(number: $n) {\n              number title body state ')
   })
 })
 
