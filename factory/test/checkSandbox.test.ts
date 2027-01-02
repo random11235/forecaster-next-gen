@@ -131,11 +131,12 @@ describe('the workflows that run it', () => {
     expect(factory).not.toMatch(/^\s+bwrap --die-with-parent/m)
   })
 
-  test('the scheduled check runs on a schedule, on a push that changes the workflows or the factory, and by hand', () => {
+  // daily only: the run on each push to main was removed at the owner's word
+  test('the scheduled check runs every day and by hand, and on no push', () => {
     const on = smoke.slice(smoke.indexOf('\non:\n'), smoke.indexOf('\npermissions:\n'))
 
     expect(on).toMatch(/\n {2}schedule:\n {4}- cron: '\d+ \d+ \* \* \*'\n/)
-    expect(on).toContain("\n  push:\n    branches: [main]\n    paths: ['.github/workflows/**', 'factory/**']\n")
+    expect(on).not.toMatch(/\n {2}(push|pull_request\w*):/)
     expect(on).toContain('\n  workflow_dispatch:\n')
   })
 

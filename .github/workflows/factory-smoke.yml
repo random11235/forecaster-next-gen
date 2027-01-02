@@ -5,9 +5,9 @@
 # hand only; each run spends a little of the owner's model usage. Background: docs/research/sandcastle-factory.md.
 #
 # `check` (#670): the default branch's install and check commands in the sandbox factory.yml's `check` job runs a
-# ticket's in (factory/checkSandbox.sh), with no ticket, no agent and no secret, every day and after a push that changes
-# the workflows or the factory. It fails on a failed check, and on a test the sandbox skips that the plain runner runs,
-# so a difference between the sandbox and CI shows here, not as an unrelated ticket parked.
+# ticket's in (factory/checkSandbox.sh), with no ticket, no agent and no secret, every day, and on no push. It fails
+# on a failed check, and on a test the sandbox skips that the plain runner runs, so a difference between the sandbox
+# and CI shows here, not as an unrelated ticket parked.
 # docs/agents/factory-sandbox-check.md says what the owner sees and does.
 name: Factory smoke test
 
@@ -21,9 +21,6 @@ on:
         default: true
   schedule:
     - cron: '41 3 * * *'
-  push:
-    branches: [main]
-    paths: ['.github/workflows/**', 'factory/**']
 
 permissions:
   contents: read

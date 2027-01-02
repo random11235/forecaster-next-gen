@@ -4,8 +4,7 @@ The `check` job of [`.github/workflows/factory-smoke.yml`](../../.github/workflo
 
 ## When it runs
 
-- Every day, at 03:41 UTC.
-- On a push to `main` that changes `.github/workflows/**` or `factory/**`.
+- Every day, at 03:41 UTC, and on no push: a change to the workflows or the factory is checked by the next day's run, or by hand.
 - By hand: `gh workflow run factory-smoke.yml -f agent=false`. Without `-f agent=false` the agent's smoke test runs too, which spends model usage. Only a run by hand starts the agent.
 
 ## What fails it
